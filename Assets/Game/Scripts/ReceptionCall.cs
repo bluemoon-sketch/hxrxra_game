@@ -16,8 +16,7 @@ namespace Ponyeo {
         float ringStart,grasp,lift;
         public bool Ringing {get;private set;}
 
-        void StartRinging(){
-            // Read the rig's neutral joint rotations once, before reaching for the phone.
+        void CacheRightArmRest(){
             foreach(var skin in player.visual.GetComponentsInChildren<SkinnedMeshRenderer>()){
                 var bones=skin.bones;
                 int a=System.Array.IndexOf(bones,arm),e=System.Array.IndexOf(bones,elbow),h=System.Array.IndexOf(bones,hand);
@@ -27,6 +26,9 @@ namespace Ponyeo {
                 elbowRest=(bind[a]*bind[e].inverse).rotation;
                 break;
             }
+        }
+
+        void StartRinging(){
             ringStart=Time.time;
             cradle=receiver.localPosition;
             Ringing=true;
@@ -73,7 +75,7 @@ namespace Ponyeo {
             PoseRightArm(reachPoint,
                 Quaternion.Slerp(hand.rotation,palm*Quaternion.Inverse(basis)*hand.rotation,grasp),
                 body.TransformDirection(.66f,-1,-.20f));
-            AlignPhoneWrist(arc);
+            AlignRightWrist(arc,grasp);
 
             UpdatePhoneCord();
         }
@@ -103,16 +105,16 @@ namespace Ponyeo {
             }
         }
 
-        void AlignPhoneWrist(float arc){
+        void AlignRightWrist(float arc,float weight){
             // Preserve the IK joint positions. Transfer axial twist up the arm so
             // opposing bone rotations cannot collapse the skin at the wrist.
             var held=hand.rotation;
             var fore=held*Quaternion.Inverse(wristRest);
             fore=Quaternion.FromToRotation(fore*hand.localPosition,hand.position-elbow.position)*fore;
-            fore=Quaternion.Slerp(elbow.rotation,fore,grasp);
+            fore=Quaternion.Slerp(elbow.rotation,fore,weight);
             var upper=fore*Quaternion.Inverse(elbowRest);
             upper=Quaternion.FromToRotation(upper*elbow.localPosition,elbow.position-arm.position)*upper;
-            arm.rotation=Quaternion.RotateTowards(arm.rotation,upper,50*grasp);
+            arm.rotation=Quaternion.RotateTowards(arm.rotation,upper,50*weight);
             elbow.rotation=fore;
             hand.rotation=Quaternion.Slerp(held,fore*wristRest,.76f*arc);
         }
@@ -189,13 +191,15 @@ namespace Ponyeo {
             UpdatePhoneCord();
             if(!inside)SetAtmosphere(true);
             player.Teleport(counter03);
-            player.yaw=-77;
+            player.yaw=-65;
+            player.pitch=17;
             player.transform.rotation=Quaternion.Euler(0,player.yaw,0);
             player.flashlight.enabled=player.lightOn;
             player.ShowEquipment(true);
             Physics.SyncTransforms();
             player.PlaceCamera(1);
             InSequence=false;
+            RefreshMapPickup();
             if(save)SaveEntry(afterCallCheckpoint);
         }
 

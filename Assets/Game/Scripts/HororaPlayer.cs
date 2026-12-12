@@ -29,6 +29,8 @@ namespace Ponyeo {
         }
         Vector3 dodgeDirection;
         Vector3 movement, movementSmooth;
+        internal Vector3 GaitVelocity {get;private set;}
+        internal float CrouchAmount=>crouchBlend;
         string locomotion;
         public bool Guarding => Mouse.current!=null && Mouse.current.rightButton.isPressed;
         public bool Busy => Time.time<attackUntil || Time.time<staggerUntil || reloadAt>0 || Jumping || Time.time<landingUntil;
@@ -79,10 +81,11 @@ namespace Ponyeo {
             transform.rotation=Quaternion.Slerp(startRotation,Quaternion.Euler(0,goalYaw,0),u);
             if(u>=1)TurningBack=false;
         }
-        public void Teleport(Vector3 p){ResetCombo();cameraDistance=-1;SetPlayerVisible(true);motor.enabled=false;Stance(false);TurningBack=waitForRelease=false;crouchBlend=0;transform.position=p;motor.enabled=true;gravity=0;movement=Vector3.zero;movementSmooth=Vector3.zero;yaw=0;pitch=5;Jumping=hitPending=false;landingUntil=attackUntil=reloadAt=dodgeUntil=0;transform.rotation=Quaternion.identity;Animate("Idle",.04f);}
+        public void Teleport(Vector3 p){ResetCombo();cameraDistance=-1;SetPlayerVisible(true);motor.enabled=false;Stance(false);TurningBack=waitForRelease=false;crouchBlend=0;transform.position=p;motor.enabled=true;gravity=0;GaitVelocity=movement=movementSmooth=Vector3.zero;yaw=0;pitch=5;Jumping=hitPending=false;landingUntil=attackUntil=reloadAt=dodgeUntil=0;transform.rotation=Quaternion.identity;Animate("Idle",.04f);}
         Quaternion MovementFacing(Vector3 direction){
             // Backpedal relative to the view, including diagonal steps and takeoff.
             var facing=Quaternion.Euler(0,yaw,0);
+            if(tour)return facing;
             return Vector3.Dot(direction,facing*Vector3.forward)<-.001f ? facing : Quaternion.LookRotation(direction);
         }
         public void Jump(Vector3 input,bool sprint){
@@ -110,6 +113,7 @@ namespace Ponyeo {
             if(backwards && (clip is "Walk" or "Run" or "Sneak"))state.speed=-state.speed;
         }
         void Update(){
+            GaitVelocity=Vector3.zero;
             var g=AdventureGame.Instance;if(tour?tour.BlockInput:(!g||g.Paused))return;
             var k=Keyboard.current;var m=Mouse.current;if(k==null||m==null)return;
             bool input=!tour||tour.ReadControls;
@@ -160,10 +164,14 @@ namespace Ponyeo {
             if((contact&CollisionFlags.Above)!=0)gravity=Mathf.Min(0,gravity);
             if(Jumping&&!loadingJump&&gravity<0&&motor.isGrounded){Jumping=false;landingUntil=Time.time+.10f;Timed("Land",.10f,.021f);}
             var travel=Vector3.ProjectOnPlane(transform.position-before,Vector3.up);
-            float actualSpeed=travel.magnitude/Mathf.Max(.001f,Time.deltaTime);
+            GaitVelocity=Quaternion.Inverse(viewYaw)*travel/Mathf.Max(.001f,Time.deltaTime);
+            float actualSpeed=GaitVelocity.magnitude;
             // Match the feet to the smoothed motion, including coasting after S is released.
-            bool backwards=(axes.y<0 || axes==Vector2.zero) && Vector3.Dot(travel,viewYaw*Vector3.forward)<0;
-            UpdateGait(actualSpeed,run,backwards);
+            bool backwards=(axes.y<0 || axes==Vector2.zero) && GaitVelocity.z<-.05f;
+            // FootContact drives both legs during a side step. Start from a
+            // planted pose so the forward walk cannot lift the wrong foot.
+            bool sideStep=tour&&Mathf.Abs(GaitVelocity.x)>.65f*actualSpeed;
+            UpdateGait(sideStep?0:actualSpeed,run,backwards);
             if(input&&(!tour||TorchEquipped)&&(tour?tour.Down(Key.F):k.fKey.wasPressedThisFrame))lightOn=!lightOn;
             if(lightOn&&!tour)charge=Mathf.Max(0,charge-Time.deltaTime);
             if(g&&k.rKey.wasPressedThisFrame && !Busy && AdventureRules.CanReplace(charge,batteries)){reloadAt=Time.time+1.2f;Animate("Interact");g.Toast("건전지 교체 중…");}
@@ -282,7 +290,10 @@ namespace Ponyeo {
             if(!view||tour&&(tour.InSequence||tour.opening&&tour.opening.Active))return;
             if(tour)PoseEquipment();
             PlaceCamera(Time.deltaTime);
-            if(tour)return;
+            if(tour){
+                if(TorchEquipped&&!Busy&&leftPalm)AimTorchAtView();
+                return;
+            }
             if(torchLens&&torchAim){
                 var beam=(torchAim.position-torchLens.position).normalized;
                 var aimPoint=view.transform.position+view.transform.forward*12;

@@ -88,6 +88,7 @@ public static class HaewolBuilder {
         Surface("HW_Pebble",new Color(.32f,.31f,.29f),Art+"Peeling.png");
         Surface("HW_Litter",new Color(.34f,.232f,.13f),Art+"ForestFloor.png");
         Surface("HW_Sign",new Color(.115f,.174f,.19f),Art+"AgedSign.png");
+        Surface("HW_Plate",Color.white,Art+"CounterSigns.png").SetFloat("_Smoothness",.236f);
         foreach(string n in new[]{"Washbasin","Toilet","Urinal","DrugShelf","WardSign","Soap","LobbyBench","Reception","Terminal","Files","OfficeSeat","Telephone","WallDoor","EntryFrame","Privacy","Sash","WashPanel","Waste","PharmacyCounter","Compound","PharmaCase","SignCase","Portico","Cladding","Stall","Desk","RecordsCart","MainDoor"}){
             var fixture=Surface(n,n is "WashPanel" or "Stall"?new Color(.49f,.646f,.61f):n=="Cladding"?new Color(.76f,.802f,.77f):n=="LobbyBench"?new Color(.61f,.802f,.784f):Color.white,Art+n+".png");
             fixture.SetFloat("_Smoothness",n is "Toilet" or "Washbasin" or "Urinal"?.39f:.176f);
@@ -166,6 +167,12 @@ public static class HaewolBuilder {
         Age("HW_Seal",2);
         foreach(var name in new[]{"HW_Letter","HW_Porcelain"})Age(name,2);
         foreach(var name in new[]{"ScreenPanel","Stall","WashPanel","Privacy","ClinicLeaf","TallUrinal"})Age(name,1);
+        var paints=new[]{new Color(0.84f,0.96f,0.94f),new Color(0.98f,0.956f,0.85f),new Color(0.78f,0.87f,0.77f),new Color(0.88f,0.915f,0.986f)};
+        for(int variant=0;variant<paints.Length;variant++){
+            string key="ClinicLeaf"+"BCDE"[variant];
+            Surface(key,paints[variant],Art+"ClinicLeaf.png");
+            Age(key,1);
+        }
         AssetDatabase.SaveAssets();
     }
     static GameObject ArtModel(string n, Transform parent){
@@ -207,7 +214,7 @@ public static class HaewolBuilder {
     static void Equipment(Transform f,int i,List<Transform> lockers){
         var plan=Plan(i);
         // Each sequence follows the fixed floor plan. A keeps the original Rodin mesh.
-        string beds=new[]{"ABCDACB","BCDACBDABCD","DBAC","CDBADCBADBC"}[i];
+        string beds=new[]{"ABCDACBA","BCDACBDABCD","DBAC","CDBADCBADBC"}[i];
         string leaves=new[]{"ABCDBCADBCDABCDABC","CDABDACBACDBACDBAC","BDCADABCDBACBDACDB","DABCBDACABCDACBDCA"}[i];
         int bed=0,leaf=0;
         string Model(string family,char v)=>v=='A'?family:family+v;
@@ -222,6 +229,9 @@ public static class HaewolBuilder {
                 lockers.Add(fixture);
             }
         }
+        // One finish per double door, in floor-plan order. Keep the hinge and collider unchanged.
+        string clinicStyles=new[]{"BACCDABDECBEADBBEACDABDEEBC","CADDBBCADEACBCDDABEADCEEBCA","DBEECDBACDEBABEACBDCADCEBBA","ECBBDECAEBADCCEBDAECDBEACCD"}[i];
+        int clinicIndex=0;
         foreach(var d in plan.doors){
             bool stall=d.axis=="stall",stairs=d.z<.2f||d.z>41.8f;
             if(d.z<.2f&&i==0||d.z>41.8f&&i==3)continue;
@@ -234,13 +244,14 @@ public static class HaewolBuilder {
             door.hinges=new Transform[stall?1:2];
             float w=door.span/door.hinges.Length;
             float h=stall?1.84f:2.37f;
+            string model=stall?"Stall":stairs?"StepsDoor":"ClinicLeaf";
+            string mesh=stall||stairs?model:Model(model,clinicStyles[clinicIndex++]);
             for(int j=0;j<door.hinges.Length;j++){
                 int sign=j==0?1:-1;
                 var pivot=Node("Door hinge",door.transform).transform;
                 pivot.localPosition=Vector3.left*(sign*door.span*.5f);
                 door.hinges[j]=pivot;
-                string model=stall?"Stall":stairs?"StepsDoor":"ClinicLeaf";
-                var panel=Place(pivot,model,new Vector3(sign*w*.5f,0,0),0);
+                var panel=Place(pivot,model,new Vector3(sign*w*.5f,0,0),0,model:mesh);
                 panel.localScale=new Vector3(sign*(w-.006f)/(stairs?1.271f:stall?.923f:.93f),h/(stall?1.84f:stairs?2.435f:2.325f),1);
                 var box=pivot.gameObject.AddComponent<BoxCollider>();
                 box.size=new Vector3(w,h,.096f);box.center=new Vector3(sign*w*.5f,h*.5f,0);
@@ -304,6 +315,19 @@ public static class HaewolBuilder {
         tour.phoneCord.widthMultiplier=.007f;tour.phoneCord.generateLightingData=true;
         tour.phoneCord.positionCount=24;tour.phoneCord.enabled=false;
     }
+    public static void ReceptionMap(HospitalTour tour){
+        var item=Node("Hospital guide",tour.floors[0].transform);
+        item.transform.localPosition=tour.receiver.parent.localPosition+new Vector3(-.38f,.003f,.04f);
+        item.transform.localRotation=Quaternion.Euler(0,9,0);
+        var model=AssetDatabase.LoadAssetAtPath<GameObject>(Art+"ReceptionMap.fbx");
+        var paper=(GameObject)PrefabUtility.InstantiatePrefab(model,item.transform);
+        paper.GetComponentInChildren<Renderer>().sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>(Dir+"ReceptionMap.mat");
+        var sparkle=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Game/Prefabs/PickupSparkle.prefab");
+        tour.mapPickup=item;
+        tour.mapSparkle=(GameObject)PrefabUtility.InstantiatePrefab(sparkle,item.transform);
+        tour.mapSparkle.transform.localPosition=Vector3.up*.10f;
+        tour.mapSparkle.SetActive(false);
+    }
     public static void FirstFloorMonsters(HospitalTour tour){
         var floor=tour.floors[0].transform;
         var passage=floor.GetComponentsInChildren<HospitalDoor>().Single(d=>
@@ -319,6 +343,10 @@ public static class HaewolBuilder {
             go.transform.SetPositionAndRotation(start,Quaternion.Euler(0,yaw,0));
             monster.tour=tour;
             monster.patrol=patrol;
+            if(monster.voice==WardVoice.WardPatient){
+                go.SetActive(false);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(go);
+            }
             PrefabUtility.RecordPrefabInstancePropertyModifications(monster);
             PrefabUtility.RecordPrefabInstancePropertyModifications(go.transform);
         }
@@ -328,7 +356,7 @@ public static class HaewolBuilder {
         PlaceMonster("WardPatient",P(-1.8f,32.16f),-90,
             west,P(west.x,26.57f),west,east,P(east.x,27.75f),east);
         PlaceMonster("Matron",P(1.22f,27.21f),26);
-        PlaceMonster("Crawler",P(12.38f,12.31f),-39);
+        PlaceMonster("Crawler",P(8.89f,3.30f),-90);
         // Straight approach from both sides keeps the Warden centred between the leaves.
         float crossing=passage.transform.position.z;
         var power=P(6.58f,crossing);
@@ -405,6 +433,7 @@ public static class HaewolBuilder {
         }
         tour.lockers=lockers.ToArray();
         ReceptionPhone(tour);
+        ReceptionMap(tour);
         FirstFloorMonsters(tour);
         tour.doors=tour.floors.SelectMany(f=>f.GetComponentsInChildren<HospitalDoor>(true)).ToArray();
         tour.pauseArt=AssetDatabase.LoadAssetAtPath<Texture2D>(Art+"Paused.png");

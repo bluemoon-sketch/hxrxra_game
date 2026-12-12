@@ -17,7 +17,7 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={0,3,1,2,3};
-        public enum Scene { Entrance, TurnBack, Ring, Call }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle }
         public Scene Current {get;private set;}
         const string Hero="호로라";
         static readonly (string speaker,string text,int face)[] ring={
@@ -35,6 +35,10 @@ namespace Ponyeo {
             ("포녀","응, 아마도...?",2),
             ("포녀","저기, 나 구하러 와준거지? 고마워,\n이대로 평생 갇히는 줄 알았어...",2),
             (Hero,"조금만 기다려, 내가 곧 갈게!",3)
+        };
+        static readonly (string speaker,string text,int face)[] mapPickup={
+            (Hero,"와 갓겜, 지도가 있어!",3),
+            (Hero,"길치에게 지도 없는 탐험을 시키는 개발자가 있다?\n바하로 깨살이지.",1)
         };
         public Text speaker;
         static readonly Color Rose=new Color(1,.58f,.68f);
@@ -106,11 +110,16 @@ namespace Ponyeo {
             root.SetActive(false);
         }
 #endif
-        int Count=>Current switch{Scene.TurnBack=>1,Scene.Ring=>ring.Length,Scene.Call=>call.Length,_=>lines.Length};
+        int Count=>Current switch{
+            Scene.TurnBack or Scene.BrokenHandle=>1,Scene.Ring=>ring.Length,Scene.Call=>call.Length,
+            Scene.MapPickup=>mapPickup.Length,_=>lines.Length
+        };
         void Display(){
             var (name,text,cell)=Current switch{
                 Scene.Ring=>ring[Line],
                 Scene.Call=>call[Line],
+                Scene.MapPickup=>mapPickup[Line],
+                Scene.BrokenHandle=>(Hero,"손잡이가 완전히 망가졌나봐, 열리지 않아",2),
                 Scene.TurnBack=>(Hero,"지금은 돌아갈 때가 아니야",2),
                 _=>(Hero,lines[Line],faces[Line])
             };
@@ -119,10 +128,7 @@ namespace Ponyeo {
             portrait.enabled=name==Hero;
             portrait.uvRect=new Rect(cell%2*.5f+.002f,cell<2?.506f:.006f,.496f,.492f);
             dialogue.text=text;
-            prompt.text=Line<Count-1?"SPACE   다음":Current switch{
-                Scene.Entrance=>"SPACE   출발",Scene.Ring=>"SPACE   받기",
-                Scene.Call=>"SPACE   통화 종료",_=>"SPACE   확인"
-            };
+            prompt.text="E";
         }
         public void Next(){
             if(!Active)return;
@@ -138,7 +144,10 @@ namespace Ponyeo {
             var eye=new Vector3(.12f,1.54f,Mathf.Lerp(-9.4f,-8.4f,Mathf.SmoothStep(0,1,time/18)));
             if(Current==Scene.Entrance)hero.view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(new Vector3(0,2.57f,-3)-eye));
             var k=Keyboard.current;var m=Mouse.current;
-            if(input&&time>.36f&&(k!=null&&(k.spaceKey.wasPressedThisFrame||k.enterKey.wasPressedThisFrame||hero.tour.Down(Key.E))||m!=null&&m.leftButton.wasPressedThisFrame))Next();
+            if(!input||time<=.36f)return;
+            bool advance=k!=null&&(k.eKey.wasPressedThisFrame||hero.tour.Down(Key.E)||
+                k.spaceKey.wasPressedThisFrame||k.enterKey.wasPressedThisFrame);
+            if(advance||m!=null&&m.leftButton.wasPressedThisFrame)Next();
         }
         void OnDestroy(){
             if(font)Destroy(font);

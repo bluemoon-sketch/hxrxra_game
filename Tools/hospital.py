@@ -57,6 +57,52 @@ def letters(text,x,y,z,size,face=0,k='Letter'):
  for p in geo.vertices:
   a,b,_=p.co;vs.append((x+(-a if face==2 else a if face==0 else 0),y+b,z+(a*face if abs(face)==1 else 0)))
  add(k,vs,[f.vertices[:] if face in [1,-1] else tuple(reversed(f.vertices[:])) for f in geo.polygons]);bpy.data.objects.remove(ob,do_unlink=True);bpy.data.curves.remove(cr)
+def counter_signs():
+ # Use a shared atlas and the existing Ward*_Plate renderer for all six signs.
+ # Coordinates are measured from the embedded Rodin mesh bounds in Blender.
+ global counter_models
+ if 'counter_models' not in globals():
+  counter_models=[]
+  atlas=np.empty((1024,2048,4),dtype='f')
+  for index,name in enumerate(('CashierStand','CashierNumber')):
+   src=workshop('Counter_'+name)
+   bpy.ops.import_scene.gltf(filepath=R+'/ArtSource/Rodin/'+name+'.glb')
+   ob=next(o for o in src.objects if o.type=='MESH')
+   mesh=ob.data
+   image=next(t.image for t in mesh.materials[0].node_tree.nodes if t.type=='TEX_IMAGE')
+   image.scale(1024,1024)
+   pixels=np.empty(1024*1024*4,dtype='f');image.pixels.foreach_get(pixels)
+   atlas[:,index*1024:(index+1)*1024]=pixels.reshape(1024,1024,4)
+   points=np.array([ob.matrix_world@v.co for v in mesh.vertices])
+   points=(points-points.min(0))/np.ptp(points,axis=0)
+   uv=[((index+loop.uv.x)*.5,loop.uv.y) for loop in mesh.uv_layers.active.data]
+   counter_models.append((points,[f.vertices[:] for f in mesh.polygons],uv))
+   bpy.context.window.scene=s
+  texture=bpy.data.images.new('CounterSigns',width=2048,height=1024)
+  texture.pixels.foreach_set(atlas.ravel());texture.filepath_raw=OUT+'CounterSigns.png'
+  texture.file_format='PNG';texture.save()
+ vs,fs,coords=parts['Plate']
+ for index,(points,faces,uv) in enumerate(counter_models):
+  for x in (-3.029,0,3.029):
+   # Lettering follows the enamel inset, including the backward rake of the stand.
+   if index==0:
+    size=(.342,.149,.214);origin=(x-.72,8.802,1.055)
+   else:
+    size=(.352,.018,.284);origin=(x,8.977,2.014)
+   base=len(vs)
+   for a,b,c in points*size:
+    vs.append((-origin[0]+a-size[0]/2,-origin[1]-b+size[1]/2,origin[2]+c))
+   fs.extend(tuple(base+i for i in f) for f in faces)
+   coords.extend(uv)
+
+def counter_label(text,x):
+ first=len(parts['Letter'][0])
+ letters(text,x,1.189,8.781,.101)
+ vs=parts['Letter'][0]
+ for j in range(first,len(vs)):
+  a,b,c=vs[j]
+  vs[j]=(a,b-(c-1.189)*.108,c)
+
 def save(meta=True):
  for k,(vs,fs,_) in parts.items():
   if not fs:continue
@@ -77,6 +123,10 @@ def save(meta=True):
    for j in f.loop_indices:
     v=d.vertices[d.loops[j].vertex_index].co
     uv.data[j].uv=(.5-v.x/6,1-v.y/30) if k=='Wet' else (.5-v.x/8.52,.5+(v.z-3.34)/3.28) if k=='Sign' else (v[1 if ax==0 else 0]/3,v[1 if ax==2 else 2]/(3.7 if k=="Chalk" else 3))
+  if k=='Plate':
+   assert len(uv.data)==len(parts[k][2])
+   for loop,coord in zip(uv.data,parts[k][2]):loop.uv=coord
+   for f in d.polygons:f.use_smooth=True
   if k=='WardStone':
    for f in d.polygons:
     i,rot=patterns[f.index]
@@ -296,16 +346,15 @@ def roomset(floor):
  block(0,2.99,9,9.4,1.34,.30,'Chalk',True)
  for y in [2.34,3.57]:block(0,y,9,9.46,.057,.366,'Nickel')
  for x in [-4.55,-1.515,1.515,4.55]:block(x,1.691,9,.068,1.302,.08,'Nickel')
+ counter_signs()
  for j,x in enumerate([-3.029,0,3.029]):
   prop('Reception',x,.002,9)
   block(x,1.83,9,2.965,.976,.018,'GlassDoor')
   for y in [1.34,2.28]:block(x,y,9,2.98,.029,.054,'Nickel')
-  block(x,2.114,8.974,.357,.279,.022,'Plate')
-  letters('0'+str(j+1),x,2.114,8.95,.197)
+  letters('0'+str(j+1),x,2.13,8.970,.176)
   desk(x,10.027);chair(x+.19,10.81)
   if j==2:prop("Telephone",x+.67,1.057,8.836,-16)
-  block(x-.72,1.19,8.81,.34,.243,.055,'Plate')
-  letters(['접수','수납','제증명'][j],x-.72,1.19,8.77,.115)
+  counter_label(['접수','수납','제증명'][j],x-.72)
   lamp(x,9.65,'cool',.45,2.22)
  names=['원무과   ·   접수실','간호 스테이션','검사 접수실','격리 관제실']
  prop('IntakeHeader',0,2.49,8.808,0,2.27,1.77)
@@ -421,6 +470,31 @@ def roomset(floor):
    block(x,1.81,z,.58,3.62,.6,'Ivory',True);block(x,.67,z,.6,1.34,.64,'Sea')
    block(x,1.325,z,.64,.083,.69,'Skirt')
    letters(str(floor+1)+'F',x,1.87,z-.314,.265,0,accent)
+ if floor==0:
+  # Full-height continuous obstructions anchored inside both side walls. The
+  # smaller boxes below cover equipment projecting beyond the blocked strip.
+  # East of admissions: the bed has jammed sideways against a linen trolley.
+  prop('WardBed',5.967,.002,14.42,86)
+  prop('LinenCart',7.477,.002,14.37,-4)
+  prop('SupplyRack',6.61,.002,15.53,178)
+  prop('IVStand',5.115,.002,15.34,26)
+  bounds(6.35,1.84,14.408,3.31,3.76,.974)
+  bounds(6.61,1.113,15.53,2.112,2.23,.839)
+  bounds(5.115,1.026,15.34,.448,2.054,.445)
+  # West of admissions: a mobile privacy screen, wheelchair and instrument cart.
+  prop('FoldingScreen',-6.35,.002,15.086,-6)
+  prop('Wheelchair',-5.66,.002,13.846,119)
+  prop('RecordsCart',-7.293,.002,14.036,-17)
+  bounds(-6.35,1.84,15.086,3.31,3.76,1.018)
+  bounds(-5.66,.54,13.846,1.301,1.084,1.241)
+  bounds(-7.293,.491,14.036,.946,.985,.684)
+  # Spilled medical records between the two sets of west ward doors.
+  prop('FallenRecords',-6.73,.002,24.592,3)
+  prop('Files',-5.193,.002,24.566,86)
+  prop('Remnant08',-6.693,.003,23.872,44)
+  prop('Remnant17',-6.94,.003,23.915,-17)
+  bounds(-6.35,1.84,24.692,3.31,3.76,.943)
+  bounds(-5.193,1.057,24.566,.635,2.115,1.708)
  # Fixed scatter, grouped where the materials came from.
  for j,x,z,turn in [
  (1,-1.83,4.27,22),(2,-2.06,4.48,-63),(4,-12.37,1.14,17),(5,-14.87,2.61,59),

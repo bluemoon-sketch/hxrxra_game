@@ -119,6 +119,35 @@ namespace Ponyeo {
             }
             return step;
         }
+        Quaternion leftWristRest,leftElbowRest;
+        bool readLeftBindPose;
+        void AlignLeftWrist(){
+            if(!readLeftBindPose){
+                readLeftBindPose=true;
+                if(!visual)return;
+                foreach(var skin in visual.GetComponentsInChildren<SkinnedMeshRenderer>()){
+                    if(!skin.sharedMesh)continue;
+                    var bones=skin.bones;
+                    int a=System.Array.IndexOf(bones,leftShoulder),e=System.Array.IndexOf(bones,leftElbow),h=System.Array.IndexOf(bones,leftPalm);
+                    if(a<0||e<0||h<0)continue;
+                    var bind=skin.sharedMesh.bindposes;
+                    leftWristRest=(bind[e]*bind[h].inverse).rotation;
+                    leftElbowRest=(bind[a]*bind[e].inverse).rotation;
+                    break;
+                }
+            }
+            if(leftWristRest.Equals(default(Quaternion)))return;
+            // Roll the arm around its existing joint axes. Keep the hand pose
+            // and grip fixed while removing the twist from the wrist skin.
+            var hand=leftPalm.rotation;
+            var fore=hand*Quaternion.Inverse(leftWristRest);
+            fore=Quaternion.FromToRotation(fore*leftPalm.localPosition,leftPalm.position-leftElbow.position)*fore;
+            var upper=fore*Quaternion.Inverse(leftElbowRest);
+            upper=Quaternion.FromToRotation(upper*leftElbow.localPosition,leftElbow.position-leftShoulder.position)*upper;
+            leftShoulder.rotation=Quaternion.RotateTowards(leftShoulder.rotation,upper,50);
+            leftElbow.rotation=fore;
+            leftPalm.rotation=hand;
+        }
         void SupportTorch(){
             if(!TorchEquipped||!leftPalm)return;
             // Bend at the elbow first. Keep the barrel across the curled fingers.
@@ -140,6 +169,18 @@ namespace Ponyeo {
             Vector3 straight=Vector3.RotateTowards(lifted,up,9*Mathf.Deg2Rad,0);
             leftPalm.rotation=Quaternion.LookRotation(straight,transform.forward)
                 *Quaternion.Inverse(Quaternion.LookRotation(axis,barrel))*leftPalm.rotation;
+            AlignLeftWrist();
+        }
+        void AimTorchAtView(){
+            // Converge on a stable point on the camera beam. A hit test here
+            // would swing the grip whenever the center ray passed a shelf edge.
+            var pivot=leftElbow.position;
+            var target=view.transform.position+view.transform.forward*6f-pivot;
+            var barrel=(torchAim.position-torchLens.position).normalized;
+            var perpendicular=Vector3.ProjectOnPlane(torchLens.position-pivot,barrel);
+            var point=perpendicular+barrel*Mathf.Sqrt(target.sqrMagnitude-perpendicular.sqrMagnitude);
+            // Rotate forearm, hand and prop together, preserving the wrist.
+            leftElbow.rotation=Quaternion.FromToRotation(point,target)*leftElbow.rotation;
         }
         void PoseEquipment(){
             if(!crowbar)return;

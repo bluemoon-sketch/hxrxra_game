@@ -157,7 +157,7 @@ public static class HororaRodin {
     public static void Apply(){
         var scene=EditorSceneManager.GetActiveScene();
         if(EditorApplication.isPlaying||scene.path!="Assets/Scenes/Game/Adventure.unity"||scene.isDirty)throw new InvalidOperationException("Adventure needs to be saved first");
-        var p=UnityEngine.Object.FindFirstObjectByType<HororaPlayer>();
+        var p=UnityEngine.Object.FindAnyObjectByType<HororaPlayer>();
         if(!Install(p)) throw new Exception("Prepare the character first");
         EditorSceneManager.MarkSceneDirty(scene);
         if(!EditorSceneManager.SaveScene(scene))throw new Exception("Scene save failed");

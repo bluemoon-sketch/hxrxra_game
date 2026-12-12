@@ -23,7 +23,7 @@ namespace Ponyeo {
                 pipeline=Instantiate(urp);
                 QualitySettings.renderPipeline=pipeline;
             }
-            var profile=FindFirstObjectByType<Volume>().profile;
+            var profile=FindAnyObjectByType<Volume>().profile;
             if(!profile.TryGet(out exposure))exposure=profile.Add<ColorAdjustments>();
             // A fixed highlight rolloff. No metering or adaptation as props enter the frame.
             if(!profile.TryGet(out Tonemapping tone))tone=profile.Add<Tonemapping>();
@@ -78,11 +78,15 @@ namespace Ponyeo {
         }
         // 0..7 encode the four floors and their two entry directions.
         const int afterCallCheckpoint=8;
+        const string patientKey=checkpoint+".patientGimmick";
         enum EntryMode { NewGame, Load, AfterCall }
         static EntryMode nextEntry;
         float quickSaveUntil;
         void SaveEntry(int id){
             if(!ReadControls)return;
+            PlayerPrefs.SetInt(mapKey,HasMap?1:0);
+            PlayerPrefs.SetInt(pharmacyKey,PharmacyBroken?1:0);
+            PlayerPrefs.SetInt(patientKey,id!=afterCallCheckpoint&&PatientGimmickCleared?1:0);
             PlayerPrefs.SetInt(checkpoint,id);PlayerPrefs.Save();
             if(id==afterCallCheckpoint)quickSaveUntil=Time.time+2f;
         }
@@ -94,14 +98,20 @@ namespace Ponyeo {
         void StartEntry(){
             var mode=nextEntry;
             nextEntry=EntryMode.NewGame;
-            if(mode==EntryMode.NewGame){StartCoroutine(Establish());return;}
             int id=PlayerPrefs.GetInt(checkpoint);
+            // Tab 01 and the reception quicksave always precede the patient gimmick.
+            SetPatientGimmick(mode==EntryMode.Load&&id>=0&&id<afterCallCheckpoint&&PlayerPrefs.GetInt(patientKey,0)==1);
+            HasMap=mode==EntryMode.Load&&PlayerPrefs.GetInt(mapKey,0)==1;
+            SetPharmacyBroken(mode==EntryMode.Load&&PlayerPrefs.GetInt(pharmacyKey,0)==1);
+            RefreshMapPickup();
+            if(mode==EntryMode.NewGame){StartCoroutine(Establish());return;}
             if(mode==EntryMode.AfterCall||id==afterCallCheckpoint){
                 FinishReceptionCall(mode==EntryMode.AfterCall);
                 return;
             }
             id=Mathf.Clamp(id,0,7);
             open=true;SetDoor(1);SetLevel(id/2,(id&1)==1);
+            RefreshMapPickup();
         }
         static void Quit(){
 #if UNITY_EDITOR

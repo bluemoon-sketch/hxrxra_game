@@ -34,10 +34,18 @@ A single square professional PBR albedo texture atlas, four tileable aged off-wh
 
 ## Rodin
 
-원본은 `ArtSource/Rodin`에 보관한다. 남성 표지 모델은 BluePlate를 MenPlate로 내보낸다.
+원본은 `ArtSource/Rodin`에 보관한다. 남성 표지 모델은 BluePlate를 MenPlate로 내보낸다. 남녀 표지의 측면 마감과 여성 표지의 정면 도안은 `Tools/hospital_refit.py`에서 수정한다. 같은 파일의 `bake_clinic_doors()`는 ClinicLeaf 원본에서 관찰창과 보호판 비율이 다른 B~E형 문짝을 내보낸다.
+
+창구의 탁상 명패와 번호판은 `Tools/hospital.py`에서 각 층의 Plate 메시와 `CounterSigns.png`에 합친다. 한글과 숫자는 Letter 메시로 분리한다.
+
+1층의 세 복도는 병원 비품으로 막혀 있다. 원무과 동쪽에는 병상과 린넨 카트, 서쪽에는 이동식 가림막과 휠체어, 관리실 앞에는 넘어진 서류 선반과 서류장이 있다. 각 구간의 통행은 `Ward1.json`과 씬의 바닥부터 천장까지 이어진 충돌체로 제한한다.
 
 |모델|생성 ID|
 |---|---|
+|CashierStand|39da60f3-9e91-4f72-b4ca-31007b318ded|
+|CashierNumber|5b200e82-2f58-44b7-9113-838e61a2652c|
+|FallenRecords|891be867-63c5-4e98-aa41-3fb961194d32|
+|FoldingScreen|50ceb410-e0d2-44de-893c-f701eb6e4973|
 |WardTorch|10504124-23c0-4092-9749-27b1dc493874|
 |TwinLight|bb0fcfd4-7ee6-4f8c-b182-bbed03fe5928|
 |ServicePipe|51dadb07-068a-49bd-b5ad-2ad41a45eb03|

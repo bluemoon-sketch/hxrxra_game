@@ -37,7 +37,17 @@ namespace Ponyeo {
         public HospitalDoor[] doors;
         bool canOpen,canClose;
         [System.NonSerialized] GUIStyle keyText;
-        void KeyPrompt(string label){
+        // Interaction prompts take only the action. Never reveal the target before inspection.
+        enum PromptAction { Inspect, Hide, Exit, Open, Close }
+        void KeyPrompt(PromptAction action){
+            string label=action switch{
+                PromptAction.Inspect=>"조사",
+                PromptAction.Hide=>"숨기",
+                PromptAction.Exit=>"나가기",
+                PromptAction.Open=>"열기",
+                PromptAction.Close=>"닫기",
+                _=>throw new System.ArgumentOutOfRangeException(nameof(action))
+            };
             keyText??=new GUIStyle(style){
                 fontSize=26,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,
                 normal={textColor=Color.white},hover={textColor=Color.white}
@@ -45,7 +55,7 @@ namespace Ponyeo {
             float width=keyText.CalcSize(new GUIContent(label)).x;
             var rect=new Rect(640-(width+50)*.5f,526,40,40);
             GUI.DrawTextureWithTexCoords(rect,hidePrompt,new Rect(.303f,.243f,.158f,.457f));
-            if(Binding(Key.E)!="E"){
+            if(action!=PromptAction.Inspect&&Binding(Key.E)!="E"){
                 GUI.DrawTexture(rect,actionPlate);GUI.Label(rect,Binding(Key.E),style);
             }
             var textRect=new Rect(rect.x+51,rect.y+2,width,40);
@@ -68,12 +78,14 @@ namespace Ponyeo {
         const float DoorReach=.72f;
         public void CheckDoors(bool use){
             canOpen=canClose=false;
+            if(BlockInput)return;
             if(AtEntrance()){
                 canOpen=true;
                 if(use)StartCoroutine(Enter());
                 return;
             }
             var pos=player.transform.position;
+            if(level==0&&Entered&&CheckPharmacy(pos,use))return;
             float offset=pos.z+.71f;
             // On the swing side of the main door, keep the entire leaf clear.
             bool atFront=offset>0 ? offset>1.91f&&offset<2.13f :
@@ -87,7 +99,7 @@ namespace Ponyeo {
             float best=float.PositiveInfinity;
             HospitalDoor choice=null;
             foreach(var door in doors){
-                if(!door.gameObject.activeInHierarchy)continue;
+                if(door==pharmacy||!door.gameObject.activeInHierarchy)continue;
                 float d=door.Distance(player.transform.position);
                 if(d>=best)continue;
                 float z=door.transform.InverseTransformPoint(pos).z;
@@ -99,6 +111,10 @@ namespace Ponyeo {
                 if(Vector3.Dot(player.view.transform.forward,delta)<-.08f)continue;
                 if(Physics.Linecast(player.transform.position+Vector3.up,center+Vector3.up,out var hit,1,QueryTriggerInteraction.Ignore)&&!hit.transform.IsChildOf(door.transform))continue;
                 best=d;choice=door;
+            }
+            if(choice&&(choice==emergencyLink||choice==receptionExit)){
+                hint="문이 잠겨 있다.";
+                return;
             }
             canClose=choice&&choice.Open;
             canOpen=choice&&!player.Busy;

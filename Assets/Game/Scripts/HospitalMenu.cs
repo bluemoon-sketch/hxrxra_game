@@ -6,7 +6,7 @@ namespace Ponyeo {
     public sealed partial class HospitalTour {
         public Texture2D pauseArt,actionPlate;
         static readonly Key[] defaults={Key.W,Key.S,Key.A,Key.D,Key.LeftShift,Key.LeftCtrl,Key.Space,Key.E,Key.F,Key.Q,Key.Digit1,Key.Digit2,Key.Digit3,Key.M};
-        static readonly string[] commands={"앞으로","뒤로","왼쪽","오른쪽","달리기","앉기","점프","문 열기 / 닫기 · 숨기 / 나가기","손전등 전원","깨살 권법","손전등 장착 / 해제","빠루 장착 / 해제","절단기 장착 / 해제","지도 열기 / 닫기"};
+        static readonly string[] commands={"앞으로","뒤로","왼쪽","오른쪽","달리기","앉기","점프","조사 · 문 열기 / 닫기 · 숨기 / 나가기","손전등 전원","깨살 권법","손전등 장착 / 해제","빠루 장착 / 해제","절단기 장착 / 해제","지도 열기 / 닫기"};
         readonly Key[] keys=(Key[])defaults.Clone();
         int page,waiting=-1,resumeFrame=-1;
         bool cheatsOpen;
@@ -65,7 +65,7 @@ namespace Ponyeo {
                 }
                 return true;
             }
-            if(!paused&&Down(Key.M)){
+            if(!paused&&HasMap&&Down(Key.M)){
                 mapOpen=true;Resume(true);return true;
             }
             if(k.escapeKey.wasPressedThisFrame){

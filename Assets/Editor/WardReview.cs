@@ -58,7 +58,7 @@ public static class WardReview {
         if(Mouse.current==null)InputSystem.AddDevice<Mouse>();
         File.WriteAllText(Log,"");
         void Check(string label,bool ok)=>File.AppendAllText(Log,(ok?"PASS ":"FAIL ")+label+"\n");
-        var monsters=t.floors[0].GetComponentsInChildren<WardMonster>();
+        var monsters=t.floors[0].GetComponentsInChildren<WardMonster>(true);
         Check("Four distinct first-floor monsters",monsters.Length==4&&monsters.Select(x=>x.voice).Distinct().Count()==4);
         var m=monsters.Single(x=>x.voice==WardVoice.WardPatient);
         var matron=monsters.Single(x=>x.voice==WardVoice.Matron);
@@ -70,7 +70,7 @@ public static class WardReview {
         yield return null;
         while(t.InSequence)yield return null;
         yield return new WaitForSeconds(.12f);
-        Check("Patient walks before entry, with no chase",m.tour==t&&m.Motion=="Walk"&&!m.Pursuing);
+        Check("Only the patient starts inactive",m.tour==t&&!m.gameObject.activeSelf&&monsters.Count(x=>x.isActiveAndEnabled)==3);
         p.Teleport(new Vector3(0,.026f,-2.28f));
         yield return new WaitForSeconds(.4f);
         t.StartCoroutine(t.Enter());
@@ -80,10 +80,26 @@ public static class WardReview {
             if(t.opening.Active)t.opening.Next();
             yield return null;
         }
-        Check("No chase in dialogue or entry",!m.Pursuing);
+        Check("Patient absent through the reception call",!m.gameObject.activeSelf&&!m.Pursuing&&!m.GetComponent<AudioSource>());
         Check("Open link cannot be closed",passage.Open&&float.IsInfinity(passage.Distance(new Vector3(8.52f,0,39.3f))));
         Check("Matron in nurses' lounge",Vector3.Distance(matron.transform.position,new Vector3(1.22f,0,27.21f))<.15f);
-        Check("Crawler in dispensary",Vector3.Distance(crawler.transform.position,new Vector3(12.38f,0,12.31f))<.15f);
+        Check("Crawler waiting inside pharmacy",Vector3.Distance(crawler.transform.position,new Vector3(8.89f,0,3.3f))<.05f&&!crawler.Pursuing);
+        var reception=p.transform.position;
+        p.Teleport(m.transform.position);
+        yield return new WaitForSeconds(.5f);
+        Check("Staff corridor initially clear",!m.gameObject.activeSelf&&
+            !Physics.OverlapSphere(m.transform.position+Vector3.up,.45f).Contains(m.GetComponent<CharacterController>()));
+        t.SetLevel(1,false);yield return null;
+        Check("Patient still inactive upstairs",!m.gameObject.activeSelf);
+        t.SetLevel(0,true);
+        p.Teleport(reception);
+        yield return new WaitForSeconds(.2f);
+        Check("Stair return cannot unlock the patient",!t.PatientGimmickCleared&&!m.gameObject.activeSelf);
+        t.CompletePatientGimmick();
+        yield return new WaitForSeconds(.2f);
+        t.CompletePatientGimmick();
+        Check("Gimmick starts exactly one patient patrol",t.PatientGimmickCleared&&m.isActiveAndEnabled&&m.Motion=="Walk"&&
+            t.floors[0].GetComponentsInChildren<WardMonster>().Count(x=>x.voice==WardVoice.WardPatient)==1);
         bool west=false,east=false,low=false,power=false,storage=false,back=false;
         for(int i=0;i<1900;i++){
             yield return null;

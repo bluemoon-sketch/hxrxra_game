@@ -4,9 +4,39 @@ using UnityEngine.Rendering.Universal;
 using System.Linq;
 using Ponyeo;
 public static class BeamSurfaceProbe {
+    [MenuItem("Horora/Hospital/Refit Probe")]
+    static void Inspect(){
+        if(EditorApplication.isPlaying||UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)return;
+        var t=Object.FindAnyObjectByType<HospitalTour>();var p=t.player;
+        var c=p.view;var lamp=p.flashlight;
+        void Shot(string n,Vector3 from,Vector3 to,float fov=50){
+            c.transform.position=from;c.transform.LookAt(to);c.fieldOfView=fov;
+            HororaPlayer.ConfigureHospitalBeam(lamp);lamp.enabled=true;
+            lamp.transform.SetPositionAndRotation(from,c.transform.rotation);
+            lamp.intensity=Mathf.Min(lamp.intensity,.85f*Vector3.SqrMagnitude(from-to));
+            HaewolBuilder.Capture(c,"Refit"+n,840,500);
+        }
+        try{
+            p.transform.position=Vector3.back*28;
+            t.UpdatePhoneCord();
+            Shot("Phone",new Vector3(3.7f,1.45f,8.39f),new Vector3(3.70f,1.11f,8.744f),36);
+            Shot("Push",new Vector3(.75f,1.53f,-1.56f),new Vector3(.71f,1.43f,-.71f),30);
+            Shot("Icon",new Vector3(-7.01f,1.63f,7.89f),new Vector3(-7.87f,1.61f,7.89f),30);
+            Shot("Shelf",new Vector3(9.85f,1.73f,5.25f),new Vector3(9.85f,1.66f,6.6f));
+            Shot("Scale",new Vector3(12.61f,2.53f,13.89f),new Vector3(12.61f,1.1f,14.42f));
+            t.floors[0].SetActive(false);t.floors[1].SetActive(true);t.grounds.SetActive(false);
+            var door=t.doors.First(d=>d.gameObject.activeInHierarchy&&Mathf.Abs(d.transform.position.z-17)<.03f);
+            door.Swing(1,1);Physics.SyncTransforms();
+            Shot("Door",new Vector3(-10.20f,1.55f,18.8f),new Vector3(-10.2f,1.05f,16.48f),65);
+            Shot("Beds",new Vector3(-11.98f,2.37f,16.5f),new Vector3(-12.11f,.76f,14.12f),60);
+            Shot("Corner",new Vector3(-4.88f,1.65f,7.86f),new Vector3(-4.65f,1.09f,9.02f));
+            Shot("Locker",new Vector3(-14.32f,1.43f,14.01f),new Vector3(-15.24f,1.11f,16.37f));
+            Shot("Line",new Vector3(-1.99f,1.43f,26.47f),new Vector3(-1.99f,1.11f,29.4f),63);
+        }finally{UnityEditor.SceneManagement.EditorSceneManager.OpenScene(HaewolBuilder.Path);}
+    }
     [MenuItem("Horora/Hospital/Marquee Probe")]
     static void Sign(){
-        var t=Object.FindFirstObjectByType<HospitalTour>();var yard=t.grounds.transform;
+        var t=Object.FindAnyObjectByType<HospitalTour>();var yard=t.grounds.transform;
         var root=new GameObject("Test"){hideFlags=HideFlags.HideAndDontSave};
         var c=root.AddComponent<Camera>(); c.enabled=false;c.fieldOfView=37;c.nearClipPlane=.04f;
         c.GetUniversalAdditionalCameraData().renderPostProcessing=true;
@@ -18,7 +48,7 @@ public static class BeamSurfaceProbe {
             foreach(var r in yard.GetComponentsInChildren<Renderer>())if(r.bounds.Intersects(bb))
                 logs+=r.name+" "+r.transform.parent.name+" "+r.bounds.min.ToString("F4")+" "+r.bounds.max.ToString("F4")+" "+string.Join(",",r.sharedMaterials.Select(m=>m.name))+"\n";
             System.IO.File.WriteAllText("Logs/Hospital/Geo.txt",logs);
-            root.transform.position=new Vector3(-1.18f,1.74f,-6.96f);root.transform.LookAt(new Vector3(.03f,3.24f,-3.33f));
+            root.transform.position=new Vector3(-.27f,1.56f,-7.65f);root.transform.LookAt(new Vector3(.03f,3.34f,-3.33f));
             lamp.transform.localPosition=Vector3.down*.27f;lamp.transform.localRotation=Quaternion.identity;
             HororaPlayer.ConfigureHospitalBeam(lamp);lamp.enabled=true;
             void Shot(string n)=>HaewolBuilder.Capture(c,"Marquee"+n,1240,420);
@@ -28,7 +58,7 @@ public static class BeamSurfaceProbe {
     }
     [MenuItem("Horora/Hospital/Beam Run")]
     static void Run(){
-        var t=Object.FindFirstObjectByType<HospitalTour>();if(!Application.isPlaying)return;
+        var t=Object.FindAnyObjectByType<HospitalTour>();if(!Application.isPlaying)return;
         t.StartCoroutine(Observe(t));
     }
     static System.Collections.IEnumerator Observe(HospitalTour t){

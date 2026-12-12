@@ -157,5 +157,5 @@ public static class AdventureBuilder {
     [MenuItem("Horora/Game/Capture Preview")]
     public static void Capture(){var camera=Camera.main;var rt=new RenderTexture(1280,720,24);camera.targetTexture=rt;camera.Render();RenderTexture.active=rt;var img=new Texture2D(1280,720,TextureFormat.RGB24,false);img.ReadPixels(new Rect(0,0,1280,720),0,0);img.Apply();Directory.CreateDirectory("Logs/Game");File.WriteAllBytes("Logs/Game/scene-preview.png",img.EncodeToPNG());camera.targetTexture=null;RenderTexture.active=null;UnityEngine.Object.DestroyImmediate(img);UnityEngine.Object.DestroyImmediate(rt);}
     [MenuItem("Horora/Game/Inspect Character Bounds")]
-    public static void Inspect(){var p=UnityEngine.Object.FindFirstObjectByType<HororaPlayer>();File.WriteAllLines("Logs/Game/character-bounds.txt",p.GetComponentsInChildren<Renderer>().Select(r=>r.name+" "+r.bounds+" scale="+r.transform.lossyScale));}
+    public static void Inspect(){var p=UnityEngine.Object.FindAnyObjectByType<HororaPlayer>();File.WriteAllLines("Logs/Game/character-bounds.txt",p.GetComponentsInChildren<Renderer>().Select(r=>r.name+" "+r.bounds+" scale="+r.transform.lossyScale));}
 }

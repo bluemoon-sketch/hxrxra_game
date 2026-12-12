@@ -43,9 +43,11 @@ namespace Ponyeo {
             Transform Bone(string n)=>rig.First(x=>x.name==n+".R");
             arm=Bone("UpperArm");elbow=Bone("Forearm");hand=Bone("Hand");
             index=Bone("Index1");little=Bone("Little1");
+            CacheRightArmRest();
             head=rig.First(x=>x.name=="Head");chest=rig.First(x=>x.name=="Chest");
             if(!phoneRing.clip)phoneRing.clip=Resources.Load<AudioClip>("WardAudio/PhoneRing");
             UpdatePhoneCord();
+            PrepareFirstFloor();
             StartEntry();
         }
         void Resume(bool pause){
@@ -82,6 +84,19 @@ namespace Ponyeo {
             if(descending){player.yaw=180;player.transform.rotation=Quaternion.Euler(0,180,0);}
             SetAtmosphere(true);Physics.SyncTransforms();
         }
+        public bool PatientGimmickCleared {get;private set;}
+        // Connect only the success event of the patient encounter.
+        public void CompletePatientGimmick(){
+            if(PatientGimmickCleared)return;
+            SetPatientGimmick(true);
+        }
+        void SetPatientGimmick(bool cleared){
+            PatientGimmickCleared=cleared;
+            foreach(var monster in floors[0].GetComponentsInChildren<WardMonster>(true)){
+                if(monster.voice==WardVoice.WardPatient&&!monster.showcase)
+                    monster.gameObject.SetActive(cleared);
+            }
+        }
         Transform arm,elbow,hand,index,little;
         float reach;
         public bool Entered=>open;
@@ -89,18 +104,27 @@ namespace Ponyeo {
         public float Reach=>reach;
         Vector3 Handle=>lockerPivot?lockerPivot.TransformPoint(.70f,1.05f,-.056f):leaves[1].TransformPoint(-1.242f,1.195f,-.088f);
         IEnumerator Establish(){
-            InSequence=true;player.SetPlayerVisible(false);player.flashlight.enabled=false;
+            InSequence=true;
+            player.SetPlayerVisible(true);
+            player.Animate("Idle",0);
+            player.flashlight.enabled=false;
+            // End on the actual shoulder camera so the handoff doesn't change framing.
+            player.PlaceCamera(0);
+            var cam=player.view.transform;
+            var end=cam.position;
+            var rotation=cam.rotation;
             for(float t=0;t<2.65f;t+=Time.deltaTime){
                 float k=Mathf.SmoothStep(0,1,t/2.65f);
-                var pt=Vector3.Lerp(new Vector3(-.91f,2.47f,-17),new Vector3(.45f,1.30f,-18.2f),k);
-                player.view.transform.SetPositionAndRotation(pt,Quaternion.Euler(Mathf.Lerp(-22,-7,k),0,0));
-                if(t>2.2f)player.SetPlayerVisible(true);
+                var pt=Vector3.Lerp(new Vector3(.82f,1.62f,-18.5f),end,k);
+                cam.SetPositionAndRotation(pt,Quaternion.Slerp(Quaternion.Euler(-18,0,0),rotation,k));
                 yield return null;
             }
-            player.SetPlayerVisible(true);player.flashlight.enabled=player.lightOn;InSequence=false;
+            player.flashlight.enabled=player.lightOn;InSequence=false;
         }
         // Match the animated arm to the rotating bar, using the actual imported finger bases.
         void LateUpdate(){
+            if(flinch>0){PoseFlinch();return;}
+            if(mapReach>0){PoseMapPickup();return;}
             if(Ringing||grasp>0)PosePhone();
             if(reach<=0)return;
             var axis=((index.position+little.position)*.5f-hand.position).normalized;
@@ -202,10 +226,12 @@ namespace Ponyeo {
             bool use=Down(Key.E)&&!player.Busy;
             if(player.Crouched&&NearEntrance())hint="일어서서 정문으로 접근하기";
             canOpen=canClose=false;
+            if(TryMapPickup(use||k.eKey.wasPressedThisFrame))return;
             if(TryLocker(use))return;
             CheckDoors(use);
         }
         void OnGUI(){
+            if(!cheatsOpen&&yelpScale>0){DrawYelp();return;}
             if(!cheatsOpen&&((InSequence&&!Hidden)||opening&&opening.Active))return;
             if(style==null)style=new GUIStyle(GUI.skin.label){font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20),fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};
             // Keep the 1280 x 720 layout centered without stretching text on wider screens.
@@ -219,10 +245,18 @@ namespace Ponyeo {
             if(Hidden&&!paused){DrawSlit();return;}
             if(paused){Menu();return;}
             player.DrawToolbelt(style,uiBounds);
-            if(Time.time<quickSaveUntil)GUI.Label(new Rect(440,58,400,36),"퀵 세이브 완료",style);
-            if(nearLocker)KeyPrompt("숨기");
-            else if(canOpen)KeyPrompt(canClose?"닫기":"열기");
-            else if(hint.Length>0)GUI.Label(new Rect(437,542,406,48),hint,style);
+            if(Time.time<mapNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"병원 지도 획득    [{Binding(Key.M)}] 지도 열기",style);
+            else if(Time.time<quickSaveUntil)GUI.Label(new Rect(440,58,400,36),"퀵 세이브 완료",style);
+            if(nearMap)KeyPrompt(PromptAction.Inspect);
+            else if(nearLocker)KeyPrompt(PromptAction.Hide);
+            else if(canOpen)KeyPrompt(canClose?PromptAction.Close:PromptAction.Open);
+            else if(hint.Length>0){
+                var box=new Rect(380,529,520,48);
+                GUI.color=new Color(.01f,.018f,.021f,.84f);
+                GUI.DrawTexture(box,Texture2D.whiteTexture);
+                GUI.color=Color.white;
+                GUI.Label(box,hint,style);
+            }
         }
     }
 }

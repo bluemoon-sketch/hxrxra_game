@@ -53,7 +53,7 @@ namespace Ponyeo {
             clips.CrossFade(motion,fade);
         }
         public void Hit(int damage,Vector3 point){
-            if(damage<=0||!isActiveAndEnabled||Stunned||tour&&tour.BlockInput)return;
+            if(damage<=0||!isActiveAndEnabled||Stunned||tour&&tour.BlockInput||WaitingInPharmacy)return;
             HP=Mathf.Max(0,HP-damage);
             if(HP==0){KnockDown();return;}
             bool heavy=damage>=38;
@@ -109,8 +109,10 @@ namespace Ponyeo {
             return !Physics.Linecast(transform.position+Vector3.up*height,target+Vector3.up*height,1,QueryTriggerInteraction.Ignore);
         }
         void Update(){
+            if(WaitingInPharmacy&&!stagingPharmacy)return;
             float dt=Time.deltaTime;
             VoiceFrame(dt);
+            if(stagingPharmacy)return;
             if(dt<=0)return;
 
             if(Stunned){Recover(dt);return;}

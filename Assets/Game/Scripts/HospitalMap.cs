@@ -1,9 +1,157 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        bool mapOpen;
+        public GameObject mapPickup,mapSparkle;
+        public bool HasMap {get;private set;}
+        bool mapOpen,nearMap;
+        float mapNoticeUntil;
+        const string mapKey=checkpoint+".map";
+
+        void RefreshMapPickup(){
+            nearMap=false;
+            mapPickup.SetActive(!HasMap);
+            mapSparkle.SetActive(Entered&&!HasMap);
+        }
+
+        public bool TryMapPickup(bool use){
+            nearMap=false;
+            if(!Entered||HasMap||level!=0||BlockInput||player.Busy||!mapPickup.activeInHierarchy)return false;
+            var from=player.transform.position+Vector3.up*1.25f;
+            var to=mapPickup.transform.position+Vector3.up*.055f;
+            var delta=to-from;
+            if(delta.sqrMagnitude>1.25f*1.25f||player.transform.position.z>to.z||
+                Vector3.Dot(player.view.transform.forward,delta.normalized)<.32f||
+                Physics.Linecast(from,to,1,QueryTriggerInteraction.Ignore))return false;
+            nearMap=!use;
+            if(use)StartCoroutine(PickUpMap());
+            return true;
+        }
+
+        float mapReach,mapGrip,mapLift,mapStow;
+        Vector3 paperRest;
+        Quaternion paperRotation;
+
+        void PoseMapPickup(){
+            var body=player.transform;
+            chest.rotation=Quaternion.AngleAxis(14*mapReach*(1-mapLift),body.right)*chest.rotation;
+            head.rotation=Quaternion.AngleAxis(mapReach*(17-8*mapLift),body.right)*head.rotation;
+            player.leftShoulder.rotation=Quaternion.AngleAxis(44*mapReach,body.right)*player.leftShoulder.rotation;
+
+            // Pinch the near edge with the thumb below the sheet and the fingers above.
+            var edge=new Vector3(.058f,.006f,-.132f);
+            var tilt=Quaternion.Slerp(paperRotation,Quaternion.Euler(-46,-9,-4),mapLift);
+            var grip=Vector3.Lerp(paperRest+paperRotation*edge,body.TransformPoint(.12f,1.21f,.27f),mapLift);
+            grip=Vector3.Lerp(grip,body.TransformPoint(.17f,.98f,.16f),mapStow);
+            var palm=Quaternion.LookRotation(tilt*Vector3.forward,tilt*Vector3.left);
+            var offset=palm*new Vector3(.024f,0,-.079f);
+            var fingers=(index.position+little.position)*.5f-hand.position;
+            var basis=Quaternion.LookRotation(fingers,index.position-little.position);
+            float arc=Mathf.Sin(mapReach*Mathf.PI);
+            PoseRightArm(Vector3.Lerp(hand.position,grip+offset,mapReach)+Vector3.up*(.21f*arc*(1-mapStow)),
+                Quaternion.Slerp(hand.rotation,palm*Quaternion.Inverse(basis)*hand.rotation,mapReach),
+                body.TransformDirection(.72f,-1,-.25f));
+            AlignRightWrist(arc,mapReach);
+            for(int i=0;i<player.gripJoints.Length;i++){
+                var finger=player.gripJoints[i];
+                var curl=Quaternion.Slerp(Quaternion.identity,player.closedGrip[i],(i>=8?.68f:.21f)*mapGrip);
+                finger.localRotation=Quaternion.Slerp(finger.localRotation,curl,mapReach);
+            }
+            if(mapLift>0&&!HasMap)
+                mapPickup.transform.SetPositionAndRotation(hand.position-offset-tilt*edge,tilt);
+        }
+
+        IEnumerator PickUpMap(){
+            InSequence=true;
+            mapSparkle.SetActive(false);
+            var paper=mapPickup.transform;
+            paperRest=paper.position;
+            paperRotation=paper.rotation;
+            var body=player.transform;
+            var start=body.position;
+            var facing=body.rotation;
+            var stand=paperRest+new Vector3(-.05f,0,-.54f);
+            stand.y=counter03.y;
+            var view=player.view;
+            var cam=view.transform;
+            var from=cam.position;
+            var look=cam.rotation;
+            float wide=view.fieldOfView;
+            var close=stand+new Vector3(.73f,1.55f,.035f);
+            var focus=stand+new Vector3(.09f,1.18f,.36f);
+            float lamp=phoneLamp.intensity,beam=player.flashlight.intensity;
+            phoneLamp.enabled=true;
+            player.SetPlayerVisible(true);
+            player.ShowEquipment(false);
+            player.SetCrouch(false);
+            float distance=Vector3.Distance(start,stand);
+            float step=Mathf.Max(.32f,distance/1.6f);
+            if(distance>.08f){
+                player.Animate("Walk",.08f);
+                player.animationPlayer["Walk"].speed=distance/step/1.125f;
+            }
+            void Frame(float u){
+                // Arc behind her when approaching the counter from the opposite side.
+                cam.position=Vector3.Lerp(from,close,u)+Vector3.back*(Mathf.Max(0,start.x-from.x)*4*u*(1-u));
+                var aim=from+look*Vector3.forward*Vector3.Distance(from,start+Vector3.up*1.35f);
+                cam.LookAt(Vector3.Lerp(aim,focus,u));
+                view.fieldOfView=Mathf.Lerp(wide,47,u);
+                phoneLamp.intensity=.96f*u;
+                player.flashlight.intensity=beam*(1-u);
+            }
+            for(float t=0;t<step;t+=Time.deltaTime){
+                float u=Mathf.SmoothStep(0,1,t/step);
+                body.SetPositionAndRotation(Vector3.Lerp(start,stand,u),Quaternion.Slerp(facing,Quaternion.identity,u));
+                Frame(u);
+                yield return null;
+            }
+            body.SetPositionAndRotation(stand,Quaternion.identity);
+            player.Animate("Idle",.12f);
+            Frame(1);
+            // Reach, pinch, lift into view, then draw the guide in to put it away.
+            for(float t=0;t<1.5f;t+=Time.deltaTime){
+                mapReach=Mathf.SmoothStep(0,1,t/.52f);
+                mapGrip=Mathf.SmoothStep(0,1,(t-.45f)/.16f);
+                mapLift=Mathf.SmoothStep(0,1,(t-.61f)/.42f);
+                mapStow=Mathf.SmoothStep(0,1,(t-1.24f)/.26f);
+                yield return null;
+            }
+            HasMap=true;
+            RefreshMapPickup();
+            paper.SetPositionAndRotation(paperRest,paperRotation);
+            if(ReadControls){PlayerPrefs.SetInt(mapKey,1);PlayerPrefs.Save();}
+            float yaw=player.yaw,pitch=player.pitch;
+            player.Teleport(stand);
+            player.yaw=yaw;player.pitch=pitch;
+            player.ShowEquipment(false);
+            view.fieldOfView=wide;
+            player.PlaceCamera(1);
+            from=cam.position;look=cam.rotation;start=stand;
+            player.SetPlayerVisible(true);
+            for(float t=0;t<.32f;t+=Time.deltaTime){
+                float u=Mathf.SmoothStep(0,1,t/.32f);
+                mapReach=mapGrip=1-u;
+                body.rotation=Quaternion.Slerp(Quaternion.identity,facing,u);
+                Frame(1-u);
+                yield return null;
+            }
+            mapReach=mapGrip=mapLift=mapStow=0;
+            body.rotation=facing;
+            phoneLamp.enabled=false;
+            phoneLamp.intensity=lamp;
+            player.flashlight.intensity=beam;
+            player.flashlight.enabled=player.lightOn;
+            player.ShowEquipment(true);
+            view.fieldOfView=wide;
+            player.PlaceCamera(1);
+            opening.Begin(player,ArrivalDialogue.Scene.MapPickup);
+            while(opening.BlocksInput)yield return null;
+            mapNoticeUntil=Time.time+2.6f;
+            InSequence=false;
+        }
+
         Texture2D floorPlan;
         [System.NonSerialized] GUIStyle mapText;
 
@@ -43,6 +191,21 @@ namespace Ponyeo {
             var start=new Vector2((Screen.width-1127*scale)*.5f,(Screen.height-1396*scale)*.5f);
             GUI.matrix=Matrix4x4.identity;
             GUI.DrawTexture(new Rect(start.x,start.y,1127*scale,1396*scale),floorPlan);
+            if(level==0&&PharmacyBroken){
+                var location=pharmacy.transform.localPosition;
+                var center=start+PlanPoint(location.x,location.z)*scale;
+                var red=new Color32(199,21,28,255);
+                void Stroke(float angle,float width,float length){
+                    var saved=GUI.matrix;
+                    GUIUtility.RotateAroundPivot(angle,center);
+                    GUI.DrawTexture(new Rect(center.x-width*scale*.5f,center.y-length*scale*.5f,width*scale,length*scale),Texture2D.whiteTexture);
+                    GUI.matrix=saved;
+                }
+                GUI.color=red;
+                Stroke(0,10,pharmacy.span*26.67f);
+                Stroke(45,7,46);Stroke(-45,7,46);
+                GUI.color=Color.white;
+            }
             Color ink=new Color32(16,48,51,255),teal=new Color32(29,91,84,255),rust=new Color32(145,49,24,255);
             void Print(string text,Vector2 point,int size,Color color){
                 mapText.fontSize=Mathf.RoundToInt(size*scale);

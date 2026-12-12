@@ -22,6 +22,7 @@ dims.update(WardTorch=(.052,.052,.181),TallUrinal=(.419,.445,1.315),ScreenPanel=
  Roster=(2.23,.104,1.17),Distribution=(.95,.78,2.318),SupplyRack=(2.081,.766,2.227),LabUnit=(.943,.912,1.431),
  StepsDoor=(1.271,.142,2.435),ExitCase=(.826,.115,.354),FusePanel=(1.189,.231,.814),FuseBase=(.125,.093,.264),Cartridge=(.039,.039,.182),
  Generator=(1.402,1.876,1.217),SupplyCrate=(1.036,1.016,1.112),LinenCart=(.708,.697,1.725),PryIron=(.127,.035,.679),Shears=(.168,.053,.531))
+dims.update(FallenRecords=(2.16,1.195,1.052),FoldingScreen=(2.916,1.03,1.876))
 for j,width in enumerate([.216,.33,.43,.16,.32,.36,.117,.165,.283,.193,.219,.139,.118,.219,.327,.377,.172,.493,.136,.123],1):
     dims['Remnant%02d'%j]=(width,)*3
 for n,extent in dims.items():
@@ -97,6 +98,9 @@ for n,extent in dims.items():
                 bmesh.ops.bisect_plane(bm,geom=list(bm.verts)+list(bm.edges)+list(bm.faces),plane_co=point,plane_no=normal,dist=.000001)
             bmesh.ops.delete(bm,geom=[f for f in bm.faces if abs(f.calc_center_median().x)<1.434 and f.calc_center_median().z<2.466],context='FACES')
             bm.to_mesh(obj.data);bm.free()
+        if n in ('WomenPlate','MenPlate','Compound','DrugShelf'):
+            import runpy
+            runpy.run_path(root+'Tools/hospital_refit.py')['fixture'](n,obj)
         obj.data.update()
         image=next(t for t in m.node_tree.nodes if t.type=='TEX_IMAGE').image
         image.filepath_raw=out+n+'.png';image.file_format='PNG';image.save()

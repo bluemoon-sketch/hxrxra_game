@@ -116,7 +116,7 @@ namespace Ponyeo {
             GUI.color=new Color(.006f,.009f,.01f,.997f);
             GUI.DrawTexture(Rect.MinMaxRect(uiBounds.xMin,uiBounds.yMin,uiBounds.xMax,267),Texture2D.whiteTexture);
             GUI.DrawTexture(Rect.MinMaxRect(uiBounds.xMin,453,uiBounds.xMax,uiBounds.yMax),Texture2D.whiteTexture);
-            GUI.color=Color.white;KeyPrompt("나가기");
+            GUI.color=Color.white;KeyPrompt(PromptAction.Exit);
         }
     }
     public partial class HororaPlayer {

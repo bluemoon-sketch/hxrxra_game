@@ -14,7 +14,7 @@ public static class HororaCharacterUpgrade {
     public static void Apply(){
         if(EditorApplication.isPlaying)throw new Exception("Stop Play mode with Unity MCP before applying character changes.");
         ConfigureImport();
-        var p=UnityEngine.Object.FindFirstObjectByType<HororaPlayer>();if(!p)throw new Exception("Open Adventure scene first.");
+        var p=UnityEngine.Object.FindAnyObjectByType<HororaPlayer>();if(!p)throw new Exception("Open Adventure scene first.");
         Upgrade(p);
         EditorSceneManager.MarkSceneDirty(p.gameObject.scene);EditorSceneManager.SaveScene(p.gameObject.scene);
         AssetDatabase.SaveAssets();
@@ -71,7 +71,7 @@ public static class HororaCharacterUpgrade {
     }
     [MenuItem("Horora/Character/Validate V2")]
     public static void Validate(){
-        var p=UnityEngine.Object.FindFirstObjectByType<HororaPlayer>();var lines=new System.Collections.Generic.List<string>();
+        var p=UnityEngine.Object.FindAnyObjectByType<HororaPlayer>();var lines=new System.Collections.Generic.List<string>();
         var skins=p.visual.GetComponentsInChildren<SkinnedMeshRenderer>();
         var locks=skins.Where(s=>s.name.StartsWith("Horora_Back_")||s.name.StartsWith("Horora_Side_")||s.name.StartsWith("Horora_Front_")).ToArray();
         if(locks.Length!=7)throw new Exception("Expected seven separate hair meshes.");
@@ -110,7 +110,7 @@ public static class HororaCharacterUpgrade {
     [MenuItem("Horora/Character/Capture V2 Contact Sheet")]
     public static void Capture(){
         if(EditorApplication.isPlaying)throw new Exception("Capture in edit mode.");
-        var p=UnityEngine.Object.FindFirstObjectByType<HororaPlayer>();var camera=Camera.main;var savedPosition=camera.transform.position;var savedRotation=camera.transform.rotation;float savedFov=camera.fieldOfView;
+        var p=UnityEngine.Object.FindAnyObjectByType<HororaPlayer>();var camera=Camera.main;var savedPosition=camera.transform.position;var savedRotation=camera.transform.rotation;float savedFov=camera.fieldOfView;
         int savedMask=camera.cullingMask;bool savedFog=RenderSettings.fog;var savedColor=camera.backgroundColor;var savedClear=camera.clearFlags;
         camera.cullingMask=1<<9;RenderSettings.fog=false;camera.backgroundColor=new Color(.12f,.14f,.16f);camera.clearFlags=CameraClearFlags.SolidColor;
         string[] clips={"Idle","Walk","Run"};var image=new Texture2D(1800,1000,TextureFormat.RGB24,false);

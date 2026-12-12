@@ -108,6 +108,25 @@ def assign(o,i,weights):
 def smooth(x):
  x=max(0.,min(1.,x));return x*x*(3-2*x)
 def pair(b1,b2,t):return {b1:1-t,b2:t}
+def forehead(x,y,z):
+    # A smooth head-bound curve carries the eyebrows across the fringe.
+    s=abs(x)
+    line=1.489-6.2*(s-.046)**2
+    amount=smooth((.055-abs(z-line))/.043)*smooth((.102-s)/.021)*smooth((s-.007)/.016)*smooth((-y-.055)/.025)
+    return y+amount*((-.133+5.15*s*s-.33*(z-1.488))-y)
+def side_uv(x,y,z):
+    s=abs(x)
+    if not (.063<s<.164 and -.20<y<-.015 and 1.354<z<1.586):return
+    # Use the front strand from root to tip and wrap it around the temple.
+    end=smooth((z-1.354)/.046)*smooth((1.586-z)/.066)
+    hair=smooth((s-.072)/.039)*end
+    top=smooth((1.48-z)/.084)
+    px=925*s+hair*(6*top-420*max(0,s-.115))
+    py=214-(z-1.433)*973+15*smooth((z-1.525)/.09)-hair*(26*top+4)
+    tip=smooth((s-.067)/.018)*smooth((1.432-z)/.046)*smooth((z-1.354)/.026)
+    py-=tip*8
+    px+=tip*2
+    return ((496+math.copysign(px,x))/992,1-py/1586)
 for name,mask in [('Twins_Body',~hair),('Tail_L',hair&(x>0)),('Tail_R',hair&(x<0))]:
  ids,tri=np.unique(f[mask],return_inverse=True)
  data=bpy.data.meshes.new(name);data.from_pydata(a[ids].tolist(),[],tri.reshape(-1,3).tolist());data.update()
@@ -149,15 +168,19 @@ for name,mask in [('Twins_Body',~hair),('Tail_L',hair&(x>0)),('Tail_R',hair&(x<0
     next(n for n in face.node_tree.nodes if n.type=='TEX_IMAGE').image=front
     data.materials.append(face)
     lay=data.uv_layers.active.data
+    brow_surface=set()
     for poly in data.polygons:
         cx,cy,cz=poly.center
-        if cy<-.042 and ((cx/.105)**2+((cz-1.469)/.148)**2<1) and cz>1.336:
+        front_patch=cy<-.042 and ((cx/.105)**2+((cz-1.469)/.148)**2<1) and cz>1.336
+        temple=.078<abs(cx)<.140 and cy<-.041 and 1.382<cz<1.537 and all(side_uv(*data.vertices[i].co) for i in poly.vertices)
+        if front_patch or temple:
+            if front_patch:brow_surface.update(poly.vertices)
             poly.material_index=1
             for li in poly.loop_indices:
                 vx,vy,vz=data.vertices[data.loops[li].vertex_index].co
                 px=496+vx*925
                 py=214-(vz-1.433)*973+15*smooth((vz-1.525)/.09)
-                lay[li].uv=(px/992,1-py/1586)
+                lay[li].uv=side_uv(vx,vy,vz) or (px/992,1-py/1586)
  else:
     lay=data.uv_layers.active.data
     for poly in data.polygons:
@@ -236,6 +259,7 @@ for name,mask in [('Twins_Body',~hair),('Tail_L',hair&(x>0)),('Tail_R',hair&(x<0
     elif zz<1.074:weights=pair('Hips','Spine',smooth((zz-.988)/.084))
     elif zz<1.23:weights=pair('Spine','Chest',smooth((zz-1.074)/.081))
     else:weights=pair('Chest','Neck',smooth((zz-1.23)/.045)*(1-smooth((xx-.052)/.06)))
+    if name=='Twins_Body' and q.index in brow_surface:q.co.y=forehead(*q.co)
     assign(obj,q.index,weights)
  if name=='Twins_Body':
     # The generator welded hair to both elbows. Replace the damaged sections
@@ -265,7 +289,7 @@ def vert(point,weight,color=0,tone=.84):
 def link(a,b,loop=True):
  for j in range(0 if loop else 1,len(a)):
     ff.append((a[j-1],a[j],b[j],b[j-1]))
-def loft(rows,across,kind=0,count=20,finger=False):
+def loft(rows,across,kind=0,count=20,finger=False,torch_palm=False):
  tangent=across.copy()
  for i,(p,rx,ry,weight,*rest) in enumerate(rows):
     axis=(rows[min(i+1,len(rows)-1)][0]-rows[max(0,i-1)][0]).normalized()
@@ -276,9 +300,20 @@ def loft(rows,across,kind=0,count=20,finger=False):
         col=rest[0] if rest else kind
         value=rest[1] if len(rest)>1 else .8
         value+=.115*normal.dot(Vector((.35,-.7,.7)))*k+.08*h
-        if finger:value-=.36*abs(h)**4+.047*(i%4==0)
+        if finger:
+            crease=.36*abs(h)**4+.047*(i%4==0)
+            if finger=='thumb':
+                value=.79+(.6*(value-.79)-.48*crease)*smooth(i/10)
+            else:value-=crease
         if kind==1:value+=.066*math.sin(7*a+i*.25)
-        ring.append(vert(p+rx*h*tangent+ry*k*normal,weight,col,value))
+        point=p+rx*h*tangent+ry*k*normal
+        if torch_palm:
+            # Blend the base of the thumb into the thenar pad, behind the handle.
+            dist=(point-w).dot(u)
+            pad=math.exp(-((dist-.024)/.017)**2)*max(0,-.62*h-.785*k)**3
+            point+=pad*(.013*n-.005*v)
+            value-=.08*pad
+        ring.append(vert(point,weight,col,value))
     if i:link(prev,ring)
     else:ff.append(tuple(reversed(ring)))
     prev=ring
@@ -290,9 +325,9 @@ def spline(points):
     for t in (0,.5):
         out.append(.5*(2*b+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t))
  return out+[points[-1]]
-def digit(points,radii,basis,bone,scale=1):
+def digit(points,radii,basis,bone,scale=1,thumb=False):
  path=spline(points);rad=spline(radii)
- loft([(pt,rad[i]*scale,rad[i]*scale*.977,bone(i/2),0,.798) for i,pt in enumerate(path)],basis,count=14,finger=True)
+ loft([(pt,rad[i]*scale,rad[i]*scale*.977,bone(i/2),0,.798) for i,pt in enumerate(path)],basis,count=14,finger='thumb' if thumb else True)
 for side,sg in [('L',1),('R',-1)]:
  arm=rig.data.bones['UpperArm.'+side];fore=rig.data.bones['Forearm.'+side]
  upper=arm.head_local;elbow=fore.head_local;wrist=fore.tail_local
@@ -307,15 +342,17 @@ for side,sg in [('L',1),('R',-1)]:
     rows.append((upper.lerp(elbow,t),r,r,pair(arm.name,fore.name,smooth((t-.76)/.48))))
  for t,r in [(.06,.032),(.14,.033),(.21,.034),(.34,.032),(.5,.028),(.67,.024),(.79,.021),(.88,.019),(.934,.018),(.972,.018),(1,.018)]:
     weights=pair(arm.name,fore.name,smooth((t+.24)/.48)) if t<.32 else pair(fore.name,'Hand.'+side,smooth((t-.87)/.24))
-    if side=='L':r+=.0065*smooth((t-.72)/.26)
+    if side=='L':r+=.0028*smooth((t-.72)/.26)
     rows.append((elbow.lerp(wrist,t),r+.002,r-.002,weights))
  axis=Vector((sg*.65,0,-.76)).normalized();normal=v.cross(axis)
  hand={'Hand.'+side:1}
  for t,width,depth,dz in [(.007,.025,.020,.0),(.016,.027,.019,.001),(.028,.031,.018,.002),(.039,.034,.016,.001),(.055,.034,.012,0),(.061,.032,.010,0),(.065,.028,.009,0),(.069,.018,.006,0)]:
     q=wrist+axis*t+normal*dz
-    if side=='L':q+=v*(.012*smooth(t/.06))+normal*(.004*smooth(t/.054))
+    if side=='L':
+        q+=v*(.010*smooth(t/.06))+normal*(.004*smooth(t/.054))
+        width-=.002*smooth(t/.05)
     rows.append((q,width,depth,pair(fore.name,'Hand.'+side,smooth(.56+t/.05))))
- loft(rows,across,count=28)
+ loft(rows,across,count=28,torch_palm=side=='L')
 def held(i):return {'Hand.L':1.}
 for j,lab in enumerate(['Index','Middle','Ring','Little']):
  first=lab+'1.R';second=lab+'2.R';bone=rig.data.bones[first]
@@ -326,14 +363,16 @@ for j,lab in enumerate(['Index','Middle','Ring','Little']):
  pts=[bone.head_local+direction*(t*length)+v*((1.45-j)*.0065*t)+normal*(.006*t*t) for t in (-.23,-.08,.076,.26,.39,.54,.72,.87,.95,1.)]
  digit(pts,[.009,.0089,.0083,.0076,.0079,.0072,.0066,.0065,.0053,.002],v,bend,[1,1,.95,.83][j])
  # Outer knuckle, middle and distal joint wrap a 30mm handle. Stagger by finger length.
- offset=(1.5-j)*.0164
- pts=[grip+v*(offset+(1.5-j)*.0016*t/10)+u*(du-j*.0011)+n*dn for t,(du,dn) in enumerate([(-.019,-.022),(-.007,-.024),(.005,-.024),(.014,-.02),(.022,-.012),(.023,0),(.021,.012),(.014,.019),(.006,.022),(-.003,.022),(-.009,.021)])]
- digit(pts,[.010,.0096,.0089,.0084,.0084,.008,.0078,.0073,.007,.006,.0028],v,held,[1,1,.966,.862][j])
+ # v points towards the lens. In this raised left grip the index is at the rear.
+ offset=[-.024,-.0078,.008,.0225][j]
+ pts=[grip+v*(offset*(.73+.27*smooth(t/3))+(j-1.5)*.0007*t/10)+u*(du+[0,.001,-.001,-.004][j])+n*dn for t,(du,dn) in enumerate([(-.023,-.024),(-.008,-.026),(.004,-.025),(.014,-.019),(.020,-.012),(.022,0),(.019,.011),(.013,.0175),(.003,.020),(-.006,.0195),(-.010,.018)])]
+ digit(pts,[.005,.0084,.0082,.008,.0079,.0078,.0074,.0072,.007,.0063,.0038],v,held,[1,1,.95,.845][j])
 rw=rig.data.bones['Hand.R'].head_local
 pts=[rw+axis*a+v*b+normal*c for a,b,c in [(.014,.011,.003),(.026,.019,.005),(.036,.028,.008),(.047,.036,.013),(.057,.042,.018),(.067,.045,.024),(.074,.045,.027),(.078,.044,.029)]]
 digit(pts,[.012,.014,.012,.0098,.009,.0087,.007,.003],normal,lambda i:pair('Hand.R','Thumb1.R',smooth((i-2)/4)))
-pts=[grip+u*a+v*b+n*c for a,b,c in [(-.045,.006,-.019),(-.039,.016,-.013),(-.032,.021,-.004),(-.026,.022,.008),(-.022,.02,.02),(-.018,.013,.028),(-.013,.005,.031),(-.009,-.002,.032),(-.008,-.006,.032)]]
-digit(pts,[.012,.015,.014,.012,.0105,.0098,.0092,.0076,.003],u,held)
+# Start inside the heel of the palm, pass beneath the barrel and oppose the index.
+pts=[grip+u*a+v*b+n*c for a,b,c in [(-.047,-.013,-.025),(-.040,-.021,-.018),(-.033,-.026,-.009),(-.026,-.028,.002),(-.021,-.027,.013),(-.016,-.022,.022),(-.011,-.014,.027),(-.007,-.006,.028),(-.005,-.002,.028)]]
+digit(pts,[.008,.012,.012,.010,.009,.0083,.008,.007,.004],u,held,thumb=True)
 # Faced sailor collar. Dedicated mesh loops carry the white piping through both corners.
 def collar(x,z,lift=0):
     y=.1132-1.98*x*x-2.76*(z-1.192)**2

@@ -12,7 +12,7 @@ public static class HaewolReview {
     [MenuItem("Horora/Hospital/Play Check")]
     static void Test(){
         if(!EditorApplication.isPlaying)throw new Exception("Play mode only");
-        var t=UnityEngine.Object.FindFirstObjectByType<HospitalTour>();
+        var t=UnityEngine.Object.FindAnyObjectByType<HospitalTour>();
         if(!t||t.Entered)throw new InvalidOperationException("Start Play Check in a fresh Haewol session.");
         if(!t.reviewing)t.StartCoroutine(Isolated(t));
     }
@@ -37,6 +37,7 @@ public static class HaewolReview {
         Check("Run multiplier",Mathf.Abs(p.runSpeed/p.walkSpeed-2.2f)<.001f);
         Check("19 Blender clips",p.animationPlayer.GetClipCount()==19);
         Check("No dialogue on spawn",!t.opening.Active&&!t.BlockInput&&!t.Entered);
+        Check("Map present but locked before call",t.mapPickup.activeInHierarchy&&!t.mapSparkle.activeSelf&&!t.HasMap&&!t.TryMapPickup(true));
         var lamps=t.grounds.GetComponentsInChildren<FailingLamp>();
         Check("Two independent failing lamps",lamps.Length==2);
         foreach(var l in lamps){
@@ -110,6 +111,29 @@ public static class HaewolReview {
         Check("Control returned",!t.BlockInput&&!t.opening.Active);
         Check("Entered dark lobby",!t.blocker.activeSelf&&p.transform.position.z>1.8f);
         HaewolBuilder.Capture(p.view,"InGame");
+        Check("Map ready at the phone",t.mapSparkle.activeInHierarchy&&!t.HasMap&&t.TryMapPickup(false));
+        var paper=t.mapPickup.transform;
+        var desk=paper.position;
+        var mapWrist=p.visual.GetComponentsInChildren<Transform>().First(b=>b.name=="Hand.R");
+        Check("Reach before collecting",t.TryMapPickup(true)&&t.InSequence&&t.BlockInput&&
+            !t.HasMap&&t.mapPickup.activeSelf&&!t.TryMapPickup(true));
+        bool lifted=false;
+        int mapLines=0;
+        while(t.InSequence){
+            if(!t.HasMap&&paper.position.y>desk.y+.16f&&Vector3.Distance(mapWrist.position,paper.position)<.29f)
+                lifted=true;
+            if(t.opening.Active){
+                Check("Map reaction "+mapLines,t.HasMap&&!t.mapPickup.activeSelf&&t.BlockInput&&
+                    t.opening.Current==ArrivalDialogue.Scene.MapPickup&&t.opening.Line==mapLines&&t.opening.speaker.text=="호로라");
+                mapLines++;
+                t.opening.Next();
+            }
+            yield return null;
+        }
+        Check("Two map lines",mapLines==2);
+        Check("Map lifted by hand, view restored",lifted&&paper.position==desk&&p.view.fieldOfView==wide&&!t.BlockInput);
+        Check("Collect map exactly once",t.HasMap&&!t.mapPickup.activeSelf&&
+            !t.mapSparkle.activeInHierarchy&&!t.TryMapPickup(true));
         p.Teleport(new Vector3(.50f,.013f,2.23f));
         yield return new WaitForSeconds(.1f);
         foreach(bool step in new[]{false,true}){
@@ -122,9 +146,18 @@ public static class HaewolReview {
         }
         p.Teleport(new Vector3(6.91f,.025f,3.32f));p.yaw=90;p.transform.rotation=Quaternion.Euler(0,90,0);
         yield return new WaitForSeconds(.28f);
-        Check("Only the storage link starts open",t.doors.Count(d=>d.heldOpen)==1&&t.doors.All(d=>d.Open==d.heldOpen)&&Physics.Raycast(p.transform.position+Vector3.up,Vector3.right,1.5f,1));
-        t.CheckDoors(true);
-        Check("Door out of reach",!t.InSequence);
+        var pharmacy=t.doors.First(d=>d.gameObject.activeInHierarchy&&Mathf.Abs(d.transform.position.x-8)<.02f&&Mathf.Abs(d.transform.position.z-3.3f)<.02f);
+        Check("Pharmacy starts wide open",pharmacy.Open&&!t.PharmacyBroken&&!Physics.Raycast(p.transform.position+Vector3.up,Vector3.right,1.5f,1));
+        t.CheckDoors(false);
+        Check("Approach starts ambush without E",t.InSequence);
+        var attacker=t.floors[0].GetComponentsInChildren<WardMonster>().Single(m=>m.voice==WardVoice.Crawler);
+        bool roared=false;
+        while(t.InSequence){
+            if(attacker.Motion=="Attack"&&attacker.transform.position.x<9.3f&&pharmacy.Open)roared=true;
+            yield return null;
+        }
+        Check("Crawler roars, slams and jams the door",roared&&t.PharmacyBroken&&!pharmacy.Open&&
+            Physics.Raycast(p.transform.position+Vector3.up,Vector3.right,1.5f,1)&&!t.BlockInput);
         motor.Move(p.LimitTorchApproach(Vector3.right*.94f));
         yield return new WaitForSeconds(.31f);
         Check("Torch blocks forward approach "+p.transform.position+" lens "+p.torchLens.position,
@@ -141,6 +174,14 @@ public static class HaewolReview {
         var bounds=p.torchParts[0].bounds;
         Check("Rodin torch fit "+bounds.size,bounds.size.magnitude>.16f&&bounds.size.magnitude<.3f&&bounds.Contains(p.torchLens.position-(p.torchAim.position-p.torchLens.position).normalized*.08f));
         Check("Held wrist "+WristAngle(),WristAngle()<12);
+        // Straight joint positions can still hide a twisted, pinched wrist.
+        var sleeve=p.visual.GetComponentsInChildren<SkinnedMeshRenderer>()
+            .First(s=>s.bones.Contains(p.leftElbow)&&s.bones.Contains(p.leftPalm));
+        var bind=sleeve.sharedMesh.bindposes;
+        var bones=sleeve.bones;
+        var neutral=(bind[Array.IndexOf(bones,p.leftElbow)]*bind[Array.IndexOf(bones,p.leftPalm)].inverse).rotation;
+        float wristRotation=Quaternion.Angle(neutral,p.leftPalm.localRotation);
+        Check($"Torch wrist rotation from bind {wristRotation:F1}",wristRotation<15);
         p.Teleport(new Vector3(7.7f,.025f,3.32f));p.yaw=90;p.transform.rotation=Quaternion.Euler(0,90,0);
         yield return new WaitForSeconds(.42f);
         Check("Contact beam "+light.spotAngle+" intensity "+light.intensity,SteadyBeam()&&light.transform.position.x<7.62f);
@@ -148,12 +189,7 @@ public static class HaewolReview {
         HaewolBuilder.Capture(p.view,"ContactLight");
         t.CheckDoors(true);
         yield return new WaitForSeconds(1.12f);
-        Check("Open pharmacy",t.doors.Count(d=>d.Open&&!d.heldOpen)==1&&!Physics.Raycast(p.transform.position+Vector3.up,Vector3.right,1.45f,1));
-        var pharmacy=t.doors.First(d=>d.gameObject.activeInHierarchy&&Mathf.Abs(d.transform.position.x-8)<.02f&&Mathf.Abs(d.transform.position.z-3.3f)<.02f);
-        Check("Keep clear of swing",float.IsInfinity(pharmacy.Distance(new Vector3(8.87f,.02f,3.32f))));
-        p.Teleport(new Vector3(9.62f,.025f,3.32f));p.yaw=-90;p.transform.rotation=Quaternion.Euler(0,-90,0);
-        yield return new WaitForSeconds(.25f);t.CheckDoors(true);yield return new WaitForSeconds(1);
-        Check("Close pharmacy",!pharmacy.Open);
+        Check("Broken pharmacy cannot reopen",!pharmacy.Open&&!t.InSequence);
         p.Teleport(new Vector3(7.33f,.02f,40.21f));yield return new WaitForSeconds(.33f);
         Check("Electrical equipment is not a locker",!t.TryLocker(false));
         foreach(float offset in new[]{0f,5f}){
@@ -259,6 +295,7 @@ public static class HaewolReview {
             t.SetLevel(i,true);yield return new WaitForSeconds(.35f);
             Check("Back to "+(i+1),motor.isGrounded&&t.floors[i].activeSelf);
         }
+        Check("Map still collected on return",t.HasMap&&!t.mapPickup.activeInHierarchy);
         p.animationPlayer.Stop();
         yield return new WaitForSeconds(.23f);
         Check("Recover interrupted idle",p.animationPlayer.IsPlaying("Idle"));
@@ -301,7 +338,7 @@ public static class HaewolReview {
     [MenuItem("Horora/Hospital/Review")]
     public static void Review(){
         if(EditorApplication.isPlaying||EditorSceneManager.GetActiveScene().isDirty)throw new Exception("Save first");
-        var tour=UnityEngine.Object.FindFirstObjectByType<HospitalTour>();
+        var tour=UnityEngine.Object.FindAnyObjectByType<HospitalTour>();
         if(!tour)throw new Exception("Open Haewol scene");
         var p=tour.player;var c=p.view;var beam=p.flashlight;
         rows.Clear();
