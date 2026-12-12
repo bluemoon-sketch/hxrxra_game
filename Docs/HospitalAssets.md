@@ -38,6 +38,18 @@ A single square professional PBR albedo texture atlas, four tileable aged off-wh
 
 Vertical 3:4 edge-to-edge flat scan of a single blank archival medical research stationery sheet. Full bleed ivory warm paper, subtle fine fibers, softly aged edges, muted teal medical cross small in upper left and thin teal header rule at 6 percent from top. Nearly invisible pale jade watermark center, very faint faded red circular seal bottom right. Vintage Korean hospital horror game stationery, beautifully restrained and authentic. Absolutely no lettering, no writing, no lines in body. Keep central 84% empty and light for overlaid text. No desk, no perspective, no outside margins.
 
+### MarqueeFace.png
+
+정문 간판의 유백색 인쇄면은 `Assets/Game/Art/Hospital/MarqueeFace.png`에 있다. 기존 Rodin Marquee의 금속 테두리는 원본 재질을 유지한다.
+
+Retouch this existing 3:1 panoramic game texture. ONLY remove the lighting effects. Completely remove the upper-left bright white fluorescent lamp reflection line, bottom-left pale stripe, mint green light cast across the left side, and red glow on the right. Replace these areas seamlessly with the same dull aged ivory paint, grime, rain droplets and rust as in the center. The sign is an unpowered, matte, weather-beaten painted metal sign. Completely neutral diffuse surface color, de-lit albedo, NO luminous areas, no baked lights or glows anywhere, no light gradients. Keep the exact same layout, original crop, framing, size and proportions of the dark green medical cross and exact six Korean characters "명숙 종합병원", scratches, cracks, rust streaks, darkness of corroded metal frame, and all lettering. No additional text or scene. Flat texture edge to edge.
+
+### DoorText.png
+
+정문 유리의 전사 인쇄 원본은 `Assets/Game/Art/Hospital/DoorText.png`에 있다. 위쪽 PUSH는 외부, 아래쪽 PULL은 로비를 향한다. `Tools/hospital_exterior.py`는 기존 유리의 양면에 이 도안을 맞춘다.
+
+Create a production-ready transparent decal atlas for a pair of vintage hospital glass doors. Two and ONLY two English words in uppercase, stacked, on a transparent alpha background. The top half contains only "PUSH". The bottom half contains only "PULL". Each word horizontally centered at 50% width and vertically centered within its own half at 25% and 75% canvas height. Uniform cap height, identical character style. Both words should be very large and cover 84% of canvas width. Square canvas. Refined 1970s East Asian modernist wayfinding lettering, bold slightly extended geometric sans-serif uppercase with distinctive rounded-square P and U bowls, subtle soft corners, clean H and L terminals, confidently spaced, uniform heavy strokes. Flat faded antique ivory vinyl ink, a little yellowed with age, restrained mottling and tiny patches of naturally abraded and flaked-off ink, gentle scratches, unobtrusive signs of weathering on the strokes. Ensure letters remain beautifully readable from far away. Only the isolated letters should be visible. No background at all between letters, no backing plate, no outline, no shadow, no dimensional effects, no borders or stripes or symbols or arrows. No quotation marks or other text. Orthographic, straight on, flat, unlit, matte.
+
 ## Rodin
 
 원본은 `ArtSource/Rodin`에 보관한다. 남성 표지 모델은 BluePlate를 MenPlate로 내보낸다. 남녀 표지의 측면 마감과 여성 표지의 정면 도안은 `Tools/hospital_refit.py`에서 수정한다. 같은 파일의 `bake_clinic_doors()`는 ClinicLeaf 원본에서 관찰창과 보호판 비율이 다른 B~E형 문짝을 내보낸다.

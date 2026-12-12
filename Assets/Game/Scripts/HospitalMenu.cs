@@ -39,6 +39,7 @@ namespace Ponyeo {
         }
         public bool Down(Key action)=>Keyboard.current[keys[Array.IndexOf(defaults,action)]].wasPressedThisFrame;
         void Back(){
+            if(page==3)LeaveSettings();
             if(waiting>=0)waiting=-1;
             else if(page==2)page=1;
             else if(page!=0)page=0;
@@ -88,6 +89,7 @@ namespace Ponyeo {
                 return true;
             }
             if(!paused)return false;
+            if(page==3)SettingKeys(k);
             if(waiting>=0){
                 foreach(var key in k.allKeys){
                     if(!key.wasPressedThisFrame||key.keyCode==Key.None||key.keyCode==Key.Tab)continue;
@@ -106,13 +108,13 @@ namespace Ponyeo {
             menuText??=new GUIStyle(style){fontSize=19,alignment=TextAnchor.MiddleLeft,padding=new RectOffset(21,16,0,0)};
             GUI.DrawTexture(uiBounds,pauseArt,ScaleMode.ScaleAndCrop);
             GUI.color=new Color(.72f,.79f,.81f);
-            GUI.Label(new Rect(86,32,520,52),"명숙 종합병원     /     "+(level+1)+"F",caption);
+            GUI.Label(new Rect(86,32,520,52),onTitle?"명숙 종합병원":"명숙 종합병원     /     "+(level+1)+"F",caption);
             GUI.color=Color.white;
             GUI.Label(new Rect(86,109,520,52),heading,title);
         }
         void Menu(){
             DrawMenuBackground(cheatsOpen?"치트  /  단계 이동":
-                new[]{"일시정지","조작 방법","키 설정","설정","포녀 실종사건","게임 종료","불러오기"}[page]);
+                new[]{"일시정지","조작 방법","키 설정","설정","타이틀","게임 종료","불러오기"}[page]);
             void Label(float x,float y,string text,GUIStyle font,Color color){
                 GUI.color=color;GUI.Label(new Rect(x,y,1120,52),text,font);GUI.color=Color.white;
             }
@@ -141,22 +143,12 @@ namespace Ponyeo {
                 Label(87,590,"ESC     게임으로 돌아가기",caption,rose);
                 return;
             }
-            if(page==3){
-                for(int i=0;i<5;i++){
-                    float y=199+i*68;
-                    Label(87,y,names[i],menuText,Color.white);
-                    if(Action(new Rect(410,y,66,49),"−"))Change(i,-1);
-                    Label(535,y,Setting(i),caption,rose);
-                    if(Action(new Rect(721,y,66,49),"+"))Change(i,1);
-                }
-                if(Action(new Rect(87,631,243,48),"뒤로","ESC"))Back();
-                return;
-            }
+            if(page==3){DrawSettings();return;}
             if(page>=4){
                 bool saved=PlayerPrefs.HasKey(checkpoint);
                 if(page==4){
-                    if(Action(new Rect(87,218,310,54),"새 게임"))Restart(EntryMode.NewGame);
-                    if(Action(new Rect(87,289,310,54),"불러오기"))page=6;
+                    Label(87,215,"타이틀 화면으로 돌아가시겠습니까?",menuText,Color.white);
+                    if(Action(new Rect(87,303,310,54),"타이틀로 돌아가기"))Restart(EntryMode.NewGame);
                 }else if(page==5){
                     Label(87,215,"게임을 종료하시겠습니까?",menuText,Color.white);
                     if(Action(new Rect(87,303,310,54),"종료"))Quit();

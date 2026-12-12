@@ -295,16 +295,17 @@ namespace Ponyeo {
             GUI.color=ink;GUI.Label(rect,message,style);GUI.color=Color.white;
             style.fontSize=old;
         }
+        void DrawEscapeKey(Rect key){
+            GUI.DrawTexture(key,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,Color.white,0,6);
+            GUI.DrawTexture(new Rect(key.x+2,key.y+2,key.width-4,key.height-4),Texture2D.whiteTexture,
+                ScaleMode.StretchToFill,true,0,new Color(.08f,.09f,.1f),0,4);
+            SafeText(key,"ESC",19,Color.white);
+        }
         void DrawSafeExit(){
             var panel=new Rect(uiBounds.xMax-190,uiBounds.yMin+22,166,54);
-            void Round(Rect rect,Color color,float radius){
-                GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,color,0,radius);
-            }
-            Round(panel,new Color(.018f,.024f,.03f,.88f),8);
+            GUI.DrawTexture(panel,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.018f,.024f,.03f,.88f),0,8);
             var key=new Rect(panel.x+10,panel.y+9,60,36);
-            Round(key,Color.white,6);
-            Round(new Rect(key.x+2,key.y+2,key.width-4,32),new Color(.08f,.09f,.1f),4);
-            SafeText(key,"ESC",19,Color.white);
+            DrawEscapeKey(key);
             SafeText(new Rect(key.xMax+4,panel.y,84,54),"나가기",23,Color.white);
         }
         void DrawLetter(){

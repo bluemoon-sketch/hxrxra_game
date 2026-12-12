@@ -35,7 +35,7 @@ for v in bm.verts:
 bm.to_mesh(o.data);bm.free();o.data.update();export('Sanatorium',[o]);o.hide_set(True)
 for key,source_key in [('FaultA','Warm'),('FaultB','Moon')]:
  palette[key]=palette[source_key];M[key]=mat(key)
-for key in ['Sign','Tile','Gasket','Oxide','Soffit','Tube','Dirty','Drip','Porcelain','Seal']:
+for key in ['Sign','Tile','Gasket','Oxide','Soffit','Tube','Dirty','Drip']:
  palette[key]='888888';M[key]=mat(key)
 start('Yard')
 block(0,-.18,-16,78,.34,65,'Loam',True)
@@ -107,16 +107,7 @@ bounds(0,1.6,-29.65,10,3.2,.25)
 # Trim and seal the Rodin facade at the architectural opening.
 for x in [-3.34,3.34]:
  for z in [-2.875,-.61]:bounds(x,1.6,z,.79,3.23,.39)
-# Real raised enamel letters, set individually to keep the six syllables evenly spaced.
-for j,ch in enumerate('명숙종합병원'):
- cr=bpy.data.curves.new('EnamelType','FONT');cr.body=ch;cr.font=font;cr.align_x='CENTER';cr.align_y='CENTER';cr.size=.975
- cr.extrude=.031;cr.bevel_depth=.003;cr.bevel_resolution=1;cr.resolution_u=4
- obj=bpy.data.objects.new('Type',cr);s.collection.objects.link(obj)
- geo=obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
- center=-2.16+j*.954+(.305 if j>1 else 0)
- add('Porcelain',[(center+p.co.x,3.34+p.co.y,-3.38-p.co.z) for p in geo.vertices],[f.vertices[:] for f in geo.polygons])
- bpy.data.objects.remove(obj,do_unlink=True);bpy.data.curves.remove(cr)
-for w,h in [(.808,.266),(.266,.808)]:block(-3.30,3.34,-3.377,w,h,.082,'Seal')
+# The hospital name and cross are printed on the Rodin lightbox.
 for a in [-1,1]:
  bounds(a*2.487,1.43,-.46,1.8,2.93,.362)
  block(a*1.582,1.277,-.307,.126,2.554,.862,'Oxide',True)
@@ -130,37 +121,35 @@ block(0,2.81,.204,.646,.235,.009,'Backlit')
 letters('EXIT',0,2.81,.212,.219,2,'ExitPrint')
 block(0,.008,-.336,3.04,.016,.84,'Nickel')
 block(0,.011,1.10,2.43,.021,1.351,'Ink')
-# Directional lettering kept independent of the weathered plate.
-letters('응급실',-2.18,1.86,-.723,.224);letters('24 H',-2.18,1.54,-.723,.21)
 
 save()
 start('GlassLeaf')
 block(.700,1.1925,0,1.132,2.09,.009,'GlassDoor')
 for x in [.141,1.259]:block(x,1.1925,.021,.024,2.105,.119,'Gasket')
 for y in [.152,2.233]:block(.70,y,.021,1.118,.024,.119,'Gasket')
-# Scale the same enamel Rodin plate as the ward signs. Keep its UVs and
-# rim, rotating the inside plate so its raised face points into the lobby.
-bpy.ops.import_scene.fbx(filepath=OUT+'IntakeHeader.fbx')
-header=next(o for o in bpy.context.selected_objects if o.type=='MESH')
-panel=bmesh.new()
-for side in (-1,1):
- old=set(panel.verts)
- panel.from_mesh(header.data)
- for v in set(panel.verts)-old:
-  x,y,z=header.matrix_world@v.co
-  v.co=(-.713+side*x*.368/1.77,side*(.0125+y*.015/.076),1.435+(z-.2655)*.127/.531)
-bpy.data.objects.remove(header,do_unlink=True)
-panel.normal_update()
-data=bpy.data.meshes.new('Plate')
-panel.to_mesh(data);panel.free()
-plate=bpy.data.objects.new('GlassLeaf_Plate',data);s.collection.objects.link(plate)
-data.materials.append(M['Plate']);objs.append(plate)
-for y in [1.426,1.444]:block(.709,y,0,1.115,.003,.010,'Frost')
 save(False)
-start('DoorText')
-for k in [-1,1]:
- letters('미세요' if k<0 else '당기세요',0,1.437,k*.0208,.0725,0 if k<0 else 2)
-save(False)
+# Reuse the two glass faces for the printed transfer. The atlas contains
+# the finished artwork, and each side reads correctly from its own approach.
+pane=next(o for o in objs if o.name=='GlassLeaf_GlassDoor')
+print_mesh=pane.data.copy()
+bm=bmesh.new();bm.from_mesh(print_mesh)
+bmesh.ops.delete(bm,geom=[f for f in bm.faces if abs(f.normal.y)<.99],context='FACES')
+assert len(bm.faces)==2
+uv=bm.loops.layers.uv.active
+for f in bm.faces:
+ side=1 if f.normal.y>0 else -1
+ center=407 if side==1 else 894
+ for loop in f.loops:
+  v=loop.vert
+  u=.5 if v.co.x>-.70 else -.5
+  h=.5 if v.co.z>1.19 else -.5
+  v.co=(u*.296,side*.0055,1.435+h*.108)
+  loop[uv].uv=(.5-side*u,1-(center-h*458)/1254)
+bm.to_mesh(print_mesh);bm.free();print_mesh.update()
+transfer=bpy.data.objects.new('DoorText_Letter',print_mesh)
+s.collection.objects.link(transfer)
+print_mesh.materials[0]=M['Letter']
+export('DoorText',[transfer]);transfer.hide_set(True)
 start('Rain')
 for j in range(4100):
  x=random.uniform(-12,12);z=random.uniform(-29,-3.46);y=random.uniform(0,11);h=random.uniform(.062,.239)

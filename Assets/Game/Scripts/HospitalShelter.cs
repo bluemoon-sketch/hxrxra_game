@@ -123,8 +123,10 @@ namespace Ponyeo {
             body.rotation=outward;player.yaw=outward.eulerAngles.y;
             player.flashlight.enabled=player.lightOn;InSequence=false;
             if(LockerHunter){
-                LockerHunter.FinishLockerStrike();
+                var hunter=LockerHunter;
                 LockerHunter=null;
+                if(hunter.voice==WardVoice.Matron)yield return MatronBite(hunter);
+                else hunter.FinishLockerStrike();
             }
             player.PlaceCamera(1);
         }

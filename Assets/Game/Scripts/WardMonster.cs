@@ -11,6 +11,7 @@ namespace Ponyeo {
         [Min(0)] public float stunSeconds=5;
         public int HP {get;private set;}
         public bool Stunned=>Motion=="Fall"||Motion=="GetUp";
+        const float Reach=1.62f,RunSpeed=2.58f,MatronPace=.85f;
         static readonly string[] Samples={"HitLeft","HitRight","HitHeavy","Attack","Fall"};
         [Tooltip("World-space patrol points. Leave empty to guard the spawn position.")]
         public Vector3[] patrol=System.Array.Empty<Vector3>();
@@ -35,6 +36,9 @@ namespace Ponyeo {
         void OnEnable(){
             PrepareVoice();
             HP=maxHP;
+            matronHits=0;
+            closeTime=pushTime=windup=0;
+            Biting=false;
             body.enabled=!PharmacyActor;
             transform.Find("Hip").localRotation=Quaternion.identity;
             Pursuing=attacking=contact=false;
@@ -54,13 +58,24 @@ namespace Ponyeo {
         }
         public void Hit(int damage,Vector3 point){
             if(damage<=0||!isActiveAndEnabled||Stunned||tour&&tour.BlockInput||PharmacyActor)return;
-            HP=Mathf.Max(0,HP-damage);
-            if(HP==0){KnockDown();return;}
-            bool heavy=damage>=38;
+            bool pushed=false;
+            if(voice==WardVoice.Matron){
+                if(++matronHits==5){
+                    matronHits=0;
+                    StartPush(tour?tour.player.transform.position:point);
+                    pushed=true;
+                }
+            }else{
+                HP=Mathf.Max(0,HP-damage);
+                if(HP==0){KnockDown();return;}
+            }
+            bool heavy=pushed||damage>=38;
             if(!heavy)left=!left;
             string clip=heavy?"HitHeavy":left?"HitLeft":"HitRight";
             attacking=false;
             recover=clips[clip].length;
+            if(pushed)recover=Mathf.Max(recover,.9f);
+            else if(pushTime>0)recover=Mathf.Max(recover,pushTime);
             cooldown=recover+.24f;
             Play(clip,.034f,true);
             if(tour)Track(tour.player.transform.position);
@@ -135,16 +150,19 @@ namespace Ponyeo {
                 return;
             }
             DoorClearance();
-            if(tour&&tour.LockerHunter==this)return;
+            if(Biting||tour&&tour.LockerHunter==this)return;
             if(tour&&(tour.InSequence||tour.Hidden)){
+                closeTime=pushTime=0;
                 Pursuing=attacking=false;recover=0;path.Reset();Play("Idle");return;
             }
             if(tour&&tour.BlockInput)return;
             cooldown-=dt;
+            if(pushTime>0)PushBack(dt);
+            bool matron=voice==WardVoice.Matron;
             if(recover>0){
                 recover-=dt;
-                if(recover>0)return;
-                Play("Idle",.08f);
+                if(recover<=0)Play("Idle",.08f);
+                else if(!matron)return;
             }
             if(!tour)return;
             var p=tour.player;
@@ -153,6 +171,16 @@ namespace Ponyeo {
             float distance=delta.magnitude;
             float facing=Vector3.Dot(transform.forward,delta.normalized);
             bool visible=InSight(target,p.Crouched?.72f:1.02f,false);
+            bool inReach=visible&&distance<=Reach&&Clear(target,.73f);
+            if(matron){
+                // A flinch delays the grab but only knockback or losing reach resets the clock.
+                closeTime=inReach&&pushTime<=0?closeTime+dt:0;
+                if(recover>0)return;
+                if(closeTime>=5&&!p.Jumping&&facing>.89f){
+                    tour.StartCoroutine(tour.MatronBite(this));
+                    return;
+                }
+            }
             if(visible)Track(target);
             else if(Pursuing&&(search-=dt)<=0){
                 Pursuing=false;path.Reset();
@@ -163,7 +191,7 @@ namespace Ponyeo {
                 attackTime+=dt;
                 if(!contact&&attackTime>=StrikeTime){
                     contact=true;
-                    if(visible&&distance<=1.62f&&facing>.59f&&Clear(target,.73f))
+                    if(inReach&&facing>.59f)
                         p.WardImpact(transform.position,contactSound);
                 }
                 if(attackTime>=clips["Attack"].length){
@@ -171,9 +199,9 @@ namespace Ponyeo {
                 }
                 return;
             }
-            if(visible&&distance<=1.28f&&Clear(target,.73f)){
+            if(inReach&&distance<=1.28f){
                 Turn(delta,dt);
-                if(cooldown<=0&&facing>.89f){
+                if(!matron&&cooldown<=0&&facing>.89f){
                     attacking=true;contact=false;attackTime=0;Play("Attack",.085f,true);
                 }else Play("Idle");
                 return;
@@ -195,7 +223,8 @@ namespace Ponyeo {
         void MoveToward(Vector3 goal,float dt){
             Vector3 step=Flat(path.Next(transform.position,goal)-transform.position);
             Turn(step,dt);
-            float speed=ducking?.9f:Pursuing?2.58f:.92f;
+            float pace=voice==WardVoice.Matron?MatronPace:1f;
+            float speed=(ducking?.9f:Pursuing?RunSpeed:.92f)*pace;
             float alignment=Mathf.Clamp01(Vector3.Dot(transform.forward,step.normalized));
             var start=transform.position;
             body.Move(Vector3.ClampMagnitude(step,speed*alignment*dt)+Vector3.down*(2*dt));
@@ -204,7 +233,7 @@ namespace Ponyeo {
             else{
                 string gait=ducking?"DuckWalk":Pursuing?"Run":"Walk";
                 Play(gait);
-                clips[Motion].speed=Mathf.Clamp(rate,.33f,1.1f);
+                clips[Motion].speed=pace*Mathf.Clamp(rate,.33f,1.1f);
             }
         }
         void Turn(Vector3 dir,float dt){

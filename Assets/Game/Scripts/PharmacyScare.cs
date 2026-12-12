@@ -256,6 +256,10 @@ namespace Ponyeo {
             throat.Stop();
             Play("Run",0,true);
             clips["Run"].speed=1.85f;
+            BindUpperBody();
+        }
+        void BindUpperBody(){
+            if(chestJoint)return;
             chestJoint=transform.Find("Hip/Chest");
             headJoint=chestJoint.Find("Head");
             shoulders=new[]{chestJoint.Find("ShoulderR"),chestJoint.Find("ShoulderL")};
@@ -272,7 +276,10 @@ namespace Ponyeo {
             shove=close;
         }
         void LateUpdate(){
+            if(Biting){PoseBite();return;}
             if(lockerReach>0){PoseLockerGrab();return;}
+            if(closeTime>3.2f&&Motion=="Idle"){PoseWarning();return;}
+            windup=0;
             if(!pushedDoor)return;
             chestJoint.localRotation*=Quaternion.Euler(-24*snarl,0,0);
             headJoint.localRotation*=Quaternion.Euler(-23*snarl,6*snarl*Mathf.Sin(Time.time*37),0);

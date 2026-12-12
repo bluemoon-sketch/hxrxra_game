@@ -194,8 +194,68 @@ public static class WardReview {
         Check("Not on second floor",monsters.All(x=>!x.gameObject.activeInHierarchy));
         t.SetLevel(0,true);yield return null;
         Check("Only unlocked monsters return",monsters.All(x=>x.gameObject.activeInHierarchy==(x!=crawler)&&!x.Pursuing)&&passage.Open);
-        if(Application.isBatchMode)yield return LockerChecks(t,matron,m,warden,Check);
+        if(Application.isBatchMode){
+            yield return LockerChecks(t,matron,m,warden,Check);
+            yield return MatronChecks(t,matron,m,Check);
+        }
         File.AppendAllText(Log,"Completed\n");
+    }
+    static IEnumerator MatronChecks(HospitalTour t,WardMonster matron,WardMonster patient,System.Action<string,bool> check){
+        var p=t.player;
+        var origin=new Vector3(0,.02f,2.3f);
+        matron.gameObject.SetActive(false);
+        patient.gameObject.SetActive(false);
+        void Place(WardMonster actor,float distance){
+            actor.gameObject.SetActive(false);
+            p.Teleport(origin);
+            actor.transform.SetPositionAndRotation(origin+Vector3.forward*distance,Quaternion.LookRotation(Vector3.back));
+            actor.gameObject.SetActive(true);
+            Physics.SyncTransforms();
+        }
+        Place(patient,3.4f);
+        for(int i=0;i<12;i++)yield return null;
+        float travel=origin.z+3.4f-patient.transform.position.z;
+        patient.gameObject.SetActive(false);
+        Place(matron,3.4f);
+        for(int i=0;i<12;i++)yield return null;
+        float ratio=(origin.z+3.4f-matron.transform.position.z)/travel;
+        check($"Matron chase speed relative to patient {ratio:F3}",travel>.7f&&Mathf.Abs(ratio-.85f)<.01f);
+        Place(matron,1.1f);
+        p.hp=100;
+        yield return new WaitForSeconds(4.5f);
+        check("No early swipe or bite",!t.InSequence&&p.hp==100&&matron.Motion=="Idle");
+        p.Teleport(origin+Vector3.back);
+        yield return new WaitForSeconds(.11f);
+        p.Teleport(origin);
+        int frames=0;
+        for(;frames<180&&!matron.Biting;frames++)yield return null;
+        check($"Leaving reach resets five seconds ({frames} frames)",frames>=150&&frames<=152&&t.BlockInput&&p.hp==100);
+        for(int i=0;i<22;i++)yield return null;
+        check("Bite connects once during hold",matron.Biting&&p.hp==85&&p.animationPlayer.IsPlaying("Hit"));
+        var chest=matron.transform.Find("Hip/Chest");
+        var neck=p.visual.GetComponentsInChildren<Transform>().First(x=>x.name=="Head");
+        var right=p.visual.GetComponentsInChildren<Transform>().First(x=>x.name=="UpperArm.R");
+        float GripDistance(string side,Transform target)=>Vector3.Distance(target.position,
+            chest.Find($"Shoulder{side}/Elbow{side}/Wrist{side}").position);
+        float leftGap=GripDistance("R",p.leftShoulder),rightGap=GripDistance("L",right);
+        float neckGap=Vector3.Distance(chest.Find("Head").position,neck.position);
+        check($"Hands reach shoulders ({leftGap:F2}, {rightGap:F2})",leftGap<.24f&&rightGap<.24f);
+        check($"Head reaches neck ({neckGap:F2})",neckGap<.32f);
+        for(int i=0;i<50&&matron.Biting;i++)yield return null;
+        check("Bite releases controls and restores light",!t.BlockInput&&!matron.Biting&&p.Busy&&p.hp==85&&p.flashlight.enabled==p.lightOn);
+        yield return new WaitForSeconds(.5f);
+        check("No repeated damage on release",p.hp==85&&!p.Busy);
+        Place(matron,1.1f);
+        var body=matron.GetComponent<CharacterController>();
+        for(int n=1;n<=10;n++){
+            var start=matron.transform.position;
+            matron.Hit(n%2==0?1:matron.maxHP+1,start);
+            bool fifth=n%5==0;
+            yield return new WaitForSeconds(fifth?.48f:.09f);
+            float move=matron.transform.position.z-start.z;
+            check($"Matron hit {n} displacement {move:F2}",!matron.Stunned&&body.enabled&&matron.HP==matron.maxHP
+                &&(fifth?move>1f:Mathf.Abs(move)<.02f));
+        }
     }
     static IEnumerator LockerChecks(HospitalTour t,WardMonster matron,WardMonster patient,WardMonster warden,System.Action<string,bool> check){
         var p=t.player;
@@ -228,7 +288,7 @@ public static class WardReview {
                 yield return null;
                 if(t.Hidden){hid=true;hiddenFrames++;}
                 sawRun|=actor.Motion=="Run";
-                sawAttack|=actor.Motion=="Attack";
+                sawAttack|=actor.voice==WardVoice.Matron?actor.Biting:actor.Motion=="Attack";
                 if(record&&caught&&!both&&frame%2==0)HaewolBuilder.Capture(p.view,"LockerShots/"+label+frame.ToString("D3"),960,540);
                 if(frame%30==0)File.AppendAllText(Log,$"{label} {frame}: {actor.Motion} {actor.transform.position} player {p.transform.position} hidden {t.Hidden}\n");
                 if(hiddenFrames==60&&!caught)t.ExitLocker();

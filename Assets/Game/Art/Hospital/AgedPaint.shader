@@ -44,13 +44,17 @@ Shader "Horora/AgedPaint" {
             if(_Kind>3.5){
                 base*=i.tint;
             }else if(_Kind>2.5){
-                float2 uv=.5+float2(-i.pos.x/8.52,(i.pos.y-3.34)/3.28);
-                half3 rain=SAMPLE_TEXTURE2D(_Weather,sampler_Weather,uv).rgb;
-                half streak=SAMPLE_TEXTURE2D(_Weather,sampler_Weather,uv*float2(4.7,.73)+float2(.2,.13)).g;
-                half edge=smoothstep(.42,.69,abs(i.pos.y-3.34));
-                half stain=saturate(2.4*(rain.r-rain.b)+(.68-streak)*1.6+.08*edge);
-                base*=clamp(.76+(rain.g-.72)*2.2,.34,1.25);
-                base=lerp(base,half3(.132,.063,.032),stain*(.48+.32*edge));
+                // Marquee.fbx is imported in centimetres with Z up. Keep the Rodin
+                // case on its original UVs. The print is lit by the scene.
+                float3 p=TransformWorldToObject(i.pos)*100;
+                // Reserve unprinted margins beside the street lamps.
+                float2 q=float2(p.x/8.17, p.z/1.39-.5);
+                float rim=smoothstep(.41,.5,abs(q.x));
+                float2 uv=.5+q*float2(1.075-.075*rim,.78+1.46*q.y*q.y);
+                half3 print=SAMPLE_TEXTURE2D(_Weather,sampler_Weather,saturate(uv)).rgb;
+                half face=smoothstep(.055,.072,p.y)*(1-smoothstep(.087,.118,p.y));
+                face*=smoothstep(.35,.88,-i.n.z);
+                base=lerp(base*.54,print,face);
             }else if(_Kind<.5){
                 float u=wall.x*.307+abs(i.n.x) * .41;
                 float k=floor(u);

@@ -45,7 +45,7 @@ namespace Ponyeo {
         }
         void Start(){
             LoadOptions();LoadKeys();StartAmbience();
-            Resume(false);player.pitch=-7;SetAtmosphere(false);
+            player.pitch=-7;SetAtmosphere(false);
             var rig=player.visual.GetComponentsInChildren<Transform>();
             Transform Bone(string n)=>rig.First(x=>x.name==n+".R");
             arm=Bone("UpperArm");elbow=Bone("Forearm");hand=Bone("Hand");
@@ -69,6 +69,7 @@ namespace Ponyeo {
             paused=pause;Cursor.lockState=pause?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=pause;
         }
         void OnDestroy(){
+            if(titleFont)Destroy(titleFont);
             if(pulseInk)Destroy(pulseInk);
             if(boardTimber)Destroy(boardTimber);
             wreck?.Release();
@@ -144,16 +145,20 @@ namespace Ponyeo {
             var cam=player.view.transform;
             var end=cam.position;
             var rotation=cam.rotation;
+            var start=new Vector3(.82f,1.62f,-18.5f);
+            var startRotation=Quaternion.Euler(-18,0,0);
+            cam.SetPositionAndRotation(start,startRotation);
+            yield return WaitForStart();
             for(float t=0;t<2.65f;t+=Time.deltaTime){
                 float k=Mathf.SmoothStep(0,1,t/2.65f);
-                var pt=Vector3.Lerp(new Vector3(.82f,1.62f,-18.5f),end,k);
-                cam.SetPositionAndRotation(pt,Quaternion.Slerp(Quaternion.Euler(-18,0,0),rotation,k));
+                cam.SetPositionAndRotation(Vector3.Lerp(start,end,k),Quaternion.Slerp(startRotation,rotation,k));
                 yield return null;
             }
             player.flashlight.enabled=player.lightOn;InSequence=false;
         }
         // Match the animated arm to the rotating bar, using the actual imported finger bases.
         void LateUpdate(){
+            if(onTitle){PoseTitleIdle();return;}
             if(tumble!=null){tumble.Pose(tumbleTime);return;}
             if(prying){PosePry();return;}
             if(inspectingItem)RenderItemView();
@@ -265,10 +270,12 @@ namespace Ponyeo {
             return true;
         }
         void Update(){
-            var k=Keyboard.current;if(k==null)return;
+            var k=Keyboard.current;
             float z=player.transform.position.z,x=player.transform.position.x;
             AmbienceFrame(Time.deltaTime);
             for(int i=0;i<rain.Length;i++)rain[i].localPosition=new Vector3(rain[i].localPosition.x,Mathf.Repeat(11-Time.time*9.8f,11)-(i%2)*11,rain[i].localPosition.z);
+            if(k==null)return;
+            if(onTitle){TitleInput(k);return;}
             if(inspectingItem){UpdateItemView(k);return;}
             if(labView!=LabView.None){UpdateLabView(k);return;}
             if(ReadControls&&HandleCheats(k))return;
@@ -296,7 +303,7 @@ namespace Ponyeo {
         void OnGUI(){
             if(!cheatsOpen&&whisper>0){DrawWhisper();return;}
             if(!cheatsOpen&&yelpScale>0){DrawYelp();return;}
-            if(!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe)||opening&&opening.Active))return;
+            if(!onTitle&&!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe)||opening&&opening.Active))return;
             if(style==null)style=new GUIStyle(GUI.skin.label){font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20),fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};
             // Keep the 1280 x 720 layout centered without stretching text on wider screens.
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
@@ -305,6 +312,10 @@ namespace Ponyeo {
             uiBounds=new Rect(-offset.x/scale,-offset.y/scale,Screen.width/scale,Screen.height/scale);
             GUI.matrix=Matrix4x4.TRS(offset,Quaternion.identity,new Vector3(scale,scale,1));
             GUI.color=GUI.contentColor=Color.white;
+            if(onTitle){
+                if(page==0)DrawTitle();else Menu();
+                return;
+            }
             if(inspectingItem){DrawItemView();return;}
             if(labView!=LabView.None){DrawLabView();return;}
             if(InventoryOpen){DrawInventory();return;}

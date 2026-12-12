@@ -7,9 +7,11 @@ using System.Linq;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         const string options="Myeongsuk.settings.",checkpoint="Myeongsuk.entry";
-        readonly string[] names={"해상도","그래픽","FPS","감마 (밝기)","마우스 감도"};
-        readonly int[] values={0,1,0,10,8};
-        readonly int[] count={1,4,2,21,19};
+        // Keep the original indices stable for existing preferences.
+        static readonly string[] names={"해상도","그래픽 품질","프레임 제한","화면 밝기","마우스 감도","수직 동기화"};
+        readonly int[] values={0,1,0,10,8,0};
+        readonly int[] count={1,4,2,21,19,2};
+        bool VSync=>values[5]!=0;
         Vector2Int[] sizes;
         ColorAdjustments exposure;
         UniversalRenderPipelineAsset pipeline;
@@ -51,25 +53,24 @@ namespace Ponyeo {
             if(lockerPivot)dim=Color.Lerp(dim,new Color(.139f,.173f,.226f),shelterFill);
             RenderSettings.ambientLight=Color.Lerp(dim,new Color(.16f,.193f,.24f),adjustment);
         }
-        string Setting(int i)=>i switch{
-            0=>sizes[values[0]].x+" × "+sizes[values[0]].y,
-            1=>new[]{"최상","상","중","하"}[values[1]],
-            2=>values[2]==0?"60":"30",
-            3=>(values[3]*5).ToString(),
-            _=>Sensitivity.ToString("0.0")
-        };
-        void Change(int i,int dir){
-            values[i]=i<3?(values[i]+dir+count[i])%count[i]:Mathf.Clamp(values[i]+dir,0,count[i]-1);
+        void SetOption(int i,int value){
+            if(i==2&&VSync)return;
+            value=i is 3 or 4?Mathf.Clamp(value,0,count[i]-1):(value+count[i])%count[i];
+            if(values[i]==value)return;
+            values[i]=value;
             if(i==0){
                 PlayerPrefs.SetInt(options+"width",sizes[values[0]].x);
                 PlayerPrefs.SetInt(options+"height",sizes[values[0]].y);
             }else PlayerPrefs.SetInt(options+i,values[i]);
-            PlayerPrefs.Save();ApplyOptions(i==0);
+            // Apply slider input live and flush preferences once on exit.
+            if(i==3)Brightness();
+            else if(i!=4)ApplyOptions(i==0);
         }
         void ApplyOptions(bool resize){
             var size=sizes[values[0]];
             if(resize)Screen.SetResolution(size.x,size.y,Screen.fullScreenMode);
-            QualitySettings.vSyncCount=0;Application.targetFrameRate=values[2]==0?60:30;
+            QualitySettings.vSyncCount=VSync?1:0;
+            Application.targetFrameRate=VSync?-1:values[2]==0?60:30;
             if(pipeline){
                 pipeline.renderScale=new[]{1.18f,1,.85f,.7f}[values[1]];
                 pipeline.shadowDistance=new[]{30f,22f,16f,11f}[values[1]];
@@ -115,6 +116,8 @@ namespace Ponyeo {
         void StartEntry(){
             var mode=nextEntry;
             nextEntry=EntryMode.NewGame;
+            if(mode==EntryMode.NewGame)Time.timeScale=1;
+            else Resume(false);
             // Only the cheat seeds progress. Loading the checkpoint keeps subsequent discoveries.
             bool examSkip=mode==EntryMode.AfterExamKey;
             int Progress(string key,int afterEmergency=0)=>mode switch{

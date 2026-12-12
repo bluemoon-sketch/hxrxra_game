@@ -84,7 +84,8 @@ namespace Ponyeo {
             player.transform.position=front;
             player.Animate("Idle",.08f);
             doorAudio.CloseLocker(cues);
-            float duration=hunter.BeginLockerStrike(front);
+            // The matron needs both hands free for the bite once the door shuts.
+            float duration=hunter.voice==WardVoice.Matron?.43f:hunter.BeginLockerStrike(front);
             for(float t=0;t<duration;t+=Time.deltaTime){
                 Swing(1-t/.43f);
                 spill.intensity=.74f*(1-Ease(t/duration));
@@ -99,7 +100,6 @@ namespace Ponyeo {
     public sealed partial class WardMonster {
         Vector3 lockerGrip;
         float lockerReach;
-        Transform grabChest,grabArm,grabElbow,grabWrist;
 
         internal bool SawLockerEntry(HospitalTour scene){
             return tour==scene&&isActiveAndEnabled&&!showcase&&!Stunned&&recover<=0&&body.enabled
@@ -108,6 +108,7 @@ namespace Ponyeo {
         }
 
         internal void Investigate(Vector3 mark){
+            closeTime=0;
             path.Reset();
             attacking=contact=false;
             Track(mark);
@@ -155,23 +156,25 @@ namespace Ponyeo {
         }
         internal void ReachFor(Vector3 target,float amount){
             lockerGrip=target;lockerReach=amount;
-            if(grabChest)return;
-            grabChest=transform.Find("Hip/Chest");
-            grabArm=grabChest.Find("ShoulderR");
-            grabElbow=grabArm.Find("ElbowR");
-            grabWrist=grabElbow.Find("WristR");
+            BindUpperBody();
         }
 
         // Solve against the animated handle, then the moving shoulder after the door opens.
         void PoseLockerGrab(){
             float k=lockerReach;
-            grabChest.localRotation*=Quaternion.Euler((voice==WardVoice.Matron?23:5)*k,-12*k,0);
+            chestJoint.localRotation*=Quaternion.Euler((voice==WardVoice.Matron?23:5)*k,-12*k,0);
+            Grip(0,lockerGrip,k);
+        }
+        void Grip(int side,Vector3 target,float k){
+            var grabArm=shoulders[side];
+            var grabElbow=elbows[side];
+            var grabWrist=wrists[side];
             float a=grabElbow.localPosition.magnitude,b=grabWrist.localPosition.magnitude;
-            var delta=lockerGrip-grabArm.position;
+            var delta=target-grabArm.position;
             var dir=delta.normalized;
             float d=Mathf.Clamp(delta.magnitude-.11f,Mathf.Abs(a-b)+.001f,a+b-.001f);
             float along=(d*d+a*a-b*b)/(2*d);
-            var bend=Vector3.ProjectOnPlane(transform.right-Vector3.up*.62f,dir).normalized;
+            var bend=Vector3.ProjectOnPlane(transform.right*(side==0?1:-1)-Vector3.up*.62f,dir).normalized;
             var upper=dir*along+bend*Mathf.Sqrt(Mathf.Max(0,a*a-along*along));
             var joint=grabArm.position+upper;
             var wrist=grabArm.position+dir*d;
@@ -195,7 +198,7 @@ namespace Ponyeo {
             attacking=contact=true;
             attackTime=StrikeTime;
             path.Reset();
-            if(Flat(target-transform.position).magnitude<=1.62f&&Clear(target,.73f))
+            if(Flat(target-transform.position).magnitude<=Reach&&Clear(target,.73f))
                 tour.player.WardImpact(transform.position,contactSound);
         }
     }

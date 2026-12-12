@@ -58,6 +58,18 @@ public static class HaewolBuilder {
         }
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
+    static void PrepareDoorText(){
+        var ink=Surface("DoorText",new Color(.74f,.78f,.79f),Art+"DoorText.png");
+        ink.SetFloat("_SpecularHighlights",0);
+        ink.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+        ink.SetFloat("_Cull",(float)CullMode.Back);
+        ink.SetFloat("_AlphaClip",1);
+        ink.SetFloat("_Cutoff",.44f);
+        ink.EnableKeyword("_ALPHATEST_ON");
+        ink.SetOverrideTag("RenderType","TransparentCutout");
+        ink.renderQueue=(int)RenderQueue.AlphaTest;
+        ink.SetShaderPassEnabled("ShadowCaster",false);
+    }
     static void Prepare(){
         Directory.CreateDirectory(Dir);Directory.CreateDirectory(Log);AssetDatabase.Refresh();materials.Clear();
         foreach(var e in JsonUtility.FromJson<Palette>(File.ReadAllText(Art+"Palette.json")).entries){
@@ -126,6 +138,7 @@ public static class HaewolBuilder {
             glass.SetTexture("_Night",AssetDatabase.LoadAssetAtPath<Texture2D>(Art+"Storm.png"));
             glass.SetFloat("_Wet",n=="Window"?1:0);
         }
+        PrepareDoorText();
         Surface("HW_Letter",new Color(.75f,.725f,.62f),Art+"Peeling.png").SetTextureScale("_BaseMap",new Vector2(2.85f,2.85f));
         Surface("HW_Backlit",new Color(.012f,.675f,.35f),null,1.31f);
         Surface("HW_ExitPrint",new Color(.89f,1,.92f),null,2.24f);
@@ -157,7 +170,7 @@ public static class HaewolBuilder {
         }
         Age("HW_Chalk",0);
         Age("Marquee",3);
-        materials["Marquee"].SetTexture("_Weather",AssetDatabase.LoadAssetAtPath<Texture2D>(Art+"AgedSign.png"));
+        materials["Marquee"].SetTexture("_Weather",AssetDatabase.LoadAssetAtPath<Texture2D>(Art+"MarqueeFace.png"));
         Age("DrugShelf",4);
         foreach(string variant in new[]{"B","C","D"}){
             foreach(string family in new[]{"WardBed","LockerLeaf"}){
@@ -166,7 +179,7 @@ public static class HaewolBuilder {
                 Age(family+variant,4);
             }
         }
-        materials["Marquee"].SetColor("_BaseColor",new Color(.45f,.61f,.63f));
+        materials["Marquee"].SetColor("_BaseColor",new Color(.91f,.94f,.92f));
         Age("HW_Seal",2);
         foreach(var name in new[]{"HW_Letter","HW_Porcelain"})Age(name,2);
         foreach(var name in new[]{"ScreenPanel","Stall","WashPanel","Privacy","ClinicLeaf","TallUrinal"})Age(name,1);
@@ -184,8 +197,7 @@ public static class HaewolBuilder {
         var go=(GameObject)PrefabUtility.InstantiatePrefab(prefab,parent);
         go.name=n;
         foreach(var r in go.GetComponentsInChildren<Renderer>()){
-            string k=materials.ContainsKey(n)?n:n=="Rain"?"HW_Rain":n=="DoorText"?"HW_Letter":"HW_"+r.name.Substring(n.Length+1).Split('.')[0];
-            if(n=="GlassLeaf"&&k=="HW_Plate")k="IntakeHeader";
+            string k=materials.ContainsKey(n)?n:n=="Rain"?"HW_Rain":"HW_"+r.name.Substring(n.Length+1).Split('.')[0];
             bool plant=n is "Elm" or "Ash" or "Sedge" or "Bracken" or "Hazel";
             r.sharedMaterial=materials[plant?"Grove"+k:k];
             if(plant||k=="HW_Mud"||k=="HW_Litter"){
@@ -452,10 +464,8 @@ public static class HaewolBuilder {
         Place(yard,"ExitCase",new Vector3(0,2.633f,.14f),180);
         LightAt(yard,new Vector3(0,2.78f,.38f),new Color(.09f,.94f,.41f),.198f,1.45f);
         Place(yard,"Portico",new Vector3(0,-.055f,-1.605f),0,1);
-        // The recessed Rodin face is 76 mm forward of its pivot. Seat it at
-        // z=-3.349, in front of the canopy and against the raised letters.
-        Place(yard,"Marquee",new Vector3(0,2.645f,-3.273f),0,1);
-        Place(yard,"WardSign",new Vector3(-2.197f,1.286f,-.671f),0,1).localScale=new Vector3(.515f,1.9f,1);
+        // Keep the bottom flush with the canopy while giving the lettering more height.
+        Place(yard,"Marquee",new Vector3(0,2.645f,-3.273f),0,1).localScale=new Vector3(1,1.48f,1);
         foreach(float side in new[]{-1,1}){
             Place(yard,"Cladding",new Vector3(side*2.51f,.002f,-.588f),0,1).localScale=new Vector3(.545f,2.421f,1);
             Place(yard,"Cladding",new Vector3(side*5.21f,.002f,-.455f),0,1).localScale=new Vector3(.998f,2.847f,1);

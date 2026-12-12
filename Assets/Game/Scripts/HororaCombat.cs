@@ -27,15 +27,21 @@ namespace Ponyeo {
 
         public void WardImpact(Vector3 source,AudioClip impact){
             if(!tour||tour.BlockInput||Time.time<staggerUntil)return;
+            WardDamage(impact);
+            WardRecoil(source);
+        }
+        internal void WardDamage(AudioClip impact){
             // The hospital has no death transition. Keep its last pulse alive.
             hp=Mathf.Max(1f,hp-15f);
+            tour.cues.PlayOneShot(impact,.65f);
+        }
+        internal void WardRecoil(Vector3 source){
             ResetCombo();
             hitPending=false;attackUntil=0;
             recoil=Vector3.ProjectOnPlane(transform.position-source,Vector3.up).normalized;
             staggerUntil=Time.time+.38f;
             shakeUntil=Time.time+.21f;
             if(!Jumping)Timed("Hit",.38f,.035f);
-            tour.cues.PlayOneShot(impact,.65f);
         }
         bool Bar=>Tool!=0;
         bool Kicking=>!Bar&&Combo==2;
@@ -55,7 +61,7 @@ namespace Ponyeo {
             if(crowbar)crowbar.gameObject.SetActive(show&&Tool==1);
             if(cutters)cutters.gameObject.SetActive(show&&Tool==2);
         }
-        void Timed(string clip,float seconds,float fade){
+        internal void Timed(string clip,float seconds,float fade){
             var a=animationPlayer?[clip];
             if(a!=null){
                 a.wrapMode=WrapMode.ClampForever;a.time=0;a.speed=a.length/seconds;
