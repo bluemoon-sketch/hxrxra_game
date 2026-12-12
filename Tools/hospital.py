@@ -95,7 +95,12 @@ def export(name,objects):
 def wall(axis,a,b,t,doors=(),outside=False):
  def slab(mid,y,w,h,l,m,solid=False):
   if axis=='x':block(mid,y,t,w,h,l,m,solid)
-  else:block(t,y,mid,l,h,w,m,solid)
+  else:
+   # Return the plaster around the exposed end of each reception wall.
+   if abs(t)==4.7 and abs(mid-w/2-9)<.00001:
+    reveal={'Chalk':.032,'Sea':.024,'Skirt':.020,'Plinth':.016,'Nickel':.012,'Trim':.008,'Jade':.004}[m]
+    mid-=reveal/2;w+=reveal
+   block(t,y,mid,l,h,w,m,solid)
  pos=a
  for center,gap in sorted(doors)+[(b,0)]:
   width=center-gap/2-pos;mid=pos+width/2
@@ -309,8 +314,8 @@ def roomset(floor):
  for a,txt in [(-3.18,str(floor+1)+'F'),(3.18,'01   —   03')]:
   prop('IntakeHeader',a,2.677,8.808,0,.958,1.064)
   letters(txt,a,2.965,8.758,.174)
- cabinet(-2.107,15.233)
- for fx in [-.66,1.068,2.796]:
+ cabinet(-1.32,15.233)
+ for fx in [.06,1.788,3.516]:
   prop('Files',fx,0,15.34);bounds(fx,1.056,15.34,1.67,2.11,.542)
  prop('RecordsCart',-4.21,.001,12.851,-84)
  bounds(-4.21,.49,12.851,.55,.976,.88)
@@ -332,7 +337,8 @@ def roomset(floor):
  west=[[('제1진료실','exam'),('응급실','ward'),('관리실','office')],[('201호','ward'),('202호','ward'),('보호자실','rest')],[('채혈실','lab'),('영상검사실','lab'),('의무기록실','supplies')],[('401호','ward'),('402호','ward'),('보호실','ward')]][floor]
  for j,(name,kind) in enumerate(west):
   z=[13.5,20.5,27][j];bay(-12,z,kind);room(name,-10.26,z-.88,-8,[12.65,22.1,26.57][j],1,-13,z)
-  cabinet(-14.75 if kind=='lab' else -9.45,[16.483,23.483,29.483][j])
+  # Leave both leaves of the connecting door and the approach clear.
+  cabinet(-14.75 if kind=='lab' else [-15.31,-9.95,-9.45][j],[16.483,23.483,29.483][j])
   lamp(-12,z)
  # East pharmacy suite. Dispensing can only be entered from the pharmacy or the service passage.
  wall('z',0,15,8,[(3.3,2.12)])

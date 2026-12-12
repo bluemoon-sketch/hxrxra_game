@@ -9,6 +9,7 @@ namespace Ponyeo {
         static readonly string[] commands={"앞으로","뒤로","왼쪽","오른쪽","달리기","앉기","점프","문 열기 / 닫기 · 숨기 / 나가기","손전등 전원","깨살 권법","손전등 장착 / 해제","빠루 장착 / 해제","절단기 장착 / 해제","지도 열기 / 닫기"};
         readonly Key[] keys=(Key[])defaults.Clone();
         int page,waiting=-1,resumeFrame=-1;
+        bool cheatsOpen;
         const string prefix="Myeongsuk.controls.";
         void LoadKeys(){
             for(int i=0;i<keys.Length;i++){
@@ -18,6 +19,8 @@ namespace Ponyeo {
             // Older saves could bind M before the map had its own slot.
             if(Array.IndexOf(keys,Key.M,0,keys.Length-1)>=0&&keys[^1]==Key.M)
                 keys[^1]=Array.Find(defaults,key=>Array.IndexOf(keys,key)<0);
+            for(int i=0;i<keys.Length;i++)
+                if(keys[i]==Key.Tab)keys[i]=Array.Find(defaults,key=>Array.IndexOf(keys,key)<0);
         }
         void SaveKeys(){
             for(int i=0;i<keys.Length;i++)PlayerPrefs.SetInt(prefix+i,(int)keys[i]);
@@ -41,6 +44,20 @@ namespace Ponyeo {
             else if(page!=0)page=0;
             else {Resume(false);resumeFrame=Time.frameCount;}
         }
+        bool HandleCheats(Keyboard k){
+            if(paused&&!cheatsOpen)return false;
+            bool toggle=k.tabKey.wasPressedThisFrame&&!k.altKey.isPressed;
+            if(!toggle&&!(cheatsOpen&&k.escapeKey.wasPressedThisFrame))return cheatsOpen;
+            cheatsOpen=!cheatsOpen;
+            // Keep the dialogue active so its coroutine waits while the menu is up.
+            if(opening&&opening.canvas)opening.canvas.enabled=!cheatsOpen;
+            if(Ringing){
+                if(cheatsOpen)phoneRing.Pause();else phoneRing.UnPause();
+            }
+            Resume(cheatsOpen);
+            if(!cheatsOpen)resumeFrame=Time.frameCount;
+            return true;
+        }
         bool HandleMenu(Keyboard k){
             if(mapOpen){
                 if(k.escapeKey.wasPressedThisFrame||Down(Key.M)){
@@ -58,7 +75,7 @@ namespace Ponyeo {
             if(!paused)return false;
             if(waiting>=0){
                 foreach(var key in k.allKeys){
-                    if(!key.wasPressedThisFrame||key.keyCode==Key.None)continue;
+                    if(!key.wasPressedThisFrame||key.keyCode==Key.None||key.keyCode==Key.Tab)continue;
                     var other=Array.IndexOf(keys,key.keyCode);
                     if(other>=0)keys[other]=keys[waiting];
                     keys[waiting]=key.keyCode;SaveKeys();waiting=-1;break;
@@ -88,6 +105,13 @@ namespace Ponyeo {
                 return GUI.Button(r,GUIContent.none,GUIStyle.none);
             }
             Label(86,32,"명숙 종합병원     /     "+(level+1)+"F",caption,new Color(.72f,.79f,.81f));
+            if(cheatsOpen){
+                Label(86,109,"치트  /  단계 이동",title,Color.white);
+                if(Action(new Rect(87,202,440,55),"01     원무과  ·  통화 직후","1F"))Restart(EntryMode.AfterCall);
+                Label(87,270,"03번 창구 앞으로 이동하고 기존 저장 기록을 덮어씁니다.",caption,Color.white);
+                Label(87,590,"TAB  /  ESC     게임으로 돌아가기",caption,rose);
+                return;
+            }
             Label(86,109,new[]{"일시정지","조작 방법","키 설정","설정","포녀 실종사건","게임 종료","불러오기"}[page],title,Color.white);
             if(page==0){
                 string[] entries={"불러오기","설정","조작 방법","타이틀","게임 종료"};
@@ -109,14 +133,16 @@ namespace Ponyeo {
             if(page>=4){
                 bool saved=PlayerPrefs.HasKey(checkpoint);
                 if(page==4){
-                    if(Action(new Rect(87,218,310,54),"새 게임"))Restart(false);
+                    if(Action(new Rect(87,218,310,54),"새 게임"))Restart(EntryMode.NewGame);
                     if(Action(new Rect(87,289,310,54),"불러오기"))page=6;
                 }else if(page==5){
                     Label(87,215,"게임을 종료하시겠습니까?",menuText,Color.white);
                     if(Action(new Rect(87,303,310,54),"종료"))Quit();
                 }else if(saved){
-                    Label(87,213,"마지막으로 진입한 층에서 다시 시작합니다.",caption,Color.white);
-                    if(Action(new Rect(87,299,335,54),"자동 저장", (PlayerPrefs.GetInt(checkpoint)/2+1)+"F"))Restart(true);
+                    int id=PlayerPrefs.GetInt(checkpoint);
+                    bool afterCall=id==afterCallCheckpoint;
+                    Label(87,213,afterCall?"통화를 마친 원무과 03번 창구 앞에서 다시 시작합니다.":"마지막으로 진입한 층에서 다시 시작합니다.",caption,Color.white);
+                    if(Action(new Rect(87,299,410,54),afterCall?"퀵 세이브  ·  통화 직후":"자동 저장",afterCall?"1F":(id/2+1)+"F"))Restart(EntryMode.Load);
                 }else Label(87,215,"아직 자동 저장된 기록이 없습니다.",caption,Color.white);
                 if(Action(new Rect(87,631,243,48),"뒤로","ESC"))Back();
                 return;
@@ -138,7 +164,7 @@ namespace Ponyeo {
                 for(int i=0;i<commands.Length;i++){
                     if(Action(new Rect(87+i/7*467,193+i%7*51,443,44),commands[i],waiting==i?"입력 대기":KeyLabel(keys[i]),waiting==i))waiting=i;
                 }
-                Label(87,559,waiting<0?"바꿀 항목을 선택하세요. 이미 사용 중인 키를 누르면 두 키가 바뀝니다.":"새 키를 누르세요. ESC로 취소합니다.",caption,rose);
+                Label(87,559,waiting<0?"바꿀 항목을 선택하세요. 이미 사용 중인 키를 누르면 두 키가 바뀝니다.":"새 키를 누르세요. TAB은 치트 창 전용입니다. ESC로 취소합니다.",caption,rose);
                 if(Action(new Rect(87,631,243,48),"뒤로","ESC"))Back();
                 if(Action(new Rect(346,631,243,48),"기본값 복원")){
                     Array.Copy(defaults,keys,keys.Length);SaveKeys();waiting=-1;

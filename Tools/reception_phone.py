@@ -12,6 +12,10 @@ mesh = bmesh.new()
 mesh.from_mesh(source.data)
 mesh.transform(source.matrix_world)
 bmesh.ops.remove_doubles(mesh, verts=list(mesh.verts), dist=.000005)
+# Remove the broken scan of the cord before splitting the receiver. A single
+# continuous flexible cable follows the handset, including while on the hook.
+wire = [v for v in mesh.verts if (v.co.x>.051 and v.co.z<.059) or (v.co.x>.073 and v.co.z<.084)]
+bmesh.ops.delete(mesh, geom=wire, context='VERTS')
 # Sloped seam below the cradle, with a lower cut at the two earpieces.
 for x in (-.056, .021):
     bmesh.ops.bisect_plane(mesh, geom=list(mesh.verts)+list(mesh.edges)+list(mesh.faces),

@@ -41,7 +41,7 @@ namespace Ponyeo {
             phoneLamp.intensity=Mathf.Lerp(.62f+.29f*Mathf.Abs(pulse),.16f,lift);
             receiver.localPosition=cradle+Vector3.up*(.0025f*Mathf.Abs(pulse));
             receiver.localRotation=Quaternion.Euler(0,0,.95f*pulse);
-            if(grasp<=0)return;
+            if(grasp<=0){UpdatePhoneCord();return;}
 
             var body=player.transform;
             chest.rotation=Quaternion.AngleAxis(19*grasp*(1-lift),body.right)*chest.rotation;
@@ -49,7 +49,6 @@ namespace Ponyeo {
             // Lower the torch away from her face as she leans over the counter.
             player.leftShoulder.rotation=Quaternion.AngleAxis(48*grasp,body.right)*player.leftShoulder.rotation;
             var ear=head.position+body.TransformDirection(.155f,.043f,.073f);
-            var phone=receiver.parent;
             var rest=receiver.position;
             var rotation=Quaternion.LookRotation(body.TransformDirection(0,.52f,.85f),body.right);
             receiver.position=Vector3.Lerp(rest,ear,lift)+body.TransformDirection(.066f,.08f,0)*Mathf.Sin(lift*Mathf.PI);
@@ -76,14 +75,30 @@ namespace Ponyeo {
                 body.TransformDirection(.66f,-1,-.20f));
             AlignPhoneWrist(arc);
 
-            if(!phoneCord.enabled)return;
-            var socket=phone.TransformPoint(-.078f,.061f,.052f);
-            var jack=receiver.TransformPoint(.09f,-.041f,-.019f);
+            UpdatePhoneCord();
+        }
+
+        public void UpdatePhoneCord(){
+            if(!receiver||!phoneCord)return;
+            var phone=receiver.parent;
+            var socket=phone.TransformPoint(-.043f,.022f,-.061f);
+            var jack=receiver.TransformPoint(-.077f,-.023f,.001f);
+            var slack=Vector3.down*(.24f*lift);
+            var a=phone.TransformPoint(-.151f,.004f,-.105f)+slack;
+            var b=Vector3.Lerp(phone.TransformPoint(-.127f,.006f,.074f),jack-phone.right*.08f+slack,lift);
+            phoneCord.enabled=true;
+            phoneCord.positionCount=241;
+            phoneCord.widthMultiplier=.0032f;
+            var normal=phone.up;
             for(int i=0;i<phoneCord.positionCount;i++){
-                float u=i/(phoneCord.positionCount-1f);
-                var pos=Vector3.Lerp(socket,jack,u);
-                pos.y-=.20f*lift*4*u*(1-u);
-                if(pos.z>8.59f)pos.y=Mathf.Max(pos.y,phone.position.y+.012f);
+                float u=i/(phoneCord.positionCount-1f),v=1-u;
+                var pos=v*v*v*socket+3*v*v*u*a+3*v*u*u*b+u*u*u*jack;
+                var tangent=(v*v*(a-socket)+2*v*u*(b-a)+u*u*(jack-b)).normalized;
+                normal=Vector3.ProjectOnPlane(normal,tangent).normalized;
+                float phase=u*48*Mathf.PI;
+                float radius=.0051f*Mathf.SmoothStep(0,1,Mathf.Min(u,v)*12);
+                pos+=radius*(normal*Mathf.Cos(phase)+Vector3.Cross(tangent,normal)*Mathf.Sin(phase));
+                if(pos.z>8.59f)pos.y=Mathf.Max(pos.y,phone.position.y+.003f);
                 phoneCord.SetPosition(i,pos);
             }
         }
@@ -143,7 +158,6 @@ namespace Ponyeo {
             Ringing=false;
             phoneRing.Stop();
             phoneRing.loop=false;
-            phoneCord.enabled=true;
             for(float t=0;t<.78f;t+=Time.deltaTime){
                 lift=Mathf.SmoothStep(0,1,t/.78f);
                 cam.position=Vector3.Lerp(close,callAngle,lift);
@@ -164,12 +178,25 @@ namespace Ponyeo {
             }
             grasp=lift=0;
             receiver.SetLocalPositionAndRotation(cradle,Quaternion.identity);
-            phoneCord.enabled=phoneLamp.enabled=false;
+            phoneLamp.enabled=false;
             view.fieldOfView=wide;
-            player.Teleport(body.position);
+        }
+
+        static readonly Vector3 counter03=new(3.57f,.013f,8.28f);
+        void FinishReceptionCall(bool save){
+            open=true;
+            SetDoor(1);
+            UpdatePhoneCord();
+            if(!inside)SetAtmosphere(true);
+            player.Teleport(counter03);
             player.yaw=-77;
-            body.rotation=Quaternion.Euler(0,player.yaw,0);
+            player.transform.rotation=Quaternion.Euler(0,player.yaw,0);
+            player.flashlight.enabled=player.lightOn;
+            player.ShowEquipment(true);
+            Physics.SyncTransforms();
             player.PlaceCamera(1);
+            InSequence=false;
+            if(save)SaveEntry(afterCallCheckpoint);
         }
 
         IEnumerator WalkToPhone(){
@@ -178,7 +205,7 @@ namespace Ponyeo {
             // Through the aisle between the two rows, around the east end of the back bench.
             Vector3[] route={
                 new(2.14f,.013f,4.63f),new(5.63f,.013f,5.07f),
-                new(5.98f,.013f,6.94f),new(4.24f,.013f,7.89f),new(3.57f,.013f,8.28f)
+                new(5.98f,.013f,6.94f),new(4.24f,.013f,7.89f),counter03
             };
             const float speed=1.63f;
             player.Animate("Walk",.12f);

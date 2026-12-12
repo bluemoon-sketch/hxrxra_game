@@ -6,6 +6,7 @@ using Ponyeo;
 using System.Collections;
 using System.IO;
 using System.Collections.Generic;
+using System.Linq;
 
 [InitializeOnLoad]
 public static class WardReview {
@@ -52,11 +53,18 @@ public static class WardReview {
     static IEnumerator Exercise(HospitalTour t){
         Directory.CreateDirectory("Logs/Hospital");
         Time.captureFramerate=30;
+        if(Application.isBatchMode)Application.targetFrameRate=-1;
         if(Keyboard.current==null)InputSystem.AddDevice<Keyboard>();
         if(Mouse.current==null)InputSystem.AddDevice<Mouse>();
         File.WriteAllText(Log,"");
         void Check(string label,bool ok)=>File.AppendAllText(Log,(ok?"PASS ":"FAIL ")+label+"\n");
-        var m=Object.FindAnyObjectByType<WardMonster>();
+        var monsters=t.floors[0].GetComponentsInChildren<WardMonster>();
+        Check("Four distinct first-floor monsters",monsters.Length==4&&monsters.Select(x=>x.voice).Distinct().Count()==4);
+        var m=monsters.Single(x=>x.voice==WardVoice.WardPatient);
+        var matron=monsters.Single(x=>x.voice==WardVoice.Matron);
+        var crawler=monsters.Single(x=>x.voice==WardVoice.Crawler);
+        var warden=monsters.Single(x=>x.voice==WardVoice.Warden);
+        var passage=t.doors.Single(d=>d.heldOpen);
         var p=t.player;
         var motions=new HashSet<string>();
         yield return null;
@@ -73,6 +81,28 @@ public static class WardReview {
             yield return null;
         }
         Check("No chase in dialogue or entry",!m.Pursuing);
+        Check("Open link cannot be closed",passage.Open&&float.IsInfinity(passage.Distance(new Vector3(8.52f,0,39.3f))));
+        Check("Matron in nurses' lounge",Vector3.Distance(matron.transform.position,new Vector3(1.22f,0,27.21f))<.15f);
+        Check("Crawler in dispensary",Vector3.Distance(crawler.transform.position,new Vector3(12.38f,0,12.31f))<.15f);
+        bool west=false,east=false,low=false,power=false,storage=false,back=false;
+        for(int i=0;i<1900;i++){
+            yield return null;
+            var patient=m.transform.position;
+            var guard=warden.transform.position;
+            if(i%90==0)File.AppendAllText(Log,$"Patrol {i}: {patient} / {guard} {warden.Motion}\n");
+            west|=Vector3.Distance(patient,new Vector3(-6.24f,0,26.57f))<.28f;
+            east|=Vector3.Distance(patient,new Vector3(6.24f,0,27.75f))<.28f;
+            power|=guard.x<7;
+            storage|=power&&guard.x>12.8f;
+            back|=storage&&guard.x<7;
+            low|=Mathf.Abs(guard.x-10)<.16f&&warden.Motion=="DuckWalk";
+            if(west&&east&&back&&Mathf.Abs(patient.x)<.08f)break;
+        }
+        Check("Office via staff corridor to injection room",west&&east);
+        Check("Warden passes through the link in both directions",back&&low);
+        Check("No pursuit from reception",monsters.All(x=>!x.Pursuing));
+        p.Teleport(m.transform.position+m.transform.forward*4.25f);
+        p.yaw=m.transform.eulerAngles.y+180;p.transform.rotation=Quaternion.Euler(0,p.yaw,0);
         bool record=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-recordWard")>=0||SessionState.GetBool("WardReview.record",false);
         if(record)Directory.CreateDirectory("Logs/Hospital/Encounter");
         int frame=0;
@@ -117,7 +147,7 @@ public static class WardReview {
         Check("Out of reach swing misses",!p.animationPlayer.IsPlaying("Hit"));
         p.Teleport(new Vector3(0,.02f,12.6f));
         yield return new WaitForSeconds(3);
-        Check("Loses target behind counter",!m.Pursuing);
+        Check("Loses target after retreat",!m.Pursuing);
         Check("Damage persists after chase",m.HP>0&&m.HP<m.maxHP);
         m.Hit(m.HP,m.transform.position);
         var grounded=m.transform.position;
@@ -129,10 +159,23 @@ public static class WardReview {
         Check("Gets up in place",m.Motion=="GetUp"&&Vector3.Distance(m.transform.position,grounded)<.01f);
         yield return new WaitForSeconds(m.GetComponent<Animation>()["GetUp"].length);
         Check("Returns to patrol",!m.Stunned&&m.HP==m.maxHP&&m.GetComponent<CharacterController>().enabled);
+        foreach(var guard in new[]{matron,crawler}){
+            var start=guard.transform.position;
+            p.Teleport(start+guard.transform.forward*1.98f);
+            yield return new WaitForSeconds(.42f);
+            Check(guard.name+" chases intruder",guard.Pursuing&&Vector3.Distance(start,guard.transform.position)>.3f);
+            p.Teleport(new Vector3(0,.02f,2.3f));
+            for(int i=0;i<240;i++){
+                yield return null;
+                if(i%30==0)File.AppendAllText(Log,$"{guard.name} {i/30}s {guard.transform.position} {guard.Motion}\n");
+                if(!guard.Pursuing&&Vector3.Distance(start,guard.transform.position)<.25f)break;
+            }
+            Check(guard.name+" returns to post",!guard.Pursuing&&Vector3.Distance(start,guard.transform.position)<.25f);
+        }
         t.SetLevel(1,false);yield return null;
-        Check("Not on second floor",!m.gameObject.activeInHierarchy);
+        Check("Not on second floor",monsters.All(x=>!x.gameObject.activeInHierarchy));
         t.SetLevel(0,true);yield return null;
-        Check("Starts patrolling again",m.gameObject.activeInHierarchy&&!m.Pursuing);
+        Check("Starts patrolling again",monsters.All(x=>x.gameObject.activeInHierarchy&&!x.Pursuing)&&passage.Open);
         File.AppendAllText(Log,"Completed\n");
     }
 }

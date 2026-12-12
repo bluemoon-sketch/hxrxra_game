@@ -60,6 +60,8 @@ public static class HaewolReview {
         p.Teleport(new Vector3(0,.026f,-2.28f));
         yield return new WaitForSeconds(.4f);
         Check("Closed door collision",Physics.Raycast(new Vector3(0,1,-2.2f),Vector3.forward,2,1));
+        Check("Entrance out of reach",!t.AtEntrance());
+        p.Teleport(new Vector3(0,.026f,-1.36f));yield return new WaitForSeconds(.28f);
         Check("Entrance proximity",t.AtEntrance());
         t.StartCoroutine(t.Enter());
         yield return new WaitForSeconds(.51f);
@@ -103,7 +105,7 @@ public static class HaewolReview {
         }
         Check($"Handle error {error} over {samples} frames",samples>0&&error<.023f);
         Check("Phone replaced and camera restored",ringLines==3&&callLines==9&&t.receiver.position==cradle&&
-            !t.phoneCord.enabled&&!t.phoneLamp.enabled&&p.view.fieldOfView==wide&&t.Entered&&!t.AtEntrance());
+            t.phoneCord.enabled&&t.phoneCord.positionCount>200&&!t.phoneLamp.enabled&&p.view.fieldOfView==wide&&t.Entered&&!t.AtEntrance());
         yield return new WaitForSeconds(.45f);
         Check("Control returned",!t.BlockInput&&!t.opening.Active);
         Check("Entered dark lobby",!t.blocker.activeSelf&&p.transform.position.z>1.8f);
@@ -120,7 +122,9 @@ public static class HaewolReview {
         }
         p.Teleport(new Vector3(6.91f,.025f,3.32f));p.yaw=90;p.transform.rotation=Quaternion.Euler(0,90,0);
         yield return new WaitForSeconds(.28f);
-        Check("Doors start closed",t.doors.All(d=>!d.Open)&&Physics.Raycast(p.transform.position+Vector3.up,Vector3.right,1.5f,1));
+        Check("Only the storage link starts open",t.doors.Count(d=>d.heldOpen)==1&&t.doors.All(d=>d.Open==d.heldOpen)&&Physics.Raycast(p.transform.position+Vector3.up,Vector3.right,1.5f,1));
+        t.CheckDoors(true);
+        Check("Door out of reach",!t.InSequence);
         motor.Move(p.LimitTorchApproach(Vector3.right*.94f));
         yield return new WaitForSeconds(.31f);
         Check("Torch blocks forward approach "+p.transform.position+" lens "+p.torchLens.position,
@@ -144,7 +148,7 @@ public static class HaewolReview {
         HaewolBuilder.Capture(p.view,"ContactLight");
         t.CheckDoors(true);
         yield return new WaitForSeconds(1.12f);
-        Check("Open pharmacy",t.doors.Count(d=>d.Open)==1&&!Physics.Raycast(p.transform.position+Vector3.up,Vector3.right,1.45f,1));
+        Check("Open pharmacy",t.doors.Count(d=>d.Open&&!d.heldOpen)==1&&!Physics.Raycast(p.transform.position+Vector3.up,Vector3.right,1.45f,1));
         var pharmacy=t.doors.First(d=>d.gameObject.activeInHierarchy&&Mathf.Abs(d.transform.position.x-8)<.02f&&Mathf.Abs(d.transform.position.z-3.3f)<.02f);
         Check("Keep clear of swing",float.IsInfinity(pharmacy.Distance(new Vector3(8.87f,.02f,3.32f))));
         p.Teleport(new Vector3(9.62f,.025f,3.32f));p.yaw=-90;p.transform.rotation=Quaternion.Euler(0,-90,0);
@@ -176,6 +180,24 @@ public static class HaewolReview {
             stable&=SteadyBeam();
         }
         Check("Pharmacy cart edge sweep",stable);
+        // A small pan beside the drug shelf used to swap shoulders. Measure
+        // the beam on a fixed plane so changes in the hit surface don't count.
+        p.Teleport(new Vector3(12,.025f,5.95f));p.pitch=30;p.yaw=-90;
+        p.PlaceCamera(1);
+        var lamp=light.transform;
+        Vector3 BeamSpot()=>lamp.position+lamp.forward*((10-lamp.position.x)/lamp.forward.x);
+        var previousSpot=BeamSpot();
+        float maxStep=0;
+        bool aligned=true;
+        for(int i=1;i<=180;i++){
+            p.yaw=-90+4*Mathf.Sin(i*4f/60);
+            p.PlaceCamera(1f/60);
+            var spot=BeamSpot();
+            maxStep=Mathf.Max(maxStep,Vector3.Distance(previousSpot,spot));
+            previousSpot=spot;
+            aligned&=SteadyBeam()&&lamp.forward==p.view.transform.forward&&lamp.position==p.view.transform.position;
+        }
+        Check($"Pharmacy shelf pan, max beam step {maxStep:F3} m",aligned&&maxStep<.025f);
         p.Teleport(new Vector3(0,.026f,4.1f));yield return new WaitForSeconds(.35f);
         p.Equip(0);
         Check("Light unequips",!p.TorchEquipped&&!p.flashlight.enabled&&p.torchParts.Length>0&&p.torchParts.All(r=>!r.enabled));

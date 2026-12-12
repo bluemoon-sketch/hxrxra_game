@@ -28,9 +28,9 @@ Shader "Horora/AgedPaint" {
         float4 _BaseColor, _BaseMap_ST;
         float _Kind;
         CBUFFER_END
-        struct V {float4 cs:SV_POSITION;float3 pos:TEXCOORD0;float3 n:TEXCOORD1;float2 uv:TEXCOORD2;float fog:TEXCOORD3;};
-        V vert(float4 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0){
-            V o;o.pos=TransformObjectToWorld(p.xyz);o.cs=TransformWorldToHClip(o.pos);
+        struct V {float4 cs:SV_POSITION;float3 pos:TEXCOORD0;float3 n:TEXCOORD1;float2 uv:TEXCOORD2;float fog:TEXCOORD3;half3 tint:TEXCOORD4;};
+        V vert(float4 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0,half4 paint:COLOR){
+            V o;o.tint=paint.rgb;o.pos=TransformObjectToWorld(p.xyz);o.cs=TransformWorldToHClip(o.pos);
             o.n=TransformObjectToWorldNormal(n);o.uv=TRANSFORM_TEX(uv,_BaseMap);o.fog=ComputeFogFactor(o.cs.z);return o;
         }
         half4 frag(V i):SV_Target{
@@ -41,16 +41,16 @@ Shader "Horora/AgedPaint" {
             d.bakedGI=SampleSH(d.normalWS);d.shadowMask=1;
             float2 wall=float2(abs(i.n.x)>.7?i.pos.z:i.pos.x,i.pos.y);
             half3 base=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).rgb;
-            if(_Kind>2.5){
-                // Preserve the original enamel and exposed metal rim. Rain leaves
-                // more residue along the folded edge than across the lettering.
-                float2 xy=i.pos.xy;
-                float rim=smoothstep(.39,.66,abs(xy.y-3.34));
-                float runoff=SAMPLE_TEXTURE2D(_Weather,sampler_Weather,xy*float2(.72,.34)).g;
-                float grain=SAMPLE_TEXTURE2D(_Weather,sampler_Weather,xy*float2(2.3,1.2)).g;
-                float stain=1-smoothstep(.12,.56,runoff*.7+grain*.3);
-                base*=.94+.25*grain;
-                base=lerp(base,half3(.16,.072,.035),stain*(.17+.63*rim));
+            if(_Kind>3.5){
+                base*=i.tint;
+            }else if(_Kind>2.5){
+                float2 uv=.5+float2(-i.pos.x/8.52,(i.pos.y-3.34)/3.28);
+                half3 rain=SAMPLE_TEXTURE2D(_Weather,sampler_Weather,uv).rgb;
+                half streak=SAMPLE_TEXTURE2D(_Weather,sampler_Weather,uv*float2(4.7,.73)+float2(.2,.13)).g;
+                half edge=smoothstep(.42,.69,abs(i.pos.y-3.34));
+                half stain=saturate(2.4*(rain.r-rain.b)+(.68-streak)*1.6+.08*edge);
+                base*=clamp(.76+(rain.g-.72)*2.2,.34,1.25);
+                base=lerp(base,half3(.132,.063,.032),stain*(.48+.32*edge));
             }else if(_Kind<.5){
                 float u=wall.x*.307+abs(i.n.x) * .41;
                 float k=floor(u);
@@ -66,8 +66,8 @@ Shader "Horora/AgedPaint" {
                 float b=SAMPLE_TEXTURE2D(_Weather,sampler_Weather,uv*float2(3.5,1.27)+.23).g;
                 float chips=smoothstep(.21,.49,a*.64+b*.36);
                 if(_Kind>1.5){
-                    clip(chips-.096);
-                    base=lerp(half3(.106,.063,.04),half3(.77,.74,.68),chips)*(.64+b*.61);
+                    float mottling=smoothstep(.35,.56,a*.6+b*.4);
+                    base=lerp(half3(.093,.051,.029),half3(.74,.695,.59),mottling)*(.51+b*.78);
                 }else{
                     float wet=1-smoothstep(.05,.72,i.pos.y);
                     base*=lerp(float3(.19,.12,.08),1, chips)*(.59+.68*a)*(1-wet*.36);

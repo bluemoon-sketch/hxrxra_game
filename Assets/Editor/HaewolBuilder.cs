@@ -153,6 +153,15 @@ public static class HaewolBuilder {
         }
         Age("HW_Chalk",0);
         Age("Marquee",3);
+        materials["Marquee"].SetTexture("_Weather",AssetDatabase.LoadAssetAtPath<Texture2D>(Art+"AgedSign.png"));
+        Age("DrugShelf",4);
+        foreach(string variant in new[]{"B","C","D"}){
+            foreach(string family in new[]{"WardBed","LockerLeaf"}){
+                string original=family=="WardBed"?family:"HideLocker";
+                Surface(family+variant,materials[original].GetColor("_BaseColor"),Art+original+".png");
+                Age(family+variant,4);
+            }
+        }
         materials["Marquee"].SetColor("_BaseColor",new Color(.45f,.61f,.63f));
         Age("HW_Seal",2);
         foreach(var name in new[]{"HW_Letter","HW_Porcelain"})Age(name,2);
@@ -166,6 +175,7 @@ public static class HaewolBuilder {
         go.name=n;
         foreach(var r in go.GetComponentsInChildren<Renderer>()){
             string k=materials.ContainsKey(n)?n:n=="Rain"?"HW_Rain":n=="DoorText"?"HW_Letter":"HW_"+r.name.Substring(n.Length+1).Split('.')[0];
+            if(n=="GlassLeaf"&&k=="HW_Plate")k="IntakeHeader";
             bool plant=n is "Elm" or "Ash" or "Sedge" or "Bracken" or "Hazel";
             r.sharedMaterial=materials[plant?"Grove"+k:k];
             if(plant||k=="HW_Mud"||k=="HW_Litter"){
@@ -177,9 +187,9 @@ public static class HaewolBuilder {
         }
         return go;
     }
-    static Transform Place(Transform parent,string name,Vector3 pos,float yaw,float size=1,Vector3 bounds=default){
+    static Transform Place(Transform parent,string name,Vector3 pos,float yaw,float size=1,Vector3 bounds=default,string model=null){
         var t=Node(name,parent).transform;t.localPosition=pos;t.localRotation=Quaternion.Euler(0,yaw,0);t.localScale=Vector3.one*size;
-        ArtModel(name,t);
+        ArtModel(model??name,t).name=name;
         if(bounds.sqrMagnitude>0){
             var box=t.gameObject.AddComponent<BoxCollider>();box.size=bounds;box.center=Vector3.up*bounds.y*.5f;
         }
@@ -196,13 +206,19 @@ public static class HaewolBuilder {
     }
     static void Equipment(Transform f,int i,List<Transform> lockers){
         var plan=Plan(i);
+        // Each sequence follows the fixed floor plan. A keeps the original Rodin mesh.
+        string beds=new[]{"ABCDACB","BCDACBDABCD","DBAC","CDBADCBADBC"}[i];
+        string leaves=new[]{"ABCDBCADBCDABCDABC","CDABDACBACDBACDBAC","BDCADABCDBACBDACDB","DABCBDACABCDACBDCA"}[i];
+        int bed=0,leaf=0;
+        string Model(string family,char v)=>v=='A'?family:family+v;
         foreach(var item in plan.fixtures){
-            var fixture=Place(f,item.name,new Vector3(item.x,item.y,item.z),item.yaw,1);
+            string model=item.name=="WardBed"?Model(item.name,beds[bed++]):item.name;
+            var fixture=Place(f,item.name,new Vector3(item.x,item.y,item.z),item.yaw,model:model);
             fixture.localScale=new Vector3(item.width,item.height,1);
             if(item.name=="HideLocker"){
                 var hinge=Node("Hinge",fixture).transform;
                 hinge.localPosition=new Vector3(-.399f,0,-.32f);
-                Place(hinge,"LockerLeaf",-hinge.localPosition,0);
+                Place(hinge,"LockerLeaf",-hinge.localPosition,0,model:Model("LockerLeaf",leaves[leaf++]));
                 lockers.Add(fixture);
             }
         }
@@ -288,12 +304,37 @@ public static class HaewolBuilder {
         tour.phoneCord.widthMultiplier=.007f;tour.phoneCord.generateLightingData=true;
         tour.phoneCord.positionCount=24;tour.phoneCord.enabled=false;
     }
-    static void ReceptionPatient(HospitalTour tour){
-        var go=WardRig.Spawn("WardPatient",tour.floors[0].transform);
-        go.transform.SetPositionAndRotation(new Vector3(2.32f,.012f,7.62f),Quaternion.Euler(0,-90,0));
-        var patient=go.GetComponent<WardMonster>();patient.tour=tour;
-        PrefabUtility.RecordPrefabInstancePropertyModifications(patient);
-        PrefabUtility.RecordPrefabInstancePropertyModifications(go.transform);
+    public static void FirstFloorMonsters(HospitalTour tour){
+        var floor=tour.floors[0].transform;
+        var passage=floor.GetComponentsInChildren<HospitalDoor>().Single(d=>
+            Vector3.Distance(d.transform.localPosition,new Vector3(10,.026f,39.30f))<.05f);
+        passage.heldOpen=true;
+        passage.Swing(1,1);
+        EditorUtility.SetDirty(passage);
+        Vector3 P(float x,float z)=>new(x,.012f,z);
+        void PlaceMonster(string kind,Vector3 start,float yaw,params Vector3[] patrol){
+            var existing=floor.Find(kind);
+            var go=existing?existing.gameObject:WardRig.Spawn(kind,floor);
+            var monster=go.GetComponent<WardMonster>();
+            go.transform.SetPositionAndRotation(start,Quaternion.Euler(0,yaw,0));
+            monster.tour=tour;
+            monster.patrol=patrol;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(monster);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(go.transform);
+        }
+        // Staff corridor turns south at each end, towards the two doorways.
+        var west=P(-6.24f,32.16f);
+        var east=P(6.24f,32.16f);
+        PlaceMonster("WardPatient",P(-1.8f,32.16f),-90,
+            west,P(west.x,26.57f),west,east,P(east.x,27.75f),east);
+        PlaceMonster("Matron",P(1.22f,27.21f),26);
+        PlaceMonster("Crawler",P(12.38f,12.31f),-39);
+        // Straight approach from both sides keeps the Warden centred between the leaves.
+        float crossing=passage.transform.position.z;
+        var power=P(6.58f,crossing);
+        var stores=P(13.18f,crossing);
+        var start=P(power.x,36.93f);
+        PlaceMonster("Warden",start,0,power,stores,P(stores.x,36.94f),stores,power,start);
     }
     static GameObject Study(Transform parent,int i){
         var go=WardRig.Spawn(names[i],parent);
@@ -364,7 +405,7 @@ public static class HaewolBuilder {
         }
         tour.lockers=lockers.ToArray();
         ReceptionPhone(tour);
-        ReceptionPatient(tour);
+        FirstFloorMonsters(tour);
         tour.doors=tour.floors.SelectMany(f=>f.GetComponentsInChildren<HospitalDoor>(true)).ToArray();
         tour.pauseArt=AssetDatabase.LoadAssetAtPath<Texture2D>(Art+"Paused.png");
         tour.actionPlate=AssetDatabase.LoadAssetAtPath<Texture2D>(Art+"ActionPlate.png");

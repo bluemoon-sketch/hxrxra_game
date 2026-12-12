@@ -45,6 +45,7 @@ namespace Ponyeo {
             index=Bone("Index1");little=Bone("Little1");
             head=rig.First(x=>x.name=="Head");chest=rig.First(x=>x.name=="Chest");
             if(!phoneRing.clip)phoneRing.clip=Resources.Load<AudioClip>("WardAudio/PhoneRing");
+            UpdatePhoneCord();
             StartEntry();
         }
         void Resume(bool pause){
@@ -74,7 +75,7 @@ namespace Ponyeo {
             blocker.SetActive(fraction<.82f);
         }
         public void SetLevel(int dest,bool descending){
-            level=dest;SaveEntry(descending);
+            level=dest;SaveEntry(level*2+(descending?1:0));
             for(int i=0;i<4;i++)floors[i].SetActive(i==dest);
             grounds.SetActive(dest==0);
             player.Teleport(descending?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f));
@@ -124,10 +125,11 @@ namespace Ponyeo {
             elbow.rotation=Quaternion.FromToRotation(hand.position-elbow.position,goal-elbow.position)*elbow.rotation;
             hand.rotation=turn;
         }
-        public bool AtEntrance(){
+        bool NearEntrance(){
             var p=player.transform.position;
-            return !open&&level==0&&p.z>-2.72f&&Mathf.Abs(p.x)<1.48f&&!player.Crouched&&!player.Busy&&!InSequence;
+            return !open&&level==0&&Mathf.Abs(p.z+.71f)<=DoorReach&&Mathf.Abs(p.x)<1.43f&&player.view.transform.forward.z>.24f;
         }
+        public bool AtEntrance()=>NearEntrance()&&!player.Crouched&&!player.Busy&&!InSequence;
         public IEnumerator Enter(){
             if(open||InSequence)yield break;
             InSequence=true;player.ShowEquipment(false);hint="";player.Animate("Idle");opening.Begin(player);
@@ -183,14 +185,14 @@ namespace Ponyeo {
             player.Teleport(new Vector3(.50f,.013f,2.23f));
             player.ShowEquipment(false);
             yield return ReceptionCall();
-            player.flashlight.enabled=player.lightOn;
-            open=true;SaveEntry(false);player.ShowEquipment(true);InSequence=false;
+            FinishReceptionCall(true);
         }
         void Update(){
             var k=Keyboard.current;if(k==null)return;
             float z=player.transform.position.z,x=player.transform.position.x;
             AmbienceFrame(Time.deltaTime);
             for(int i=0;i<rain.Length;i++)rain[i].localPosition=new Vector3(rain[i].localPosition.x,Mathf.Repeat(11-Time.time*9.8f,11)-(i%2)*11,rain[i].localPosition.z);
+            if(ReadControls&&HandleCheats(k))return;
             if(opening&&opening.BlocksInput){opening.Frame(ReadControls);return;}
             if(!ReadControls)return;
             if((!InSequence||Hidden)&&HandleMenu(k))return;
@@ -198,13 +200,13 @@ namespace Ponyeo {
             if(level==0&&inside!=(z>.35f))SetAtmosphere(z>.35f);
             hint="";
             bool use=Down(Key.E)&&!player.Busy;
-            if(level==0&&!open&&z>-2.72f&&Mathf.Abs(x)<1.48f&&player.Crouched)hint="일어서서 정문으로 접근하기";
+            if(player.Crouched&&NearEntrance())hint="일어서서 정문으로 접근하기";
             canOpen=canClose=false;
             if(TryLocker(use))return;
             CheckDoors(use);
         }
         void OnGUI(){
-            if((InSequence&&!Hidden)||opening&&opening.Active)return;
+            if(!cheatsOpen&&((InSequence&&!Hidden)||opening&&opening.Active))return;
             if(style==null)style=new GUIStyle(GUI.skin.label){font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20),fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};
             // Keep the 1280 x 720 layout centered without stretching text on wider screens.
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
@@ -217,6 +219,7 @@ namespace Ponyeo {
             if(Hidden&&!paused){DrawSlit();return;}
             if(paused){Menu();return;}
             player.DrawToolbelt(style,uiBounds);
+            if(Time.time<quickSaveUntil)GUI.Label(new Rect(440,58,400,36),"퀵 세이브 완료",style);
             if(nearLocker)KeyPrompt("숨기");
             else if(canOpen)KeyPrompt(canClose?"닫기":"열기");
             else if(hint.Length>0)GUI.Label(new Rect(437,542,406,48),hint,style);

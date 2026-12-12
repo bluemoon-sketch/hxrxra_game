@@ -398,9 +398,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Ponyeo.WardMonster
   tour: {fileID: 0}
   showcase: 0
-  voice: 0
   maxHP: 180
   stunSeconds: 5
+  patrol: []
+  voice: 0
 --- !u!1 &5209980987875627493
 GameObject:
   m_ObjectHideFlags: 0

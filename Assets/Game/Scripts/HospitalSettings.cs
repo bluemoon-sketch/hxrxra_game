@@ -76,18 +76,31 @@ namespace Ponyeo {
             }
             Brightness();
         }
-        void SaveEntry(bool down){
+        // 0..7 encode the four floors and their two entry directions.
+        const int afterCallCheckpoint=8;
+        enum EntryMode { NewGame, Load, AfterCall }
+        static EntryMode nextEntry;
+        float quickSaveUntil;
+        void SaveEntry(int id){
             if(!ReadControls)return;
-            PlayerPrefs.SetInt(checkpoint,level*2+(down?1:0));PlayerPrefs.Save();
+            PlayerPrefs.SetInt(checkpoint,id);PlayerPrefs.Save();
+            if(id==afterCallCheckpoint)quickSaveUntil=Time.time+2f;
         }
-        static bool restore;
-        void Restart(bool load){
-            restore=load;Resume(false);SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        void Restart(EntryMode mode){
+            nextEntry=mode;
+            Resume(false);
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         }
         void StartEntry(){
-            if(!restore){StartCoroutine(Establish());return;}
-            restore=false;
-            int id=Mathf.Clamp(PlayerPrefs.GetInt(checkpoint),0,7);
+            var mode=nextEntry;
+            nextEntry=EntryMode.NewGame;
+            if(mode==EntryMode.NewGame){StartCoroutine(Establish());return;}
+            int id=PlayerPrefs.GetInt(checkpoint);
+            if(mode==EntryMode.AfterCall||id==afterCallCheckpoint){
+                FinishReceptionCall(mode==EntryMode.AfterCall);
+                return;
+            }
+            id=Mathf.Clamp(id,0,7);
             open=true;SetDoor(1);SetLevel(id/2,(id&1)==1);
         }
         static void Quit(){

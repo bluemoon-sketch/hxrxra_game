@@ -8,15 +8,19 @@ namespace Ponyeo {
         public float span;
         public int stair;
         public bool stall;
+        public bool heldOpen;
+        void OnEnable(){if(heldOpen)Swing(1,1);}
         public float Side{get;private set;}
         public bool Open {get;private set;}
         public void Swing(float t,float side){
+            if(heldOpen){t=1;side=1;}
             Side=side;
             float angle=side*89f*Mathf.SmoothStep(0,1,t);
             for(int i=0;i<hinges.Length;i++)hinges[i].localRotation=Quaternion.Euler(0,i==0?angle:-angle,0);
             Open=t>=1;
         }
         public float Distance(Vector3 point){
+            if(heldOpen)return float.PositiveInfinity;
             var p=transform.InverseTransformPoint(point);
             if(Mathf.Abs(p.x)>span*.5f+.13f||Mathf.Abs(p.y)>.55f)return float.PositiveInfinity;
             if(Open){
@@ -61,7 +65,9 @@ namespace Ponyeo {
             SetDoor(frontClosed?1:0);frontClosed=!frontClosed;
             player.ShowEquipment(true);player.Animate("Idle",.1f);InSequence=false;
         }
+        const float DoorReach=.72f;
         public void CheckDoors(bool use){
+            canOpen=canClose=false;
             if(AtEntrance()){
                 canOpen=true;
                 if(use)StartCoroutine(Enter());
@@ -69,18 +75,25 @@ namespace Ponyeo {
             }
             var pos=player.transform.position;
             float offset=pos.z+.71f;
-            if(level==0&&open&&!player.Busy&&Mathf.Abs(pos.x-.6f)<1.09f&&Mathf.Abs(offset)<2.56f&&
-                (offset>1.91f||offset<-.53f)&&offset*player.view.transform.forward.z<-.24f){
+            // On the swing side of the main door, keep the entire leaf clear.
+            bool atFront=offset>0 ? offset>1.91f&&offset<2.13f :
+                -offset<=DoorReach&&(frontClosed||offset<-.46f);
+            if(level==0&&open&&!player.Busy&&Mathf.Abs(pos.x-.6f)<1.09f&&atFront&&
+                Mathf.Sign(offset)*player.view.transform.forward.z<-.24f){
                 canOpen=true;canClose=!frontClosed;
                 if(use)StartCoroutine(SwingFront());
                 return;
             }
-            float best=1.58f;
+            float best=float.PositiveInfinity;
             HospitalDoor choice=null;
             foreach(var door in doors){
                 if(!door.gameObject.activeInHierarchy)continue;
                 float d=door.Distance(player.transform.position);
                 if(d>=best)continue;
+                float z=door.transform.InverseTransformPoint(pos).z;
+                float reach=DoorReach;
+                if(door.Open&&-door.Side*z>0)reach+=door.span/door.hinges.Length;
+                if(Mathf.Abs(z)>reach)continue;
                 var center=door.transform.position;
                 var delta=center-player.transform.position;
                 if(Vector3.Dot(player.view.transform.forward,delta)<-.08f)continue;

@@ -12,19 +12,24 @@ namespace Ponyeo {
         public int HP {get;private set;}
         public bool Stunned=>Motion=="Fall"||Motion=="GetUp";
         static readonly string[] Samples={"HitLeft","HitRight","HitHeavy","Attack","Fall"};
-        static readonly Vector3[] Route={
-            new(-3.85f,0,7.62f),new(3.92f,0,7.62f),new(2.08f,0,7.25f),
-            new(1.91f,0,5.55f),new(-1.95f,0,5.55f),new(-2.13f,0,7.36f)
-        };
+        [Tooltip("World-space patrol points. Leave empty to guard the spawn position.")]
+        public Vector3[] patrol=System.Array.Empty<Vector3>();
+        Vector3 home;
+        Quaternion homeFacing;
+        float standingHeight;
+        bool ducking;
         Animation clips;
         CharacterController body;
-        readonly WardPath path=new();
+        WardPath path;
         Vector3 lastSeen;
         int waypoint,sample;
         bool left,attacking,contact;
         float recover,search,cooldown,idle,preview,attackTime,downTime;
         void Awake(){
             body=GetComponent<CharacterController>();clips=GetComponent<Animation>();
+            home=transform.position;homeFacing=transform.rotation;
+            standingHeight=body.height;
+            path=new WardPath(body.radius,voice==WardVoice.Warden?2.26f:body.height);
             clips.cullingType=AnimationCullingType.AlwaysAnimate;
         }
         void OnEnable(){
@@ -37,10 +42,14 @@ namespace Ponyeo {
             path.Reset();Play("Idle",0,true);
         }
         void Play(string motion,float fade=.12f,bool restart=false){
+            if(ducking&&motion=="Idle")motion="Crouch";
+            if(ducking&&motion=="Attack")motion="DuckAttack";
             if(!restart&&motion==Motion)return;
-            VoiceMotion(motion);
+            VoiceMotion(motion=="DuckAttack"?"Attack":motion);
+            bool gait=motion is "Walk" or "Run" or "DuckWalk";
+            float phase=gait&&Motion is ("Walk" or "Run" or "DuckWalk")?Mathf.Repeat(clips[Motion].normalizedTime,1):0;
             Motion=motion;
-            clips[motion].time=0;
+            clips[motion].normalizedTime=phase;
             clips.CrossFade(motion,fade);
         }
         public void Hit(int damage,Vector3 point){
@@ -81,6 +90,21 @@ namespace Ponyeo {
             lastSeen=p;search=2.1f;Pursuing=true;idle=0;
         }
         static Vector3 Flat(Vector3 p)=>new(p.x,0,p.z);
+        void DoorClearance(){
+            if(voice!=WardVoice.Warden||!tour)return;
+            bool lower=false;
+            foreach(var door in tour.doors){
+                if(!door.Open||!door.gameObject.activeInHierarchy)continue;
+                var p=door.transform.InverseTransformPoint(transform.position);
+                if(Mathf.Abs(p.x)<door.span*.5f+.42f&&Mathf.Abs(p.z)<(ducking?2.28f:2.12f)){
+                    lower=true;break;
+                }
+            }
+            if(ducking==lower)return;
+            ducking=lower;
+            body.height=lower?2.26f:standingHeight;
+            body.center=Vector3.up*(body.height*.5f);
+        }
         bool Clear(Vector3 target,float height){
             return !Physics.Linecast(transform.position+Vector3.up*height,target+Vector3.up*height,1,QueryTriggerInteraction.Ignore);
         }
@@ -99,6 +123,7 @@ namespace Ponyeo {
                 }
                 return;
             }
+            DoorClearance();
             if(tour&&(tour.InSequence||tour.Hidden)){
                 Pursuing=attacking=false;recover=0;path.Reset();Play("Idle");return;
             }
@@ -120,8 +145,8 @@ namespace Ponyeo {
             if(visible)Track(target);
             else if(Pursuing&&(search-=dt)<=0){
                 Pursuing=false;path.Reset();
-                for(int i=0;i<Route.Length;i++)
-                    if(Flat(Route[i]-transform.position).sqrMagnitude<Flat(Route[waypoint]-transform.position).sqrMagnitude)waypoint=i;
+                for(int i=0;i<patrol.Length;i++)
+                    if(Flat(patrol[i]-transform.position).sqrMagnitude<Flat(patrol[waypoint]-transform.position).sqrMagnitude)waypoint=i;
             }
             if(attacking){
                 attackTime+=dt;
@@ -143,24 +168,26 @@ namespace Ponyeo {
                 return;
             }
             if(idle>0){idle-=dt;Play("Idle");return;}
-            Vector3 goal=Pursuing?lastSeen:Route[waypoint];
-            // Keep the east aisle and window 03 clear until the first call ends.
-            if(!tour.Entered&&waypoint==1)goal.x=1.25f;
-            if(Flat(goal-transform.position).magnitude<.19f){
-                if(!Pursuing){waypoint=(waypoint+1)%(tour.Entered?Route.Length:2);idle=.58f;}
+            Vector3 goal=Pursuing?lastSeen:patrol.Length==0?home:patrol[waypoint];
+            // Line up the wide shoulders with the narrow double doors before turning.
+            float arrival=!Pursuing&&voice==WardVoice.Warden?.035f:.19f;
+            if(Flat(goal-transform.position).magnitude<arrival){
+                if(!Pursuing){
+                    if(patrol.Length==0)transform.rotation=Quaternion.RotateTowards(transform.rotation,homeFacing,148*dt);
+                    else{waypoint=(waypoint+1)%patrol.Length;idle=.38f;}
+                }
                 Play("Idle");return;
             }
             Vector3 step=Flat(path.Next(transform.position,goal)-transform.position);
             Turn(step,dt);
-            float speed=Pursuing?2.58f:.92f;
+            float speed=ducking?.9f:Pursuing?2.58f:.92f;
             float alignment=Mathf.Clamp01(Vector3.Dot(transform.forward,step.normalized));
             var start=transform.position;
             body.Move(Vector3.ClampMagnitude(step,speed*alignment*dt)+Vector3.down*(2*dt));
             float rate=Flat(transform.position-start).magnitude/(speed*dt);
             if(rate<.12f)Play("Idle");
             else{
-                string gait=Pursuing?"Run":"Walk";
-                if(!clips.GetClip(gait)){Play("Idle");return;}
+                string gait=ducking?"DuckWalk":Pursuing?"Run":"Walk";
                 Play(gait);
                 clips[Motion].speed=Mathf.Clamp(rate,.33f,1.1f);
             }

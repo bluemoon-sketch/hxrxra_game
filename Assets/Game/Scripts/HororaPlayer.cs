@@ -79,7 +79,7 @@ namespace Ponyeo {
             transform.rotation=Quaternion.Slerp(startRotation,Quaternion.Euler(0,goalYaw,0),u);
             if(u>=1)TurningBack=false;
         }
-        public void Teleport(Vector3 p){ResetCombo();cameraDistance=3;shoulder=.45f;lift=.15f;SetPlayerVisible(true);motor.enabled=false;Stance(false);TurningBack=waitForRelease=false;crouchBlend=0;transform.position=p;motor.enabled=true;gravity=0;movement=Vector3.zero;movementSmooth=Vector3.zero;yaw=0;pitch=5;Jumping=hitPending=false;landingUntil=attackUntil=reloadAt=dodgeUntil=0;transform.rotation=Quaternion.identity;Animate("Idle",.04f);}
+        public void Teleport(Vector3 p){ResetCombo();cameraDistance=-1;SetPlayerVisible(true);motor.enabled=false;Stance(false);TurningBack=waitForRelease=false;crouchBlend=0;transform.position=p;motor.enabled=true;gravity=0;movement=Vector3.zero;movementSmooth=Vector3.zero;yaw=0;pitch=5;Jumping=hitPending=false;landingUntil=attackUntil=reloadAt=dodgeUntil=0;transform.rotation=Quaternion.identity;Animate("Idle",.04f);}
         Quaternion MovementFacing(Vector3 direction){
             // Backpedal relative to the view, including diagonal steps and takeoff.
             var facing=Quaternion.Euler(0,yaw,0);
@@ -188,7 +188,8 @@ namespace Ponyeo {
             Animate("Hit",.03f);AdventureGame.Instance.Hurt();
             if(hp<=0)AdventureGame.Instance.Die();
         }
-        float cameraDistance=3,shoulder=.45f,lift=.15f;
+        float cameraDistance=-1,shoulder,clearTime;
+        Vector3 previousTarget,previousArm;
         bool hidden;
         const int PlayerMask=1<<9;
         public void SetPlayerVisible(bool show){
@@ -197,16 +198,51 @@ namespace Ponyeo {
             if(show)view.cullingMask|=PlayerMask;
             else view.cullingMask&=~PlayerMask;
         }
+        static float CameraClearance(Vector3 origin,Vector3 arm,float radius){
+            if(!Physics.SphereCast(origin,radius,arm.normalized,out var hit,arm.magnitude,1,QueryTriggerInteraction.Ignore))return arm.magnitude;
+            return Mathf.Max(0,hit.distance-.035f);
+        }
+        void FollowCameraArm(Vector3 target,Vector3 arm,float radius,float dt,bool reset){
+            bool overlap=Physics.CheckSphere(target,radius,1,QueryTriggerInteraction.Ignore);
+            float limit=overlap?0:CameraClearance(target,arm,radius);
+            if(reset||overlap){
+                cameraDistance=limit;clearTime=0;
+            }else if(dt>0){
+                // Start retracting before the camera sweeps across a shelf edge.
+                // A predicted pivot inside a wall is not a reachable player position.
+                var move=Vector3.ClampMagnitude((target-previousTarget)/dt,3);
+                var swing=Vector3.ClampMagnitude((arm-previousArm)/dt,5);
+                float pullSpeed=0,returnLimit=limit;
+                if(move.sqrMagnitude+swing.sqrMagnitude>.0001f){
+                    for(int i=1;i<=6;i++){
+                        float time=i*.04f;
+                        var origin=target+move*time;
+                        if(Physics.CheckSphere(origin,radius,1,QueryTriggerInteraction.Ignore))break;
+                        var predicted=(arm+swing*time).normalized*arm.magnitude;
+                        float space=CameraClearance(origin,predicted,radius);
+                        pullSpeed=Mathf.Max(pullSpeed,(cameraDistance-space)/Mathf.Max(dt,time));
+                        returnLimit=Mathf.Min(returnLimit,space+2*time);
+                    }
+                }
+                // Always respect the current collision, even on a fast mouse turn.
+                if(pullSpeed>0||limit<cameraDistance){
+                    cameraDistance=Mathf.Min(limit,cameraDistance-pullSpeed*dt);
+                    clearTime=0;
+                }else if(returnLimit>cameraDistance){
+                    clearTime+=dt;
+                    if(clearTime>.08f){
+                        float speed=Mathf.Min(2.4f,(returnLimit-cameraDistance)*6);
+                        cameraDistance=Mathf.MoveTowards(cameraDistance,returnLimit,speed*dt);
+                    }
+                }
+            }
+            previousTarget=target;previousArm=arm;
+        }
         public void PlaceCamera(float dt){
             var target=transform.position+Vector3.up*(1.42f-.35f*Mathf.SmoothStep(0,1,crouchBlend));
             var aim=Quaternion.Euler(pitch,yaw,0);
             float tan=Mathf.Tan(view.fieldOfView*Mathf.Deg2Rad*.5f);
             float radius=Mathf.Max(.16f,.035f+view.nearClipPlane*Mathf.Sqrt(1+tan*tan*(1+view.aspect*view.aspect)));
-            float Safe(Vector3 delta){
-                if(Physics.CheckSphere(target,radius,1,QueryTriggerInteraction.Ignore))return 0;
-                if(!Physics.SphereCast(target,radius,delta.normalized,out var hit,delta.magnitude,1,QueryTriggerInteraction.Ignore))return delta.magnitude;
-                return Mathf.Max(0,hit.distance-.035f);
-            }
             float focus=0;
             if(tour&&tour.level>=0){
                 Vector3 posInRoom=transform.position;
@@ -217,26 +253,19 @@ namespace Ponyeo {
                 }
             }
             float boom=Mathf.Lerp(1.68f,.97f,focus);
-            var offset=new Vector3(Mathf.Lerp(.45f,.477f,focus),.15f, -boom);
-            float best=Safe(aim*offset);
-            if(best<1.45f&&focus<.1f){
-                void Try(float x,float y){
-                    var candidate=new Vector3(x,y,-boom);
-                    float available=Safe(aim*candidate)*boom/candidate.magnitude;
-                    if(available<best+.19f)return;
-                    offset=candidate;best=available;
-                }
-                Try(-.47f,.15f);Try(0,.79f);
-            }
-            float blend=1-Mathf.Exp(-13*dt);
-            shoulder=Mathf.Lerp(shoulder,offset.x,blend);lift=Mathf.Lerp(lift,offset.y,blend);
+            // Keep the center ray in the aisle. Swapping shoulders moves the
+            // flashlight almost a metre sideways even with no change in aim.
+            bool reset=cameraDistance<0||dt>=.5f;
+            float side=CameraClearance(target,aim*Vector3.right,radius);
+            float room=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.22f,.85f,side));
+            float desired=Mathf.Lerp(.45f*room,.477f,focus);
+            shoulder=reset?desired:Mathf.MoveTowards(shoulder,desired,1.5f*dt);
             float shake=shakeUntil>Time.time?Mathf.Sin(Time.time*115)*(shakeUntil-Time.time)*.21f:0;
-            var delta=aim*new Vector3(shoulder,lift+shake,-boom);
-            // Test the interpolated path too. Retreat immediately, recover gradually.
-            float max=Safe(delta);
-            cameraDistance=Mathf.Min(max,Mathf.Lerp(cameraDistance,max,1-Mathf.Exp(-7*dt)));
+            var delta=aim*new Vector3(shoulder,.15f+shake,-boom);
+            FollowCameraArm(target,delta,radius,dt,reset);
             var pos=target+delta.normalized*cameraDistance;
             view.transform.SetPositionAndRotation(pos,aim);
+            if(tour&&flashlight)flashlight.transform.SetPositionAndRotation(pos,aim);
             float depth=Vector3.Dot(target-pos,view.transform.forward);
             SetPlayerVisible(depth>(hidden&&focus<.5f?1.09f:.88f));
         }
@@ -253,13 +282,7 @@ namespace Ponyeo {
             if(!view||tour&&(tour.InSequence||tour.opening&&tour.opening.Active))return;
             if(tour)PoseEquipment();
             PlaceCamera(Time.deltaTime);
-            if(tour){
-                // Stay on the collision-tested camera boom. Neither the animated lens
-                // nor a prop crossing the beam can change the cone or its output.
-                var cam=view.transform;
-                flashlight.transform.SetPositionAndRotation(cam.position,cam.rotation);
-                return;
-            }
+            if(tour)return;
             if(torchLens&&torchAim){
                 var beam=(torchAim.position-torchLens.position).normalized;
                 var aimPoint=view.transform.position+view.transform.forward*12;

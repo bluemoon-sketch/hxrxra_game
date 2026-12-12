@@ -138,13 +138,28 @@ start('GlassLeaf')
 block(.700,1.1925,0,1.132,2.09,.009,'GlassDoor')
 for x in [.141,1.259]:block(x,1.1925,.021,.024,2.105,.119,'Gasket')
 for y in [.152,2.233]:block(.70,y,.021,1.118,.024,.119,'Gasket')
-for k in [-1,1]:
- block(.713,1.435,k*.011,.352,.131,.009,'Plate')
-for y in [1.39,1.48]:block(.709,y,0,1.115,.012,.015,'Frost')
+# Scale the same enamel Rodin plate as the ward signs. Keep its UVs and
+# rim, rotating the inside plate so its raised face points into the lobby.
+bpy.ops.import_scene.fbx(filepath=OUT+'IntakeHeader.fbx')
+header=next(o for o in bpy.context.selected_objects if o.type=='MESH')
+panel=bmesh.new()
+for side in (-1,1):
+ old=set(panel.verts)
+ panel.from_mesh(header.data)
+ for v in set(panel.verts)-old:
+  x,y,z=header.matrix_world@v.co
+  v.co=(-.713+side*x*.368/1.77,side*(.0125+y*.015/.076),1.435+(z-.2655)*.127/.531)
+bpy.data.objects.remove(header,do_unlink=True)
+panel.normal_update()
+data=bpy.data.meshes.new('Plate')
+panel.to_mesh(data);panel.free()
+plate=bpy.data.objects.new('GlassLeaf_Plate',data);s.collection.objects.link(plate)
+data.materials.append(M['Plate']);objs.append(plate)
+for y in [1.426,1.444]:block(.709,y,0,1.115,.003,.010,'Frost')
 save(False)
 start('DoorText')
 for k in [-1,1]:
- letters('미세요' if k<0 else '당기세요',0,1.435,k*.023,.086,0 if k<0 else 2)
+ letters('미세요' if k<0 else '당기세요',0,1.437,k*.0208,.0725,0 if k<0 else 2)
 save(False)
 start('Rain')
 for j in range(4100):

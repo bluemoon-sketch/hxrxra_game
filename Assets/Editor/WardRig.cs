@@ -200,7 +200,7 @@ public sealed class WardRig {
         var controller=root.AddComponent<CharacterController>();
         controller.height=new[]{2.05f,1.07f,2,3.18f}[species];
         controller.center=Vector3.up*(controller.height*.5f);
-        controller.radius=new[]{.335f,.465f,.31f,.61f}[species];
+        controller.radius=new[]{.335f,.465f,.31f,.54f}[species];
         controller.stepOffset=.12f;controller.skinWidth=.022f;
         root.AddComponent<Animation>().playAutomatically=false;
         root.AddComponent<WardMonster>().voice=(WardVoice)species;
@@ -235,6 +235,21 @@ public sealed class WardRig {
     }
     void Gait(float u,bool run,float period){
         float t=u*PI*2,step=Cos(t-.2f),sway=Sin(t);
+        if(species==1){
+            // Alternating diagonal pairs. The forearms pull while the hind legs push.
+            shift=new Vector3(.031f*sway,-.028f+.027f*Cos(2*t),.026f*Sin(2*t));
+            Rotate(1,5*Cos(t*2),11*step,7*sway);
+            Rotate(2,-6*Sin(t*2),-9*step,-4*sway);
+            for(int a=3;a<=9;a+=6){
+                float side=a==3?1:-1,wave=side*step,lift=Max(0,side*sway);
+                Rotate(a,-12*lift,-side*wave*27,side*10*lift);
+                Rotate(a+1,-(run?36:22)*wave-12*lift,0,-side*16*lift);
+                Rotate(a+2,25*wave+10*lift);
+                Rotate(a+3,(run?31:22)*wave,side*10*wave);
+                Rotate(a+4,17*Max(0,-side*sway)-11*wave);
+            }
+            return;
+        }
         shift=new Vector3((run?.023f:.042f)*sway,run?-.061f-.049f*Cos(2*t-2.2f):-.045f-.031f*Cos(2*t-.24f),0);
         Legs(u,run?2.58f:.92f,period,run);
         Rotate(1,(run?14:2)+3*Cos(t*2-.6f),step*(run?14:8),-4*sway);
@@ -242,7 +257,8 @@ public sealed class WardRig {
         for(int a=3;a<=9;a+=6){
             int s=a==3?1:-1;
             float wave=s*Cos(t-.47f);
-            Rotate(a,(run?-27:-4)+(run?36:19)*wave,s*3,s*(run?12:3));
+            float gather=species==3?-24:species==2?-21:0;
+            Rotate(a,(run?-27:-4)+(run?36:19)*wave,s*3,s*(gather==0?(run?12:3):gather));
             Rotate(a+1,(run?-34:-7)+(run?19:7)*s*Cos(t-.8f),0,-s*4);
             Rotate(a+2,11+10*s*Cos(t-1.38f),s*7);
         }
@@ -388,6 +404,24 @@ public sealed class WardRig {
         sample.RecalculateBounds();
         shift.y-=weight*sample.bounds.min.y;
     }
+    // Keep the Warden's full standing size outside the low double doors.
+    void LowPassage(string name,float u,float period){
+        bool moving=name=="DuckWalk";
+        float t=2*PI*u,step=moving?Cos(t):0;
+        float reach=name=="DuckAttack"?Pulse(u-.31f,.195f,.69f):0;
+        shift=new Vector3(0,-.456f-.023f*Cos(2*t),-.19f);
+        Legs(moving?u:0,moving?.9f:0,period,false);
+        Rotate(1,53+2*Sin(2*t),3*step,0);
+        Rotate(2,-38+3*Cos(2*t),-3*step);
+        for(int a=3;a<=9;a+=6){
+            int side=a==3?1:-1;
+            direction[a+3].z-=side*4;
+            direction[a+5].z+=side*4;
+            Rotate(a,-52+side*step*11-41*reach,-side*6*reach,-side*39);
+            Rotate(a+1,-49+side*step*6-14*reach,0,side*2);
+            Rotate(a+2,12-23*reach);
+        }
+    }
     void Clip(string name,float duration,bool loop=false,int hit=-1){
         var clip=new AnimationClip{name=name,legacy=true,frameRate=30,wrapMode=loop?WrapMode.Loop:WrapMode.ClampForever};
         int frames=RoundToInt(duration*30);
@@ -404,6 +438,7 @@ public sealed class WardRig {
                 GroundPose(sampleMesh,Ease(0,.18f,name=="GetUp"?1-u:u));
             }else if(hit>=0)React(hit,u);
             else if(name=="Attack")Swing(u);
+            else if(name is "DuckWalk" or "DuckAttack" or "Crouch")LowPassage(name,u,duration);
             else if(name=="Idle"){
                 float wave=Sin(u*2*PI);
                 Rotate(1,2.6f*wave,1.7f*wave,1.8f*wave);
@@ -440,7 +475,11 @@ public sealed class WardRig {
             Clip("Idle",2.4f,true);
             Clip("HitLeft",.4f*time,false,0);Clip("HitRight",.46f*time,false,1);Clip("HitHeavy",.65f*time,false,2);
             Clip("Attack",1.1f*time);
-            if(species==0){Clip("Walk",1.2f,true);Clip("Run",.666667f,true);}
+            Clip("Walk",species==1?.74f:species==3?1.48f:1.2f,true);
+            Clip("Run",species==1?.44f:species==3?.81f:.666667f,true);
+            if(species==3){
+                Clip("DuckWalk",1.28f,true);Clip("Crouch",1.8f,true);Clip("DuckAttack",1.1f*time);
+            }
             Clip("Fall",.8f*time);Clip("GetUp",1.2f*time);
             var anim=root.GetComponent<Animation>();
             AnimationUtility.SetAnimationClips(anim,motions.ToArray());

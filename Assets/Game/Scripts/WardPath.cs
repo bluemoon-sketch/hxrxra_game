@@ -5,16 +5,23 @@ namespace Ponyeo {
     // when a bench, the counter or a door actually blocks the direct route.
     sealed class WardPath {
         const int Width=81,Depth=106,Count=Width*Depth;
-        const float Cell=.4f,Radius=.35f;
+        const float Cell=.4f;
+        readonly float Radius;
+        readonly Vector3 bottom,top;
+        public WardPath(float radius,float height){
+            Radius=radius+.015f;
+            bottom=Vector3.up*(Radius+.06f);
+            top=Vector3.up*Mathf.Max(bottom.y,height-Radius);
+        }
         static readonly int[] Directions={1,-1,Width,-Width};
         readonly int[] from=new int[Count],queue=new int[Count];
         Vector3 next;
         float refresh;
         public void Reset()=>refresh=0;
         static Vector3 World(int index)=>new((index%Width-40)*Cell,0,(index/Width)*Cell);
-        static bool Blocked(Vector3 start,Vector3 end){
+        bool Blocked(Vector3 start,Vector3 end){
             var delta=end-start;
-            return delta.sqrMagnitude>.001f&&Physics.CapsuleCast(start+Vector3.up*.41f,start+Vector3.up*1.67f,
+            return delta.sqrMagnitude>.001f&&Physics.CapsuleCast(start+bottom,start+top,
                 Radius,delta.normalized,delta.magnitude,1,QueryTriggerInteraction.Ignore);
         }
         public Vector3 Next(Vector3 start,Vector3 end){
@@ -37,7 +44,7 @@ namespace Ponyeo {
                     int j=i+dir;
                     if(j<Width||j>=Count-Width||j%Width==0||j%Width==Width-1||from[j]!=-1)continue;
                     var p=World(j);
-                    if(Physics.CheckCapsule(p+Vector3.up*.41f,p+Vector3.up*1.67f,Radius,1,QueryTriggerInteraction.Ignore)){
+                    if(Physics.CheckCapsule(p+bottom,p+top,Radius,1,QueryTriggerInteraction.Ignore)){
                         from[j]=-2;continue;
                     }
                     from[j]=i;queue[tail++]=j;

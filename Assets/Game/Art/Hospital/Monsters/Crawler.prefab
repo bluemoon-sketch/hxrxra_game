@@ -410,6 +410,8 @@ Animation:
   - {fileID: 7400000, guid: 28d805a3b91e36c4db372ea31424b51e, type: 2}
   - {fileID: 7400000, guid: 3be8c4a53c4b9a94c9f062dabf695cc4, type: 2}
   - {fileID: 7400000, guid: e14f77e7222e1544883e8ef370b6dd5a, type: 2}
+  - {fileID: 7400000, guid: 56287f703cae6b646b78b85a8aa394e7, type: 2}
+  - {fileID: 7400000, guid: e18d61d6e2a1c3742ba8f0b9897894af, type: 2}
   - {fileID: 7400000, guid: bbe8ddc41fd1be44c9f4360a6d6fdedf, type: 2}
   - {fileID: 7400000, guid: 558b98c4d6cee2346adbbd860a7e9baa, type: 2}
   m_WrapMode: 0
@@ -431,9 +433,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Ponyeo.WardMonster
   tour: {fileID: 0}
   showcase: 0
-  voice: 1
   maxHP: 180
   stunSeconds: 5
+  patrol: []
+  voice: 1
 --- !u!1 &5959072718550319605
 GameObject:
   m_ObjectHideFlags: 0

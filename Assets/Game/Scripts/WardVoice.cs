@@ -64,7 +64,7 @@ namespace Ponyeo {
             }
             if(motion=="Attack")Vocalize(true);
             else if(motion=="Fall"||motion.StartsWith("Hit")||
-                    (Motion=="Attack"&&!contact))fading=true;
+                    ((Motion=="Attack"||Motion=="DuckAttack")&&!contact))fading=true;
         }
         void VoiceFrame(float dt){
             if(dt<=0){
@@ -79,7 +79,7 @@ namespace Ponyeo {
             }
             if(Stunned||Pursuing||attacking||!tour||!tour.Indoors)return;
             if(tour.BlockInput&&!tour.Hidden&&(tour.Entered||tour.opening&&tour.opening.Active))return;
-            if(Motion!="Idle"&&Motion!="Walk")return;
+            if(Motion is not ("Idle" or "Walk" or "Crouch" or "DuckWalk"))return;
             nextMoan-=dt;
             if(nextMoan<=0&&!throat.isPlaying)Vocalize(false);
         }

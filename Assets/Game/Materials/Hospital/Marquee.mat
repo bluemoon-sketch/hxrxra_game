@@ -39,7 +39,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _Weather:
-        m_Texture: {fileID: 2800000, guid: 72fc861782cf75e4885bd134cbb8674c, type: 3}
+        m_Texture: {fileID: 2800000, guid: 84c5c247cb7eb464aa37aef3bcdc52d6, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BaseMap:
