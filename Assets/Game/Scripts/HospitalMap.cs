@@ -9,6 +9,7 @@ namespace Ponyeo {
         bool mapOpen,nearMap;
         float mapNoticeUntil;
         const string mapKey=checkpoint+".map";
+        const string firstFloorMapName="명숙 병원 1F 약도";
 
         void RefreshMapPickup(){
             nearMap=false;
@@ -155,11 +156,42 @@ namespace Ponyeo {
         Texture2D floorPlan;
         [System.NonSerialized] GUIStyle mapText;
 
-        // Fixed save bits in Ward1 order: east and west of reception, then west of treatment.
-        // These are the full-width collision strips, not the loose furniture around them.
+        // Save bit order is append-only. The last two are the ends of the east passage.
+        const float passageSouth=19.78f,passageNorth=25.11f;
         static readonly Vector2[] hallBlocks={
-            new(6.35f,14.408f),new(-6.35f,15.086f),new(-6.35f,24.692f)
+            new(6.35f,14.408f),new(-6.35f,15.086f),new(-6.35f,24.692f),
+            new(6.35f,passageSouth),new(6.35f,passageNorth)
         };
+        void PrepareEastPassage(Transform floor){
+            // Always present, including before the map is picked up and after a checkpoint.
+            void Obstruction(string label,float z,float depth){
+                var root=new GameObject(label).transform;
+                root.SetParent(floor,false);
+                root.localPosition=new Vector3(6.35f,0,z);
+                var box=root.gameObject.AddComponent<BoxCollider>();
+                box.center=Vector3.up*1.84f;
+                box.size=new Vector3(3.31f,3.76f,depth);
+            }
+            Transform Place(string name,float x,float z,float yaw){
+                var source=floor.Find(name);
+                var prop=Instantiate(source,floor,false);
+                prop.name="Passage "+name;
+                prop.localPosition=new Vector3(x,.002f,z);
+                prop.localRotation=Quaternion.Euler(0,yaw,0);
+                return prop;
+            }
+            // Leave both side doors free to swing. The pillar occupies the SE corner.
+            Obstruction("Treatment supplies",passageSouth,.68f);
+            Place("SupplyRack",5.94f,19.73f,2);
+            Place("IVStand",7.43f,19.92f,-7);
+            var cart=Place("LinenCart",6.63f,18.94f,-8).gameObject.AddComponent<BoxCollider>();
+            cart.size=new Vector3(.7f,1.72f,.7f);
+            cart.center=Vector3.up*.86f;
+            Obstruction("Evacuation screens",passageNorth,1.88f);
+            Place("FoldingScreen",6.35f,25.53f,180);
+            Place("LobbyBench",6.43f,24.56f,2);
+        }
+
         const string hallKey=checkpoint+".knownHallBlocks";
         const string clinicCrossKey=checkpoint+".clinicCross";
         bool clinicCross;
@@ -225,6 +257,11 @@ namespace Ponyeo {
             if(clinicCross)DoorMark(clinicEntrance,MapInk.Cross);
             if((knownLocks&DoorLock.Emergency)!=0)DoorMark(emergencyLink,MapInk.Padlock);
             if((knownLocks&DoorLock.Reception)!=0)DoorMark(receptionExit,MapInk.Padlock);
+            if((knownLocks&DoorLock.TreatmentWest)!=0)DoorMark(treatmentWest,MapInk.Padlock);
+            if((knownLocks&DoorLock.TreatmentSouth)!=0)DoorMark(treatmentSouth,MapInk.Padlock);
+            if((knownLocks&DoorLock.ExamWest)!=0)DoorMark(examWest,MapInk.Padlock);
+            if((knownLocks&DoorLock.ExamNorth)!=0)DoorMark(examNorth,MapInk.Padlock);
+            if((knownLocks&DoorLock.Dispensary)!=0)DoorMark(dispensaryLink,MapInk.Padlock);
             for(int i=0;i<hallBlocks.Length;i++){
                 if((knownHallBlocks&(1<<i))==0)continue;
                 var block=hallBlocks[i];
@@ -254,7 +291,7 @@ namespace Ponyeo {
                 Vector2 p=start+point*scale;
                 GUI.Label(new Rect(p.x-220*scale,p.y-32*scale,440*scale,64*scale),text,mapText);
             }
-            Print($"명숙 종합병원    /    {level+1}층 안내도",new Vector2(386,88),40,ink);
+            Print(level==0?firstFloorMapName:$"명숙 종합병원    /    {level+1}층 안내도",new Vector2(386,88),40,ink);
             Print("32 × 42 m",new Vector2(906,91),27,teal);
             Vector3 world=floors[level].transform.InverseTransformPoint(player.transform.position);
             bool outside=level==0&&world.z<0;

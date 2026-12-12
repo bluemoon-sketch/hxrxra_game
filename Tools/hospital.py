@@ -145,8 +145,27 @@ def export(name,objects):
  bpy.ops.object.select_all(action='DESELECT')
  for o in objects:o.select_set(True)
  bpy.ops.export_scene.fbx(filepath=OUT+name+'.fbx',use_selection=True,object_types={'MESH'},bake_anim=False,axis_forward='-Z',axis_up='Y',path_mode='AUTO')
-def wall(axis,a,b,t,doors=(),outside=False):
+def wall(axis,a,b,t,doors=(),*,mitres=(0,0)):
  def slab(mid,y,w,h,l,m,solid=False):
+  # A return wall meets each finish at 45 degrees. Match its inner and outer
+  # edges exactly, leaving out the shared end caps. Keep collision axis-aligned.
+  left,right=mid-w/2,mid+w/2
+  start=mitres[0] if abs(left-a)<1e-5 else 0
+  end=mitres[1] if abs(right-b)<1e-5 else 0
+  if start or end:
+   verts=[]
+   for height in (y-h/2,y+h/2):
+    for edge,slope,offset in [(left,start,-l/2),(right,end,-l/2),(right,end,l/2),(left,start,l/2)]:
+     along=edge+slope*offset
+     verts.append((along,height,t+offset) if axis=='x' else (t+offset,height,along))
+   faces=[(3,2,1,0),(4,5,6,7),(0,1,5,4),(2,3,7,6)]
+   if not start:faces.append((3,0,4,7))
+   if not end:faces.append((1,2,6,5))
+   add(m,verts,faces)
+   if solid:
+    if axis=='x':bounds(mid,y,t,w,h,l)
+    else:bounds(t,y,mid,l,h,w)
+   return
   if axis=='x':block(mid,y,t,w,h,l,m,solid)
   else:
    # Return the plaster around the exposed end of each reception wall.
@@ -212,14 +231,17 @@ def cabinet(x,z,num=1):
  for i in range(num):
   a=x+i*.926
   prop('HideLocker',a,.002,z);bounds(a,1.04,z,.912,2.08,.774)
-def rack(x,z,med=False):
- prop('DrugShelf' if med else 'SupplyRack',x,0,z);bounds(x,1.12,z,2.075,2.24,.765)
+def rack(x,z,med=False,*,reverse=False):
+ prop('DrugShelf' if med else 'SupplyRack',x,0,z,180 if reverse else 0)
+ bounds(x,1.12,z,2.075,2.24,.765)
 def bed(x,z,screen=False):
  prop('WardBed',x,0,z);bounds(x,.55,z,1.085,1.1,2.17)
  prop('IVStand',x+.87,.002,z+.61)
  if screen:
   prop('Drape',x-1.1,.483,z,-90)
-  for dz in [-1.12,1.12]:tube((x-1.1,2.615,z+dz),(x-1.1,3.66,z+dz),.012)
+  # The 1F examination bay is refurnished at startup without a hanging curtain.
+  if not (deck==0 and 8<x<16 and 18.5<z<24.45):
+   for dz in [-1.12,1.12]:tube((x-1.1,2.615,z+dz),(x-1.1,3.66,z+dz),.012)
   bounds(x-1.1,1.48,z,.14,2.13,1.974)
 def wc(z,male):
  # Continuous glazed lining hides the corridor crash rail on the wet side.
@@ -304,7 +326,9 @@ def bay(x,z,kind,*,phone=True):
   chair(x-2,z+1.6,5);desk(x-.7,z+.62,False)
  else:
   desk(x+.31,z+.77,phone=phone);chair(x+.38,z+1.63)
-  if kind=='office':rack(x-2.2,z+2.05)
+  # The 1F management office has a second doorway in its north wall.
+  if kind=='management':rack(x-2.2,z-2.45,reverse=True)
+  elif kind=='office':rack(x-2.2,z+2.05)
   else:bed(x-1.84,z-.55,True)
 def roomset(floor):
  global accent,patterns,deck
@@ -392,7 +416,7 @@ def roomset(floor):
  wall('z',10,30,-8,[(12.65,1.96),(22.1,2.3),(26.57,1.8)])
  wall('x',-16,-8,17,[(-10.2,1.88)])
  wall('x',-16,-8,24);wall('x',-16,-8,30,[(-13.31,1.74)])
- west=[[('제1진료실','exam'),('응급실','ward'),('관리실','office')],[('201호','ward'),('202호','ward'),('보호자실','rest')],[('채혈실','lab'),('영상검사실','lab'),('의무기록실','supplies')],[('401호','ward'),('402호','ward'),('보호실','ward')]][floor]
+ west=[[('제1진료실','exam'),('응급실','ward'),('관리실','management')],[('201호','ward'),('202호','ward'),('보호자실','rest')],[('채혈실','lab'),('영상검사실','lab'),('의무기록실','supplies')],[('401호','ward'),('402호','ward'),('보호실','ward')]][floor]
  for j,(name,kind) in enumerate(west):
   z=[13.5,20.5,27][j]
   # Reserve the right side of the first exam desk for the interactive safe.
@@ -433,9 +457,10 @@ def roomset(floor):
   lamp(12,z)
  sign(13.86,7.5,east[1][0],0)
  # Treatment island and connecting clinical passage over the west corridor.
- wall('x',-4.7,4.7,20.02,[(-2.45,2.16)])
- wall('z',20.02,30,-4.7,[(22.1,2.28),(27.55,1.7)])
- wall('z',20.02,30,4.7,[(23.1,1.92)])
+ corner=1 if floor==0 else 0
+ wall('x',-4.7,4.7,20.02,[(-2.45,2.16)],mitres=(corner,-corner))
+ wall('z',20.02,30,-4.7,[(22.1,2.28),(27.55,1.7)],mitres=(corner,0))
+ wall('z',20.02,30,4.7,[(23.1,1.92)],mitres=(-corner,0))
  wall('x',-4.7,4.7,25.04,[(2.92,1.75)])
  wall('x',-4.7,4.7,30,[(2.6,1.8)])
  bed(.07,22.37,True);rack(2.2,20.69,True);lamp(0,22.55)

@@ -35,9 +35,8 @@ namespace Ponyeo {
             if(safeMaterials.TryGetValue(slot,out var existing))return existing;
             var mat=new Material(Shader.Find("Universal Render Pipeline/Lit")){name=slot};
             var (color,metal,sheen)=slot switch{
-                "Brass"=>(new Color(1,.74f,.35f),.48f,.56f),
+                "EmergencyKey"=>(Color.white,.18f,.42f),
                 "Steel"=>(new Color(.77f,.8f,.79f),.62f,.48f),
-                "Tag"=>(new Color(.73f,.095f,.07f),.02f,.3f),
                 "Inner"=>(new Color(.23f,.31f,.30f),.18f,.32f),
                 "Trim"=>(new Color(.33f,.4f,.38f),.25f,.47f),
                 "Felt"=>(new Color(.14f,.16f,.16f),0f,.04f),
@@ -47,7 +46,7 @@ namespace Ponyeo {
             mat.SetColor("_BaseColor",color);
             mat.SetFloat("_Metallic",metal);
             mat.SetFloat("_Smoothness",sheen);
-            if(slot=="Enamel")mat.SetTexture("_BaseMap",Resources.Load<Texture2D>("ClinicSafe/Enamel"));
+            if(slot is "Enamel" or "EmergencyKey")mat.SetTexture("_BaseMap",Resources.Load<Texture2D>("ClinicSafe/"+slot));
             if(slot=="Letter")mat.SetTexture("_BaseMap",letter);
             safeMaterials.Add(slot,mat);
             return mat;
@@ -211,10 +210,10 @@ namespace Ponyeo {
             safeAim.y=Mathf.Clamp(safeAim.y,-.14f,.14f);
             VaultCamera(insideDepth,insideFov,safeAim);
             // Keep the hanging ring easy to aim at, without selecting the empty space under the tag.
-            bool onKey=new Rect(-.148f,-.013f,.072f,.119f).Contains(safeAim)||
-                new Rect(-.18f,-.053f,.062f,.113f).Contains(safeAim)||
-                new Rect(-.126f,-.128f,.028f,.132f).Contains(safeAim)||
-                new Rect(-.12f,-.128f,.046f,.04f).Contains(safeAim);
+            bool onKey=new Rect(-.154f,.003f,.083f,.116f).Contains(safeAim)||
+                new Rect(-.185f,-.008f,.058f,.088f).Contains(safeAim)||
+                new Rect(-.128f,-.115f,.03f,.13f).Contains(safeAim)||
+                new Rect(-.12f,-.108f,.055f,.05f).Contains(safeAim);
             safeTarget=emergencyKey.activeSelf&&onKey?SafeTarget.Key:
                 new Rect(-.019f,-.169f,.196f,.248f).Contains(safeAim)?SafeTarget.Note:SafeTarget.None;
         }

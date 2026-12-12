@@ -85,31 +85,21 @@ for x in [-.178, .178]:
     for y in [.079, .351]:
         rod('Steel', (x, y, -.114), .005, .004, 'z')
 
-group = 'Key'
-def loop(mat, x, y, z, r, tube):
-    bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=tube, major_segments=56,
-                                     location=point(x, y, z), rotation=(pi/2, 0, 0))
-    for p in bpy.context.object.data.polygons:
-        p.use_smooth = True
-    finish(mat)
+# Rodin 21f70208-c214-4d3a-983a-f7734f42a223. Align the inside of the ring with the hook.
+bpy.ops.import_scene.gltf(filepath=str(Path.cwd() / 'ArtSource/Rodin/EmergencyKey.glb'))
+key = bpy.context.object
+key_mat = key.data.materials[0]
+key_mat.name = 'EmergencyKey'
+key_art = next(n.image for n in key_mat.node_tree.nodes if n.type == 'TEX_IMAGE'
+               and n.image.colorspace_settings.name == 'sRGB')
+key_art.filepath_raw = str(out / 'EmergencyKey.png')
+key_art.file_format = 'PNG'
+key_art.save()
+key.data.transform(Matrix.Translation(point(-.112, .318, .055)) @
+                   Matrix.Rotation(pi, 4, 'Z') @ Matrix.Scale(.232 / key.dimensions.z, 4) @
+                   Matrix.Translation((-.13, 0, -.86)))
+parts['Key'].append(key)
 
-loop('Steel', -.112, .284, .053, .032, .002)
-loop('Brass', -.112, .232, .05, .024, .006)
-rod('Brass', (-.112, .151, .05), .0075, .123, 'y')
-for h in [.197, .19, .128]:
-    rod('Brass', (-.112, h, .05), .011, .005, 'y')
-for h, w in [(.118, .026), (.106, .018), (.095, .031)]:
-    box('Brass', (-.112+w/2, h, .05), (w, .009, .011), .001)
-box('Tag', (-.154, .218, .06), (.045, .096, .009), .004)
-loop('Steel', -.144, .256, .054, .005, .0015)
-for w, h in [(.031, .01), (.01, .031)]:
-    box('Ivory', (-.154, .218, .054), (w, h, .0015), .0004)
-
-# Tilt the whole tag around its grommet, including the enamel inlay.
-pin = Matrix.Translation(Vector(point(-.144, .256, .054)))
-tilt = pin @ Matrix.Rotation(-.27, 4, 'Y') @ pin.inverted()
-for o in parts['Key'][-4:]:
-    o.matrix_world = tilt @ o.matrix_world
 group = 'Note'
 # A loose paper letter resting against the back lining.
 bpy.ops.mesh.primitive_plane_add()

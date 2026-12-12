@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         void PrepareWardClutter() {
-            void Place(int floor, string model, Vector3 position, float yaw, float scale) {
+            void Place(int floor, string model, Vector3 position, float yaw, float scale = 1f, bool onDesk = false) {
                 var parent = floors[floor].transform;
                 var pivot = new GameObject(model).transform;
                 pivot.SetParent(parent, false);
@@ -15,8 +15,8 @@ namespace Ponyeo {
                 mesh.gameObject.layer = 11;
                 mesh.sharedMaterial = Resources.Load<Material>("WardClutter/" + model);
 
-                // The toy is already covered by the desk's collision volume.
-                if (model == "TornTeddy") return;
+                // Desktop props are already covered by the desk's collision volume.
+                if (onDesk) return;
                 var obstacle = pivot.gameObject.AddComponent<BoxCollider>();
                 var size = mesh.localBounds.size;
                 var extent = art.transform.localRotation * Vector3.Scale(size, art.transform.localScale);
@@ -25,8 +25,34 @@ namespace Ponyeo {
                 obstacle.center = Vector3.up * (obstacle.size.y * .5f);
             }
 
-            // Window 01. Leave the front edge clear for the staff badge.
-            Place(0, "TornTeddy", new Vector3(-2.343f, 0.792f, 9.973f), -12f, 1f);
+            void OnDesk(string model, float x, float z, float yaw) {
+                Place(0, model, new Vector3(x, .792f, z), yaw, onDesk: true);
+            }
+
+            foreach (Transform item in floors[0].transform) {
+                // Match only the existing desktop fixtures, never the scripted counter phone.
+                var p = item.localPosition;
+                if (item.name == "DoctorPC" && Vector3.Distance(p, new Vector3(-.283f, .792f, 10.048f)) < .03f)
+                    item.gameObject.SetActive(false);
+                if (item.name != "Telephone" || Mathf.Abs(p.y - .792f) > .01f || Mathf.Abs(p.z - 10.027f) > .02f)
+                    continue;
+                if (Mathf.Abs(p.x - .331f) < .02f) {
+                    item.localPosition = new Vector3(.592f, .792f, 9.906f);
+                    item.localRotation = Quaternion.Euler(0, 160, 0);
+                } else if (Mathf.Abs(p.x - 3.36f) < .02f) {
+                    item.localPosition = new Vector3(3.671f, .792f, 10.224f);
+                    item.localRotation = Quaternion.Euler(0, 169, 0);
+                }
+            }
+
+            // 01 reception, 02 billing, 03 certificates. Keep the badge accessible.
+            OnDesk("TornTeddy", -2.343f, 9.973f, -12f);
+            OnDesk("CashLedger", .095f, 10.155f, -7f);
+            OnDesk("AddingMachine", -.435f, 10.179f, 11f);
+            OnDesk("EnamelCup", -.596f, 9.817f, 47f);
+            OnDesk("ChartSorter", 3.503f, 9.852f, -9f);
+            OnDesk("StampPad", 3.33f, 10.215f, 21f);
+
             Place(0, "WiltedPot", new Vector3(-4.28f, 0f, 9.91f), 42f, 1.03f);
             Place(0, "WiltedPot", new Vector3(4.28f, 0f, 14.37f), -107f, 0.82f);
 

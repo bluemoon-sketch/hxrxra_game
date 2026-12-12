@@ -5,39 +5,40 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         public bool InventoryOpen {get;private set;}
-        const int inventoryColumns=8,itemsPerPage=inventoryColumns*3;
-        enum ItemView { Image, Badge, Map, Chip }
+        const int inventoryColumns=6,itemsPerPage=inventoryColumns*4;
+        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters }
         readonly List<(string name,Texture2D icon,Rect uv,ItemView view)> inventory=new();
         int selectedItem;
-        bool itemDetail;
+        bool inventoryMapOpen;
         Vector2 inventoryPointer;
-        [System.NonSerialized] GUIStyle detailLabel;
+        [System.NonSerialized] GUIStyle detailLabel,itemTitle,itemBody;
 
         void CollectInventory(){
             inventory.Clear();
             var full=new Rect(0,0,1,1);
             if(chipState!=ChipState.Missing)inventory.Add((ChipName,chipArt,new Rect(0,0,.5f,1),ItemView.Chip));
             // The badge print atlas contains both sides. Show only the front in the grid.
-            if(HasStaffBadge)inventory.Add(("김수진 사원증",badgeArt,new Rect(.003f,.003f,.494f,.994f),ItemView.Badge));
+            if(HasStaffBadge)inventory.Add(("피가 묻은 사원증",badgeArt,new Rect(.003f,.003f,.494f,.994f),ItemView.Badge));
             if(HasMap){
                 if(!floorPlan)floorPlan=Resources.Load<Texture2D>("HospitalPlan");
-                inventory.Add(("병원 지도",floorPlan,full,ItemView.Map));
+                inventory.Add((firstFloorMapName,floorPlan,full,ItemView.Map));
             }
-            if(safeState==SafeState.CarryingKey)
-                inventory.Add(("응급실 열쇠",Resources.Load<Texture2D>("ClinicSafe/InventoryKey"),full,ItemView.Image));
+            if(safeState>=SafeState.CarryingKey)
+                inventory.Add(("응급실 열쇠",Resources.Load<Texture2D>("ClinicSafe/InventoryKey"),full,ItemView.EmergencyKey));
             var belt=player.toolbelt;
-            inventory.Add(("손전등",belt,new Rect(0,0,1f/3,1),ItemView.Image));
-            inventory.Add(("빠루",belt,new Rect(1f/3,0,1f/3,1),ItemView.Image));
-            inventory.Add(("절단기",belt,new Rect(2f/3,0,1f/3,1),ItemView.Image));
+            inventory.Add(("손전등",belt,new Rect(0,0,1f/3,1),ItemView.Torch));
+            inventory.Add(("크로우바",belt,new Rect(1f/3,0,1f/3,1),ItemView.Crowbar));
+            inventory.Add(("절단기",belt,new Rect(2f/3,0,1f/3,1),ItemView.Cutters));
             selectedItem=0;
-            itemDetail=false;
+            inventoryMapOpen=false;
             inventoryPointer=Vector2.negativeInfinity;
         }
 
         void OpenItem(int index){
             selectedItem=index;
-            if(inventory[index].view is ItemView.Badge or ItemView.Chip)BeginItemView(inventory[index].view);
-            else itemDetail=true;
+            var kind=inventory[index].view;
+            if(kind==ItemView.Map)inventoryMapOpen=true;
+            else BeginItemView(kind);
         }
 
         void ChangeInventoryPage(int direction){
@@ -55,19 +56,19 @@ namespace Ponyeo {
             }
             if(Time.frameCount==resumeFrame)return true;
             bool back=k.escapeKey.wasPressedThisFrame;
-            if(itemDetail&&(back||(inventory[selectedItem].view==ItemView.Map&&Down(Key.M)))){
-                itemDetail=false;
+            if(inventoryMapOpen&&(back||Down(Key.M))){
+                inventoryMapOpen=false;
                 return true;
             }
             if(back||Down(Key.I)){
                 InventoryOpen=false;
-                itemDetail=false;
+                inventoryMapOpen=false;
                 inventory.Clear();
                 Resume(false);
                 resumeFrame=Time.frameCount;
                 return true;
             }
-            if(itemDetail)return true;
+            if(inventoryMapOpen)return true;
             if(k.leftArrowKey.wasPressedThisFrame)selectedItem=Mathf.Max(0,selectedItem-1);
             if(k.rightArrowKey.wasPressedThisFrame)selectedItem=Mathf.Min(inventory.Count-1,selectedItem+1);
             if(k.upArrowKey.wasPressedThisFrame&&selectedItem>=inventoryColumns)selectedItem-=inventoryColumns;
@@ -86,14 +87,36 @@ namespace Ponyeo {
             GUI.DrawTextureWithTexCoords(icon,item.icon,item.uv);
         }
 
+        void DrawInventoryInfo(){
+            var item=inventory[selectedItem];
+            string description=item.view switch{
+                ItemView.Map=>"1층의 약도야.\n특이사항이 있으면 직접 마커로 표시할게.",
+                ItemView.Chip when chipState==ChipState.Identified=>"체스 게임의 룩 문양이 그려져 있어.\n사실 체스 잘 몰라, 헤헷.",
+                ItemView.Chip=>"피가 묻어있어.\n어디에 쓰는걸까?",
+                ItemView.Badge=>"김수진 간호사의 사원증이야.\n모퉁이에 피가 묻은 흔적이 있어.",
+                ItemView.EmergencyKey=>"잠긴 응급실 문을 여는 열쇠야.\n공포 게임에선 왜 금고 안에\n열쇠 같은 게 들어있었을까?\n깊게 생각하면 지는 거야.",
+                ItemView.Torch=>"공포 스트리머의 필수 소양이야.\n건전지는 무한에 가깝게 챙겨왔어.",
+                ItemView.Crowbar=>"나의 최애템, 만능 빠루야.\n잠긴 문을 열기도 하고, 판자도 뜯을 수 있고,\n무기로도 쓸 수 있어.",
+                ItemView.Cutters=>"무엇이든 자를 수 있는 절단기.\n챙겨두지 않으면 아쉬운 일이 꼭 생긴다니깐.",
+                _=>null
+            };
+            itemTitle??=new GUIStyle(style){fontSize=31,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft};
+            itemBody??=new GUIStyle(style){fontSize=21,alignment=TextAnchor.UpperLeft,wordWrap=true};
+            const float left=748,width=462;
+            GUI.Label(new Rect(left,252,width,54),item.name,itemTitle);
+            SafeRect(new Rect(left+3,321,width-6,1),new Color(.69f,.76f,.81f,.38f));
+            SafeRect(new Rect(left+3,320,52,3),rose);
+            if(description==null)return;
+            var body=new Rect(left,348,width,170);
+            GUI.color=new Color(0,0,0,.85f);
+            GUI.Label(new Rect(body.x+1,body.y+2,width,body.height),description,itemBody);
+            GUI.color=new Color(.92f,.94f,.95f);
+            GUI.Label(body,description,itemBody);
+            GUI.color=Color.white;
+        }
+
         void DrawInventory(){
-            if(itemDetail){
-                if(inventory[selectedItem].view==ItemView.Map){DrawFloorMap();return;}
-                DrawMenuBackground(inventory[selectedItem].name);
-                DrawSafeExit();
-                DrawItemIcon(selectedItem,new Vector2(640,389),510);
-                return;
-            }
+            if(inventoryMapOpen){DrawFloorMap();return;}
             DrawMenuBackground("인벤토리");
             DrawSafeExit();
             var e=Event.current;
@@ -111,7 +134,7 @@ namespace Ponyeo {
             inventoryPointer=e.mousePosition;
             for(int i=0;i<itemsPerPage;i++){
                 int index=first+i;
-                var slot=new Rect(87+i%inventoryColumns*140,182+i/inventoryColumns*140,126,126);
+                var slot=new Rect(87+i%inventoryColumns*104,182+i/inventoryColumns*104,92,92);
                 if(index>=inventory.Count){
                     GUI.color=new Color(.64f,.72f,.78f,.37f);
                     GUI.DrawTexture(slot,actionPlate);
@@ -122,16 +145,16 @@ namespace Ponyeo {
                 bool selected=index==selectedItem;
                 if(selected){
                     GUI.color=rose;
-                    GUI.DrawTexture(new Rect(slot.x-2,slot.y-2,130,130),Texture2D.whiteTexture);
+                    GUI.DrawTexture(new Rect(slot.x-2,slot.y-2,slot.width+4,slot.height+4),Texture2D.whiteTexture);
                 }
                 GUI.color=selected?new Color(1,.78f,.75f):new Color(.88f,.94f,1);
                 GUI.DrawTexture(slot,actionPlate);
                 GUI.color=Color.white;
-                DrawItemIcon(index,slot.center,selected?100:94);
+                DrawItemIcon(index,slot.center,selected?76:70);
                 if(GUI.Button(slot,GUIContent.none,GUIStyle.none)){OpenItem(index);return;}
             }
             var action=new Rect(512,614,256,64);
-            SafeText(new Rect(354,110,572,46),inventory[selectedItem].name,23,Color.white);
+            DrawInventoryInfo();
             GUI.color=action.Contains(e.mousePosition)?rose:new Color(.84f,.91f,.98f,.90f);
             GUI.DrawTexture(action,actionPlate);
             GUI.color=Color.white;

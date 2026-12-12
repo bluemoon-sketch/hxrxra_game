@@ -10,6 +10,8 @@ namespace Ponyeo {
         ItemView rotatingItem;
         GameObject deskBadge;
         MeshFilter badgeModel;
+        Mesh inspectionMesh;
+        Matrix4x4 inspectionPose;
         Material badgePrint,badgeViewer;
         Texture2D badgeArt,rotateIcon;
         RenderTexture badgeImage;
@@ -64,7 +66,31 @@ namespace Ponyeo {
         void BeginItemView(ItemView kind){
             rotatingItem=kind;
             inspectingItem=true;
-            badgeViewer.mainTexture=kind==ItemView.Chip?chipArt:badgeArt;
+            if(kind is ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey){
+                // Read the imported mesh even when unequipped. Ignore the player's hand pose.
+                var part=kind switch{
+                    ItemView.EmergencyKey=>keyMesh.GetComponent<MeshRenderer>(),
+                    ItemView.Torch=>player.torchParts[0],
+                    ItemView.Crowbar=>player.crowbar.GetComponentInChildren<MeshRenderer>(true),
+                    _=>player.cutters.GetComponentInChildren<MeshRenderer>(true)
+                };
+                inspectionMesh=part.GetComponent<MeshFilter>().sharedMesh;
+                badgeViewer.mainTexture=part.sharedMaterial.GetTexture("_BaseMap");
+                var pose=kind switch{
+                    ItemView.EmergencyKey=>Quaternion.AngleAxis(-24,Vector3.forward),
+                    ItemView.Torch=>Quaternion.AngleAxis(130,Vector3.forward)*Quaternion.AngleAxis(-24,Vector3.right),
+                    _=>Quaternion.AngleAxis(-34,Vector3.forward)*Quaternion.AngleAxis(kind==ItemView.Crowbar?18:-13,Vector3.up)
+                };
+                // A bounding sphere keeps the entire model in frame at every drag angle.
+                var bounds=inspectionMesh.bounds;
+                inspectionPose=Matrix4x4.Rotate(pose*part.transform.localRotation)*
+                    Matrix4x4.Scale(Vector3.one*(.069f/bounds.extents.magnitude))*Matrix4x4.Translate(-bounds.center);
+            }else{
+                bool chip=kind==ItemView.Chip;
+                inspectionMesh=chip?chipMesh:badgeModel.sharedMesh;
+                badgeViewer.mainTexture=chip?chipArt:badgeArt;
+                inspectionPose=chip?Matrix4x4.Scale(Vector3.one*1.82f):badgeModel.transform.localToWorldMatrix;
+            }
             badgeAngles=Vector2.zero;
             badgeDirty=true;
         }
@@ -99,8 +125,7 @@ namespace Ponyeo {
                 badgeImage.filterMode=FilterMode.Bilinear;
             }
             var turn=Quaternion.AngleAxis(badgeAngles.y,Vector3.right)*Quaternion.AngleAxis(-badgeAngles.x,Vector3.up);
-            bool chip=rotatingItem==ItemView.Chip;
-            var model=Matrix4x4.Rotate(turn)*(chip?Matrix4x4.Scale(Vector3.one*1.82f):badgeModel.transform.localToWorldMatrix);
+            var model=Matrix4x4.Rotate(turn)*inspectionPose;
             var view=Matrix4x4.TRS(Vector3.back,Quaternion.identity,new Vector3(1,1,-1));
             var projection=GL.GetGPUProjectionMatrix(Matrix4x4.Ortho(-.075f,.075f,-.075f,.075f,.01f,2),true);
             badgeViewer.SetMatrix("_ObjectToClip",projection*view*model);
@@ -108,22 +133,28 @@ namespace Ponyeo {
             using var cmd=new CommandBuffer{name="Item inspection"};
             cmd.SetRenderTarget(badgeImage);
             cmd.ClearRenderTarget(true,true,Color.clear);
-            cmd.DrawMesh(chip?chipMesh:badgeModel.sharedMesh,Matrix4x4.identity,badgeViewer,0,0);
+            cmd.DrawMesh(inspectionMesh,Matrix4x4.identity,badgeViewer,0,0);
             Graphics.ExecuteCommandBuffer(cmd);
             // A glancing edge isn't enough. The marked face must turn toward the viewer.
-            if(chip&&(turn*Vector3.forward).z<-.6f)IdentifyChip();
+            if(rotatingItem==ItemView.Chip&&(turn*Vector3.forward).z<-.6f)IdentifyChip();
             badgeDirty=false;
         }
         void DrawItemView(){
             if(Event.current.type!=EventType.Repaint||!badgeImage)return;
-            GUI.color=new Color(.006f,.013f,.022f,.85f);
-            GUI.DrawTexture(uiBounds,Texture2D.whiteTexture);
-            GUI.color=Color.white;
-            GUI.DrawTexture(new Rect(336,56,608,608),badgeImage);
-            if(rotatingItem==ItemView.Chip)SafeText(new Rect(320,29,640,53),ChipName,28,Color.white);
+            if(InventoryOpen){
+                DrawMenuBackground("인벤토리");
+                DrawInventoryInfo();
+                GUI.DrawTexture(new Rect(126,106,534,534),badgeImage);
+            }else{
+                GUI.color=new Color(.006f,.013f,.022f,.85f);
+                GUI.DrawTexture(uiBounds,Texture2D.whiteTexture);
+                GUI.color=Color.white;
+                GUI.DrawTexture(new Rect(336,56,608,608),badgeImage);
+            }
             DrawSafeExit();
-            GUI.DrawTexture(new Rect(558,633,50,50),rotateIcon,ScaleMode.ScaleToFit);
-            SafeText(new Rect(610,634,112,48),"돌려보기",23,Color.white);
+            float center=InventoryOpen?393:640;
+            GUI.DrawTexture(new Rect(center-82,633,50,50),rotateIcon,ScaleMode.ScaleToFit);
+            SafeText(new Rect(center-30,634,112,48),"돌려보기",23,Color.white);
         }
         void ReleaseBadgeImage(){
             if(badgeImage)RenderTexture.ReleaseTemporary(badgeImage);

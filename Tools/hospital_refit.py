@@ -91,17 +91,79 @@ def restroom_plate(mesh,women):
     bm.to_mesh(mesh);bm.free()
     if mesh.has_custom_normals:mesh.normals_split_custom_set([(0,0,0)]*len(mesh.loops))
 
+def clear_scale(mesh):
+    # The scale and two bottles were fused to the Rodin worktop. Trim just that
+    # island; its replacements have their own pivots and undistorted proportions.
+    bm=bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.remove_doubles(bm,verts=list(bm.verts),dist=.000002)
+    h=1.0175
+    def on_top(p):return .04<p.x<.91 and -.255<p.y<.29
+    cut=bmesh.ops.bisect_plane(bm,geom=list(bm.verts)+list(bm.edges)+list(bm.faces),
+        plane_co=(0,0,h),plane_no=(0,0,1),dist=1e-7)
+    edges=[e for e in cut['geom_cut'] if isinstance(e,bmesh.types.BMEdge)
+           and all(on_top(v.co) for v in e.verts)]
+    bmesh.ops.delete(bm,geom=[v for v in bm.verts if v.co.z>h+.000001 and on_top(v.co)],context='VERTS')
+    patches=bmesh.ops.holes_fill(bm,edges=[e for e in edges if e.is_valid and e.is_boundary],sides=0)['faces']
+    assert patches
+    uv=bm.loops.layers.uv.active
+    # Reuse a clean section of the original metal top. The old atlas bakes
+    # dark contact shadows and reflections of the removed bottles into it.
+    for f in bm.faces:
+        p=f.calc_center_median()
+        if not (.02<p.x<1.02 and -.31<p.y<.31 and 1.008<p.z<1.018):continue
+        for l in f.loops:
+            x,y,z=l.vert.co
+            l[uv].uv=(.129+(x-.5)*.064+y*.036,.124-(x-.5)*.026+y*.066)
+    bmesh.ops.triangulate(bm,faces=patches)
+    bm.normal_update()
+    bm.to_mesh(mesh);bm.free()
+    face_normals(mesh,2,1.016)
+
+def face_normals(mesh,axis,plane):
+    # Keep rolled edges, vents, pulls and seams smooth, but don't interpolate
+    # their bevel normals across the long triangles in the adjoining flat sheet.
+    mesh.update()
+    normals=[n.vector.copy() for n in mesh.corner_normals]
+    normal=Vector();normal[axis]=1
+    for f in mesh.polygons:
+        if f.normal[axis]<.97 or abs(f.center[axis]-plane)>.002:continue
+        for i in f.loop_indices:normals[i]=normal
+    mesh.normals_split_custom_set(normals)
+
 def fixture(name,obj):
     mesh=obj.data
     if name=='Compound':
         for v in mesh.vertices:
             x,y,z=v.co
             if z<1.015 or y<-.265 or abs(x)<.17:continue
-            # The original tabletop fit squashed both bowls in depth.
+            # Restore the mortar's depth without stretching the adjacent jars.
             mortar=x<0
+            if not mortar:continue
             u=ease(1.015,1.047,z)*ease(-.265,-.17,y)*ease(.17,.32,abs(x))
-            v.co.x-=u*.26*(x-(-.555 if mortar else .56))
-            v.co.y+=u*(.39 if mortar else .53)*(y-(.064 if mortar else .05))
+            v.co.x-=u*.26*(x+.555)
+            v.co.y+=u*.39*(y-.064)
+        clear_scale(mesh)
+    elif name=='IVStand':
+        # Rotate the whole hanging assembly into the plane of the crossbar.
+        # The existing loop straddles the free tip; keep the tube with the bag.
+        for v in mesh.vertices:
+            x,y,z=v.co
+            if y<-.05 and z>.5:
+                v.co=(-y-.077,x-.007,z+.169)
+    elif name=='Waste':
+        # Correct the original oval sections, keeping the folds of the liner.
+        for v in mesh.vertices:
+            x,y,z=v.co
+            x+=.005
+            y=(y+.002)*.915
+            r=math.hypot(x,y)
+            rim=ease(.415,.455,z)
+            radius=(.151+.042*z)+.011*rim
+            factor=radius/(.10+.034*z+.013*rim)
+            if r>.001:
+                factor*=1-.33*rim*(r-.13)/r
+            v.co=(x*factor,y*factor,z*1.13)
     elif name in ('WomenPlate','MenPlate'):
         restroom_plate(mesh,name=='WomenPlate')
     elif name=='DrugShelf':
@@ -156,19 +218,17 @@ def variant(family,mesh,k):
             amount=fabric*(1-.72*pillow)
             paint[v.index].color=(*[1+amount*(c-1) for c in shade],1)
         else:
-            # Preserve the original hinge edges and latch side. Vary the pressed
-            # vent panel, buckle, pull height and corrosion on the lower return.
+            # Keep the sheet flat. Only vary the vents, pull and painted finish.
             panel=ease(.4,.31,abs(x))
             vent=ease(1.38,1.60,z)*ease(2.01,1.93,z)
             anchors=[(.12,.12),(.48,[.34,.65,.41][k]),(.93,[.85,1.05,.92][k]),
                      (1.28,[1.2,1.4,1.27][k]),(1.62,[1.46,1.73,1.53][k]),(1.9,[1.75,1.92,1.94][k]),(2.012,2.012)]
             v.co.z+=panel*(ramp(z,anchors)-z)
             v.co.x*=1-panel*vent*[.29,.08,.21][k]
-            dent=exp(-((x-[.12,-.04,.2][k])/.14)**2-((z-[.48,1.36,.86][k])/.17)**2)
-            v.co.y-=panel*dent*[.012,.009,.018][k]
             base=[(.75,.84,.98),(.99,.87,.65),(.61,.79,.8)][k]
             wear=ease(.56,.14,z+.054*sin(22*x)+.042*sin(37*x+11*z))*.72
             paint[v.index].color=(*[a*(1-wear)+b*wear for a,b in zip(base,(1,.36,.19))],1)
+    if family=='LockerLeaf':face_normals(mesh,1,.37025)
     mesh.update()
 
 def bake_clinic_doors():

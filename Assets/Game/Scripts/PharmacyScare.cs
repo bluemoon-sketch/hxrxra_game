@@ -6,7 +6,7 @@ namespace Ponyeo {
     public sealed partial class HospitalTour {
         const string pharmacyKey=checkpoint+".pharmacy";
         public bool PharmacyBroken {get;private set;}
-        HospitalDoor pharmacy,clinicEntrance,emergencyLink,receptionExit;
+        HospitalDoor pharmacy,dispensaryLink,clinicEntrance,emergencyLink,receptionExit;
         WardMonster crawler;
         AudioClip pharmacySlam,pharmacyImpact,pharmacyKnocks,pharmacyShock,pharmacyRoar;
         AudioSource pharmacySound;
@@ -17,10 +17,17 @@ namespace Ponyeo {
             HospitalDoor Door(float x,float z)=>doors.Single(d=>d.transform.parent==floor&&
                 (d.transform.localPosition-new Vector3(x,.026f,z)).sqrMagnitude<.0025f);
             pharmacy=Door(8,3.3f);
+            dispensaryLink=Door(13.86f,7.5f);
             clinicEntrance=Door(-8,12.65f);
             emergencyLink=Door(-10.2f,17);
             PrepareSecondStall(floor);
             receptionExit=Door(-2.85f,15.75f);
+            treatmentWest=Door(-4.7f,22.1f);
+            treatmentSouth=Door(-2.45f,20.02f);
+            examWest=Door(8,21.12f);
+            examNorth=Door(10.43f,24.45f);
+            PrepareEastPassage(floor);
+            ClinicalRooms.Furnish(floors);
             crawler=floor.GetComponentsInChildren<WardMonster>(true).Single(m=>m.voice==WardVoice.Crawler);
             crawler.gameObject.SetActive(false);
             yelpBubble=Resources.Load<Texture2D>("HororaYelp");

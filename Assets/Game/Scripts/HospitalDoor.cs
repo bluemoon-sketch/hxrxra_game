@@ -31,8 +31,31 @@ namespace Ponyeo {
         public HospitalDoor[] doors;
         bool canOpen,canClose,knownLock;
         const string knownLocksKey=checkpoint+".knownLocks";
-        [System.Flags] enum DoorLock { None=0, Emergency=1, Reception=2 }
-        DoorLock knownLocks;
+        [System.Flags] enum DoorLock {
+            None=0, Emergency=1, Reception=2, TreatmentWest=4, TreatmentSouth=8,
+            ExamWest=16, ExamNorth=32, Dispensary=64
+        }
+        HospitalDoor treatmentWest,treatmentSouth,examWest,examNorth;
+        const string releasedKey=checkpoint+".releasedDoors";
+        DoorLock knownLocks,releasedDoors;
+        DoorLock LockFor(HospitalDoor door){
+            if(door==emergencyLink)return DoorLock.Emergency;
+            if(door==receptionExit)return DoorLock.Reception;
+            if(door==treatmentWest)return DoorLock.TreatmentWest;
+            if(door==treatmentSouth)return DoorLock.TreatmentSouth;
+            if(door==examWest)return DoorLock.ExamWest;
+            if(door==examNorth)return DoorLock.ExamNorth;
+            if(door==dispensaryLink)return DoorLock.Dispensary;
+            return DoorLock.None;
+        }
+        void ReleaseDoor(DoorLock key){
+            releasedDoors|=key;
+            knownLocks&=~key;
+            if(!ReadControls)return;
+            PlayerPrefs.SetInt(releasedKey,(int)releasedDoors);
+            PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);
+            PlayerPrefs.Save();
+        }
         [System.NonSerialized] GUIStyle keyText;
         // Interaction prompts take only the action. Never reveal the target before inspection.
         enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup }
@@ -132,7 +155,13 @@ namespace Ponyeo {
                 if(use)StartCoroutine(TryHandle(ArrivalDialogue.Scene.BrokenHandle));
                 return;
             }
-            var key=choice==emergencyLink?DoorLock.Emergency:choice==receptionExit?DoorLock.Reception:DoorLock.None;
+            var key=LockFor(choice)&~releasedDoors;
+            // Both treatment room thresholds face inward (+X west, +Z south).
+            if((key==DoorLock.TreatmentWest||key==DoorLock.TreatmentSouth)
+                &&choice.transform.InverseTransformPoint(pos).z>0){
+                if(use)ReleaseDoor(key);
+                key=DoorLock.None;
+            }
             if(key==DoorLock.Emergency&&safeState>=SafeState.CarryingKey){
                 if(use&&safeState==SafeState.CarryingKey)AdvanceSafe(SafeState.DoorUnlocked);
                 key=DoorLock.None;

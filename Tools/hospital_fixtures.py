@@ -62,6 +62,8 @@ for n,extent in dims.items():
             bm.to_mesh(obj.data);bm.free()
             lid=obj.copy();lid.data=obj.data.copy();s.collection.objects.link(lid)
             door.to_mesh(lid.data);door.free()
+            import runpy
+            runpy.run_path(root+'Tools/hospital_refit.py')['face_normals'](lid.data,1,.37025)
             mod=lid.modifiers.new('Steel return','SOLIDIFY');mod.thickness=.003
             bpy.ops.object.select_all(action='DESELECT');lid.select_set(True);bpy.context.view_layer.objects.active=lid
             bpy.ops.export_scene.fbx(filepath=out+'LockerLeaf.fbx',use_selection=True,object_types={'MESH'},bake_anim=False,axis_forward='-Z',axis_up='Y')
@@ -98,7 +100,7 @@ for n,extent in dims.items():
                 bmesh.ops.bisect_plane(bm,geom=list(bm.verts)+list(bm.edges)+list(bm.faces),plane_co=point,plane_no=normal,dist=.000001)
             bmesh.ops.delete(bm,geom=[f for f in bm.faces if abs(f.calc_center_median().x)<1.434 and f.calc_center_median().z<2.466],context='FACES')
             bm.to_mesh(obj.data);bm.free()
-        if n in ('WomenPlate','MenPlate','Compound','DrugShelf'):
+        if n in ('WomenPlate','MenPlate','Compound','DrugShelf','IVStand','Waste'):
             import runpy
             runpy.run_path(root+'Tools/hospital_refit.py')['fixture'](n,obj)
         obj.data.update()

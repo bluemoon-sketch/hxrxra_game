@@ -123,7 +123,8 @@ namespace Ponyeo {
             }
             if(cheatsOpen){
                 if(Action(new Rect(87,202,440,55),"01     원무과  ·  통화 직후","1F"))Restart(EntryMode.AfterCall);
-                Label(87,270,"03번 창구 앞으로 이동하고 기존 저장 기록을 덮어씁니다.",caption,Color.white);
+                if(Action(new Rect(87,271,440,55),"02     응급실  ·  연출 직후","1F"))Restart(EntryMode.AfterEmergency);
+                Label(87,339,"선택한 지점으로 이동하고 기존 저장 기록을 덮어씁니다.",caption,Color.white);
                 Label(87,590,"TAB  /  ESC     게임으로 돌아가기",caption,rose);
                 return;
             }
@@ -154,9 +155,13 @@ namespace Ponyeo {
                     if(Action(new Rect(87,303,310,54),"종료"))Quit();
                 }else if(saved){
                     int id=PlayerPrefs.GetInt(checkpoint);
-                    bool afterCall=id==afterCallCheckpoint;
-                    Label(87,213,afterCall?"통화를 마친 원무과 03번 창구 앞에서 다시 시작합니다.":"마지막으로 진입한 층에서 다시 시작합니다.",caption,Color.white);
-                    if(Action(new Rect(87,299,410,54),afterCall?"퀵 세이브  ·  통화 직후":"자동 저장",afterCall?"1F":(id/2+1)+"F"))Restart(EntryMode.Load);
+                    var (location,slot,floor)=id switch{
+                        afterCallCheckpoint=>("통화를 마친 원무과 03번 창구 앞에서 다시 시작합니다.","퀵 세이브  ·  통화 직후","1F"),
+                        afterEmergencyCheckpoint=>("응급실 연출이 끝난 문 앞에서 다시 시작합니다.","퀵 세이브  ·  응급실 연출 직후","1F"),
+                        _=>("마지막으로 진입한 층에서 다시 시작합니다.","자동 저장",(id/2+1)+"F")
+                    };
+                    Label(87,213,location,caption,Color.white);
+                    if(Action(new Rect(87,299,410,54),slot,floor))Restart(EntryMode.Load);
                 }else Label(87,215,"아직 자동 저장된 기록이 없습니다.",caption,Color.white);
                 if(Action(new Rect(87,631,243,48),"뒤로","ESC"))Back();
                 return;

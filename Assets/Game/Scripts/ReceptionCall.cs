@@ -262,13 +262,17 @@ namespace Ponyeo {
 
         static readonly Vector3 counter03=new(3.57f,.013f,8.28f);
         void FinishReceptionCall(bool save){
+            EnterFirstFloor(counter03,-65,17);
+            if(save)SaveEntry(afterCallCheckpoint);
+        }
+        void EnterFirstFloor(Vector3 position,float yaw,float pitch){
             open=true;
             SealEntrance();
             UpdatePhoneCord();
             if(!inside)SetAtmosphere(true);
-            player.Teleport(counter03);
-            player.yaw=-65;
-            player.pitch=17;
+            player.Teleport(position);
+            player.yaw=yaw;
+            player.pitch=pitch;
             player.transform.rotation=Quaternion.Euler(0,player.yaw,0);
             player.flashlight.enabled=player.lightOn;
             player.ShowEquipment(true);
@@ -276,7 +280,6 @@ namespace Ponyeo {
             player.PlaceCamera(1);
             InSequence=false;
             RefreshMapPickup();
-            if(save)SaveEntry(afterCallCheckpoint);
         }
 
         IEnumerator WalkToPhone(){
