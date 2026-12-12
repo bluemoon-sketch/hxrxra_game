@@ -15,3 +15,4 @@ __pycache__/
 *.pyc
 /*.wlt
 /[Dd]ocs/**/*.[Pp][Nn][Gg]
+model

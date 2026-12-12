@@ -7,7 +7,7 @@ namespace Ponyeo {
         public Texture2D sheet;
         public Canvas canvas;
         public int Line {get;private set;}
-        public bool Active => canvas&&canvas.gameObject.activeSelf&&Line<lines.Length;
+        public bool Active => canvas&&canvas.gameObject.activeSelf;
         public bool BlocksInput => Active||Time.frameCount==finished;
         static readonly string[] lines={
             "으음, 명숙 종합병원...\n이 곳이 포녀가 이야기한 그 병원이 맞지?",
@@ -17,28 +17,48 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={0,3,1,2,3};
+        public enum Scene { Entrance, TurnBack, Ring, Call }
+        public Scene Current {get;private set;}
+        const string Hero="호로라";
+        static readonly (string speaker,string text,int face)[] ring={
+            (Hero,"마치 약속한 듯이 전화가 울리네?",0),
+            (Hero,"익숙한 공겜 클리셰잖아... 창의력을 발휘해 줘.",1),
+            (Hero,"...받아볼까?",0)
+        };
+        static readonly (string speaker,string text,int face)[] call={
+            (Hero,"...여보세요?",0),
+            ("???","호로라, 나야, 포녀.",2),
+            (Hero,"포녀...? 너 어디야?",2),
+            ("포녀","모르겠어, 좁은 방이고, 갇힌 것 같아.",2),
+            ("포녀","어두워서 아무것도 안보여.\n그리고, 주변에 이상한 소리가 들려...",2),
+            (Hero,"괜찮은 거지?",2),
+            ("포녀","응, 아마도...?",2),
+            ("포녀","저기, 나 구하러 와준거지? 고마워,\n이대로 평생 갇히는 줄 알았어...",2),
+            (Hero,"조금만 기다려, 내가 곧 갈게!",3)
+        };
+        public Text speaker;
         static readonly Color Rose=new Color(1,.58f,.68f);
         static readonly Color Muted=new Color(.71f,.76f,.83f);
         Font font;
         RectTransform basePanel;
         [SerializeField] Text dialogue,prompt;
-        [SerializeField] Image[] marks;
         [SerializeField] RawImage portrait;
         [SerializeField] CanvasGroup group;
         float began;
         int finished=-1;
         HororaPlayer hero;
 
-        bool returning;
-        public void Begin(HororaPlayer player,bool turn=false){
-            returning=turn;
-            foreach(var mark in marks)mark.enabled=!turn;
-            hero=player;began=Time.unscaledTime;hero.SetPlayerVisible(false);
-            hero.flashlight.enabled=false;
+        public void Begin(HororaPlayer player,Scene scene=Scene.Entrance){
+            Current=scene;
+            hero=player;began=Time.unscaledTime;
+            if(scene is Scene.Entrance or Scene.TurnBack){
+                hero.SetPlayerVisible(false);
+                hero.flashlight.enabled=false;
+            }
             if(!font)font=Font.CreateDynamicFontFromOSFont(new[]{"Malgun Gothic","Noto Sans CJK KR","Apple SD Gothic Neo","Arial"},36);
             foreach(var caption in canvas.GetComponentsInChildren<Text>(true))caption.font=font;
             Line=0;canvas.gameObject.SetActive(true);
-            Display();Frame();
+            Display();Frame(false);
         }
 #if UNITY_EDITOR
         T Widget<T>(string label,RectTransform parent,float x,float y,float w,float h) where T:Graphic{
@@ -75,39 +95,48 @@ namespace Ponyeo {
             basePanel.anchorMin=basePanel.anchorMax=new Vector2(.5f,0);basePanel.pivot=new Vector2(.5f,0);
             basePanel.sizeDelta=new Vector2(1600,540);basePanel.anchoredPosition=Vector2.zero;
             portrait=Widget<RawImage>("Horora",basePanel,58,0,478,478);portrait.texture=sheet;
-            Label("호로라",554,224,175,65,36,Rose,true);
+            speaker=Label(Hero,554,224,175,65,36,Rose,true);
             Bar(556,217,85,2,Rose);
             Bar(641,217,16,2,Rose,32);Bar(655,225,16,2,Rose,-68);
             Bar(661,210,28,2,Rose,67);Bar(672,236,22,2,Rose,-63);
             Bar(682,217,807,1,new Color(.88f,.73f,.82f,.52f));
             dialogue=Label("",553,81,965,120,34,Color.white);
-            marks=new Image[lines.Length];
-            for(int i=0;i<marks.Length;i++)marks[i]=Bar(557+34*i,52,26,4,Muted);
             prompt=Label("",1250,35,240,42,19,Muted);prompt.alignment=TextAnchor.MiddleRight;
             Bar(1504,57,10,2,Rose,-40);Bar(1512,51,10,2,Rose,40);
             root.SetActive(false);
         }
 #endif
+        int Count=>Current switch{Scene.TurnBack=>1,Scene.Ring=>ring.Length,Scene.Call=>call.Length,_=>lines.Length};
         void Display(){
-            int cell=returning?2:faces[Line];
+            var (name,text,cell)=Current switch{
+                Scene.Ring=>ring[Line],
+                Scene.Call=>call[Line],
+                Scene.TurnBack=>(Hero,"지금은 돌아갈 때가 아니야",2),
+                _=>(Hero,lines[Line],faces[Line])
+            };
+            speaker.text=name;
+            speaker.color=name==Hero?Rose:new Color(.56f,.86f,1);
+            portrait.enabled=name==Hero;
             portrait.uvRect=new Rect(cell%2*.5f+.002f,cell<2?.506f:.006f,.496f,.492f);
-            for(int i=0;i<marks.Length;i++)marks[i].color=i<=Line?Rose:new Color(.42f,.48f,.54f,.45f);
-            dialogue.text=returning?"지금은 돌아갈 때가 아니야":lines[Line];
-            prompt.text=returning?"SPACE   확인":Line==lines.Length-1?"SPACE   출발":"SPACE   다음";
+            dialogue.text=text;
+            prompt.text=Line<Count-1?"SPACE   다음":Current switch{
+                Scene.Entrance=>"SPACE   출발",Scene.Ring=>"SPACE   받기",
+                Scene.Call=>"SPACE   통화 종료",_=>"SPACE   확인"
+            };
         }
         public void Next(){
             if(!Active)return;
-            if(!returning&&++Line<lines.Length){Display();return;}
+            if(++Line<Count){Display();return;}
             finished=Time.frameCount;canvas.gameObject.SetActive(false);
-            hero.SetPlayerVisible(true);
-            if(returning)hero.flashlight.enabled=hero.lightOn;
+            if(Current is Scene.Entrance or Scene.TurnBack)hero.SetPlayerVisible(true);
+            if(Current==Scene.TurnBack)hero.flashlight.enabled=hero.lightOn;
         }
         public void Frame(bool input=true){
             if(!Active)return;
             float time=Time.unscaledTime-began;
             group.alpha=Mathf.SmoothStep(0,1,time/.36f);
             var eye=new Vector3(.12f,1.54f,Mathf.Lerp(-9.4f,-8.4f,Mathf.SmoothStep(0,1,time/18)));
-            if(!returning)hero.view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(new Vector3(0,2.57f,-3)-eye));
+            if(Current==Scene.Entrance)hero.view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(new Vector3(0,2.57f,-3)-eye));
             var k=Keyboard.current;var m=Mouse.current;
             if(input&&time>.36f&&(k!=null&&(k.spaceKey.wasPressedThisFrame||k.enterKey.wasPressedThisFrame||hero.tour.Down(Key.E))||m!=null&&m.leftButton.wasPressedThisFrame))Next();
         }

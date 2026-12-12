@@ -1,0 +1,87 @@
+using UnityEngine;
+
+namespace Ponyeo {
+    public enum WardVoice { WardPatient, Crawler, Matron, Warden }
+
+    public sealed partial class WardMonster {
+        public WardVoice voice;
+        AudioSource throat;
+        AudioClip[] moans,attacks;
+        AudioClip contactSound;
+        int lastMoan=-1,nextAttack;
+        float nextMoan;
+        bool fading,voicePaused;
+
+        void PrepareVoice(){
+            if(!throat){
+                throat=gameObject.AddComponent<AudioSource>();
+                throat.playOnAwake=false;
+                throat.spatialBlend=1;
+                throat.dopplerLevel=0;
+                throat.rolloffMode=AudioRolloffMode.Linear;
+                throat.minDistance=showcase?9f:3.8f;
+                throat.maxDistance=17;
+                throat.spread=38;
+            }
+            // A Unity script reload can restore a missing array as an empty one.
+            if(moans?.Length!=3||attacks?.Length!=2||!contactSound){
+                AudioClip Clip(string suffix)=>Resources.Load<AudioClip>("WardAudio/"+voice+suffix);
+                moans=new[]{Clip("IdleA"),Clip("IdleB"),Clip("IdleC")};
+                attacks=new[]{Clip("AttackA"),Clip("AttackB")};
+                contactSound=Clip("Impact");
+            }
+            nextMoan=Random.Range(.2f,.55f);
+            voicePaused=fading=false;
+        }
+        void OnDisable(){
+            if(throat)throat.Stop();
+        }
+        void Vocalize(bool attack){
+            fading=false;
+            if(attack){
+                // The recorded sweep peaks at 50.5% of this species' attack animation.
+                throat.clip=attacks[nextAttack];
+                nextAttack=1-nextAttack;
+                throat.pitch=1;
+                throat.volume=.54f;
+            }else{
+                lastMoan=lastMoan<0?Random.Range(0,3):(lastMoan+Random.Range(1,3))%3;
+                throat.clip=moans[lastMoan];
+                throat.pitch=Random.Range(.965f,1.035f);
+                throat.volume=tour&&!tour.Entered?.22f:.43f;
+            }
+            throat.Play();
+            nextMoan=Random.Range(6.2f,11.5f);
+        }
+        void VoiceMotion(string motion){
+            // The four gallery animations run together. Give each a turn at the microphone.
+            if(showcase){
+                int cycle=sample/Samples.Length;
+                if(cycle%4!=(int)voice)return;
+                if(motion=="Idle")Vocalize(false);
+                if(motion=="Attack")Vocalize(true);
+                return;
+            }
+            if(motion=="Attack")Vocalize(true);
+            else if(motion=="Fall"||motion.StartsWith("Hit")||
+                    (Motion=="Attack"&&!contact))fading=true;
+        }
+        void VoiceFrame(float dt){
+            if(dt<=0){
+                if(!voicePaused){throat.Pause();voicePaused=true;}
+                return;
+            }
+            if(voicePaused){throat.UnPause();voicePaused=false;}
+            if(showcase)return;
+            if(fading){
+                throat.volume=Mathf.MoveTowards(throat.volume,0,dt*12);
+                if(throat.volume<=0){throat.Stop();fading=false;}
+            }
+            if(Stunned||Pursuing||attacking||!tour||!tour.Indoors)return;
+            if(tour.BlockInput&&!tour.Hidden&&(tour.Entered||tour.opening&&tour.opening.Active))return;
+            if(Motion!="Idle"&&Motion!="Walk")return;
+            nextMoan-=dt;
+            if(nextMoan<=0&&!throat.isPlaying)Vocalize(false);
+        }
+    }
+}

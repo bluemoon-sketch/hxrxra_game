@@ -5,8 +5,8 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         public Texture2D pauseArt,actionPlate;
-        static readonly Key[] defaults={Key.W,Key.S,Key.A,Key.D,Key.LeftShift,Key.LeftCtrl,Key.Space,Key.E,Key.F,Key.Q,Key.Digit1,Key.Digit2,Key.Digit3};
-        static readonly string[] commands={"앞으로","뒤로","왼쪽","오른쪽","달리기","앉기","점프","문 열기 / 닫기 · 숨기 / 나가기","손전등 전원","깨살 권법","손전등 장착 / 해제","빠루 장착 / 해제","절단기 장착 / 해제"};
+        static readonly Key[] defaults={Key.W,Key.S,Key.A,Key.D,Key.LeftShift,Key.LeftCtrl,Key.Space,Key.E,Key.F,Key.Q,Key.Digit1,Key.Digit2,Key.Digit3,Key.M};
+        static readonly string[] commands={"앞으로","뒤로","왼쪽","오른쪽","달리기","앉기","점프","문 열기 / 닫기 · 숨기 / 나가기","손전등 전원","깨살 권법","손전등 장착 / 해제","빠루 장착 / 해제","절단기 장착 / 해제","지도 열기 / 닫기"};
         readonly Key[] keys=(Key[])defaults.Clone();
         int page,waiting=-1,resumeFrame=-1;
         const string prefix="Myeongsuk.controls.";
@@ -15,6 +15,9 @@ namespace Ponyeo {
                 var value=(Key)PlayerPrefs.GetInt(prefix+i,(int)defaults[i]);
                 if(value!=Key.None&&value!=Key.Escape&&Enum.IsDefined(typeof(Key),value))keys[i]=value;
             }
+            // Older saves could bind M before the map had its own slot.
+            if(Array.IndexOf(keys,Key.M,0,keys.Length-1)>=0&&keys[^1]==Key.M)
+                keys[^1]=Array.Find(defaults,key=>Array.IndexOf(keys,key)<0);
         }
         void SaveKeys(){
             for(int i=0;i<keys.Length;i++)PlayerPrefs.SetInt(prefix+i,(int)keys[i]);
@@ -39,6 +42,15 @@ namespace Ponyeo {
             else {Resume(false);resumeFrame=Time.frameCount;}
         }
         bool HandleMenu(Keyboard k){
+            if(mapOpen){
+                if(k.escapeKey.wasPressedThisFrame||Down(Key.M)){
+                    mapOpen=false;Resume(false);resumeFrame=Time.frameCount;
+                }
+                return true;
+            }
+            if(!paused&&Down(Key.M)){
+                mapOpen=true;Resume(true);return true;
+            }
             if(k.escapeKey.wasPressedThisFrame){
                 if(!paused)Resume(true);else Back();
                 return true;
@@ -54,13 +66,13 @@ namespace Ponyeo {
             }
             return true;
         }
-        GUIStyle title,caption,menuText;
+        [NonSerialized] GUIStyle title,caption,menuText;
         static readonly Color rose=new(1,.671f,.657f);
         void Menu(){
             title??=new GUIStyle(style){fontSize=37,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft};
             caption??=new GUIStyle(style){fontSize=16,alignment=TextAnchor.MiddleLeft};
             menuText??=new GUIStyle(style){fontSize=19,alignment=TextAnchor.MiddleLeft,padding=new RectOffset(21,16,0,0)};
-            GUI.DrawTexture(new Rect(0,0,1280,720),pauseArt);
+            GUI.DrawTexture(uiBounds,pauseArt,ScaleMode.ScaleAndCrop);
             void Label(float x,float y,string text,GUIStyle font,Color color){
                 GUI.color=color;GUI.Label(new Rect(x,y,1120,52),text,font);GUI.color=Color.white;
             }
@@ -120,8 +132,6 @@ namespace Ponyeo {
                         if(Array.IndexOf(keys,arrow)<0)val+="   /   "+"↑↓←→"[i];}
                     Label(340+col*467,185+row*44,val,caption,rose);
                 }
-                Label(87,511,"마우스로 시점 이동     ·     이동 중 점프하면 입력한 방향으로 도약",caption,Color.white);
-                Label(87,547,"연속 입력     맨손  주먹 → 날아차기     /     빠루 · 절단기  최대 3타",caption,rose);
                 if(Action(new Rect(87,631,243,48),"뒤로","ESC"))Back();
                 if(Action(new Rect(346,631,243,48),"키 설정"))page=2;
             }else{

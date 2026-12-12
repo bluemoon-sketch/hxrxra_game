@@ -152,6 +152,9 @@ public static class HaewolBuilder {
             m.SetFloat("_Kind",kind);
         }
         Age("HW_Chalk",0);
+        Age("Marquee",3);
+        materials["Marquee"].SetColor("_BaseColor",new Color(.45f,.61f,.63f));
+        Age("HW_Seal",2);
         foreach(var name in new[]{"HW_Letter","HW_Porcelain"})Age(name,2);
         foreach(var name in new[]{"ScreenPanel","Stall","WashPanel","Privacy","ClinicLeaf","TallUrinal"})Age(name,1);
         AssetDatabase.SaveAssets();
@@ -254,6 +257,37 @@ public static class HaewolBuilder {
         return c;
     }
     static readonly string[] names=WardRig.Species;
+    public static void ReceptionPhone(HospitalTour tour){
+        var telephone=tour.floors[0].transform.Cast<Transform>().Single(t=>t.name=="Telephone"&&t.localPosition.y>1);
+        var model=AssetDatabase.LoadAssetAtPath<GameObject>(Art+"ReceptionPhone.fbx");
+        var original=telephone.GetChild(0);
+        var material=original.GetComponentInChildren<Renderer>().sharedMaterial;
+        UnityEngine.Object.DestroyImmediate(original.gameObject);
+        // Move the feet to the visitor side of the counter, within arm's reach.
+        telephone.localPosition=new Vector3(3.699f,1.057f,8.744f);
+        foreach(var part in model.GetComponentsInChildren<MeshFilter>()){
+            var pivot=Node(part.name,telephone).transform;
+            pivot.localPosition=part.transform.localPosition;
+            var mesh=Node("Mesh",pivot).transform;
+            mesh.localRotation=part.transform.localRotation;
+            mesh.localScale=part.transform.localScale;
+            mesh.gameObject.AddComponent<MeshFilter>().sharedMesh=part.sharedMesh;
+            mesh.gameObject.AddComponent<MeshRenderer>().sharedMaterial=material;
+        }
+        tour.receiver=telephone.Find("Receiver");
+        if(!tour.receiver||!telephone.Find("Cradle"))throw new Exception("Check ReceptionPhone.fbx");
+        tour.phoneRing=telephone.gameObject.AddComponent<AudioSource>();
+        tour.phoneRing.playOnAwake=false;tour.phoneRing.loop=true;
+        tour.phoneRing.spatialBlend=.74f;tour.phoneRing.dopplerLevel=0;
+        tour.phoneRing.rolloffMode=AudioRolloffMode.Linear;
+        tour.phoneRing.minDistance=1;tour.phoneRing.maxDistance=16;
+        tour.phoneLamp=LightAt(telephone,new Vector3(.19f,.56f,-.39f),new Color(.65f,.84f,1),1.25f,2.7f);
+        tour.phoneLamp.enabled=false;
+        tour.phoneCord=Node("Cord",telephone).AddComponent<LineRenderer>();
+        tour.phoneCord.sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>(Dir+"HW_Ink.mat");
+        tour.phoneCord.widthMultiplier=.007f;tour.phoneCord.generateLightingData=true;
+        tour.phoneCord.positionCount=24;tour.phoneCord.enabled=false;
+    }
     static void ReceptionPatient(HospitalTour tour){
         var go=WardRig.Spawn("WardPatient",tour.floors[0].transform);
         go.transform.SetPositionAndRotation(new Vector3(2.32f,.012f,7.62f),Quaternion.Euler(0,-90,0));
@@ -321,7 +355,7 @@ public static class HaewolBuilder {
             if(!clip)throw new Exception("Missing sound "+n);
             return clip;
         }
-        tour.wind=Sound("PineRain");tour.creak=Sound("Hinge");tour.thud=Sound("Latch");
+        tour.wind=Sound("PineRain");
         tour.swish=Sound("Swing");tour.blow=Sound("Impact");
         tour.weather=tour.gameObject.AddComponent<AudioSource>();tour.cues=tour.gameObject.AddComponent<AudioSource>();
         var lockers=new List<Transform>();
@@ -329,6 +363,7 @@ public static class HaewolBuilder {
             var floor=Node("0"+(i+1)+"F");tour.floors[i]=floor;ArtModel("Ward"+(i+1),floor.transform);Boxes(floor.transform,Plan(i));Equipment(floor.transform,i,lockers);floor.SetActive(i==0);
         }
         tour.lockers=lockers.ToArray();
+        ReceptionPhone(tour);
         ReceptionPatient(tour);
         tour.doors=tour.floors.SelectMany(f=>f.GetComponentsInChildren<HospitalDoor>(true)).ToArray();
         tour.pauseArt=AssetDatabase.LoadAssetAtPath<Texture2D>(Art+"Paused.png");
@@ -344,9 +379,9 @@ public static class HaewolBuilder {
         Place(yard,"ExitCase",new Vector3(0,2.633f,.14f),180);
         LightAt(yard,new Vector3(0,2.78f,.38f),new Color(.09f,.94f,.41f),.198f,1.45f);
         Place(yard,"Portico",new Vector3(0,-.055f,-1.605f),0,1);
-        Place(yard,"Marquee",new Vector3(0,2.645f,-3.217f),0,1);
-        var enamel=materials["Marquee"];
-        enamel.SetColor("_BaseColor",new Color(.46f,.57f,.612f));
+        // The recessed Rodin face is 76 mm forward of its pivot. Seat it at
+        // z=-3.349, in front of the canopy and against the raised letters.
+        Place(yard,"Marquee",new Vector3(0,2.645f,-3.273f),0,1);
         Place(yard,"WardSign",new Vector3(-2.197f,1.286f,-.671f),0,1).localScale=new Vector3(.515f,1.9f,1);
         foreach(float side in new[]{-1,1}){
             Place(yard,"Cladding",new Vector3(side*2.51f,.002f,-.588f),0,1).localScale=new Vector3(.545f,2.421f,1);
@@ -441,8 +476,9 @@ public static class HaewolBuilder {
         BindTools(player);
         p.transform.position=new Vector3(0,.025f,-15.8f);
         player.view.transform.SetPositionAndRotation(new Vector3(.45f,1.51f,-18.25f),Quaternion.Euler(-7,0,0));
-        var beam=LightAt(null,new Vector3(-.218f,1.27f,-15.44f),new Color(1,.91f,.77f),32,17,LightType.Spot);
-        beam.spotAngle=55;beam.innerSpotAngle=24;beam.shadows=LightShadows.Soft;beam.shadowBias=.025f;beam.shadowNormalBias=.1f;beam.cullingMask=~(1<<9);player.flashlight=beam;
+        var beam=LightAt(null,new Vector3(-.218f,1.27f,-15.44f),new Color(1,.91f,.77f),10.5f,17,LightType.Spot);
+        HororaPlayer.ConfigureHospitalBeam(beam);
+        beam.shadows=LightShadows.Soft;beam.cullingMask=~(1<<9);player.flashlight=beam;
         RenderSettings.ambientMode=AmbientMode.Flat;tour.SetAtmosphere(false);
         EditorSceneManager.SaveScene(scene,Path);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(Path,true),new EditorBuildSettingsScene(Root+"Adventure.unity",true)};

@@ -203,7 +203,7 @@ public sealed class WardRig {
         controller.radius=new[]{.335f,.465f,.31f,.61f}[species];
         controller.stepOffset=.12f;controller.skinWidth=.022f;
         root.AddComponent<Animation>().playAutomatically=false;
-        root.AddComponent<WardMonster>();
+        root.AddComponent<WardMonster>().voice=(WardVoice)species;
     }
 
     Vector3 shift;
@@ -336,16 +336,73 @@ public sealed class WardRig {
                 break;
         }
     }
+    // Bend the knees before the torso lands. The arms take the load earlier on the way up.
+    void Collapse(float u,bool rising){
+        float t=rising?1-u:u;
+        float buckle=Ease(.02f,.56f,t),land=Ease(.34f,.8f,t);
+        float reach=Ease(.13f,.65f,t),slump=Ease(.56f,.89f,t);
+        float brace=Pulse(t-.1f,.39f,.77f);
+        float bounce=rising?0:Pulse(t-.79f,.07f,.21f);
+        float size=rest[0].y;
+        shift.z=size*(.23f*buckle-.25f*land);
+        if(species==1){
+            shift.z=.075f*land;
+            Rotate(0,18*buckle);
+            Rotate(1,-29*land-6*bounce);
+            Rotate(2,-49*slump,26*slump,14*land);
+            for(int a=3;a<=9;a+=6){
+                int s=a==3?1:-1;
+                Rotate(a,34*reach,-s*12*reach,s*12*buckle);
+                Rotate(a+1,-47*land,s*9*slump,s*17*land);
+                Rotate(a+2,-10*land,0,-s*13*land);
+                Rotate(a+3,4*land,0,s*30*buckle);
+                Rotate(a+4,-3*land,0,s*6*land);
+            }
+            return;
+        }
+        float pitch=19*buckle+69*land;
+        float chest=species==0?61:species==3?75:86;
+        Rotate(0,pitch);
+        Rotate(1,(chest-88)*land+(rising?9:18)*brace-4*bounce);
+        Rotate(2,12*brace-18*slump,36*slump,6*slump);
+        for(int a=3;a<=9;a+=6){
+            int s=a==3?1:-1;
+            float lag=s>0?0:.055f;
+            float thigh=Ease(.37f+lag,.82f,t)*(species==0?100:91);
+            float shin=Ease(.04f+lag,.56f,t)*(species==0?89:species==2?86:81)+7*bounce;
+            Rotate(a+3,thigh-pitch,0,s*4*land);
+            Rotate(a+4,shin-thigh);
+            Rotate(a+5,5*land,s*12*land);
+            // The elbows flare out. Forearms swing forwards, then settle beside the head.
+            float spread=species==3?14:species==2?19:38;
+            Rotate(a,-(rising?42:53)*brace-(species==0?23:6)*land,s*8*reach,s*(spread+4*s)*reach);
+            Rotate(a+1,-(rising?67:38)*brace-(109+4*s)*slump,0,-s*15*slump);
+            Rotate(a+2,18*brace-38*slump,0,s*12*land);
+        }
+    }
+    // Fit the actual skinned silhouette to the floor once at bake time.
+    void GroundPose(Mesh sample,float weight){
+        for(int i=0;i<bones.Length;i++)bones[i].localRotation=Quaternion.Euler(direction[i]);
+        bones[0].localPosition=rest[0]+shift;
+        root.GetComponent<SkinnedMeshRenderer>().BakeMesh(sample);
+        sample.RecalculateBounds();
+        shift.y-=weight*sample.bounds.min.y;
+    }
     void Clip(string name,float duration,bool loop=false,int hit=-1){
         var clip=new AnimationClip{name=name,legacy=true,frameRate=30,wrapMode=loop?WrapMode.Loop:WrapMode.ClampForever};
         int frames=RoundToInt(duration*30);
         var rotations=bones.Select(b=>new List<Quaternion>()).ToArray();
         var positions=new List<Vector3>();
+        bool prone=name=="Fall"||name=="GetUp";
+        var sampleMesh=prone?new Mesh():null;
         for(int frame=0;frame<=frames;frame++){
             float u=frame/(float)frames;
             if(loop&&frame==frames)u=0;
             Array.Clear(direction,0,direction.Length);shift=Vector3.zero;
-            if(hit>=0)React(hit,u);
+            if(prone){
+                Collapse(u,name=="GetUp");
+                GroundPose(sampleMesh,Ease(0,.18f,name=="GetUp"?1-u:u));
+            }else if(hit>=0)React(hit,u);
             else if(name=="Attack")Swing(u);
             else if(name=="Idle"){
                 float wave=Sin(u*2*PI);
@@ -356,6 +413,11 @@ public sealed class WardRig {
             positions.Add(rest[0]+shift);
             for(int i=0;i<bones.Length;i++)rotations[i].Add(Quaternion.Euler(direction[i]));
         }
+        if(prone){
+            UnityEngine.Object.DestroyImmediate(sampleMesh);
+            bones[0].localPosition=rest[0];
+            foreach(var bone in bones)bone.localRotation=Quaternion.identity;
+        }
         void Curve(int index,string property,Func<int,float> sample){
             var keys=Enumerable.Range(0,frames+1).Select(j=>new Keyframe(j*duration/frames,sample(j))).ToArray();
             var curve=new AnimationCurve(keys);
@@ -363,7 +425,7 @@ public sealed class WardRig {
             clip.SetCurve(AnimationUtility.CalculateTransformPath(bones[index],root.transform),typeof(Transform),property,curve);
         }
         for(int c=0;c<3;c++)Curve(0,"localPosition."+"xyz"[c],j=>positions[j][c]);
-        for(int i=1;i<bones.Length;i++)
+        for(int i=prone?0:1;i<bones.Length;i++)
             for(int c=0;c<4;c++)Curve(i,"localRotation."+"xyzw"[c],j=>rotations[i][j][c]);
         clip.EnsureQuaternionContinuity();
         var settings=AnimationUtility.GetAnimationClipSettings(clip);
@@ -379,6 +441,7 @@ public sealed class WardRig {
             Clip("HitLeft",.4f*time,false,0);Clip("HitRight",.46f*time,false,1);Clip("HitHeavy",.65f*time,false,2);
             Clip("Attack",1.1f*time);
             if(species==0){Clip("Walk",1.2f,true);Clip("Run",.666667f,true);}
+            Clip("Fall",.8f*time);Clip("GetUp",1.2f*time);
             var anim=root.GetComponent<Animation>();
             AnimationUtility.SetAnimationClips(anim,motions.ToArray());
             anim.clip=motions[0];

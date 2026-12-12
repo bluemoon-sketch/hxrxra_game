@@ -74,7 +74,12 @@ public static class AdventureBuilder {
         Sign("401",f,new Vector3(-5,2.4f,2.9f),180);Sign("402",f,new Vector3(5,2.4f,2.9f),180);
         Item("Door",f,new Vector3(-5,0,3),3,"DOOR401","knockFake","401호 / 세 번 두드리기", "");
         Item("Door",f,new Vector3(5,0,3),3,"DOOR402","knockReal","402호 / 세 번 두드리기", "");
-        Model("Ponye0",f,new Vector3(6,0,4),false);
+        var ponyeo = new GameObject("Ponye0").transform;
+        ponyeo.SetParent(f, false);
+        ponyeo.localPosition = new Vector3(6, 0, 4);
+        var npc = (GameObject)PrefabUtility.InstantiatePrefab(
+            AssetDatabase.LoadAssetAtPath<GameObject>(PonyeoRodin.Prefab), ponyeo);
+        npc.transform.localRotation = Quaternion.Euler(0, -135, 0);
         Model("Stage",f,new Vector3(0,0,15),true);
         Enemy(f,3,"BOSS",new Vector3(0,.4f,15),false,100,true);
         Item("Crowbar",f,new Vector3(-4,1,12),3,"DEVICE0","boss0","좌측 결박 / 빠루", "");

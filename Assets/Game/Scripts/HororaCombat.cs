@@ -25,7 +25,7 @@ namespace Ponyeo {
         float staggerUntil;
         Vector3 recoil;
 
-        public void WardImpact(Vector3 source){
+        public void WardImpact(Vector3 source,AudioClip impact){
             if(!tour||tour.BlockInput||Time.time<staggerUntil)return;
             ResetCombo();
             hitPending=false;attackUntil=0;
@@ -33,7 +33,7 @@ namespace Ponyeo {
             staggerUntil=Time.time+.38f;
             shakeUntil=Time.time+.21f;
             if(!Jumping)Timed("Hit",.38f,.035f);
-            tour.cues.PlayOneShot(tour.blow,.68f);
+            tour.cues.PlayOneShot(impact,.65f);
         }
         bool Bar=>Tool!=0;
         bool Kicking=>!Bar&&Combo==2;
@@ -203,11 +203,11 @@ namespace Ponyeo {
             }
         }
         [System.NonSerialized] GUIStyle slotKey;
-        public void DrawToolbelt(GUIStyle baseStyle){
+        public void DrawToolbelt(GUIStyle baseStyle,Rect bounds){
             if(!toolbelt)return;
             const int count=3;
             const float width=72,height=76,gap=6,margin=12,iconSize=51;
-            const float left=1280-margin-count*width-(count-1)*gap,top=720-margin-height;
+            float left=bounds.xMax-margin-count*width-(count-1)*gap,top=bounds.yMax-margin-height;
             slotKey??=new GUIStyle{
                 font=baseStyle.font,fontSize=13,fontStyle=FontStyle.Bold,
                 alignment=TextAnchor.MiddleLeft,normal={textColor=Color.white},hover={textColor=Color.white}

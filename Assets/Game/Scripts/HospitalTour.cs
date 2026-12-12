@@ -26,21 +26,27 @@ namespace Ponyeo {
         bool openingDoor;
         AudioClip entrance;
         public const float ReturnLine=-20.35f;
-        public void TurnNotice(){opening.Begin(player,true);}
+        public void TurnNotice(){opening.Begin(player,ArrivalDialogue.Scene.TurnBack);}
         string hint="";
-        GUIStyle style;
-        public AudioClip wind,creak,thud,swish,blow;
-        void OnEnable(){entrance=Resources.Load<AudioClip>("Foley/Entrance");}
+        [System.NonSerialized] GUIStyle style;
+        Rect uiBounds;
+        public AudioClip wind,swish,blow;
+        DoorAudio doorAudio;
+        void OnEnable(){
+            entrance=Resources.Load<AudioClip>("Foley/Entrance");
+            doorAudio??=new DoorAudio();
+        }
         void Start(){
-            LoadOptions();LoadKeys();weather.clip=wind;weather.loop=true;weather.volume=.33f;weather.Play();
+            LoadOptions();LoadKeys();StartAmbience();
             Resume(false);player.pitch=-7;SetAtmosphere(false);
             var rig=player.visual.GetComponentsInChildren<Transform>();
             Transform Bone(string n)=>rig.First(x=>x.name==n+".R");
             arm=Bone("UpperArm");elbow=Bone("Forearm");hand=Bone("Hand");
             index=Bone("Index1");little=Bone("Little1");
+            head=rig.First(x=>x.name=="Head");chest=rig.First(x=>x.name=="Chest");
+            if(!phoneRing.clip)phoneRing.clip=Resources.Load<AudioClip>("WardAudio/PhoneRing");
             StartEntry();
         }
-        public void Swing(bool heavy){cues.PlayOneShot(heavy?blow:swish,.65f);}
         void Resume(bool pause){
             Time.timeScale=pause?0f:1f;
             paused=pause;Cursor.lockState=pause?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=pause;
@@ -56,7 +62,6 @@ namespace Ponyeo {
             RenderSettings.fog=true;RenderSettings.fogMode=FogMode.ExponentialSquared;
             RenderSettings.fogColor=dark?new Color(.005f,.009f,.014f):new Color(.008f,.013f,.028f);
             RenderSettings.fogDensity=dark?.043f:.026f;
-            RenderSettings.ambientLight=dark?new Color(.004f,.006f,.009f):new Color(.018f,.023f,.037f);
             player.view.backgroundColor=RenderSettings.fogColor;
             player.view.clearFlags=CameraClearFlags.Skybox;
             moon.SetActive(!dark);
@@ -95,6 +100,7 @@ namespace Ponyeo {
         }
         // Match the animated arm to the rotating bar, using the actual imported finger bases.
         void LateUpdate(){
+            if(Ringing||grasp>0)PosePhone();
             if(reach<=0)return;
             var axis=((index.position+little.position)*.5f-hand.position).normalized;
             var face=Vector3.Cross(axis,index.position-little.position).normalized;
@@ -102,18 +108,21 @@ namespace Ponyeo {
             var palm=Quaternion.LookRotation(normal,Vector3.up);
             var final=palm*Quaternion.Inverse(Quaternion.LookRotation(face,axis))*hand.rotation;
             var turn=Quaternion.Slerp(hand.rotation,final,reach);
-            var origin=arm.position;
             var goal=Vector3.Lerp(hand.position,Handle-normal*.046f-Vector3.up*.054f,reach);
+            PoseRightArm(goal,turn,new Vector3(.57f,-1,-.22f));
+            ContactError=Vector3.Distance(hand.position+normal*.046f+Vector3.up*.054f,Handle);
+        }
+        void PoseRightArm(Vector3 goal,Quaternion turn,Vector3 pole){
+            var origin=arm.position;
             float a=Vector3.Distance(origin,elbow.position),b=Vector3.Distance(elbow.position,hand.position);
             float d=Mathf.Clamp((goal-origin).magnitude,Mathf.Abs(a-b)+.001f,a+b-.001f);
             var forward=(goal-origin).normalized;
             float along=(d*d+a*a-b*b)/(2*d);
-            var bend=Vector3.ProjectOnPlane(new Vector3(.57f,-1,-.22f),forward).normalized;
+            var bend=Vector3.ProjectOnPlane(pole,forward).normalized;
             var joint=origin+forward*along+bend*Mathf.Sqrt(Mathf.Max(0,a*a-along*along));
             arm.rotation=Quaternion.FromToRotation(elbow.position-origin,joint-origin)*arm.rotation;
             elbow.rotation=Quaternion.FromToRotation(hand.position-elbow.position,goal-elbow.position)*elbow.rotation;
             hand.rotation=turn;
-            ContactError=Vector3.Distance(hand.position+normal*.046f+Vector3.up*.054f,Handle);
         }
         public bool AtEntrance(){
             var p=player.transform.position;
@@ -165,20 +174,22 @@ namespace Ponyeo {
                 player.transform.position=pos;
                 cam.position=pos+new Vector3(.4f,1.64f,-2.14f);
                 cam.LookAt(pos+new Vector3(.20f,1.25f,2.6f));
-                if(!inside&&pos.z>.35f)SetAtmosphere(true);
-                if(k>.66f)player.flashlight.enabled=player.lightOn;
+                if(!inside&&pos.z>.35f){
+                    SetAtmosphere(true);
+                    StartRinging();
+                }
                 yield return null;
             }
-            player.Teleport(new Vector3(.50f,.013f,2.23f));player.flashlight.enabled=player.lightOn;
+            player.Teleport(new Vector3(.50f,.013f,2.23f));
+            player.ShowEquipment(false);
+            yield return ReceptionCall();
+            player.flashlight.enabled=player.lightOn;
             open=true;SaveEntry(false);player.ShowEquipment(true);InSequence=false;
         }
         void Update(){
             var k=Keyboard.current;if(k==null)return;
             float z=player.transform.position.z,x=player.transform.position.x;
-            wet=Mathf.MoveTowards(wet,inside?(level==0?.075f:0):1,Time.deltaTime*.65f);
-            float gain=openingDoor?.32f:player.Combo>0?.5f:1f;
-            rainGain=Mathf.MoveTowards(rainGain,gain,Time.deltaTime*(gain<rainGain?3.6f:.48f));
-            weather.volume=.34f*wet*rainGain;
+            AmbienceFrame(Time.deltaTime);
             for(int i=0;i<rain.Length;i++)rain[i].localPosition=new Vector3(rain[i].localPosition.x,Mathf.Repeat(11-Time.time*9.8f,11)-(i%2)*11,rain[i].localPosition.z);
             if(opening&&opening.BlocksInput){opening.Frame(ReadControls);return;}
             if(!ReadControls)return;
@@ -194,11 +205,18 @@ namespace Ponyeo {
         }
         void OnGUI(){
             if((InSequence&&!Hidden)||opening&&opening.Active)return;
-            if(style==null)style=new GUIStyle(GUI.skin.label){font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20),fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white}};
-            GUI.matrix=Matrix4x4.Scale(new Vector3(Screen.width/1280f,Screen.height/720f,1));
+            if(style==null)style=new GUIStyle(GUI.skin.label){font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20),fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};
+            // Keep the 1280 x 720 layout centered without stretching text on wider screens.
+            float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
+            if(scale<=0)return;
+            var offset=new Vector3((Screen.width-1280*scale)*.5f,(Screen.height-720*scale)*.5f,0);
+            uiBounds=new Rect(-offset.x/scale,-offset.y/scale,Screen.width/scale,Screen.height/scale);
+            GUI.matrix=Matrix4x4.TRS(offset,Quaternion.identity,new Vector3(scale,scale,1));
+            GUI.color=GUI.contentColor=Color.white;
+            if(mapOpen){DrawFloorMap();return;}
             if(Hidden&&!paused){DrawSlit();return;}
             if(paused){Menu();return;}
-            player.DrawToolbelt(style);
+            player.DrawToolbelt(style,uiBounds);
             if(nearLocker)KeyPrompt("숨기");
             else if(canOpen)KeyPrompt(canClose?"닫기":"열기");
             else if(hint.Length>0)GUI.Label(new Rect(437,542,406,48),hint,style);

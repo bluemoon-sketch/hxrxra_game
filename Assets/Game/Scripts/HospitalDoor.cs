@@ -32,9 +32,12 @@ namespace Ponyeo {
     public sealed partial class HospitalTour {
         public HospitalDoor[] doors;
         bool canOpen,canClose;
-        GUIStyle keyText;
+        [System.NonSerialized] GUIStyle keyText;
         void KeyPrompt(string label){
-            keyText??=new GUIStyle(style){fontSize=26,fontStyle=FontStyle.Bold};
+            keyText??=new GUIStyle(style){
+                fontSize=26,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,
+                normal={textColor=Color.white},hover={textColor=Color.white}
+            };
             float width=keyText.CalcSize(new GUIContent(label)).x;
             var rect=new Rect(640-(width+50)*.5f,526,40,40);
             GUI.DrawTextureWithTexCoords(rect,hidePrompt,new Rect(.303f,.243f,.158f,.457f));
@@ -42,14 +45,14 @@ namespace Ponyeo {
                 GUI.DrawTexture(rect,actionPlate);GUI.Label(rect,Binding(Key.E),style);
             }
             var textRect=new Rect(rect.x+51,rect.y+2,width,40);
-            GUI.color=Color.black;GUI.Label(textRect,label,keyText);
-            textRect.y-=2;textRect.x--;GUI.color=Color.white;GUI.Label(textRect,label,keyText);
+            GUI.contentColor=Color.black;GUI.Label(textRect,label,keyText);
+            textRect.y-=2;textRect.x--;GUI.contentColor=Color.white;GUI.Label(textRect,label,keyText);
         }
         bool frontClosed;
         IEnumerator SwingFront(){
             InSequence=true;canOpen=false;
             player.Animate("Interact",.07f);player.ShowEquipment(false);
-            cues.PlayOneShot(creak,.45f);
+            doorAudio.Front(cues,closing:!frontClosed);
             for(float t=0;t<.78f;t+=Time.deltaTime){
                 float u=Mathf.SmoothStep(0,1,t/.78f);
                 SetDoor(frontClosed?u:1-u);
@@ -98,12 +101,10 @@ namespace Ponyeo {
             var initial=body.rotation;
             player.ShowEquipment(false);
             player.Animate("Interact",.07f);
-            cues.PlayOneShot(thud,.28f);
-            bool creaking=false;
+            doorAudio.Interior(cues,door,closing);
             for(float t=0;t<.864f;t+=Time.deltaTime){
                 float u=Mathf.SmoothStep(0,1,t/.26f);
                 body.rotation=Quaternion.Slerp(initial,face,u);
-                if(!creaking&&t>.22f){creaking=true;cues.PlayOneShot(creak,.37f);}
                 float progress=Mathf.Clamp01((t-.21f)/.65f);
                 door.Swing(closing?1-progress:progress,swingSide);
                 player.PlaceCamera(Time.deltaTime);
@@ -113,6 +114,7 @@ namespace Ponyeo {
             if(door.stair!=0){
                 SetLevel(level+door.stair,door.stair<0);
                 door.Swing(0,side);
+                doorAudio.BehindOnStairs(cues);
             }
             player.ShowEquipment(true);player.Animate("Idle",.1f);
             InSequence=false;

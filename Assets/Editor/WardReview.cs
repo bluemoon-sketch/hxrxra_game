@@ -68,7 +68,10 @@ public static class WardReview {
         t.StartCoroutine(t.Enter());
         yield return new WaitForSeconds(.42f);
         for(int i=0;i<5;i++)t.opening.Next();
-        while(t.InSequence)yield return null;
+        while(t.InSequence){
+            if(t.opening.Active)t.opening.Next();
+            yield return null;
+        }
         Check("No chase in dialogue or entry",!m.Pursuing);
         bool record=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-recordWard")>=0||SessionState.GetBool("WardReview.record",false);
         if(record)Directory.CreateDirectory("Logs/Hospital/Encounter");
@@ -115,6 +118,17 @@ public static class WardReview {
         p.Teleport(new Vector3(0,.02f,12.6f));
         yield return new WaitForSeconds(3);
         Check("Loses target behind counter",!m.Pursuing);
+        Check("Damage persists after chase",m.HP>0&&m.HP<m.maxHP);
+        m.Hit(m.HP,m.transform.position);
+        var grounded=m.transform.position;
+        Check("Knockdown interrupts pursuit",m.Stunned&&m.HP==0&&!m.Pursuing&&m.Motion=="Fall");
+        yield return new WaitForSeconds(m.GetComponent<Animation>()["Fall"].length+.2f);
+        m.Hit(20,m.transform.position);
+        Check("Prone, not blocking",m.Motion=="Fall"&&!m.GetComponent<CharacterController>().enabled);
+        yield return new WaitForSeconds(m.stunSeconds);
+        Check("Gets up in place",m.Motion=="GetUp"&&Vector3.Distance(m.transform.position,grounded)<.01f);
+        yield return new WaitForSeconds(m.GetComponent<Animation>()["GetUp"].length);
+        Check("Returns to patrol",!m.Stunned&&m.HP==m.maxHP&&m.GetComponent<CharacterController>().enabled);
         t.SetLevel(1,false);yield return null;
         Check("Not on second floor",!m.gameObject.activeInHierarchy);
         t.SetLevel(0,true);yield return null;

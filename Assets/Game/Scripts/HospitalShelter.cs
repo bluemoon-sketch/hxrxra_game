@@ -9,6 +9,7 @@ namespace Ponyeo {
         public bool Hidden {get;private set;}
         public bool CanHide=>nearLocker;
         bool leaveLocker;
+        float shelterFill;
         public bool TryLocker(bool use){
             nearLocker=null;
             if(player.Busy||player.Crouched||InSequence)return false;
@@ -43,6 +44,8 @@ namespace Ponyeo {
             var insidePoint=unit.TransformPoint(0,.018f,.015f);
             var outward=unit.rotation*Quaternion.Euler(0,180,0);
             lockerPivot=unit.Find("Hinge");
+            var beam=player.flashlight;
+            float power=beam.intensity;
             float Ease(float t)=>Mathf.SmoothStep(0,1,t);
             void Frame(float slide){
                 var eye=unit.TransformPoint(.51f,1.523f,-2.15f);
@@ -54,17 +57,22 @@ namespace Ponyeo {
             for(float t=0;t<walk;t+=Time.deltaTime){
                 float f=Ease(t/walk);
                 body.SetPositionAndRotation(Vector3.Lerp(origin,front,f),Quaternion.Slerp(rotation,unit.rotation,f));
-                Frame(f);yield return null;
+                Frame(f);
+                shelterFill=f;Brightness();
+                beam.intensity=power*(1-f);
+                yield return null;
             }
+            shelterFill=1;Brightness();
+            beam.enabled=false;beam.intensity=power;
             body.SetPositionAndRotation(front,unit.rotation);Frame(1);
             player.Animate("Interact",.07f);
-            cues.PlayOneShot(creak,.45f);
+            doorAudio.OpenLocker(cues,exiting:false);
             void SwingDoor(float u)=>lockerPivot.localRotation=Quaternion.Euler(0,103*Ease(u),0);
             for(float t=0;t<.86f;t+=Time.deltaTime){
                 reach=Ease(t/.28f)*(1-Ease((t-.39f)/.21f));
                 SwingDoor((t-.32f)/.54f);yield return null;
             }
-            reach=0;SwingDoor(1);player.flashlight.enabled=false;
+            reach=0;SwingDoor(1);
             for(int pass=0;pass<2;pass++){
                 bool enter=pass==0;
                 if(!enter){player.SetPlayerVisible(true);Frame(1);}
@@ -75,8 +83,13 @@ namespace Ponyeo {
                     yield return null;
                 }
                 if(enter)body.SetPositionAndRotation(insidePoint,outward);
-                for(float t=0;t<.43f;t+=Time.deltaTime){SwingDoor(1-t/.43f);yield return null;}
-                SwingDoor(0);cues.PlayOneShot(thud,.37f);
+                doorAudio.CloseLocker(cues);
+                for(float t=0;t<.43f;t+=Time.deltaTime){
+                    SwingDoor(1-t/.43f);
+                    if(!enter){shelterFill=1-Ease(t/.43f);Brightness();}
+                    yield return null;
+                }
+                SwingDoor(0);
                 if(!enter)break;
                 yield return null;
                 Hidden=true;player.SetPlayerVisible(false);
@@ -91,18 +104,18 @@ namespace Ponyeo {
                     if(!paused&&ReadControls&&Keyboard.current!=null&&Down(Key.E))break;
                     yield return null;
                 }
-                Hidden=false;player.SetPlayerVisible(true);Frame(1);cues.PlayOneShot(creak,.4f);
+                Hidden=false;player.SetPlayerVisible(true);Frame(1);doorAudio.OpenLocker(cues,exiting:true);
                 for(float t=0;t<.43f;t+=Time.deltaTime){SwingDoor(t/.43f);yield return null;}
                 SwingDoor(1);
             }
-            lockerPivot=null;player.Teleport(front);
+            lockerPivot=null;shelterFill=0;Brightness();player.Teleport(front);
             body.rotation=outward;player.yaw=outward.eulerAngles.y;
             player.flashlight.enabled=player.lightOn;InSequence=false;player.PlaceCamera(1);
         }
         void DrawSlit(){
             GUI.color=new Color(.006f,.009f,.01f,.997f);
-            GUI.DrawTexture(new Rect(0,0,1280,267),Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(0,453,1280,267),Texture2D.whiteTexture);
+            GUI.DrawTexture(Rect.MinMaxRect(uiBounds.xMin,uiBounds.yMin,uiBounds.xMax,267),Texture2D.whiteTexture);
+            GUI.DrawTexture(Rect.MinMaxRect(uiBounds.xMin,453,uiBounds.xMax,uiBounds.yMax),Texture2D.whiteTexture);
             GUI.color=Color.white;KeyPrompt("나가기");
         }
     }

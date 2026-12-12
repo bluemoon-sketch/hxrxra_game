@@ -41,7 +41,17 @@ Shader "Horora/AgedPaint" {
             d.bakedGI=SampleSH(d.normalWS);d.shadowMask=1;
             float2 wall=float2(abs(i.n.x)>.7?i.pos.z:i.pos.x,i.pos.y);
             half3 base=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).rgb;
-            if(_Kind<.5){
+            if(_Kind>2.5){
+                // Preserve the original enamel and exposed metal rim. Rain leaves
+                // more residue along the folded edge than across the lettering.
+                float2 xy=i.pos.xy;
+                float rim=smoothstep(.39,.66,abs(xy.y-3.34));
+                float runoff=SAMPLE_TEXTURE2D(_Weather,sampler_Weather,xy*float2(.72,.34)).g;
+                float grain=SAMPLE_TEXTURE2D(_Weather,sampler_Weather,xy*float2(2.3,1.2)).g;
+                float stain=1-smoothstep(.12,.56,runoff*.7+grain*.3);
+                base*=.94+.25*grain;
+                base=lerp(base,half3(.16,.072,.035),stain*(.17+.63*rim));
+            }else if(_Kind<.5){
                 float u=wall.x*.307+abs(i.n.x) * .41;
                 float k=floor(u);
                 float2 cell=float2(frac(k*.5),frac(floor(k*.5)*.5));

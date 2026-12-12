@@ -2,12 +2,16 @@ using UnityEngine;
 
 namespace Ponyeo {
     [RequireComponent(typeof(Animation),typeof(CharacterController))]
-    public sealed class WardMonster : MonoBehaviour, IStrikeTarget {
+    public sealed partial class WardMonster : MonoBehaviour, IStrikeTarget {
         public HospitalTour tour;
         public bool showcase;
         public string Motion {get;private set;}
         public bool Pursuing {get;private set;}
-        static readonly string[] Samples={"HitLeft","HitRight","HitHeavy","Attack"};
+        [Min(1)] public int maxHP=180;
+        [Min(0)] public float stunSeconds=5;
+        public int HP {get;private set;}
+        public bool Stunned=>Motion=="Fall"||Motion=="GetUp";
+        static readonly string[] Samples={"HitLeft","HitRight","HitHeavy","Attack","Fall"};
         static readonly Vector3[] Route={
             new(-3.85f,0,7.62f),new(3.92f,0,7.62f),new(2.08f,0,7.25f),
             new(1.91f,0,5.55f),new(-1.95f,0,5.55f),new(-2.13f,0,7.36f)
@@ -18,24 +22,31 @@ namespace Ponyeo {
         Vector3 lastSeen;
         int waypoint,sample;
         bool left,attacking,contact;
-        float recover,search,cooldown,idle,preview,attackTime;
+        float recover,search,cooldown,idle,preview,attackTime,downTime;
         void Awake(){
             body=GetComponent<CharacterController>();clips=GetComponent<Animation>();
             clips.cullingType=AnimationCullingType.AlwaysAnimate;
         }
         void OnEnable(){
+            PrepareVoice();
+            HP=maxHP;
+            body.enabled=true;
+            transform.Find("Hip").localRotation=Quaternion.identity;
             Pursuing=attacking=contact=false;
             recover=search=cooldown=idle=0;preview=.7f;sample=0;
             path.Reset();Play("Idle",0,true);
         }
         void Play(string motion,float fade=.12f,bool restart=false){
             if(!restart&&motion==Motion)return;
+            VoiceMotion(motion);
             Motion=motion;
             clips[motion].time=0;
             clips.CrossFade(motion,fade);
         }
         public void Hit(int damage,Vector3 point){
-            if(damage<=0||!isActiveAndEnabled||tour&&tour.BlockInput)return;
+            if(damage<=0||!isActiveAndEnabled||Stunned||tour&&tour.BlockInput)return;
+            HP=Mathf.Max(0,HP-damage);
+            if(HP==0){KnockDown();return;}
             bool heavy=damage>=38;
             if(!heavy)left=!left;
             string clip=heavy?"HitHeavy":left?"HitLeft":"HitRight";
@@ -44,6 +55,27 @@ namespace Ponyeo {
             cooldown=recover+.24f;
             Play(clip,.034f,true);
             if(tour)Track(tour.player.transform.position);
+        }
+        void KnockDown(){
+            HP=0;
+            Pursuing=attacking=contact=false;
+            recover=idle=search=0;
+            path.Reset();
+            body.enabled=false;
+            Play("Fall",.06f,true);
+            downTime=clips["Fall"].length+(showcase?1.6f:stunSeconds);
+        }
+        void Recover(float dt){
+            if((downTime-=dt)>0)return;
+            if(Motion=="Fall"){
+                if(tour&&Flat(tour.player.transform.position-transform.position).magnitude<body.radius+.3f)return;
+                body.enabled=true;
+                Play("GetUp",0,true);
+                downTime=clips["GetUp"].length;
+                return;
+            }
+            HP=maxHP;cooldown=.7f;preview=.8f;
+            Play("Idle",.08f);
         }
         void Track(Vector3 p){
             lastSeen=p;search=2.1f;Pursuing=true;idle=0;
@@ -54,11 +86,15 @@ namespace Ponyeo {
         }
         void Update(){
             float dt=Time.deltaTime;
+            VoiceFrame(dt);
             if(dt<=0)return;
+
+            if(Stunned){Recover(dt);return;}
             if(showcase){
                 preview-=dt;
                 if(preview<=0){
                     string next=Samples[sample++%Samples.Length];
+                    if(next=="Fall"){KnockDown();return;}
                     Play(next,.04f,true);preview=next=="Attack"?2.05f:1.17f;
                 }
                 return;
@@ -92,8 +128,7 @@ namespace Ponyeo {
                 if(!contact&&attackTime>=clips["Attack"].length*.505f){
                     contact=true;
                     if(visible&&distance<=1.62f&&facing>.59f&&Clear(target,.73f))
-                        p.WardImpact(transform.position);
-                    else tour.Swing(false);
+                        p.WardImpact(transform.position,contactSound);
                 }
                 if(attackTime>=clips["Attack"].length){
                     attacking=false;cooldown=.61f;Play("Idle");
@@ -109,8 +144,10 @@ namespace Ponyeo {
             }
             if(idle>0){idle-=dt;Play("Idle");return;}
             Vector3 goal=Pursuing?lastSeen:Route[waypoint];
+            // Keep the east aisle and window 03 clear until the first call ends.
+            if(!tour.Entered&&waypoint==1)goal.x=1.25f;
             if(Flat(goal-transform.position).magnitude<.19f){
-                if(!Pursuing){waypoint=(waypoint+1)%Route.Length;idle=.58f;}
+                if(!Pursuing){waypoint=(waypoint+1)%(tour.Entered?Route.Length:2);idle=.58f;}
                 Play("Idle");return;
             }
             Vector3 step=Flat(path.Next(transform.position,goal)-transform.position);
@@ -122,7 +159,9 @@ namespace Ponyeo {
             float rate=Flat(transform.position-start).magnitude/(speed*dt);
             if(rate<.12f)Play("Idle");
             else{
-                Play(Pursuing?"Run":"Walk");
+                string gait=Pursuing?"Run":"Walk";
+                if(!clips.GetClip(gait)){Play("Idle");return;}
+                Play(gait);
                 clips[Motion].speed=Mathf.Clamp(rate,.33f,1.1f);
             }
         }

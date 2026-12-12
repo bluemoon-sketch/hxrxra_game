@@ -74,7 +74,25 @@ public static class HaewolReview {
         }
         yield return null;
         float error=0;int samples=0;bool captured=false;
+        var cradle=t.receiver.position;
+        float wide=p.view.fieldOfView;
+        int ringLines=0,callLines=0;
+        string[] callers={"호로라","???","호로라","포녀","포녀","호로라","포녀","포녀","호로라"};
         while(t.InSequence){
+            if(t.opening.Active){
+                var panel=t.opening;
+                if(panel.Current==ArrivalDialogue.Scene.Ring){
+                    Check("Ring "+(++ringLines),t.Ringing&&t.BlockInput&&p.transform.position.z<3&&panel.speaker.text=="호로라");
+                }else{
+                    Check("Call "+(++callLines),!t.Ringing&&!t.phoneRing.isPlaying&&t.BlockInput&&
+                        panel.speaker.text==callers[panel.Line]&&Vector3.Distance(t.receiver.position,cradle)>.35f);
+                }
+                if(panel.Line==0||panel.Current==ArrivalDialogue.Scene.Call&&panel.Line==7){
+                    yield return new WaitForSeconds(.45f);
+                    HaewolBuilder.Capture(p.view,panel.Current.ToString()+panel.Line);
+                }
+                panel.Next();
+            }
             if(t.Reach>.995f){
                 error=Mathf.Max(error,t.ContactError);samples++;
                 if(!captured&&t.leaves[1].localEulerAngles.y>8){
@@ -84,10 +102,14 @@ public static class HaewolReview {
             yield return null;
         }
         Check($"Handle error {error} over {samples} frames",samples>0&&error<.023f);
+        Check("Phone replaced and camera restored",ringLines==3&&callLines==9&&t.receiver.position==cradle&&
+            !t.phoneCord.enabled&&!t.phoneLamp.enabled&&p.view.fieldOfView==wide&&t.Entered&&!t.AtEntrance());
         yield return new WaitForSeconds(.45f);
         Check("Control returned",!t.BlockInput&&!t.opening.Active);
         Check("Entered dark lobby",!t.blocker.activeSelf&&p.transform.position.z>1.8f);
         HaewolBuilder.Capture(p.view,"InGame");
+        p.Teleport(new Vector3(.50f,.013f,2.23f));
+        yield return new WaitForSeconds(.1f);
         foreach(bool step in new[]{false,true}){
             Vector3 start=p.transform.position;float top=start.y;
             p.Jump(step?Vector3.forward:Vector3.zero,false);
@@ -106,7 +128,10 @@ public static class HaewolReview {
         Check("Back and slide allowed",p.LimitTorchApproach(Vector3.left*.1f).x<-.099f&&p.LimitTorchApproach(Vector3.forward*.1f).z>.099f);
         p.Teleport(new Vector3(7.44f,.025f,3.32f));p.yaw=90;p.transform.rotation=Quaternion.Euler(0,90,0);
         yield return new WaitForSeconds(.44f);
-        Check("Close beam "+p.flashlight.spotAngle,p.flashlight.spotAngle>70&&p.flashlight.intensity<18);
+        var light=p.flashlight;
+        float power=light.intensity,cone=light.spotAngle;
+        bool SteadyBeam()=>light.enabled&&Mathf.Approximately(light.intensity,power)&&Mathf.Approximately(light.spotAngle,cone);
+        Check("Close beam "+cone,SteadyBeam()&&cone>40&&cone<60&&power>0&&light.shadowNormalBias==0);
         HaewolBuilder.Capture(p.view,"CloseLight");
         float WristAngle()=>Vector3.Angle(p.leftPalm.position-p.leftElbow.position,(p.leftIndex.position+p.leftLittle.position)*.5f-p.leftPalm.position);
         var bounds=p.torchParts[0].bounds;
@@ -114,8 +139,7 @@ public static class HaewolReview {
         Check("Held wrist "+WristAngle(),WristAngle()<12);
         p.Teleport(new Vector3(7.7f,.025f,3.32f));p.yaw=90;p.transform.rotation=Quaternion.Euler(0,90,0);
         yield return new WaitForSeconds(.42f);
-        var light=p.flashlight;
-        Check("Contact beam "+light.spotAngle+" intensity "+light.intensity,light.enabled&&light.intensity>.16f&&light.intensity<4&&light.transform.position.x<7.62f&&light.spotAngle>70);
+        Check("Contact beam "+light.spotAngle+" intensity "+light.intensity,SteadyBeam()&&light.transform.position.x<7.62f);
         Check("Turn against door retracts hand "+p.torchLens.position,p.torchLens.position.x<7.93f&&p.leftPalm.position.x<7.91f);
         HaewolBuilder.Capture(p.view,"ContactLight");
         t.CheckDoors(true);
@@ -137,13 +161,22 @@ public static class HaewolReview {
         p.Teleport(new Vector3(-13.55f,.026f,.89f));p.yaw=180;p.pitch=50;p.transform.rotation=Quaternion.Euler(0,180,0);
         yield return new WaitForSeconds(.44f);
         HaewolBuilder.Capture(p.view,"SinkLight");
-        Check("Sink glare "+light.intensity,light.intensity<7);
+        Check("Sink beam "+light.intensity,SteadyBeam());
         p.Teleport(new Vector3(-4.09f,.485f,3.13f));
         yield return new WaitForSeconds(.56f);
         var feet=p.visual.GetComponentsInChildren<Transform>().Where(b=>b.name.StartsWith("Foot.")).ToArray();
         Check("Bench seat height "+p.transform.position.y+" feet "+string.Join(",",feet.Select(b=>b.position.y)),motor.isGrounded&&p.transform.position.y<.48f&&p.transform.position.y>.36f);
         p.Teleport(new Vector3(0,.026f,4.1f));yield return new WaitForSeconds(.35f);
-        Check("Far beam",Mathf.Abs(p.flashlight.spotAngle-55)<.1f);
+        Check("Far beam",SteadyBeam());
+        p.Teleport(new Vector3(12.2f,.025f,4.65f));p.yaw=84;p.transform.rotation=Quaternion.Euler(0,84,0);
+        bool stable=true;
+        for(int i=0;i<=18;i++){
+            p.pitch=10+i*2;p.yaw=68+i*2;
+            yield return null;
+            stable&=SteadyBeam();
+        }
+        Check("Pharmacy cart edge sweep",stable);
+        p.Teleport(new Vector3(0,.026f,4.1f));yield return new WaitForSeconds(.35f);
         p.Equip(0);
         Check("Light unequips",!p.TorchEquipped&&!p.flashlight.enabled&&p.torchParts.Length>0&&p.torchParts.All(r=>!r.enabled));
         yield return new WaitForEndOfFrame();
@@ -252,10 +285,8 @@ public static class HaewolReview {
         rows.Clear();
         void Shot(string name,Vector3 from,Vector3 to,bool use=true){
             c.transform.SetPositionAndRotation(from,Quaternion.LookRotation(to-from));beam.enabled=use;
-            beam.transform.SetPositionAndRotation(from+c.transform.forward*.24f-Vector3.up*.18f,c.transform.rotation);
-            if(use&&Physics.Raycast(beam.transform.position,beam.transform.forward,out var wall,3.2f,1)){
-                beam.intensity=Mathf.Min(32,1.92f*wall.distance*wall.distance+12*Mathf.InverseLerp(1.1f,3.2f,wall.distance));
-            }else beam.intensity=32;
+            HororaPlayer.ConfigureHospitalBeam(beam);
+            beam.transform.SetPositionAndRotation(from,c.transform.rotation);
             HaewolBuilder.Capture(c,name,960,540);
         }
         try{

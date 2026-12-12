@@ -25,6 +25,10 @@ namespace Ponyeo {
             }
             var profile=FindFirstObjectByType<Volume>().profile;
             if(!profile.TryGet(out exposure))exposure=profile.Add<ColorAdjustments>();
+            // A fixed highlight rolloff. No metering or adaptation as props enter the frame.
+            if(!profile.TryGet(out Tonemapping tone))tone=profile.Add<Tonemapping>();
+            tone.mode.Override(TonemappingMode.Neutral);
+            if(profile.TryGet(out Bloom bloom))bloom.intensity.Override(.075f);
             var current=new Vector2Int(Screen.width,Screen.height);
             sizes=Screen.resolutions.Where(r=>r.width>=1024&&r.height>=576).Select(r=>new Vector2Int(r.width,r.height))
                 .Append(current).Distinct().OrderBy(s=>s.x).ThenBy(s=>s.y).ToArray();
@@ -40,13 +44,18 @@ namespace Ponyeo {
             QualitySettings.vSyncCount=oldVsync;Application.targetFrameRate=oldLimit;
         }
         void Brightness(){
-            if(exposure)exposure.postExposure.Override((inside?-.86f:0)+(values[3]-10)*.15f);
+            float adjustment=(values[3]-10)*.1f;
+            // Lift shadow detail without overexposing the flashlight's hot spot.
+            if(exposure)exposure.postExposure.Override((inside?-.86f:0)+adjustment*(adjustment>0?.65f:1.5f));
+            var dim=inside?new Color(.069f,.089f,.115f):new Color(.018f,.023f,.037f);
+            if(lockerPivot)dim=Color.Lerp(dim,new Color(.139f,.173f,.226f),shelterFill);
+            RenderSettings.ambientLight=Color.Lerp(dim,new Color(.16f,.193f,.24f),adjustment);
         }
         string Setting(int i)=>i switch{
             0=>sizes[values[0]].x+" × "+sizes[values[0]].y,
             1=>new[]{"최상","상","중","하"}[values[1]],
             2=>values[2]==0?"60":"30",
-            3=>(values[3]*5+50)+"%",
+            3=>(values[3]*5).ToString(),
             _=>Sensitivity.ToString("0.0")
         };
         void Change(int i,int dir){

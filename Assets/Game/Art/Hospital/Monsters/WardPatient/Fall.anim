@@ -1,0 +1,3765 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!74 &7400000
+AnimationClip:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Fall
+  serializedVersion: 8
+  m_Legacy: 1
+  m_Compressed: 0
+  m_UseHighQualityCurve: 1
+  m_RotationCurves:
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0.023381105, y: 0, z: 0, w: -0.000008940696}
+        outSlope: {x: 0.023381105, y: 0, z: 0, w: -0.000008940696}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0, y: 0, z: 0, w: 0}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.033333335
+        value: {x: 0.0007793702, y: 0, z: 0, w: 0.9999997}
+        inSlope: {x: 0.09460836, y: 0, z: 0, w: -0.00029861924}
+        outSlope: {x: 0.09460836, y: 0, z: 0, w: -0.00029861924}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.06666667
+        value: {x: 0.0063072247, y: 0, z: 0, w: 0.9999801}
+        inSlope: {x: 0.23383081, y: 0, z: 0, w: -0.0020053983}
+        outSlope: {x: 0.23383081, y: 0, z: 0, w: -0.0020053983}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.1
+        value: {x: 0.016368091, y: 0, z: 0, w: 0.999866}
+        inSlope: {x: 0.35607368, y: 0, z: 0, w: -0.0064730635}
+        outSlope: {x: 0.35607368, y: 0, z: 0, w: -0.0064730635}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.13333334
+        value: {x: 0.030045472, y: 0, z: 0, w: 0.99954855}
+        inSlope: {x: 0.4507793, y: 0, z: 0, w: -0.014160275}
+        outSlope: {x: 0.4507793, y: 0, z: 0, w: -0.014160275}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.16666667
+        value: {x: 0.046420045, y: 0, z: 0, w: 0.998922}
+        inSlope: {x: 0.51786864, y: 0, z: 0, w: -0.024530591}
+        outSlope: {x: 0.51786864, y: 0, z: 0, w: -0.024530591}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.2
+        value: {x: 0.06457005, y: 0, z: 0, w: 0.9979132}
+        inSlope: {x: 0.5572966, y: 0, z: 0, w: -0.03630549}
+        outSlope: {x: 0.5572966, y: 0, z: 0, w: -0.03630549}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.23333333
+        value: {x: 0.08357315, y: 0, z: 0, w: 0.9965016}
+        inSlope: {x: 0.5690926, y: 0, z: 0, w: -0.047717385}
+        outSlope: {x: 0.5690926, y: 0, z: 0, w: -0.047717385}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.26666668
+        value: {x: 0.10250956, y: 0, z: 0, w: 0.994732}
+        inSlope: {x: 0.7011144, y: 0, z: 0, w: -0.07543265}
+        outSlope: {x: 0.7011144, y: 0, z: 0, w: -0.07543265}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.3
+        value: {x: 0.13031411, y: 0, z: 0, w: 0.9914728}
+        inSlope: {x: 1.170897, y: 0, z: 0, w: -0.16754688}
+        outSlope: {x: 1.170897, y: 0, z: 0, w: -0.16754688}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.33333334
+        value: {x: 0.18056935, y: 0, z: 0, w: 0.98356223}
+        inSlope: {x: 1.7480274, y: 0, z: 0, w: -0.33628377}
+        outSlope: {x: 1.7480274, y: 0, z: 0, w: -0.33628377}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.36666667
+        value: {x: 0.24684927, y: 0, z: 0, w: 0.96905386}
+        inSlope: {x: 2.123551, y: 0, z: 0, w: -0.5530501}
+        outSlope: {x: 2.123551, y: 0, z: 0, w: -0.5530501}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.4
+        value: {x: 0.3221394, y: 0, z: 0, w: 0.9466922}
+        inSlope: {x: 2.2896638, y: 0, z: 0, w: -0.7847679}
+        outSlope: {x: 2.2896638, y: 0, z: 0, w: -0.7847679}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.43333334
+        value: {x: 0.39949352, y: 0, z: 0, w: 0.916736}
+        inSlope: {x: 2.2673151, y: 0, z: 0, w: -0.9868134}
+        outSlope: {x: 2.2673151, y: 0, z: 0, w: -0.9868134}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.46666667
+        value: {x: 0.47329375, y: 0, z: 0, w: 0.8809047}
+        inSlope: {x: 2.1375241, y: 0, z: 0, w: -1.1453159}
+        outSlope: {x: 2.1375241, y: 0, z: 0, w: -1.1453159}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.5
+        value: {x: 0.5419951, y: 0, z: 0, w: 0.8403816}
+        inSlope: {x: 1.9246125, y: 0, z: 0, w: -1.2316216}
+        outSlope: {x: 1.9246125, y: 0, z: 0, w: -1.2316216}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.53333336
+        value: {x: 0.6016013, y: 0, z: 0, w: 0.79879653}
+        inSlope: {x: 1.5990407, y: 0, z: 0, w: -1.188755}
+        outSlope: {x: 1.5990407, y: 0, z: 0, w: -1.188755}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.56666666
+        value: {x: 0.64859784, y: 0, z: 0, w: 0.7611313}
+        inSlope: {x: 1.1802294, y: 0, z: 0, w: -0.98770845}
+        outSlope: {x: 1.1802294, y: 0, z: 0, w: -0.98770845}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6
+        value: {x: 0.68028325, y: 0, z: 0, w: 0.7329493}
+        inSlope: {x: 0.6845863, y: 0, z: 0, w: -0.62077117}
+        outSlope: {x: 0.6845863, y: 0, z: 0, w: -0.62077117}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6333333
+        value: {x: 0.69423693, y: 0, z: 0, w: 0.71974653}
+        inSlope: {x: 0.21562745, y: 0, z: 0, w: -0.20414312}
+        outSlope: {x: 0.21562745, y: 0, z: 0, w: -0.20414312}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6666667
+        value: {x: 0.6946584, y: 0, z: 0, w: 0.7193398}
+        inSlope: {x: 0.0063219615, y: 0, z: 0, w: -0.0061011263}
+        outSlope: {x: 0.0063219615, y: 0, z: 0, w: -0.0061011263}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.7
+        value: {x: 0.6946584, y: 0, z: 0, w: 0.7193398}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.73333335
+        value: {x: 0.6946584, y: 0, z: 0, w: 0.7193398}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.76666665
+        value: {x: 0.6946584, y: 0, z: 0, w: 0.7193398}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.8
+        value: {x: 0.6946584, y: 0, z: 0, w: 0.7193398}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0, y: 0, z: 0, w: 0}
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    path: Hip
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0, y: 0, z: 0, w: 0}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.033333335
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.06666667
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0.0278045, y: 0, z: 0, w: -0.000025928022}
+        outSlope: {x: 0.0278045, y: 0, z: 0, w: -0.000025928022}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.1
+        value: {x: 0.0018536332, y: 0, z: 0, w: 0.9999983}
+        inSlope: {x: 0.1830051, y: 0, z: 0, w: -0.0011166928}
+        outSlope: {x: 0.1830051, y: 0, z: 0, w: -0.0011166928}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.13333334
+        value: {x: 0.012200342, y: 0, z: 0, w: 0.99992555}
+        inSlope: {x: 0.41654295, y: 0, z: 0, w: -0.006557107}
+        outSlope: {x: 0.41654295, y: 0, z: 0, w: -0.006557107}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.16666667
+        value: {x: 0.029623164, y: 0, z: 0, w: 0.99956113}
+        inSlope: {x: 0.5941804, y: 0, z: 0, w: -0.019031169}
+        outSlope: {x: 0.5941804, y: 0, z: 0, w: -0.019031169}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.2
+        value: {x: 0.051812366, y: 0, z: 0, w: 0.9986568}
+        inSlope: {x: 0.7024251, y: 0, z: 0, w: -0.037317578}
+        outSlope: {x: 0.7024251, y: 0, z: 0, w: -0.037317578}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.23333333
+        value: {x: 0.0764515, y: 0, z: 0, w: 0.9970733}
+        inSlope: {x: 0.7412195, y: 0, z: 0, w: -0.056902163}
+        outSlope: {x: 0.7412195, y: 0, z: 0, w: -0.056902163}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.26666668
+        value: {x: 0.10122701, y: 0, z: 0, w: 0.99486333}
+        inSlope: {x: 0.653018, y: 0, z: 0, w: -0.06446599}
+        outSlope: {x: 0.653018, y: 0, z: 0, w: -0.06446599}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.3
+        value: {x: 0.11998604, y: 0, z: 0, w: 0.99277556}
+        inSlope: {x: 0.35251135, y: 0, z: 0, w: -0.040084723}
+        outSlope: {x: 0.35251135, y: 0, z: 0, w: -0.040084723}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.33333334
+        value: {x: 0.12472776, y: 0, z: 0, w: 0.992191}
+        inSlope: {x: -0.072834834, y: 0, z: 0, w: 0.008622409}
+        outSlope: {x: -0.072834834, y: 0, z: 0, w: 0.008622409}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.36666667
+        value: {x: 0.11513039, y: 0, z: 0, w: 0.9933504}
+        inSlope: {x: -0.50673294, y: 0, z: 0, w: 0.054972775}
+        outSlope: {x: -0.50673294, y: 0, z: 0, w: 0.054972775}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.4
+        value: {x: 0.09094557, y: 0, z: 0, w: 0.99585587}
+        inSlope: {x: -0.93222225, y: 0, z: 0, w: 0.07867635}
+        outSlope: {x: -0.93222225, y: 0, z: 0, w: 0.07867635}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.43333334
+        value: {x: 0.052982245, y: 0, z: 0, w: 0.9985955}
+        inSlope: {x: -1.2852256, y: 0, z: 0, w: 0.061954565}
+        outSlope: {x: -1.2852256, y: 0, z: 0, w: 0.061954565}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.46666667
+        value: {x: 0.0052638734, y: 0, z: 0, w: 0.9999862}
+        inSlope: {x: -1.5080442, y: 0, z: 0, w: 0.0040975213}
+        outSlope: {x: -1.5080442, y: 0, z: 0, w: 0.0040975213}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.5
+        value: {x: -0.04755403, y: 0, z: 0, w: 0.99886864}
+        inSlope: {x: -1.5901041, y: 0, z: 0, w: -0.07610585}
+        outSlope: {x: -1.5901041, y: 0, z: 0, w: -0.07610585}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.53333336
+        value: {x: -0.100743115, y: 0, z: 0, w: 0.99491245}
+        inSlope: {x: -1.5308831, y: 0, z: 0, w: -0.15185957}
+        outSlope: {x: -1.5308831, y: 0, z: 0, w: -0.15185957}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.56666666
+        value: {x: -0.1496129, y: 0, z: 0, w: 0.9887447}
+        inSlope: {x: -1.3331261, y: 0, z: 0, w: -0.19581825}
+        outSlope: {x: -1.3331261, y: 0, z: 0, w: -0.19581825}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6
+        value: {x: -0.18961817, y: 0, z: 0, w: 0.9818579}
+        inSlope: {x: -1.0025427, y: 0, z: 0, w: -0.18676132}
+        outSlope: {x: -1.0025427, y: 0, z: 0, w: -0.18676132}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6333333
+        value: {x: -0.2164491, y: 0, z: 0, w: 0.9762939}
+        inSlope: {x: -0.9406126, y: 0, z: 0, w: -0.2132329}
+        outSlope: {x: -0.9406126, y: 0, z: 0, w: -0.2132329}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6666667
+        value: {x: -0.25232568, y: 0, z: 0, w: 0.96764237}
+        inSlope: {x: -0.74570143, y: 0, z: 0, w: -0.18548632}
+        outSlope: {x: -0.74570143, y: 0, z: 0, w: -0.18548632}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.7
+        value: {x: -0.26616254, y: 0, z: 0, w: 0.96392816}
+        inSlope: {x: -0.042310834, y: 0, z: 0, w: -0.01109907}
+        outSlope: {x: -0.042310834, y: 0, z: 0, w: -0.01109907}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.73333335
+        value: {x: -0.25514638, y: 0, z: 0, w: 0.96690243}
+        inSlope: {x: 0.38240707, y: 0, z: 0, w: 0.100187674}
+        outSlope: {x: 0.38240707, y: 0, z: 0, w: 0.100187674}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.76666665
+        value: {x: -0.24066874, y: 0, z: 0, w: 0.97060734}
+        inSlope: {x: 0.32551545, y: 0, z: 0, w: 0.08201215}
+        outSlope: {x: 0.32551545, y: 0, z: 0, w: 0.08201215}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.8
+        value: {x: -0.23344536, y: 0, z: 0, w: 0.9723699}
+        inSlope: {x: 0.2167013, y: 0, z: 0, w: 0.052877024}
+        outSlope: {x: 0.2167013, y: 0, z: 0, w: 0.052877024}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0, y: 0, z: 0, w: 0}
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    path: Hip/Chest
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0, y: 0, z: 0, w: 0}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.033333335
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.06666667
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0.018536339, y: 0, z: 0, w: -0.000011622907}
+        outSlope: {x: 0.018536339, y: 0, z: 0, w: -0.000011622907}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.1
+        value: {x: 0.0012357559, y: 0, z: 0, w: 0.9999992}
+        inSlope: {x: 0.12200509, y: 0, z: 0, w: -0.0004962086}
+        outSlope: {x: 0.12200509, y: 0, z: 0, w: -0.0004962086}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.13333334
+        value: {x: 0.008133674, y: 0, z: 0, w: 0.9999669}
+        inSlope: {x: 0.2777194, y: 0, z: 0, w: -0.0029146674}
+        outSlope: {x: 0.2777194, y: 0, z: 0, w: -0.0029146674}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.16666667
+        value: {x: 0.019750383, y: 0, z: 0, w: 0.9998049}
+        inSlope: {x: 0.3962475, y: 0, z: 0, w: -0.008459688}
+        outSlope: {x: 0.3962475, y: 0, z: 0, w: -0.008459688}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.2
+        value: {x: 0.03455017, y: 0, z: 0, w: 0.99940294}
+        inSlope: {x: 0.4686741, y: 0, z: 0, w: -0.016590359}
+        outSlope: {x: 0.4686741, y: 0, z: 0, w: -0.016590359}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.23333333
+        value: {x: 0.05099532, y: 0, z: 0, w: 0.9986989}
+        inSlope: {x: 0.4949821, y: 0, z: 0, w: -0.02530485}
+        outSlope: {x: 0.4949821, y: 0, z: 0, w: -0.02530485}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.26666668
+        value: {x: 0.06754898, y: 0, z: 0, w: 0.99771595}
+        inSlope: {x: 0.47525695, y: 0, z: 0, w: -0.031839605}
+        outSlope: {x: 0.47525695, y: 0, z: 0, w: -0.031839605}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.3
+        value: {x: 0.08267912, y: 0, z: 0, w: 0.99657625}
+        inSlope: {x: 0.40968978, y: 0, z: 0, w: -0.033381883}
+        outSlope: {x: 0.40968978, y: 0, z: 0, w: -0.033381883}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.33333334
+        value: {x: 0.094861634, y: 0, z: 0, w: 0.9954905}
+        inSlope: {x: 0.29851165, y: 0, z: 0, w: -0.02777249}
+        outSlope: {x: 0.29851165, y: 0, z: 0, w: -0.02777249}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.36666667
+        value: {x: 0.1025799, y: 0, z: 0, w: 0.99472475}
+        inSlope: {x: 0.14181377, y: 0, z: 0, w: -0.014194251}
+        outSlope: {x: 0.14181377, y: 0, z: 0, w: -0.014194251}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.4
+        value: {x: 0.104315884, y: 0, z: 0, w: 0.9945442}
+        inSlope: {x: -0.049578182, y: 0, z: 0, w: 0.005030036}
+        outSlope: {x: -0.049578182, y: 0, z: 0, w: 0.005030036}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.43333334
+        value: {x: 0.09927469, y: 0, z: 0, w: 0.9950601}
+        inSlope: {x: -0.26693514, y: 0.06612299, z: 0.0053555965, w: 0.025441648}
+        outSlope: {x: -0.26693514, y: 0.06612299, z: 0.0053555965, w: 0.025441648}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.46666667
+        value: {x: 0.08652021, y: 0.004408199, z: 0.00035703974, w: 0.9962403}
+        inSlope: {x: -0.6088884, y: 0.47090736, z: 0.051344115, w: 0.04075617}
+        outSlope: {x: -0.6088884, y: 0.47090736, z: 0.051344115, w: 0.04075617}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.5
+        value: {x: 0.05868213, y: 0.031393822, z: 0.0034229408, w: 0.99777716}
+        inSlope: {x: -0.9952454, y: 1.0874653, z: 0.16488735, w: 0.007940248}
+        outSlope: {x: -0.9952454, y: 1.0874653, z: 0.16488735, w: 0.007940248}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.53333336
+        value: {x: 0.020170487, y: 0.07690592, z: 0.0113495365, w: 0.99676967}
+        inSlope: {x: -1.2215106, y: 1.530986, z: 0.33068836, w: -0.10967292}
+        outSlope: {x: -1.2215106, y: 1.530986, z: 0.33068836, w: -0.10967292}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.56666666
+        value: {x: -0.022751901, y: 0.13345954, z: 0.025468824, w: 0.99046564}
+        inSlope: {x: -1.262275, y: 1.7411449, z: 0.50581115, w: -0.28040344}
+        outSlope: {x: -1.262275, y: 1.7411449, z: 0.50581115, w: -0.28040344}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6
+        value: {x: -0.06398117, y: 0.19298224, z: 0.045070283, w: 0.9780761}
+        inSlope: {x: -1.1333003, y: 1.7078437, z: 0.622862, w: -0.43291935}
+        outSlope: {x: -1.1333003, y: 1.7078437, z: 0.622862, w: -0.43291935}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6333333
+        value: {x: -0.098305255, y: 0.24731578, z: 0.06699295, w: 0.96160436}
+        inSlope: {x: -0.86841613, y: 1.4381853, z: 0.61600894, w: -0.48613793}
+        outSlope: {x: -0.86841613, y: 1.4381853, z: 0.61600894, w: -0.48613793}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6666667
+        value: {x: -0.12187556, y: 0.28886124, z: 0.08613754, w: 0.9456669}
+        inSlope: {x: -0.5053231, y: 0.95182526, z: 0.4442904, w: -0.3795039}
+        outSlope: {x: -0.5053231, y: 0.95182526, z: 0.4442904, w: -0.3795039}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.7
+        value: {x: -0.13199347, y: 0.3107708, z: 0.09661232, w: 0.9363041}
+        inSlope: {x: -0.16087511, y: 0.3557913, z: 0.16948178, w: -0.15205097}
+        outSlope: {x: -0.16087511, y: 0.3557913, z: 0.16948178, w: -0.15205097}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.73333335
+        value: {x: -0.13260056, y: 0.31258065, z: 0.09743632, w: 0.9355302}
+        inSlope: {x: -0.009106316, y: 0.02714751, z: 0.012359944, w: -0.011608591}
+        outSlope: {x: -0.009106316, y: 0.02714751, z: 0.012359944, w: -0.011608591}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.76666665
+        value: {x: -0.13260056, y: 0.31258065, z: 0.09743632, w: 0.9355302}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.8
+        value: {x: -0.13260056, y: 0.31258065, z: 0.09743632, w: 0.9355302}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0, y: 0, z: 0, w: 0}
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    path: Hip/Chest/Head
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0, y: 0, z: 0, w: 0}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.033333335
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.06666667
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: -0.08186844, y: 0, z: 0, w: -0.00022351743}
+        outSlope: {x: -0.08186844, y: 0, z: 0, w: -0.00022351743}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.1
+        value: {x: -0.005457896, y: 0, z: 0, w: 0.9999851}
+        inSlope: {x: -0.53866076, y: 0.017682983, z: 0.07863482, w: -0.009891985}
+        outSlope: {x: -0.53866076, y: 0.017682983, z: 0.07863482, w: -0.009891985}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.13333334
+        value: {x: -0.035910722, y: 0.0011788657, z: 0.005242322, w: 0.99934053}
+        inSlope: {x: -1.2232453, y: 0.09320333, z: 0.3409659, w: -0.060842335}
+        outSlope: {x: -1.2232453, y: 0.09320333, z: 0.3409659, w: -0.060842335}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.16666667
+        value: {x: -0.08700758, y: 0.006213555, z: 0.022731058, w: 0.99592894}
+        inSlope: {x: -1.7320355, y: 0.23500577, z: 0.67710316, w: -0.18440099}
+        outSlope: {x: -1.7320355, y: 0.23500577, z: 0.67710316, w: -0.18440099}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.2
+        value: {x: -0.15137975, y: 0.016845915, z: 0.050382532, w: 0.98704714}
+        inSlope: {x: -2.0142024, y: 0.4225793, z: 0.9428419, w: -0.37638012}
+        outSlope: {x: -2.0142024, y: 0.4225793, z: 0.9428419, w: -0.37638012}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.23333333
+        value: {x: -0.22128773, y: 0.034385506, z: 0.08558718, w: 0.97083694}
+        inSlope: {x: -2.064248, y: 0.63094956, z: 1.1247872, w: -0.5968692}
+        outSlope: {x: -2.064248, y: 0.63094956, z: 1.1247872, w: -0.5968692}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.26666668
+        value: {x: -0.2889963, y: 0.058909226, z: 0.12536836, w: 0.94725585}
+        inSlope: {x: -1.9367553, y: 0.8249023, z: 1.2164524, w: -0.803013}
+        outSlope: {x: -1.9367553, y: 0.8249023, z: 1.2164524, w: -0.803013}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.3
+        value: {x: -0.35040477, y: 0.089379, z: 0.16668402, w: 0.9173027}
+        inSlope: {x: -1.7186277, y: 0.9752908, z: 1.2200356, w: -0.9693066}
+        outSlope: {x: -1.7186277, y: 0.9752908, z: 1.2200356, w: -0.9693066}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.33333334
+        value: {x: -0.4035715, y: 0.12392861, z: 0.20670405, w: 0.8826354}
+        inSlope: {x: -1.368156, y: 1.0398512, z: 1.1533426, w: -1.0275401}
+        outSlope: {x: -1.368156, y: 1.0398512, z: 1.1533426, w: -1.0275401}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.36666667
+        value: {x: -0.44161516, y: 0.1587024, z: 0.24357352, w: 0.84880006}
+        inSlope: {x: -0.831412, y: 0.9737347, z: 1.0497358, w: -0.89659727}
+        outSlope: {x: -0.831412, y: 0.9737347, z: 1.0497358, w: -0.89659727}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.4
+        value: {x: -0.45899895, y: 0.18884425, z: 0.27668643, w: 0.82286227}
+        inSlope: {x: -0.18003973, y: 0.76585567, z: 0.93586034, w: -0.57720786}
+        outSlope: {x: -0.18003973, y: 0.76585567, z: 0.93586034, w: -0.57720786}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.43333334
+        value: {x: -0.4536178, y: 0.20975944, z: 0.3059642, w: 0.81031954}
+        inSlope: {x: 0.42543235, y: 0.4578826, z: 0.8007941, w: -0.18015505}
+        outSlope: {x: 0.42543235, y: 0.4578826, z: 0.8007941, w: -0.18015505}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.46666667
+        value: {x: -0.4306368, y: 0.21936975, z: 0.3300727, w: 0.81085193}
+        inSlope: {x: 0.8705794, y: 0.108975485, z: 0.6092383, w: 0.18082382}
+        outSlope: {x: 0.8705794, y: 0.108975485, z: 0.6092383, w: 0.18082382}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.5
+        value: {x: -0.3955792, y: 0.21702448, z: 0.3465801, w: 0.82237446}
+        inSlope: {x: 1.1643738, y: -0.23247226, z: 0.34942606, w: 0.46709752}
+        outSlope: {x: 1.1643738, y: -0.23247226, z: 0.34942606, w: 0.46709752}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.53333336
+        value: {x: -0.35301185, y: 0.2038716, z: 0.35336778, w: 0.8419918}
+        inSlope: {x: 1.3649607, y: -0.4526101, z: 0.16420123, w: 0.60697055}
+        outSlope: {x: 1.3649607, y: -0.4526101, z: 0.16420123, w: 0.60697055}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.56666666
+        value: {x: -0.30458182, y: 0.18685047, z: 0.35752684, w: 0.86283916}
+        inSlope: {x: 1.4800091, y: -0.52395344, z: 0.10886731, w: 0.5898545}
+        outSlope: {x: 1.4800091, y: -0.52395344, z: 0.10886731, w: 0.5898545}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6
+        value: {x: -0.25434458, y: 0.16894136, z: 0.3606256, w: 0.8813154}
+        inSlope: {x: 1.4571593, y: -0.522774, z: 0.073965475, w: 0.49468425}
+        outSlope: {x: 1.4571593, y: -0.522774, z: 0.073965475, w: 0.49468425}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6333333
+        value: {x: -0.20743787, y: 0.15199888, z: 0.36245787, w: 0.8958181}
+        inSlope: {x: 1.2313358, y: -0.44677186, z: 0.03839092, w: 0.35555997}
+        outSlope: {x: 1.2313358, y: -0.44677186, z: 0.03839092, w: 0.35555997}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6666667
+        value: {x: -0.17225555, y: 0.13915658, z: 0.363185, w: 0.9050194}
+        inSlope: {x: 0.6939283, y: -0.25364882, z: 0.01265689, w: 0.17711958}
+        outSlope: {x: 0.6939283, y: -0.25364882, z: 0.01265689, w: 0.17711958}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.7
+        value: {x: -0.16117597, y: 0.13508895, z: 0.36330166, w: 0.9076261}
+        inSlope: {x: 0.16619386, y: -0.061014503, z: 0.001750143, w: 0.039100386}
+        outSlope: {x: 0.16619386, y: -0.061014503, z: 0.001750143, w: 0.039100386}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.73333335
+        value: {x: -0.16117597, y: 0.13508895, z: 0.36330166, w: 0.9076261}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.76666665
+        value: {x: -0.16117597, y: 0.13508895, z: 0.36330166, w: 0.9076261}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.8
+        value: {x: -0.16117597, y: 0.13508895, z: 0.36330166, w: 0.9076261}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0, y: 0, z: 0, w: 0}
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    path: Hip/Chest/ShoulderR
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0, y: 0, z: 0, w: 0}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.033333335
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.06666667
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: -0.058698274, y: 0, z: 0, w: -0.000114440925}
+        outSlope: {x: -0.058698274, y: 0, z: 0, w: -0.000114440925}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.1
+        value: {x: -0.003913218, y: 0, z: 0, w: 0.9999924}
+        inSlope: {x: -0.38631096, y: 0, z: 0, w: -0.004975497}
+        outSlope: {x: -0.38631096, y: 0, z: 0, w: -0.004975497}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.13333334
+        value: {x: -0.025754068, y: 0, z: 0, w: 0.9996683}
+        inSlope: {x: -0.87889427, y: 0, z: 0, w: -0.029217303}
+        outSlope: {x: -0.87889427, y: 0, z: 0, w: -0.029217303}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.16666667
+        value: {x: -0.06250617, y: 0, z: 0, w: 0.99804455}
+        inSlope: {x: -1.2518748, y: 0, z: 0, w: -0.08474798}
+        outSlope: {x: -1.2518748, y: 0, z: 0, w: -0.08474798}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.2
+        value: {x: -0.10921238, y: 0, z: 0, w: 0.99401844}
+        inSlope: {x: -1.4752088, y: 0, z: 0, w: -0.16599388}
+        outSlope: {x: -1.4752088, y: 0, z: 0, w: -0.16599388}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.23333333
+        value: {x: -0.16085342, y: 0, z: 0, w: 0.9869783}
+        inSlope: {x: -1.5483675, y: 0, z: 0, w: -0.2526551}
+        outSlope: {x: -1.5483675, y: 0, z: 0, w: -0.2526551}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.26666668
+        value: {x: -0.2124369, y: 0, z: 0, w: 0.97717476}
+        inSlope: {x: -1.4740775, y: 0, z: 0, w: -0.31701827}
+        outSlope: {x: -1.4740775, y: 0, z: 0, w: -0.31701827}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.3
+        value: {x: -0.25912526, y: 0, z: 0, w: 0.96584374}
+        inSlope: {x: -1.2583935, y: 0, z: 0, w: -0.331336}
+        outSlope: {x: -1.2583935, y: 0, z: 0, w: -0.331336}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.33333334
+        value: {x: -0.2963298, y: 0, z: 0, w: 0.9550857}
+        inSlope: {x: -0.908563, y: 0, z: 0, w: -0.27485403}
+        outSlope: {x: -0.908563, y: 0, z: 0, w: -0.27485403}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.36666667
+        value: {x: -0.31969613, y: 0, z: 0, w: 0.94752014}
+        inSlope: {x: -0.42897466, y: 0, z: 0, w: -0.14020444}
+        outSlope: {x: -0.42897466, y: 0, z: 0, w: -0.14020444}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.4
+        value: {x: -0.3249281, y: 0, z: 0, w: 0.94573873}
+        inSlope: {x: 0.14978439, y: 0, z: 0, w: 0.049661107}
+        outSlope: {x: 0.14978439, y: 0, z: 0, w: 0.049661107}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.43333334
+        value: {x: -0.3097105, y: 0, z: 0, w: 0.9508309}
+        inSlope: {x: 0.50540286, y: -0.008172398, z: -0.026844764, w: 0.16366662}
+        outSlope: {x: 0.50540286, y: -0.008172398, z: -0.026844764, w: 0.16366662}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.46666667
+        value: {x: -0.29123458, y: -0.00054482656, z: -0.0017896509, w: 0.95664984}
+        inSlope: {x: -0.29243678, y: -0.065359205, z: -0.18745054, w: -0.09998382}
+        outSlope: {x: -0.29243678, y: -0.065359205, z: -0.18745054, w: -0.09998382}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.5
+        value: {x: -0.3292063, y: -0.00435728, z: -0.012496701, w: 0.9441653}
+        inSlope: {x: -1.8227997, y: -0.19118024, z: -0.41280013, w: -0.695643}
+        outSlope: {x: -1.8227997, y: -0.19118024, z: -0.41280013, w: -0.695643}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.53333336
+        value: {x: -0.41275463, y: -0.013290184, z: -0.029309675, w: 0.9102736}
+        inSlope: {x: -2.8594105, y: -0.3683707, z: -0.5238105, w: -1.3755767}
+        outSlope: {x: -2.8594105, y: -0.3683707, z: -0.5238105, w: -1.3755767}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.56666666
+        value: {x: -0.5198336, y: -0.02891532, z: -0.047417402, w: 0.8524602}
+        inSlope: {x: -3.2401967, y: -0.558785, z: -0.49294856, w: -2.0522938}
+        outSlope: {x: -3.2401967, y: -0.558785, z: -0.49294856, w: -2.0522938}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6
+        value: {x: -0.6287677, y: -0.050542522, z: -0.06217291, w: 0.773454}
+        inSlope: {x: -3.0306582, y: -0.68507147, z: -0.3493724, w: -2.5217085}
+        outSlope: {x: -3.0306582, y: -0.68507147, z: -0.3493724, w: -2.5217085}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6333333
+        value: {x: -0.7218775, y: -0.07458675, z: -0.0707089, w: 0.6843463}
+        inSlope: {x: -2.3934608, y: -0.6754589, z: -0.16463548, w: -2.5513515}
+        outSlope: {x: -2.3934608, y: -0.6754589, z: -0.16463548, w: -2.5513515}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6666667
+        value: {x: -0.78833175, y: -0.09557311, z: -0.0731486, w: 0.60336393}
+        inSlope: {x: -1.5255213, y: -0.49770516, z: -0.023141721, w: -1.9827547}
+        outSlope: {x: -1.5255213, y: -0.49770516, z: -0.023141721, w: -1.9827547}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.7
+        value: {x: -0.82357895, y: -0.1077671, z: -0.072251685, w: 0.55216265}
+        inSlope: {x: -0.5763025, y: -0.19906276, z: 0.016595509, w: -0.84223306}
+        outSlope: {x: -0.5763025, y: -0.19906276, z: 0.016595509, w: -0.84223306}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.73333335
+        value: {x: -0.8267519, y: -0.10884395, z: -0.072042234, w: 0.5472151}
+        inSlope: {x: -0.04759397, y: -0.016152808, z: 0.0031417583, w: -0.07421309}
+        outSlope: {x: -0.04759397, y: -0.016152808, z: 0.0031417583, w: -0.07421309}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.76666665
+        value: {x: -0.8267519, y: -0.10884395, z: -0.072042234, w: 0.5472151}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.8
+        value: {x: -0.8267519, y: -0.10884395, z: -0.072042234, w: 0.5472151}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0, y: 0, z: 0, w: 0}
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    path: Hip/Chest/ShoulderR/ElbowR
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0, y: 0, z: 0, w: 0}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.033333335
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.06666667
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0.0278045, y: 0, z: 0, w: -0.000025928022}
+        outSlope: {x: 0.0278045, y: 0, z: 0, w: -0.000025928022}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.1
+        value: {x: 0.0018536332, y: 0, z: 0, w: 0.9999983}
+        inSlope: {x: 0.1830051, y: 0, z: 0, w: -0.0011166928}
+        outSlope: {x: 0.1830051, y: 0, z: 0, w: -0.0011166928}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.13333334
+        value: {x: 0.012200342, y: 0, z: 0, w: 0.99992555}
+        inSlope: {x: 0.41654295, y: 0, z: 0, w: -0.006557107}
+        outSlope: {x: 0.41654295, y: 0, z: 0, w: -0.006557107}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.16666667
+        value: {x: 0.029623164, y: 0, z: 0, w: 0.99956113}
+        inSlope: {x: 0.5941804, y: 0, z: 0, w: -0.019031169}
+        outSlope: {x: 0.5941804, y: 0, z: 0, w: -0.019031169}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.2
+        value: {x: 0.051812366, y: 0, z: 0, w: 0.9986568}
+        inSlope: {x: 0.7024251, y: 0, z: 0, w: -0.037317578}
+        outSlope: {x: 0.7024251, y: 0, z: 0, w: -0.037317578}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.23333333
+        value: {x: 0.0764515, y: 0, z: 0, w: 0.9970733}
+        inSlope: {x: 0.7412195, y: 0, z: 0, w: -0.056902163}
+        outSlope: {x: 0.7412195, y: 0, z: 0, w: -0.056902163}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.26666668
+        value: {x: 0.10122701, y: 0, z: 0, w: 0.99486333}
+        inSlope: {x: 0.7108494, y: -0.003207157, z: 0.025697881, w: -0.07159173}
+        outSlope: {x: 0.7108494, y: -0.003207157, z: 0.025697881, w: -0.07159173}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.3
+        value: {x: 0.12384147, y: -0.00021381045, z: 0.001713192, w: 0.9923005}
+        inSlope: {x: 0.6119039, y: -0.01652517, z: 0.1151746, w: -0.07545055}
+        outSlope: {x: 0.6119039, y: -0.01652517, z: 0.1151746, w: -0.07545055}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.33333334
+        value: {x: 0.1420206, y: -0.001101678, z: 0.007678306, w: 0.9898333}
+        inSlope: {x: 0.4450059, y: -0.036457986, z: 0.22959116, w: -0.064549156}
+        outSlope: {x: 0.4450059, y: -0.036457986, z: 0.22959116, w: -0.064549156}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.36666667
+        value: {x: 0.15350853, y: -0.0026443426, z: 0.017019268, w: 0.98799723}
+        inSlope: {x: 0.21046022, y: -0.05183181, z: 0.31731176, w: -0.037736002}
+        outSlope: {x: 0.21046022, y: -0.05183181, z: 0.31731176, w: -0.037736002}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.4
+        value: {x: 0.15605128, y: -0.004557132, z: 0.028832423, w: 0.98731756}
+        inSlope: {x: -0.07558398, y: -0.05556251, z: 0.37840515, w: -0.00005185604}
+        outSlope: {x: -0.07558398, y: -0.05556251, z: 0.37840515, w: -0.00005185604}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.43333334
+        value: {x: 0.1484696, y: -0.00634851, z: 0.04224628, w: 0.9879938}
+        inSlope: {x: -0.42068282, y: -0.04102903, z: 0.41362858, w: 0.042353872}
+        outSlope: {x: -0.42068282, y: -0.04102903, z: 0.41362858, w: 0.042353872}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.46666667
+        value: {x: 0.12800576, y: -0.0072924, z: 0.05640766, w: 0.99014115}
+        inSlope: {x: -1.0587466, y: 0.012393497, z: 0.42392778, w: 0.09685011}
+        outSlope: {x: -1.0587466, y: 0.012393497, z: 0.42392778, w: 0.09685011}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.5
+        value: {x: 0.07788649, y: -0.0055222767, z: 0.07050813, w: 0.99445045}
+        inSlope: {x: -1.8415861, y: 0.10282184, z: 0.4038025, w: 0.09550808}
+        outSlope: {x: -1.8415861, y: 0.10282184, z: 0.4038025, w: 0.09550808}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.53333336
+        value: {x: 0.0052332897, y: -0.00043760668, z: 0.08332784, w: 0.99650836}
+        inSlope: {x: -2.3567889, y: 0.19476464, z: 0.3443727, w: -0.030207124}
+        outSlope: {x: -2.3567889, y: 0.19476464, z: 0.3443727, w: -0.030207124}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.56666666
+        value: {x: -0.079232745, y: 0.00746203, z: 0.09346631, w: 0.99243665}
+        inSlope: {x: -2.545868, y: 0.25730965, z: 0.2457692, w: -0.22987686}
+        outSlope: {x: -2.545868, y: 0.25730965, z: 0.2457692, w: -0.22987686}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6
+        value: {x: -0.16449122, y: 0.01671637, z: 0.09971245, w: 0.98118323}
+        inSlope: {x: -2.4090292, y: 0.2658137, z: 0.11818333, w: -0.4088358}
+        outSlope: {x: -2.4090292, y: 0.2658137, z: 0.11818333, w: -0.4088358}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6333333
+        value: {x: -0.2398347, y: 0.025182944, z: 0.101345204, w: 0.96518093}
+        inSlope: {x: -1.962964, y: 0.21490118, z: 0.0015000682, w: -0.47296736}
+        outSlope: {x: -1.962964, y: 0.21490118, z: 0.0015000682, w: -0.47296736}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6666667
+        value: {x: -0.29535547, y: 0.031043112, z: 0.09981245, w: 0.9496521}
+        inSlope: {x: -1.2311261, y: 0.12976703, z: -0.03665942, w: -0.36297703}
+        outSlope: {x: -1.2311261, y: 0.12976703, z: -0.03665942, w: -0.36297703}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.7
+        value: {x: -0.3219098, y: 0.03383408, z: 0.09890124, w: 0.94098246}
+        inSlope: {x: -0.42643806, y: 0.04482042, z: -0.014682648, w: -0.1396976}
+        outSlope: {x: -0.42643806, y: 0.04482042, z: -0.014682648, w: -0.1396976}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.73333335
+        value: {x: -0.32378465, y: 0.034031138, z: 0.098833606, w: 0.9403389}
+        inSlope: {x: -0.028122937, y: 0.0029558477, z: -0.0010145447, w: -0.009653262}
+        outSlope: {x: -0.028122937, y: 0.0029558477, z: -0.0010145447, w: -0.009653262}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.76666665
+        value: {x: -0.32378465, y: 0.034031138, z: 0.098833606, w: 0.9403389}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.8
+        value: {x: -0.32378465, y: 0.034031138, z: 0.098833606, w: 0.9403389}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0, y: 0, z: 0, w: 0}
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    path: Hip/Chest/ShoulderR/ElbowR/WristR
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: -0.023381105, y: 0, z: 0, w: -0.000008940696}
+        outSlope: {x: -0.023381105, y: 0, z: 0, w: -0.000008940696}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0, y: 0, z: 0, w: 0}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.033333335
+        value: {x: -0.0007793702, y: 0, z: 0, w: 0.9999997}
+        inSlope: {x: -0.09460836, y: 0, z: 0, w: -0.00029861924}
+        outSlope: {x: -0.09460836, y: 0, z: 0, w: -0.00029861924}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.06666667
+        value: {x: -0.0063072247, y: 0, z: 0, w: 0.9999801}
+        inSlope: {x: -0.23383081, y: 0, z: 0, w: -0.0020053983}
+        outSlope: {x: -0.23383081, y: 0, z: 0, w: -0.0020053983}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.1
+        value: {x: -0.016368091, y: 0, z: 0, w: 0.999866}
+        inSlope: {x: -0.35607368, y: 0, z: 0, w: -0.0064730635}
+        outSlope: {x: -0.35607368, y: 0, z: 0, w: -0.0064730635}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.13333334
+        value: {x: -0.030045472, y: 0, z: 0, w: 0.99954855}
+        inSlope: {x: -0.4507793, y: 0, z: 0, w: -0.014160275}
+        outSlope: {x: -0.4507793, y: 0, z: 0, w: -0.014160275}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.16666667
+        value: {x: -0.046420045, y: 0, z: 0, w: 0.998922}
+        inSlope: {x: -0.51786864, y: 0, z: 0, w: -0.024530591}
+        outSlope: {x: -0.51786864, y: 0, z: 0, w: -0.024530591}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.2
+        value: {x: -0.06457005, y: 0, z: 0, w: 0.9979132}
+        inSlope: {x: -0.5572966, y: 0, z: 0, w: -0.03630549}
+        outSlope: {x: -0.5572966, y: 0, z: 0, w: -0.03630549}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.23333333
+        value: {x: -0.08357315, y: 0, z: 0, w: 0.9965016}
+        inSlope: {x: -0.5690926, y: 0, z: 0, w: -0.047717385}
+        outSlope: {x: -0.5690926, y: 0, z: 0, w: -0.047717385}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.26666668
+        value: {x: -0.10250956, y: 0, z: 0, w: 0.994732}
+        inSlope: {x: -0.6963427, y: 0.0011221799, z: 0.008559166, w: -0.074809484}
+        outSlope: {x: -0.6963427, y: 0.0011221799, z: 0.008559166, w: -0.074809484}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.3
+        value: {x: -0.129996, y: 0.000074811986, z: 0.00057061104, w: 0.9915143}
+        inSlope: {x: -0.783337, y: 0.006001307, z: 0.038317926, w: -0.101683445}
+        outSlope: {x: -0.783337, y: 0.006001307, z: 0.038317926, w: -0.101683445}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.33333334
+        value: {x: -0.15473202, y: 0.0004000871, z: 0.0025545282, w: 0.9879531}
+        inSlope: {x: -0.46572787, y: 0.012747388, z: 0.076437816, w: -0.068758436}
+        outSlope: {x: -0.46572787, y: 0.012747388, z: 0.076437816, w: -0.068758436}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.36666667
+        value: {x: -0.16104452, y: 0.0009246378, z: 0.005666465, w: 0.98693043}
+        inSlope: {x: 0.056105338, y: 0.016040016, z: 0.10597853, w: 0.008010865}
+        outSlope: {x: 0.056105338, y: 0.016040016, z: 0.10597853, w: 0.008010865}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.4
+        value: {x: -0.15099166, y: 0.0014694213, z: 0.009619763, w: 0.9884872}
+        inSlope: {x: 0.51796097, y: 0.013164229, z: 0.1269468, w: 0.073982485}
+        outSlope: {x: 0.51796097, y: 0.013164229, z: 0.1269468, w: 0.073982485}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.43333334
+        value: {x: -0.1265138, y: 0.001802253, z: 0.014129585, w: 0.9918626}
+        inSlope: {x: 0.9079714, y: 0.0037012303, z: 0.13905856, w: 0.10848374}
+        outSlope: {x: 0.9079714, y: 0.0037012303, z: 0.13905856, w: 0.10848374}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.46666667
+        value: {x: -0.09046024, y: 0.00171617, z: 0.018890332, w: 0.99571943}
+        inSlope: {x: 1.1523063, y: -0.0094432635, z: 0.14150165, w: 0.09934903}
+        outSlope: {x: 1.1523063, y: -0.0094432635, z: 0.14150165, w: 0.09934903}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.5
+        value: {x: -0.04969338, y: 0.0011727021, z: 0.023563027, w: 0.99848586}
+        inSlope: {x: 1.2406693, y: -0.022509407, z: 0.13370734, w: 0.05795806}
+        outSlope: {x: 1.2406693, y: -0.022509407, z: 0.13370734, w: 0.05795806}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.53333336
+        value: {x: -0.0077489205, y: 0.00021554202, z: 0.027804159, w: 0.9995833}
+        inSlope: {x: 1.2308306, y: -0.03278972, z: 0.11574005, w: 0.0075039053}
+        outSlope: {x: 1.2308306, y: -0.03278972, z: 0.11574005, w: 0.0075039053}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.56666666
+        value: {x: 0.032361988, y: -0.0010132788, z: 0.03127903, w: 0.9989861}
+        inSlope: {x: 1.1309202, y: -0.037500948, z: 0.08806543, w: -0.036674723}
+        outSlope: {x: 1.1309202, y: -0.037500948, z: 0.08806543, w: -0.036674723}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6
+        value: {x: 0.06764575, y: -0.002284521, z: 0.033675186, w: 0.9971383}
+        inSlope: {x: 0.94197166, y: -0.034598254, z: 0.051421788, w: -0.062023412}
+        outSlope: {x: 0.94197166, y: -0.034598254, z: 0.051421788, w: -0.062023412}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6333333
+        value: {x: 0.095160104, y: -0.0033198292, z: 0.03470715, w: 0.99485123}
+        inSlope: {x: 0.5522859, y: -0.020452056, z: 0.0154969245, w: -0.04833343}
+        outSlope: {x: 0.5522859, y: -0.020452056, z: 0.0154969245, w: -0.04833343}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6666667
+        value: {x: 0.10446479, y: -0.0036479908, z: 0.034708314, w: 0.9939161}
+        inSlope: {x: 0.13957019, y: -0.004922419, z: 0.000017434344, w: -0.014027047}
+        outSlope: {x: 0.13957019, y: -0.004922419, z: 0.000017434344, w: -0.014027047}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.7
+        value: {x: 0.10446479, y: -0.0036479908, z: 0.034708314, w: 0.9939161}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.73333335
+        value: {x: 0.10446479, y: -0.0036479908, z: 0.034708314, w: 0.9939161}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.76666665
+        value: {x: 0.10446479, y: -0.0036479908, z: 0.034708314, w: 0.9939161}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.8
+        value: {x: 0.10446479, y: -0.0036479908, z: 0.034708314, w: 0.9939161}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0, y: 0, z: 0, w: 0}
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    path: Hip/ThighR
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0.0007165439, y: 0, z: 0, w: 0}
+        outSlope: {x: 0.0007165439, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0, y: 0, z: 0, w: 0}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.033333335
+        value: {x: 0.000023884797, y: 0, z: 0, w: 1}
+        inSlope: {x: 0.22921704, y: 0, z: 0, w: -0.0017514824}
+        outSlope: {x: 0.22921704, y: 0, z: 0, w: -0.0017514824}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.06666667
+        value: {x: 0.015281137, y: 0, z: 0, w: 0.99988323}
+        inSlope: {x: 0.8313069, y: 0, z: 0, w: -0.023073258}
+        outSlope: {x: 0.8313069, y: 0, z: 0, w: -0.023073258}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.1
+        value: {x: 0.05544434, y: 0, z: 0, w: 0.9984618}
+        inSlope: {x: 1.5039365, y: 0, z: 0, w: -0.09871243}
+        outSlope: {x: 1.5039365, y: 0, z: 0, w: -0.09871243}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.13333334
+        value: {x: 0.115543574, y: 0, z: 0, w: 0.9933024}
+        inSlope: {x: 2.022944, y: 0, z: 0, w: -0.25105834}
+        outSlope: {x: 2.022944, y: 0, z: 0, w: -0.25105834}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.16666667
+        value: {x: 0.19030727, y: 0, z: 0, w: 0.98172456}
+        inSlope: {x: 2.3789668, y: 0, z: 0, w: -0.47419494}
+        outSlope: {x: 2.3789668, y: 0, z: 0, w: -0.47419494}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.2
+        value: {x: 0.27414134, y: 0, z: 0, w: 0.9616894}
+        inSlope: {x: 2.5650368, y: 0, z: 0, w: -0.7391802}
+        outSlope: {x: 2.5650368, y: 0, z: 0, w: -0.7391802}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.23333333
+        value: {x: 0.3613097, y: 0, z: 0, w: 0.9324459}
+        inSlope: {x: 2.582113, y: 0, z: 0, w: -1.0019568}
+        outSlope: {x: 2.582113, y: 0, z: 0, w: -1.0019568}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.26666668
+        value: {x: 0.44628224, y: 0, z: 0, w: 0.8948923}
+        inSlope: {x: 2.4383564, y: 0, z: 0, w: -1.2096859}
+        outSlope: {x: 2.4383564, y: 0, z: 0, w: -1.2096859}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.3
+        value: {x: 0.52386683, y: 0, z: 0, w: 0.85180014}
+        inSlope: {x: 1.8490905, y: 0, z: 0, w: -1.0940857}
+        outSlope: {x: 1.8490905, y: 0, z: 0, w: -1.0940857}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.33333334
+        value: {x: 0.5695549, y: 0, z: 0, w: 0.82195324}
+        inSlope: {x: 0.75392073, y: 0, z: 0, w: -0.49552116}
+        outSlope: {x: 0.75392073, y: 0, z: 0, w: -0.49552116}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.36666667
+        value: {x: 0.5741282, y: 0, z: 0, w: 0.8187654}
+        inSlope: {x: -0.42830858, y: 0, z: 0, w: 0.2860308}
+        outSlope: {x: -0.42830858, y: 0, z: 0, w: 0.2860308}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.4
+        value: {x: 0.541001, y: 0, z: 0, w: 0.84102196}
+        inSlope: {x: -1.5558999, y: 0, z: 0, w: 0.9553064}
+        outSlope: {x: -1.5558999, y: 0, z: 0, w: 0.9553064}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.43333334
+        value: {x: 0.47040156, y: 0, z: 0, w: 0.8824525}
+        inSlope: {x: -2.631456, y: 0, z: 0, w: 1.3464253}
+        outSlope: {x: -2.631456, y: 0, z: 0, w: 1.3464253}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.46666667
+        value: {x: 0.36557063, y: 0, z: 0, w: 0.9307836}
+        inSlope: {x: -3.2928138, y: 0, z: 0, w: 1.2834836}
+        outSlope: {x: -3.2928138, y: 0, z: 0, w: 1.2834836}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.5
+        value: {x: 0.25088066, y: 0, z: 0, w: 0.96801805}
+        inSlope: {x: -3.406465, y: 0, z: 0, w: 0.8937386}
+        outSlope: {x: -3.406465, y: 0, z: 0, w: 0.8937386}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.53333336
+        value: {x: 0.13847287, y: 0, z: 0, w: 0.9903662}
+        inSlope: {x: -3.1851442, y: 0, z: 0, w: 0.46858627}
+        outSlope: {x: -3.1851442, y: 0, z: 0, w: 0.46858627}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.56666666
+        value: {x: 0.038537715, y: 0, z: 0, w: 0.99925715}
+        inSlope: {x: -2.6651473, y: 0, z: 0, w: 0.13297512}
+        outSlope: {x: -2.6651473, y: 0, z: 0, w: 0.13297512}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6
+        value: {x: -0.0392036, y: 0, z: 0, w: 0.9992312}
+        inSlope: {x: -1.8656967, y: 0, z: 0, w: -0.04422609}
+        outSlope: {x: -1.8656967, y: 0, z: 0, w: -0.04422609}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6333333
+        value: {x: -0.08584209, y: 0, z: 0, w: 0.99630874}
+        inSlope: {x: -0.23275292, y: 0, z: 0, w: -0.010942586}
+        outSlope: {x: -0.23275292, y: 0, z: 0, w: -0.010942586}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6666667
+        value: {x: -0.05472039, y: 0, z: 0, w: 0.9985017}
+        inSlope: {x: 0.7348552, y: 0, z: 0, w: 0.045180008}
+        outSlope: {x: 0.7348552, y: 0, z: 0, w: 0.045180008}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.7
+        value: {x: -0.036851734, y: 0, z: 0, w: 0.99932075}
+        inSlope: {x: -0.031165808, y: 0, z: 0, w: -0.0017407294}
+        outSlope: {x: -0.031165808, y: 0, z: 0, w: -0.0017407294}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.73333335
+        value: {x: -0.056798145, y: 0, z: 0, w: 0.99838567}
+        inSlope: {x: -0.69051456, y: 0, z: 0, w: -0.04142584}
+        outSlope: {x: -0.69051456, y: 0, z: 0, w: -0.04142584}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.76666665
+        value: {x: -0.08288603, y: 0, z: 0, w: 0.996559}
+        inSlope: {x: -0.5857143, y: 0, z: 0, w: -0.044842076}
+        outSlope: {x: -0.5857143, y: 0, z: 0, w: -0.044842076}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.8
+        value: {x: -0.09584575, y: 0, z: 0, w: 0.9953962}
+        inSlope: {x: -0.38879123, y: 0, z: 0, w: -0.03488478}
+        outSlope: {x: -0.38879123, y: 0, z: 0, w: -0.03488478}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0, y: 0, z: 0, w: 0}
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    path: Hip/ThighR/KneeR
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0, y: 0, z: 0, w: 0}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.033333335
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.06666667
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.1
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.13333334
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.16666667
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.2
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.23333333
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.26666668
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0.0107905045, y: 0.025897231, z: -0.000018629644, w: -0.000025928022}
+        outSlope: {x: 0.0107905045, y: 0.025897231, z: -0.000018629644, w: -0.000025928022}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.3
+        value: {x: 0.00071936694, y: 0.001726482, z: -0.0000012419762, w: 0.9999983}
+        inSlope: {x: 0.048479803, y: 0.11635345, z: -0.0003760661, w: -0.0005301834}
+        outSlope: {x: 0.048479803, y: 0.11635345, z: -0.0003760661, w: -0.0005301834}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.33333334
+        value: {x: 0.0032319867, y: 0.007756897, z: -0.000025071073, w: 0.99996465}
+        inSlope: {x: 0.09684464, y: 0.23244825, z: -0.0018354966, w: -0.0025856497}
+        outSlope: {x: 0.09684464, y: 0.23244825, z: -0.0018354966, w: -0.0025856497}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.36666667
+        value: {x: 0.007175676, y: 0.01722303, z: -0.0001236084, w: 0.9998259}
+        inSlope: {x: 0.13390352, y: 0.32146934, z: -0.0049500354, w: -0.006970168}
+        outSlope: {x: 0.13390352, y: 0.32146934, z: -0.0049500354, w: -0.006970168}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.4
+        value: {x: 0.012158887, y: 0.029188184, z: -0.0003550734, w: 0.9995}
+        inSlope: {x: 0.15919212, y: 0.38236234, z: -0.0095553165, w: -0.013458433}
+        outSlope: {x: 0.15919212, y: 0.38236234, z: -0.0095553165, w: -0.013458433}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.43333334
+        value: {x: 0.017788483, y: 0.04271385, z: -0.0007606295, w: 0.99892867}
+        inSlope: {x: 0.17268136, y: 0.41509375, z: -0.014901688, w: -0.02099097}
+        outSlope: {x: 0.17268136, y: 0.41509375, z: -0.014901688, w: -0.02099097}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.46666667
+        value: {x: 0.023670977, y: 0.0568611, z: -0.0013485192, w: 0.9981006}
+        inSlope: {x: 0.17439562, y: 0.41969174, z: -0.019873966, w: -0.027998688}
+        outSlope: {x: 0.17439562, y: 0.41969174, z: -0.019873966, w: -0.027998688}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.5
+        value: {x: 0.029414857, y: 0.0706933, z: -0.0020855605, w: 0.9970621}
+        inSlope: {x: 0.16442804, y: 0.39626312, z: -0.023212086, w: -0.032707736}
+        outSlope: {x: 0.16442804, y: 0.39626312, z: -0.023212086, w: -0.032707736}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.53333336
+        value: {x: 0.03463285, y: 0.08327865, z: -0.0028959922, w: 0.99592006}
+        inSlope: {x: 0.14292786, y: 0.3449798, z: -0.023731098, w: -0.033442676}
+        outSlope: {x: 0.14292786, y: 0.3449798, z: -0.023731098, w: -0.033442676}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.56666666
+        value: {x: 0.03894338, y: 0.09369195, z: -0.0036676335, w: 0.9948326}
+        inSlope: {x: 0.11005816, y: 0.26602948, z: -0.020538034, w: -0.028948192}
+        outSlope: {x: 0.11005816, y: 0.26602948, z: -0.020538034, w: -0.028948192}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6
+        value: {x: 0.04197006, y: 0.10101394, z: -0.0042651943, w: 0.9939902}
+        inSlope: {x: 0.0659303, y: 0.1595401, z: -0.013244815, w: -0.018671747}
+        outSlope: {x: 0.0659303, y: 0.1595401, z: -0.013244815, w: -0.018671747}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6333333
+        value: {x: 0.043338735, y: 0.10432796, z: -0.0045506214, w: 0.9935878}
+        inSlope: {x: 0.021155665, y: 0.051225547, z: -0.004414103, w: -0.0062227305}
+        outSlope: {x: 0.021155665, y: 0.051225547, z: -0.004414103, w: -0.0062227305}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6666667
+        value: {x: 0.043380436, y: 0.10442898, z: -0.0045594675, w: 0.99357533}
+        inSlope: {x: 0.00062551297, y: 0.0015152233, z: -0.0001326924, w: -0.0001868604}
+        outSlope: {x: 0.00062551297, y: 0.0015152233, z: -0.0001326924, w: -0.0001868604}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.7
+        value: {x: 0.043380436, y: 0.10442898, z: -0.0045594675, w: 0.99357533}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.73333335
+        value: {x: 0.043380436, y: 0.10442898, z: -0.0045594675, w: 0.99357533}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.76666665
+        value: {x: 0.043380436, y: 0.10442898, z: -0.0045594675, w: 0.99357533}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.8
+        value: {x: 0.043380436, y: 0.10442898, z: -0.0045594675, w: 0.99357533}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0, y: 0, z: 0, w: 0}
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    path: Hip/ThighR/KneeR/FootR
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0, y: 0, z: 0, w: 0}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.033333335
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.06666667
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: -0.08186844, y: 0, z: 0, w: -0.00022351743}
+        outSlope: {x: -0.08186844, y: 0, z: 0, w: -0.00022351743}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.1
+        value: {x: -0.005457896, y: 0, z: 0, w: 0.9999851}
+        inSlope: {x: -0.53867805, y: -0.01714841, z: -0.0637587, w: -0.0098213535}
+        outSlope: {x: -0.53867805, y: -0.01714841, z: -0.0637587, w: -0.0098213535}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.13333334
+        value: {x: -0.035911873, y: -0.0011432276, z: -0.004250581, w: 0.99934524}
+        inSlope: {x: -1.2236317, y: -0.08762255, z: -0.27709237, w: -0.059521794}
+        outSlope: {x: -1.2236317, y: -0.08762255, z: -0.27709237, w: -0.059521794}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.16666667
+        value: {x: -0.08703335, y: -0.0058415034, z: -0.018472824, w: 0.996017}
+        inSlope: {x: -1.7343019, y: -0.21409938, z: -0.5522166, w: -0.17799856}
+        outSlope: {x: -1.7343019, y: -0.21409938, z: -0.5522166, w: -0.17799856}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.2
+        value: {x: -0.151532, y: -0.015416518, z: -0.04106502, w: 0.9874787}
+        inSlope: {x: -2.021665, y: -0.37482756, z: -0.7728603, w: -0.35897437}
+        outSlope: {x: -2.021665, y: -0.37482756, z: -0.7728603, w: -0.35897437}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.23333333
+        value: {x: -0.22181101, y: -0.030830007, z: -0.06999684, w: 0.97208536}
+        inSlope: {x: -2.081668, y: -0.54952043, z: -0.92765284, w: -0.562806}
+        outSlope: {x: -2.081668, y: -0.54952043, z: -0.92765284, w: -0.562806}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.26666668
+        value: {x: -0.29030988, y: -0.05205122, z: -0.10290855, w: 0.94995826}
+        inSlope: {x: -1.9689796, y: -0.70996976, z: -1.0103302, w: -0.74901664}
+        outSlope: {x: -1.9689796, y: -0.70996976, z: -1.0103302, w: -0.74901664}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.3
+        value: {x: -0.35307634, y: -0.07816133, z: -0.1373522, w: 0.9221509}
+        inSlope: {x: -1.7688355, y: -0.8330159, z: -1.0215676, w: -0.89578277}
+        outSlope: {x: -1.7688355, y: -0.8330159, z: -1.0215676, w: -0.89578277}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.33333334
+        value: {x: -0.40823224, y: -0.10758561, z: -0.17101306, w: 0.8902394}
+        inSlope: {x: -1.4353967, y: -0.88517106, z: -0.973685, w: -0.93855596}
+        outSlope: {x: -1.4353967, y: -0.88517106, z: -0.973685, w: -0.93855596}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.36666667
+        value: {x: -0.44876945, y: -0.13717273, z: -0.20226453, w: 0.8595805}
+        inSlope: {x: -0.90861225, y: -0.83093053, z: -0.8910525, w: -0.79861885}
+        outSlope: {x: -0.90861225, y: -0.83093053, z: -0.8910525, w: -0.79861885}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.4
+        value: {x: -0.4688064, y: -0.16298097, z: -0.23041655, w: 0.83699816}
+        inSlope: {x: -0.25456312, y: -0.6612627, z: -0.7937428, w: -0.47795987}
+        outSlope: {x: -0.25456312, y: -0.6612627, z: -0.7937428, w: -0.47795987}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.43333334
+        value: {x: -0.46574032, y: -0.1812569, z: -0.25518072, w: 0.8277165}
+        inSlope: {x: 0.3676902, y: -0.4082157, z: -0.67361426, w: -0.08939089}
+        outSlope: {x: 0.3676902, y: -0.4082157, z: -0.67361426, w: -0.08939089}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.46666667
+        value: {x: -0.4442937, y: -0.19019535, z: -0.27532417, w: 0.8310388}
+        inSlope: {x: 0.84111667, y: -0.11755006, z: -0.503773, w: 0.2504352}
+        outSlope: {x: 0.84111667, y: -0.11755006, z: -0.503773, w: 0.2504352}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.5
+        value: {x: -0.40966588, y: -0.18909357, z: -0.28876558, w: 0.8444122}
+        inSlope: {x: 1.1688051, y: 0.17167868, z: -0.2767266, w: 0.50327605}
+        outSlope: {x: 1.1688051, y: 0.17167868, z: -0.2767266, w: 0.50327605}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.53333336
+        value: {x: -0.36637333, y: -0.1787501, z: -0.2937726, w: 0.8645905}
+        inSlope: {x: 1.3918798, y: 0.35917243, z: -0.11552585, w: 0.6189743}
+        outSlope: {x: 1.3918798, y: 0.35917243, z: -0.11552585, w: 0.6189743}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.56666666
+        value: {x: -0.3168739, y: -0.16514875, z: -0.2964673, w: 0.88567716}
+        inSlope: {x: 1.5129533, y: 0.4194367, z: -0.06745534, w: 0.59601104}
+        outSlope: {x: 1.5129533, y: 0.4194367, z: -0.06745534, w: 0.59601104}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6
+        value: {x: -0.26550978, y: -0.15078765, z: -0.29826963, w: 0.9043246}
+        inSlope: {x: 1.4900764, y: 0.41985402, z: -0.039277364, w: 0.4986396}
+        outSlope: {x: 1.4900764, y: 0.41985402, z: -0.039277364, w: 0.4986396}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6333333
+        value: {x: -0.21753548, y: -0.13715848, z: -0.2990858, w: 0.9189198}
+        inSlope: {x: 1.2595015, y: 0.3597898, z: -0.013495099, w: 0.35737225}
+        outSlope: {x: 1.2595015, y: 0.3597898, z: -0.013495099, w: 0.35737225}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6666667
+        value: {x: -0.18154304, y: -0.12680167, z: -0.2991693, w: 0.9281494}
+        inSlope: {x: 0.7099315, y: 0.20462508, z: -0.00027090113, w: 0.17757109}
+        outSlope: {x: 0.7099315, y: 0.20462508, z: -0.00027090113, w: 0.17757109}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.7
+        value: {x: -0.1702067, y: -0.123516805, z: -0.29910386, w: 0.9307579}
+        inSlope: {x: 0.17004529, y: 0.04927301, z: 0.0009816894, w: 0.03912721}
+        outSlope: {x: 0.17004529, y: 0.04927301, z: 0.0009816894, w: 0.03912721}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.73333335
+        value: {x: -0.1702067, y: -0.123516805, z: -0.29910386, w: 0.9307579}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.76666665
+        value: {x: -0.1702067, y: -0.123516805, z: -0.29910386, w: 0.9307579}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.8
+        value: {x: -0.1702067, y: -0.123516805, z: -0.29910386, w: 0.9307579}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0, y: 0, z: 0, w: 0}
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    path: Hip/Chest/ShoulderL
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0, y: 0, z: 0, w: 0}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.033333335
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.06666667
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: -0.058698274, y: 0, z: 0, w: -0.000114440925}
+        outSlope: {x: -0.058698274, y: 0, z: 0, w: -0.000114440925}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.1
+        value: {x: -0.003913218, y: 0, z: 0, w: 0.9999924}
+        inSlope: {x: -0.38631096, y: 0, z: 0, w: -0.004975497}
+        outSlope: {x: -0.38631096, y: 0, z: 0, w: -0.004975497}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.13333334
+        value: {x: -0.025754068, y: 0, z: 0, w: 0.9996683}
+        inSlope: {x: -0.87889427, y: 0, z: 0, w: -0.029217303}
+        outSlope: {x: -0.87889427, y: 0, z: 0, w: -0.029217303}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.16666667
+        value: {x: -0.06250617, y: 0, z: 0, w: 0.99804455}
+        inSlope: {x: -1.2518748, y: 0, z: 0, w: -0.08474798}
+        outSlope: {x: -1.2518748, y: 0, z: 0, w: -0.08474798}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.2
+        value: {x: -0.10921238, y: 0, z: 0, w: 0.99401844}
+        inSlope: {x: -1.4752088, y: 0, z: 0, w: -0.16599388}
+        outSlope: {x: -1.4752088, y: 0, z: 0, w: -0.16599388}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.23333333
+        value: {x: -0.16085342, y: 0, z: 0, w: 0.9869783}
+        inSlope: {x: -1.5483675, y: 0, z: 0, w: -0.2526551}
+        outSlope: {x: -1.5483675, y: 0, z: 0, w: -0.2526551}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.26666668
+        value: {x: -0.2124369, y: 0, z: 0, w: 0.97717476}
+        inSlope: {x: -1.4740775, y: 0, z: 0, w: -0.31701827}
+        outSlope: {x: -1.4740775, y: 0, z: 0, w: -0.31701827}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.3
+        value: {x: -0.25912526, y: 0, z: 0, w: 0.96584374}
+        inSlope: {x: -1.2583935, y: 0, z: 0, w: -0.331336}
+        outSlope: {x: -1.2583935, y: 0, z: 0, w: -0.331336}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.33333334
+        value: {x: -0.2963298, y: 0, z: 0, w: 0.9550857}
+        inSlope: {x: -0.908563, y: 0, z: 0, w: -0.27485403}
+        outSlope: {x: -0.908563, y: 0, z: 0, w: -0.27485403}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.36666667
+        value: {x: -0.31969613, y: 0, z: 0, w: 0.94752014}
+        inSlope: {x: -0.42897466, y: 0, z: 0, w: -0.14020444}
+        outSlope: {x: -0.42897466, y: 0, z: 0, w: -0.14020444}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.4
+        value: {x: -0.3249281, y: 0, z: 0, w: 0.94573873}
+        inSlope: {x: 0.14978439, y: 0, z: 0, w: 0.049661107}
+        outSlope: {x: 0.14978439, y: 0, z: 0, w: 0.049661107}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.43333334
+        value: {x: -0.3097105, y: 0, z: 0, w: 0.9508309}
+        inSlope: {x: 0.5197223, y: 0.008145611, z: 0.026852906, w: 0.16801806}
+        outSlope: {x: 0.5197223, y: 0.008145611, z: 0.026852906, w: 0.16801806}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.46666667
+        value: {x: -0.29027995, y: 0.0005430407, z: 0.0017901936, w: 0.95693994}
+        inSlope: {x: -0.19234657, y: 0.06403444, z: 0.1879072, w: -0.06547988}
+        outSlope: {x: -0.19234657, y: 0.06403444, z: 0.1879072, w: -0.06547988}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.5
+        value: {x: -0.3225336, y: 0.0042689624, z: 0.012527146, w: 0.94646555}
+        inSlope: {x: -1.6018214, y: 0.18363078, z: 0.41614926, w: -0.5957281}
+        outSlope: {x: -1.6018214, y: 0.18363078, z: 0.41614926, w: -0.5957281}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.53333336
+        value: {x: -0.3970681, y: 0.0127850985, z: 0.029533492, w: 0.9172247}
+        inSlope: {x: -2.5771828, y: 0.34842935, z: 0.5358936, w: -1.1846435}
+        outSlope: {x: -2.5771828, y: 0.34842935, z: 0.5358936, w: -1.1846435}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.56666666
+        value: {x: -0.49434575, y: 0.027497578, z: 0.048253383, w: 0.86748934}
+        inSlope: {x: -2.9707007, y: 0.5257843, z: 0.5211607, w: -1.7638249}
+        outSlope: {x: -2.9707007, y: 0.5257843, z: 0.5211607, w: -1.7638249}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6
+        value: {x: -0.5951148, y: 0.047837388, z: 0.06427754, w: 0.79963636}
+        inSlope: {x: -2.8332686, y: 0.6464403, z: 0.3966376, w: -2.168332}
+        outSlope: {x: -2.8332686, y: 0.6464403, z: 0.3966376, w: -2.168332}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6333333
+        value: {x: -0.68323034, y: 0.070593596, z: 0.07469589, w: 0.7229339}
+        inSlope: {x: -2.291839, y: 0.64251727, z: 0.22297582, w: -2.2024693}
+        outSlope: {x: -2.291839, y: 0.64251727, z: 0.22297582, w: -2.2024693}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6666667
+        value: {x: -0.74790406, y: 0.09067187, z: 0.079142585, w: 0.6528051}
+        inSlope: {x: -1.5012106, y: 0.47856525, z: 0.07281355, w: -1.724924}
+        outSlope: {x: -1.5012106, y: 0.47856525, z: 0.07281355, w: -1.724924}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.7
+        value: {x: -0.78331107, y: 0.10249795, z: 0.07955013, w: 0.60793895}
+        inSlope: {x: -0.57993066, y: 0.19322303, z: 0.004750982, w: -0.73877573}
+        outSlope: {x: -0.57993066, y: 0.19322303, z: 0.004750982, w: -0.73877573}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.73333335
+        value: {x: -0.7865661, y: 0.10355339, z: 0.07945932, w: 0.6035534}
+        inSlope: {x: -0.048825104, y: 0.015831614, z: -0.0013622257, w: -0.06578291}
+        outSlope: {x: -0.048825104, y: 0.015831614, z: -0.0013622257, w: -0.06578291}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.76666665
+        value: {x: -0.7865661, y: 0.10355339, z: 0.07945932, w: 0.6035534}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.8
+        value: {x: -0.7865661, y: 0.10355339, z: 0.07945932, w: 0.6035534}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0, y: 0, z: 0, w: 0}
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    path: Hip/Chest/ShoulderL/ElbowL
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0, y: 0, z: 0, w: 0}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.033333335
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.06666667
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0.0278045, y: 0, z: 0, w: -0.000025928022}
+        outSlope: {x: 0.0278045, y: 0, z: 0, w: -0.000025928022}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.1
+        value: {x: 0.0018536332, y: 0, z: 0, w: 0.9999983}
+        inSlope: {x: 0.1830051, y: 0, z: 0, w: -0.0011166928}
+        outSlope: {x: 0.1830051, y: 0, z: 0, w: -0.0011166928}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.13333334
+        value: {x: 0.012200342, y: 0, z: 0, w: 0.99992555}
+        inSlope: {x: 0.41654295, y: 0, z: 0, w: -0.006557107}
+        outSlope: {x: 0.41654295, y: 0, z: 0, w: -0.006557107}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.16666667
+        value: {x: 0.029623164, y: 0, z: 0, w: 0.99956113}
+        inSlope: {x: 0.5941804, y: 0, z: 0, w: -0.019031169}
+        outSlope: {x: 0.5941804, y: 0, z: 0, w: -0.019031169}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.2
+        value: {x: 0.051812366, y: 0, z: 0, w: 0.9986568}
+        inSlope: {x: 0.7024251, y: 0, z: 0, w: -0.037317578}
+        outSlope: {x: 0.7024251, y: 0, z: 0, w: -0.037317578}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.23333333
+        value: {x: 0.0764515, y: 0, z: 0, w: 0.9970733}
+        inSlope: {x: 0.7412195, y: 0, z: 0, w: -0.056902163}
+        outSlope: {x: 0.7412195, y: 0, z: 0, w: -0.056902163}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.26666668
+        value: {x: 0.10122701, y: 0, z: 0, w: 0.99486333}
+        inSlope: {x: 0.7108494, y: 0.003207157, z: -0.025697881, w: -0.07159173}
+        outSlope: {x: 0.7108494, y: 0.003207157, z: -0.025697881, w: -0.07159173}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.3
+        value: {x: 0.12384147, y: 0.00021381045, z: -0.001713192, w: 0.9923005}
+        inSlope: {x: 0.6119039, y: 0.01652517, z: -0.1151746, w: -0.07545055}
+        outSlope: {x: 0.6119039, y: 0.01652517, z: -0.1151746, w: -0.07545055}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.33333334
+        value: {x: 0.1420206, y: 0.001101678, z: -0.007678306, w: 0.9898333}
+        inSlope: {x: 0.4450059, y: 0.036457986, z: -0.22959116, w: -0.064549156}
+        outSlope: {x: 0.4450059, y: 0.036457986, z: -0.22959116, w: -0.064549156}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.36666667
+        value: {x: 0.15350853, y: 0.0026443426, z: -0.017019268, w: 0.98799723}
+        inSlope: {x: 0.21046022, y: 0.05183181, z: -0.31731176, w: -0.037736002}
+        outSlope: {x: 0.21046022, y: 0.05183181, z: -0.31731176, w: -0.037736002}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.4
+        value: {x: 0.15605128, y: 0.004557132, z: -0.028832423, w: 0.98731756}
+        inSlope: {x: -0.07558398, y: 0.05556251, z: -0.37840515, w: -0.00005185604}
+        outSlope: {x: -0.07558398, y: 0.05556251, z: -0.37840515, w: -0.00005185604}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.43333334
+        value: {x: 0.1484696, y: 0.00634851, z: -0.04224628, w: 0.9879938}
+        inSlope: {x: -0.42068282, y: 0.04102903, z: -0.41362858, w: 0.042353872}
+        outSlope: {x: -0.42068282, y: 0.04102903, z: -0.41362858, w: 0.042353872}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.46666667
+        value: {x: 0.12800576, y: 0.0072924, z: -0.05640766, w: 0.99014115}
+        inSlope: {x: -1.0587466, y: -0.012393497, z: -0.42392778, w: 0.09685011}
+        outSlope: {x: -1.0587466, y: -0.012393497, z: -0.42392778, w: 0.09685011}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.5
+        value: {x: 0.07788649, y: 0.0055222767, z: -0.07050813, w: 0.99445045}
+        inSlope: {x: -1.8415861, y: -0.10282184, z: -0.4038025, w: 0.09550808}
+        outSlope: {x: -1.8415861, y: -0.10282184, z: -0.4038025, w: 0.09550808}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.53333336
+        value: {x: 0.0052332897, y: 0.00043760668, z: -0.08332784, w: 0.99650836}
+        inSlope: {x: -2.3567889, y: -0.19476464, z: -0.3443727, w: -0.030207124}
+        outSlope: {x: -2.3567889, y: -0.19476464, z: -0.3443727, w: -0.030207124}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.56666666
+        value: {x: -0.079232745, y: -0.00746203, z: -0.09346631, w: 0.99243665}
+        inSlope: {x: -2.545868, y: -0.25730965, z: -0.2457692, w: -0.22987686}
+        outSlope: {x: -2.545868, y: -0.25730965, z: -0.2457692, w: -0.22987686}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6
+        value: {x: -0.16449122, y: -0.01671637, z: -0.09971245, w: 0.98118323}
+        inSlope: {x: -2.4090292, y: -0.2658137, z: -0.11818333, w: -0.4088358}
+        outSlope: {x: -2.4090292, y: -0.2658137, z: -0.11818333, w: -0.4088358}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6333333
+        value: {x: -0.2398347, y: -0.025182944, z: -0.101345204, w: 0.96518093}
+        inSlope: {x: -1.962964, y: -0.21490118, z: -0.0015000682, w: -0.47296736}
+        outSlope: {x: -1.962964, y: -0.21490118, z: -0.0015000682, w: -0.47296736}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6666667
+        value: {x: -0.29535547, y: -0.031043112, z: -0.09981245, w: 0.9496521}
+        inSlope: {x: -1.2311261, y: -0.12976703, z: 0.03665942, w: -0.36297703}
+        outSlope: {x: -1.2311261, y: -0.12976703, z: 0.03665942, w: -0.36297703}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.7
+        value: {x: -0.3219098, y: -0.03383408, z: -0.09890124, w: 0.94098246}
+        inSlope: {x: -0.42643806, y: -0.04482042, z: 0.014682648, w: -0.1396976}
+        outSlope: {x: -0.42643806, y: -0.04482042, z: 0.014682648, w: -0.1396976}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.73333335
+        value: {x: -0.32378465, y: -0.034031138, z: -0.098833606, w: 0.9403389}
+        inSlope: {x: -0.028122937, y: -0.0029558477, z: 0.0010145447, w: -0.009653262}
+        outSlope: {x: -0.028122937, y: -0.0029558477, z: 0.0010145447, w: -0.009653262}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.76666665
+        value: {x: -0.32378465, y: -0.034031138, z: -0.098833606, w: 0.9403389}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.8
+        value: {x: -0.32378465, y: -0.034031138, z: -0.098833606, w: 0.9403389}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0, y: 0, z: 0, w: 0}
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    path: Hip/Chest/ShoulderL/ElbowL/WristL
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: -0.023381105, y: 0, z: 0, w: -0.000008940696}
+        outSlope: {x: -0.023381105, y: 0, z: 0, w: -0.000008940696}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0, y: 0, z: 0, w: 0}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.033333335
+        value: {x: -0.0007793702, y: 0, z: 0, w: 0.9999997}
+        inSlope: {x: -0.09460836, y: 0, z: 0, w: -0.00029861924}
+        outSlope: {x: -0.09460836, y: 0, z: 0, w: -0.00029861924}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.06666667
+        value: {x: -0.0063072247, y: 0, z: 0, w: 0.9999801}
+        inSlope: {x: -0.23383081, y: 0, z: 0, w: -0.0020053983}
+        outSlope: {x: -0.23383081, y: 0, z: 0, w: -0.0020053983}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.1
+        value: {x: -0.016368091, y: 0, z: 0, w: 0.999866}
+        inSlope: {x: -0.35607368, y: 0, z: 0, w: -0.0064730635}
+        outSlope: {x: -0.35607368, y: 0, z: 0, w: -0.0064730635}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.13333334
+        value: {x: -0.030045472, y: 0, z: 0, w: 0.99954855}
+        inSlope: {x: -0.4507793, y: 0, z: 0, w: -0.014160275}
+        outSlope: {x: -0.4507793, y: 0, z: 0, w: -0.014160275}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.16666667
+        value: {x: -0.046420045, y: 0, z: 0, w: 0.998922}
+        inSlope: {x: -0.51786864, y: 0, z: 0, w: -0.024530591}
+        outSlope: {x: -0.51786864, y: 0, z: 0, w: -0.024530591}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.2
+        value: {x: -0.06457005, y: 0, z: 0, w: 0.9979132}
+        inSlope: {x: -0.5572966, y: 0, z: 0, w: -0.03630549}
+        outSlope: {x: -0.5572966, y: 0, z: 0, w: -0.03630549}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.23333333
+        value: {x: -0.08357315, y: 0, z: 0, w: 0.9965016}
+        inSlope: {x: -0.5690926, y: 0, z: 0, w: -0.047717385}
+        outSlope: {x: -0.5690926, y: 0, z: 0, w: -0.047717385}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.26666668
+        value: {x: -0.10250956, y: 0, z: 0, w: 0.994732}
+        inSlope: {x: -0.70111394, y: -0.0011249256, z: -0.008558805, w: -0.07543533}
+        outSlope: {x: -0.70111394, y: -0.0011249256, z: -0.008558805, w: -0.07543533}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.3
+        value: {x: -0.13031408, y: -0.000074995034, z: -0.000570587, w: 0.9914726}
+        inSlope: {x: -1.170888, y: -0.007003388, z: -0.038147498, w: -0.16759606}
+        outSlope: {x: -1.170888, y: -0.007003388, z: -0.038147498, w: -0.16759606}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.33333334
+        value: {x: -0.18056875, y: -0.00046689252, z: -0.0025431663, w: 0.98355895}
+        inSlope: {x: -1.4916558, y: -0.018662408, z: -0.075258344, w: -0.27362648}
+        outSlope: {x: -1.4916558, y: -0.018662408, z: -0.075258344, w: -0.27362648}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.36666667
+        value: {x: -0.2297578, y: -0.0013191554, z: -0.0055878093, w: 0.97323084}
+        inSlope: {x: -0.93767506, y: -0.02848078, z: -0.103444025, w: -0.20402403}
+        outSlope: {x: -0.93767506, y: -0.02848078, z: -0.103444025, w: -0.20402403}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.4
+        value: {x: -0.24308042, y: -0.002365611, z: -0.009439434, w: 0.96995735}
+        inSlope: {x: 0.06284909, y: -0.028412595, z: -0.12433608, w: 0.013387799}
+        outSlope: {x: 0.06284909, y: -0.028412595, z: -0.12433608, w: 0.013387799}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.43333334
+        value: {x: -0.22556786, y: -0.0032133283, z: -0.0138768805, w: 0.97412336}
+        inSlope: {x: 0.89063895, y: -0.016793193, z: -0.13808654, w: 0.19261749}
+        outSlope: {x: 0.89063895, y: -0.016793193, z: -0.13808654, w: 0.19261749}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.46666667
+        value: {x: -0.1837045, y: -0.0034851572, z: -0.018645203, w: 0.9827985}
+        inSlope: {x: 1.4664241, y: 0.002958885, z: -0.14282592, w: 0.2609271}
+        outSlope: {x: 1.4664241, y: 0.002958885, z: -0.14282592, w: 0.2609271}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.5
+        value: {x: -0.12780626, y: -0.0030160693, z: -0.023398608, w: 0.9915185}
+        inSlope: {x: 1.7779315, y: 0.025083687, z: -0.13650933, w: 0.22031748}
+        outSlope: {x: 1.7779315, y: 0.025083687, z: -0.13650933, w: 0.22031748}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.53333336
+        value: {x: -0.06517568, y: -0.0018129104, z: -0.027745828, w: 0.99748635}
+        inSlope: {x: 1.8740308, y: 0.04389271, z: -0.118450485, w: 0.11981334}
+        outSlope: {x: 1.8740308, y: 0.04389271, z: -0.118450485, w: 0.11981334}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.56666666
+        value: {x: -0.002870875, y: -0.00008988932, z: -0.031295307, w: 0.99950606}
+        inSlope: {x: 1.7569965, y: 0.053514108, z: -0.089416824, w: 0.008886207}
+        outSlope: {x: 1.7569965, y: 0.053514108, z: -0.089416824, w: 0.008886207}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6
+        value: {x: 0.051957402, y: 0.0017546967, z: -0.03370695, w: 0.99807876}
+        inSlope: {x: 1.4274374, y: 0.049644694, z: -0.05131908, w: -0.06576868}
+        outSlope: {x: 1.4274374, y: 0.049644694, z: -0.05131908, w: -0.06576868}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6333333
+        value: {x: 0.09229162, y: 0.0032197572, z: -0.03471658, w: 0.9951215}
+        inSlope: {x: 0.78761125, y: 0.028399426, z: -0.015020497, w: -0.062440064}
+        outSlope: {x: 0.78761125, y: 0.028399426, z: -0.015020497, w: -0.062440064}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6666667
+        value: {x: 0.10446479, y: 0.0036479908, z: -0.034708314, w: 0.9939161}
+        inSlope: {x: 0.18259737, y: 0.0064234976, z: 0.00012399619, w: -0.018080756}
+        outSlope: {x: 0.18259737, y: 0.0064234976, z: 0.00012399619, w: -0.018080756}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.7
+        value: {x: 0.10446479, y: 0.0036479908, z: -0.034708314, w: 0.9939161}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.73333335
+        value: {x: 0.10446479, y: 0.0036479908, z: -0.034708314, w: 0.9939161}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.76666665
+        value: {x: 0.10446479, y: 0.0036479908, z: -0.034708314, w: 0.9939161}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.8
+        value: {x: 0.10446479, y: 0.0036479908, z: -0.034708314, w: 0.9939161}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0, y: 0, z: 0, w: 0}
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    path: Hip/ThighL
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0, y: 0, z: 0, w: 0}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.033333335
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.06666667
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0.13921544, y: 0, z: 0, w: -0.00064641243}
+        outSlope: {x: 0.13921544, y: 0, z: 0, w: -0.00064641243}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.1
+        value: {x: 0.009281029, y: 0, z: 0, w: 0.9999569}
+        inSlope: {x: 0.74458516, y: 0, z: 0, w: -0.01849204}
+        outSlope: {x: 0.74458516, y: 0, z: 0, w: -0.01849204}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.13333334
+        value: {x: 0.049639016, y: 0, z: 0, w: 0.9987672}
+        inSlope: {x: 1.5957018, y: 0, z: 0, w: -0.10002226}
+        outSlope: {x: 1.5957018, y: 0, z: 0, w: -0.10002226}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.16666667
+        value: {x: 0.11566115, y: 0, z: 0, w: 0.99328876}
+        inSlope: {x: 2.2554352, y: 0, z: 0, w: -0.28457347}
+        outSlope: {x: 2.2554352, y: 0, z: 0, w: -0.28457347}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.2
+        value: {x: 0.20000136, y: 0, z: 0, w: 0.97979563}
+        inSlope: {x: 2.6874242, y: 0, z: 0, w: -0.56605166}
+        outSlope: {x: 2.6874242, y: 0, z: 0, w: -0.56605166}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.23333333
+        value: {x: 0.29482275, y: 0, z: 0, w: 0.955552}
+        inSlope: {x: 2.8819509, y: 0, z: 0, w: -0.8982967}
+        outSlope: {x: 2.8819509, y: 0, z: 0, w: -0.8982967}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.26666668
+        value: {x: 0.39213145, y: 0, z: 0, w: 0.9199092}
+        inSlope: {x: 2.8437757, y: 0, z: 0, w: -1.2106453}
+        outSlope: {x: 2.8437757, y: 0, z: 0, w: -1.2106453}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.3
+        value: {x: 0.48440784, y: 0, z: 0, w: 0.8748423}
+        inSlope: {x: 2.597328, y: 0, z: 0, w: -1.4252195}
+        outSlope: {x: 2.597328, y: 0, z: 0, w: -1.4252195}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.33333334
+        value: {x: 0.56528664, y: 0, z: 0, w: 0.82489455}
+        inSlope: {x: 1.9771422, y: 0, z: 0, w: -1.3089914}
+        outSlope: {x: 1.9771422, y: 0, z: 0, w: -1.3089914}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.36666667
+        value: {x: 0.6162173, y: 0, z: 0, w: 0.7875762}
+        inSlope: {x: 0.70297843, y: 0, z: 0, w: -0.5123145}
+        outSlope: {x: 0.70297843, y: 0, z: 0, w: -0.5123145}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.4
+        value: {x: 0.61215186, y: 0, z: 0, w: 0.79074025}
+        inSlope: {x: -0.90121156, y: 0, z: 0, w: 0.652721}
+        outSlope: {x: -0.90121156, y: 0, z: 0, w: 0.652721}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.43333334
+        value: {x: 0.55613655, y: 0, z: 0, w: 0.8310909}
+        inSlope: {x: -2.4099517, y: 0, z: 0, w: 1.5230505}
+        outSlope: {x: -2.4099517, y: 0, z: 0, w: 1.5230505}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.46666667
+        value: {x: 0.45148844, y: 0, z: 0, w: 0.89227694}
+        inSlope: {x: -3.4522536, y: 0, z: 0, w: 1.7142535}
+        outSlope: {x: -3.4522536, y: 0, z: 0, w: 1.7142535}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.5
+        value: {x: 0.32598633, y: 0, z: 0, w: 0.9453745}
+        inSlope: {x: -3.845015, y: 0, z: 0, w: 1.3274348}
+        outSlope: {x: -3.845015, y: 0, z: 0, w: 1.3274348}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.53333336
+        value: {x: 0.195154, y: 0, z: 0, w: 0.9807726}
+        inSlope: {x: -3.7837539, y: 0, z: 0, w: 0.77854943}
+        outSlope: {x: -3.7837539, y: 0, z: 0, w: 0.77854943}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.56666666
+        value: {x: 0.07373607, y: 0, z: 0, w: 0.9972778}
+        inSlope: {x: -3.2795982, y: 0, z: 0, w: 0.28427324}
+        outSlope: {x: -3.2795982, y: 0, z: 0, w: 0.28427324}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6
+        value: {x: -0.023485856, y: 0, z: 0, w: 0.99972415}
+        inSlope: {x: -2.3505824, y: 0, z: 0, w: -0.010885373}
+        outSlope: {x: -2.3505824, y: 0, z: 0, w: -0.010885373}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6333333
+        value: {x: -0.08296944, y: 0, z: 0, w: 0.9965521}
+        inSlope: {x: -0.46851924, y: 0, z: 0, w: -0.018336544}
+        outSlope: {x: -0.46851924, y: 0, z: 0, w: -0.018336544}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6666667
+        value: {x: -0.05472039, y: 0, z: 0, w: 0.9985017}
+        inSlope: {x: 0.69176555, y: 0, z: 0, w: 0.041529525}
+        outSlope: {x: 0.69176555, y: 0, z: 0, w: 0.041529525}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.7
+        value: {x: -0.036851734, y: 0, z: 0, w: 0.99932075}
+        inSlope: {x: -0.031165808, y: 0, z: 0, w: -0.0017407294}
+        outSlope: {x: -0.031165808, y: 0, z: 0, w: -0.0017407294}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.73333335
+        value: {x: -0.056798145, y: 0, z: 0, w: 0.99838567}
+        inSlope: {x: -0.69051456, y: 0, z: 0, w: -0.04142584}
+        outSlope: {x: -0.69051456, y: 0, z: 0, w: -0.04142584}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.76666665
+        value: {x: -0.08288603, y: 0, z: 0, w: 0.996559}
+        inSlope: {x: -0.5857143, y: 0, z: 0, w: -0.044842076}
+        outSlope: {x: -0.5857143, y: 0, z: 0, w: -0.044842076}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.8
+        value: {x: -0.09584575, y: 0, z: 0, w: 0.9953962}
+        inSlope: {x: -0.38879123, y: 0, z: 0, w: -0.03488478}
+        outSlope: {x: -0.38879123, y: 0, z: 0, w: -0.03488478}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0, y: 0, z: 0, w: 0}
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    path: Hip/ThighL/KneeL
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0, y: 0, z: 0, w: 0}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.033333335
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.06666667
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.1
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.13333334
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.16666667
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.2
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.23333333
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.26666668
+        value: {x: 0, y: 0, z: 0, w: 1}
+        inSlope: {x: 0.0107905045, y: -0.025897231, z: 0.000018629644, w: -0.000025928022}
+        outSlope: {x: 0.0107905045, y: -0.025897231, z: 0.000018629644, w: -0.000025928022}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.3
+        value: {x: 0.00071936694, y: -0.001726482, z: 0.0000012419762, w: 0.9999983}
+        inSlope: {x: 0.048479803, y: -0.11635345, z: 0.0003760661, w: -0.0005301834}
+        outSlope: {x: 0.048479803, y: -0.11635345, z: 0.0003760661, w: -0.0005301834}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.33333334
+        value: {x: 0.0032319867, y: -0.007756897, z: 0.000025071073, w: 0.99996465}
+        inSlope: {x: 0.09684464, y: -0.23244825, z: 0.0018354966, w: -0.0025856497}
+        outSlope: {x: 0.09684464, y: -0.23244825, z: 0.0018354966, w: -0.0025856497}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.36666667
+        value: {x: 0.007175676, y: -0.01722303, z: 0.0001236084, w: 0.9998259}
+        inSlope: {x: 0.13390352, y: -0.32146934, z: 0.0049500354, w: -0.006970168}
+        outSlope: {x: 0.13390352, y: -0.32146934, z: 0.0049500354, w: -0.006970168}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.4
+        value: {x: 0.012158887, y: -0.029188184, z: 0.0003550734, w: 0.9995}
+        inSlope: {x: 0.15919212, y: -0.38236234, z: 0.0095553165, w: -0.013458433}
+        outSlope: {x: 0.15919212, y: -0.38236234, z: 0.0095553165, w: -0.013458433}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.43333334
+        value: {x: 0.017788483, y: -0.04271385, z: 0.0007606295, w: 0.99892867}
+        inSlope: {x: 0.17268136, y: -0.41509375, z: 0.014901688, w: -0.02099097}
+        outSlope: {x: 0.17268136, y: -0.41509375, z: 0.014901688, w: -0.02099097}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.46666667
+        value: {x: 0.023670977, y: -0.0568611, z: 0.0013485192, w: 0.9981006}
+        inSlope: {x: 0.17439562, y: -0.41969174, z: 0.019873966, w: -0.027998688}
+        outSlope: {x: 0.17439562, y: -0.41969174, z: 0.019873966, w: -0.027998688}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.5
+        value: {x: 0.029414857, y: -0.0706933, z: 0.0020855605, w: 0.9970621}
+        inSlope: {x: 0.16442804, y: -0.39626312, z: 0.023212086, w: -0.032707736}
+        outSlope: {x: 0.16442804, y: -0.39626312, z: 0.023212086, w: -0.032707736}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.53333336
+        value: {x: 0.03463285, y: -0.08327865, z: 0.0028959922, w: 0.99592006}
+        inSlope: {x: 0.14292786, y: -0.3449798, z: 0.023731098, w: -0.033442676}
+        outSlope: {x: 0.14292786, y: -0.3449798, z: 0.023731098, w: -0.033442676}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.56666666
+        value: {x: 0.03894338, y: -0.09369195, z: 0.0036676335, w: 0.9948326}
+        inSlope: {x: 0.11005816, y: -0.26602948, z: 0.020538034, w: -0.028948192}
+        outSlope: {x: 0.11005816, y: -0.26602948, z: 0.020538034, w: -0.028948192}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6
+        value: {x: 0.04197006, y: -0.10101394, z: 0.0042651943, w: 0.9939902}
+        inSlope: {x: 0.0659303, y: -0.1595401, z: 0.013244815, w: -0.018671747}
+        outSlope: {x: 0.0659303, y: -0.1595401, z: 0.013244815, w: -0.018671747}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6333333
+        value: {x: 0.043338735, y: -0.10432796, z: 0.0045506214, w: 0.9935878}
+        inSlope: {x: 0.021155665, y: -0.051225547, z: 0.004414103, w: -0.0062227305}
+        outSlope: {x: 0.021155665, y: -0.051225547, z: 0.004414103, w: -0.0062227305}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6666667
+        value: {x: 0.043380436, y: -0.10442898, z: 0.0045594675, w: 0.99357533}
+        inSlope: {x: 0.00062551297, y: -0.0015152233, z: 0.0001326924, w: -0.0001868604}
+        outSlope: {x: 0.00062551297, y: -0.0015152233, z: 0.0001326924, w: -0.0001868604}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.7
+        value: {x: 0.043380436, y: -0.10442898, z: 0.0045594675, w: 0.99357533}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.73333335
+        value: {x: 0.043380436, y: -0.10442898, z: 0.0045594675, w: 0.99357533}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.76666665
+        value: {x: 0.043380436, y: -0.10442898, z: 0.0045594675, w: 0.99357533}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+      - serializedVersion: 3
+        time: 0.8
+        value: {x: 0.043380436, y: -0.10442898, z: 0.0045594675, w: 0.99357533}
+        inSlope: {x: 0, y: 0, z: 0, w: 0}
+        outSlope: {x: 0, y: 0, z: 0, w: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334, w: 0.33333334}
+        outWeight: {x: 0, y: 0, z: 0, w: 0}
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    path: Hip/ThighL/KneeL/FootL
+  m_CompressedRotationCurves: []
+  m_EulerCurves: []
+  m_PositionCurves:
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: {x: 0.014, y: 1.02, z: -0.02000001}
+        inSlope: {x: 0, y: 0.00009298324, z: 0.03308203}
+        outSlope: {x: 0, y: 0.00009298324, z: 0.03308203}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0, y: 0, z: 0}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.033333335
+        value: {x: 0.014, y: 1.0200031, z: -0.018897276}
+        inSlope: {x: 0, y: 0.007284879, z: 0.13386266}
+        outSlope: {x: 0, y: 0.007284879, z: 0.13386266}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.06666667
+        value: {x: 0.014, y: 1.0204856, z: -0.011075833}
+        inSlope: {x: 0, y: 0.09714962, z: 0.3308637}
+        outSlope: {x: 0, y: 0.09714962, z: 0.3308637}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.1
+        value: {x: 0.014, y: 1.0264797, z: 0.0031603035}
+        inSlope: {x: 0, y: 0.19415796, z: 0.50390524}
+        outSlope: {x: 0, y: 0.19415796, z: 0.50390524}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.13333334
+        value: {x: 0.014, y: 1.0334295, z: 0.022517852}
+        inSlope: {x: 0, y: 0.05112646, z: 0.6381482}
+        outSlope: {x: 0, y: 0.05112646, z: 0.6381482}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.16666667
+        value: {x: 0.014, y: 1.0298882, z: 0.045703515}
+        inSlope: {x: 0, y: -0.2509314, z: 0.7335926}
+        outSlope: {x: 0, y: -0.2509314, z: 0.7335926}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.2
+        value: {x: 0.014, y: 1.0167007, z: 0.07142402}
+        inSlope: {x: 0, y: -0.6814242, z: 0.7902385}
+        outSlope: {x: 0, y: -0.6814242, z: 0.7902385}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.23333333
+        value: {x: 0.014, y: 0.9844599, z: 0.09838608}
+        inSlope: {x: 0, y: -1.3607254, z: 0.8080859}
+        outSlope: {x: 0, y: -1.3607254, z: 0.8080859}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.26666668
+        value: {x: 0.014, y: 0.9259857, z: 0.12529643}
+        inSlope: {x: 0, y: -2.0914488, z: 0.72407293}
+        outSlope: {x: 0, y: -2.0914488, z: 0.72407293}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.3
+        value: {x: 0.014, y: 0.84502995, z: 0.14665762}
+        inSlope: {x: 0, y: -2.6063778, z: 0.44405156}
+        outSlope: {x: 0, y: -2.6063778, z: 0.44405156}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.33333334
+        value: {x: 0.014, y: 0.7522272, z: 0.15489987}
+        inSlope: {x: 0, y: -2.539699, z: 0.06276168}
+        outSlope: {x: 0, y: -2.539699, z: 0.06276168}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.36666667
+        value: {x: 0.014, y: 0.6757167, z: 0.15084173}
+        inSlope: {x: 0, y: -2.0210552, z: -0.2915367}
+        outSlope: {x: 0, y: -2.0210552, z: -0.2915367}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.4
+        value: {x: 0.014, y: 0.6174902, z: 0.13546409}
+        inSlope: {x: 0, y: -1.5982668, z: -0.61641014}
+        outSlope: {x: 0, y: -1.5982668, z: -0.61641014}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.43333334
+        value: {x: 0.014, y: 0.5691656, z: 0.10974772}
+        inSlope: {x: 0, y: -1.3033311, z: -0.89157903}
+        outSlope: {x: 0, y: -1.3033311, z: -0.89157903}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.46666667
+        value: {x: 0.014, y: 0.53060144, z: 0.076025486}
+        inSlope: {x: 0, y: -1.3382794, z: -1.0126451}
+        outSlope: {x: 0, y: -1.3382794, z: -1.0126451}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.5
+        value: {x: 0.014, y: 0.47994697, z: 0.04223805}
+        inSlope: {x: 0, y: -1.0575957, z: -0.96859515}
+        outSlope: {x: 0, y: -1.0575957, z: -0.96859515}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.53333336
+        value: {x: 0.014, y: 0.46009505, z: 0.011452451}
+        inSlope: {x: 0, y: -0.11569399, z: -0.8444279}
+        outSlope: {x: 0, y: -0.11569399, z: -0.8444279}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.56666666
+        value: {x: 0.014, y: 0.472234, z: -0.0140571445}
+        inSlope: {x: 0, y: -0.46503532, z: -0.6520369}
+        outSlope: {x: 0, y: -0.46503532, z: -0.6520369}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6
+        value: {x: 0.014, y: 0.42909265, z: -0.03201667}
+        inSlope: {x: 0, y: -2.1680868, z: -0.39142227}
+        outSlope: {x: 0, y: -2.1680868, z: -0.39142227}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6333333
+        value: {x: 0.014, y: 0.32769495, z: -0.04015197}
+        inSlope: {x: 0, y: -2.745735, z: -0.12575017}
+        outSlope: {x: 0, y: -2.745735, z: -0.12575017}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.6666667
+        value: {x: 0.014, y: 0.24604368, z: -0.040400006}
+        inSlope: {x: 0, y: -1.224768, z: -0.0037205562}
+        outSlope: {x: 0, y: -1.224768, z: -0.0037205562}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.7
+        value: {x: 0.014, y: 0.24604368, z: -0.040400006}
+        inSlope: {x: 0, y: 0.00000089406893, z: 0}
+        outSlope: {x: 0, y: 0.00000089406893, z: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.73333335
+        value: {x: 0.014, y: 0.24604374, z: -0.040400006}
+        inSlope: {x: 0, y: -1.5916157e-12, z: 0}
+        outSlope: {x: 0, y: -1.5916157e-12, z: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.76666665
+        value: {x: 0.014, y: 0.24604368, z: -0.040400006}
+        inSlope: {x: 0, y: -0.0000008940705, z: 0}
+        outSlope: {x: 0, y: -0.0000008940705, z: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+      - serializedVersion: 3
+        time: 0.8
+        value: {x: 0.014, y: 0.24604368, z: -0.040400006}
+        inSlope: {x: 0, y: 0, z: 0}
+        outSlope: {x: 0, y: 0, z: 0}
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
+        outWeight: {x: 0, y: 0, z: 0}
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    path: Hip
+  m_ScaleCurves: []
+  m_FloatCurves: []
+  m_PPtrCurves: []
+  m_SampleRate: 30
+  m_WrapMode: 8
+  m_Bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0, y: 0, z: 0}
+  m_ClipBindingConstant:
+    genericBindings: []
+    pptrCurveMapping: []
+  m_AnimationClipSettings:
+    serializedVersion: 2
+    m_AdditiveReferencePoseClip: {fileID: 0}
+    m_AdditiveReferencePoseTime: 0
+    m_StartTime: 0
+    m_StopTime: 0.8
+    m_OrientationOffsetY: 0
+    m_Level: 0
+    m_CycleOffset: 0
+    m_HasAdditiveReferencePose: 0
+    m_LoopTime: 0
+    m_LoopBlend: 0
+    m_LoopBlendOrientation: 0
+    m_LoopBlendPositionY: 0
+    m_LoopBlendPositionXZ: 0
+    m_KeepOriginalOrientation: 0
+    m_KeepOriginalPositionY: 1
+    m_KeepOriginalPositionXZ: 0
+    m_HeightFromFeet: 0
+    m_Mirror: 0
+  m_EditorCurves: []
+  m_EulerEditorCurves: []
+  m_HasGenericRootTransform: 0
+  m_HasMotionFloatCurves: 0
+  m_Events: []
