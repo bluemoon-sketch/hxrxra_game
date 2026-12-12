@@ -131,7 +131,7 @@ namespace Ponyeo {
             if(Jumping)velocity=loadingJump?takeoff*.45f:takeoff;
             if(Time.time<attackUntil)velocity=transform.forward*Mathf.Max(0,1-Mathf.Abs(Time.time-attackHitAt+.032f)/.105f)*(heavy?3.35f:1.5f);
             var before=transform.position;
-            var contact=motor.Move(LimitDrive((velocity+Vector3.up*vertical)*Time.deltaTime));
+            var contact=motor.Move(LimitDrive(LimitTorchApproach((velocity+Vector3.up*vertical)*Time.deltaTime)));
             if((contact&CollisionFlags.Above)!=0)gravity=Mathf.Min(0,gravity);
             if(Jumping&&!loadingJump&&gravity<0&&motor.isGrounded){Jumping=false;landingUntil=Time.time+.10f;Timed("Land",.10f,.021f);}
             float actualSpeed=Vector3.ProjectOnPlane(transform.position-before,Vector3.up).magnitude/Mathf.Max(.001f,Time.deltaTime);
@@ -140,7 +140,7 @@ namespace Ponyeo {
             if(lightOn&&!tour)charge=Mathf.Max(0,charge-Time.deltaTime);
             if(g&&k.rKey.wasPressedThisFrame && !Busy && AdventureRules.CanReplace(charge,batteries)){reloadAt=Time.time+1.2f;Animate("Interact");g.Toast("건전지 교체 중…");}
             if(reloadAt>0 && Time.time>=reloadAt){batteries-=2;charge=180;reloadAt=0;g.Sound(620,.12f,.12f);}
-            flashlight.enabled=lightOn&&(!tour||!tour.BlockInput);flashlight.range=charge>0?17:4;flashlight.intensity=charge>0?32:2.5f;
+            flashlight.enabled=lightOn&&(!tour||!tour.BlockInput);if(!tour){flashlight.range=charge>0?17:4;flashlight.intensity=charge>0?32:2.5f;}
         }
         public void Attack(bool strong){
             if(tour){QueueStrike();return;}
@@ -214,26 +214,53 @@ namespace Ponyeo {
         float spread;
         void AimBeam(Vector3 source,Vector3 forward){
             if(tour&&flashlight.enabled){
-                // A nearby surface may already lie between the chest and lens.
+                const int walls=1;
+                const QueryTriggerInteraction ignore=QueryTriggerInteraction.Ignore;
+                const float reach=2.35f;
+                var cam=view.transform;
                 var chest=transform.position+Vector3.up*(source.y-transform.position.y);
-                if(Physics.Linecast(chest,source,out var obstruction,1,QueryTriggerInteraction.Ignore))
-                    source=Vector3.MoveTowards(obstruction.point,chest,.12f);
-                float distance=Physics.Raycast(source,forward,out var hit,2.35f,1,QueryTriggerInteraction.Ignore)?hit.distance:2.35f;
-                float target=Mathf.SmoothStep(1,0,Mathf.InverseLerp(.26f,2.35f,distance));
-                spread=Mathf.Lerp(spread,target,1-Mathf.Exp(-17*Time.deltaTime));
-                if(Mathf.Abs(spread-target)<.002f)spread=target;
-                float pull=.42f*spread;
-                if(Physics.Raycast(source,-forward,out var back,pull,1,QueryTriggerInteraction.Ignore))pull=Mathf.Max(0,back.distance-.06f);
-                source-=forward*pull;
-                float radius=.431f*(distance+Vector3.Distance(view.transform.position,torchLens.position));
-                float angle=2*Mathf.Atan2(radius,distance+pull)*Mathf.Rad2Deg;
-                flashlight.spotAngle=Mathf.Clamp(angle,55,131)*Mathf.Min(1,spread*8)+55*Mathf.Max(0,1-spread*8);
-                flashlight.innerSpotAngle=Mathf.Lerp(24,37,spread);
-                flashlight.intensity=Mathf.Min(32,Mathf.Max(.32f,1.92f*(distance+pull)*(distance+pull))+21.4f*(1-target)*(1-target));
+                // The animated hand may have passed through the wall already.
+                var arm=source-chest;
+                if(Physics.SphereCast(chest,.085f,arm.normalized,out var block,arm.magnitude,walls,ignore))
+                    source=chest+arm.normalized*Mathf.Max(0,block.distance-.035f);
+                float distance=Physics.SphereCast(source,.095f,forward,out var hit,reach,walls,ignore)
+                    ?hit.distance:reach;
+                if(Physics.CheckSphere(source,.09f,walls,ignore))distance=0;
+                float target=Mathf.SmoothStep(1,0,Mathf.InverseLerp(.22f,reach,distance));
+                // Back off instantly on contact. Ease back to the real lens as we leave.
+                spread=Mathf.Max(target,Mathf.MoveTowards(spread,target,Time.deltaTime*5));
+                if(spread>0){
+                    Vector3 nearOrigin=Vector3.Lerp(chest,cam.position,.36f);
+                    var shift=nearOrigin-chest;
+                    if(Physics.SphereCast(chest,.09f,shift.normalized,out var back,shift.magnitude,walls,ignore))
+                        nearOrigin=chest+shift.normalized*Mathf.Max(0,back.distance-.04f);
+                    source=Vector3.Lerp(source,nearOrigin,spread);
+                    float depth=Vector3.Dot(source-cam.position,cam.forward);
+                    var focus=cam.position+cam.forward*(depth+Mathf.Max(.81f,distance));
+                    forward=Vector3.Slerp(forward,(focus-source).normalized,spread);
+                }
+                // Sample the cone as well as its axis so an off-centre basin rim
+                // or door jamb cannot receive the full long-range intensity.
+                float clear=Physics.Raycast(source,forward,out hit,3,walls,ignore)?hit.distance:3;
+                float radius=.415f*(clear+Vector3.Dot(source-cam.position,cam.forward));
+                float angle=2*Mathf.Atan2(radius,clear)*Mathf.Rad2Deg;
+                flashlight.spotAngle=Mathf.Lerp(55,Mathf.Clamp(angle,55,126),Mathf.Clamp01(spread*6));
+                flashlight.innerSpotAngle=Mathf.Lerp(24,36,spread);
+                float exposure=clear;
+                for(int i=0;i<4;i++){
+                    var edge=i<2?cam.right:cam.up;
+                    var ray=forward+edge*((i%2==0?1:-1)*.34f);
+                    if(Physics.Raycast(source,ray,out var rim,exposure,walls,ignore))
+                        exposure=Mathf.Min(exposure,rim.distance*1.12f);
+                }
+                float normal=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.45f,2.35f,exposure));
+                flashlight.intensity=Mathf.Lerp(Mathf.Max(.05f,1.28f*exposure*exposure),32,normal);
+                flashlight.shadowNearPlane=.055f;
             }
             flashlight.transform.SetPositionAndRotation(source,Quaternion.LookRotation(forward));
         }
         void LateUpdate(){
+            if(tour)SupportTorch();
             if(!view||tour&&(tour.InSequence||tour.opening&&tour.opening.Active))return;
             if(tour)PoseEquipment();
             PlaceCamera(Time.deltaTime);

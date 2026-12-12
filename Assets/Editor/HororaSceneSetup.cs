@@ -6,18 +6,9 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-[InitializeOnLoad]
 public static class HororaSceneSetup
 {
     const string Root = "Assets/Horora";
-    static HororaSceneSetup() { EditorApplication.delayCall += AutoSetup; }
-    static void AutoSetup()
-    {
-        if (File.Exists("Library/HororaLookSetup.done") || EditorApplication.isPlayingOrWillChangePlaymode) return;
-        if (EditorApplication.isCompiling || EditorApplication.isUpdating) { EditorApplication.delayCall += AutoSetup; return; }
-        try { Create(); File.WriteAllText("Library/HororaLookSetup.done", "ok"); }
-        catch (Exception e) { Debug.LogException(e); File.WriteAllText("Library/HororaSetup.error", e.ToString()); }
-    }
     [MenuItem("Horora/Create Character Scene")]
     public static void Create()
     {
@@ -84,7 +75,6 @@ public static class HororaSceneSetup
         RenderSettings.ambientMode = AmbientMode.Flat;
         RenderSettings.ambientLight = new Color(0.65f, 0.65f, 0.7f);
         EditorSceneManager.SaveScene(scene, "Assets/Scenes/Horora.unity");
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Scenes/Horora.unity", true) };
         Selection.activeGameObject = character;
         if (SceneView.lastActiveSceneView) SceneView.lastActiveSceneView.Frame(bounds, false);
         AssetDatabase.SaveAssets();

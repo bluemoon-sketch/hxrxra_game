@@ -92,13 +92,20 @@ public static class HaewolBuilder {
             var fixture=Surface(n,n is "WashPanel" or "Stall"?new Color(.49f,.646f,.61f):n=="Cladding"?new Color(.76f,.802f,.77f):n=="LobbyBench"?new Color(.61f,.802f,.784f):Color.white,Art+n+".png");
             fixture.SetFloat("_Smoothness",n is "Toilet" or "Washbasin" or "Urinal"?.39f:.176f);
         }
-        foreach(string n in Plan(0).fixtures.Concat(Plan(2).fixtures).Select(x=>x.name).Concat(new[]{"ExitCase","PryIron","Shears","StepsDoor","PortalLeaf","ClinicLeaf","Marquee"}).Distinct()){
+        foreach(string n in Plan(0).fixtures.Concat(Plan(2).fixtures).Select(x=>x.name).Concat(new[]{"ExitCase","PryIron","Shears","WardTorch","StepsDoor","PortalLeaf","ClinicLeaf","Marquee"}).Distinct()){
             if(materials.ContainsKey(n))continue;
             var tex=(TextureImporter)AssetImporter.GetAtPath(Art+n+".png");
             int cap=n.StartsWith("Remnant")?512:1024;
             if(tex.maxTextureSize!=cap){tex.maxTextureSize=cap;tex.SaveAndReimport();}
             var m=Surface(n,n=="DoctorPC"?new Color(.81f,.828f,.93f):n=="HideLocker"?new Color(.54f,.62f,.64f):Color.white,Art+n+".png");
             m.SetFloat("_Smoothness",n=="PryIron"?.49f:.216f);
+            if(n is "WardTorch" or "PryIron" or "Shears"){
+                // Match the rig's low ambient fill even when the room goes black.
+                m.EnableKeyword("_EMISSION");
+                m.SetTexture("_EmissionMap",m.GetTexture("_BaseMap"));
+                m.SetColor("_EmissionColor",new Color(.084f,.092f,.109f));
+                m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.BakedEmissive;
+            }
         }
         materials["LockerLeaf"]=materials["HideLocker"];
         foreach(string n in new[]{"Chalk","WardStone"}){
@@ -420,8 +427,9 @@ public static class HaewolBuilder {
         var beam=LightAt(null,new Vector3(-.218f,1.27f,-15.44f),new Color(1,.91f,.77f),32,17,LightType.Spot);
         beam.spotAngle=55;beam.innerSpotAngle=24;beam.shadows=LightShadows.Soft;beam.shadowBias=.025f;beam.shadowNormalBias=.1f;beam.cullingMask=~(1<<9);player.flashlight=beam;
         RenderSettings.ambientMode=AmbientMode.Flat;tour.SetAtmosphere(false);
-        EditorSceneManager.SaveScene(scene,Path);AssetDatabase.SaveAssets();
+        EditorSceneManager.SaveScene(scene,Path);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(Path,true),new EditorBuildSettingsScene(Root+"Adventure.unity",true)};
+        AssetDatabase.SaveAssets();
         File.WriteAllText(Log+"assembly.txt",DateTime.Now+" Haewol built");
     }
     static void BindTools(HororaPlayer p){
@@ -434,7 +442,16 @@ public static class HaewolBuilder {
         p.crowbar=Item("PryIron");p.cutters=Item("Shears");
         var rig=p.visual.GetComponentsInChildren<Transform>();
         Transform B(string n)=>rig.Single(t=>t.name==n+".R");
-        p.torchParts=p.visual.GetComponentsInChildren<Renderer>().Where(r=>r.name.StartsWith("Torch_")).ToArray();
+        foreach(var part in p.visual.GetComponentsInChildren<Renderer>().Where(r=>r.name.StartsWith("Torch_")))part.enabled=false;
+        var torch=Place(p.transform,"WardTorch",Vector3.zero,0);
+        var beam=(p.torchAim.position-p.torchLens.position).normalized;
+        torch.SetPositionAndRotation(p.torchLens.position-.181f*beam,Quaternion.FromToRotation(Vector3.up,beam));
+        torch.SetParent(p.torchLens,true); // Preserve metres under the imported centimetre rig.
+        p.torchParts=torch.GetComponentsInChildren<Renderer>();
+        foreach(var part in p.torchParts){
+            part.gameObject.layer=9;
+            part.shadowCastingMode=ShadowCastingMode.Off;
+        }
         p.leftShoulder=rig.Single(t=>t.name=="UpperArm.L");p.leftElbow=rig.Single(t=>t.name=="Forearm.L");
         Transform Left(string n)=>rig.Single(t=>t.name==n+".L");
         p.leftPalm=Left("Hand");p.leftIndex=Left("Index1");p.leftLittle=Left("Little1");

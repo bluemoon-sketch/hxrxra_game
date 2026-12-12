@@ -1,9 +1,8 @@
 /[Ll]ibrary/
 /[Tt]emp/
 /[Oo]bj/
-/[Bb]uilds?/
-/Build/
-/Builds/
+/[Bb]uild/
+/[Bb]uilds/
 /[Ll]ogs/
 /UserSettings/
 .vs/
@@ -14,4 +13,5 @@
 *.blend[0-9]*
 __pycache__/
 *.pyc
-*.wlt
+/*.wlt
+/[Dd]ocs/**/*.[Pp][Nn][Gg]

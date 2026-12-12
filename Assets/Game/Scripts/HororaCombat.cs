@@ -85,6 +85,48 @@ namespace Ponyeo {
             if(tour.Down(Key.Digit2))Equip(1);
             if(tour.Down(Key.Digit3))Equip(2);
         }
+        // Reserve room for the raised hand, not a wider full-body collider.
+        // A cast from the body also works just after a turn into a wall.
+        public Vector3 LimitTorchApproach(Vector3 step){
+            if(!tour||!TorchEquipped||!torchLens||tour.InSequence)return step;
+            Vector3 travel=new Vector3(step.x,0,step.z);
+            if(travel.sqrMagnitude<1e-9f)return step;
+            var start=transform.position+Vector3.up*(Crouched?.55f:.72f);
+            var top=transform.position+Vector3.up*(Crouched?1.04f:1.45f);
+            var extent=transform.forward*.39f-transform.right*.21f;
+            var path=extent+travel;
+            if(Physics.CapsuleCast(start,top,.106f,path.normalized,out var h,path.magnitude,1,QueryTriggerInteraction.Ignore)){
+                var normal=Vector3.ProjectOnPlane(h.normal,Vector3.up).normalized;
+                float closing=-Vector3.Dot(travel,normal);
+                if(closing>0){
+                    float overlap=Vector3.Dot(path.normalized*h.distance-path,normal)+.008f;
+                    step+=normal*Mathf.Clamp(overlap,0,closing);
+                }
+            }
+            return step;
+        }
+        void SupportTorch(){
+            if(!TorchEquipped||!leftPalm)return;
+            // Bend at the elbow first. Keep the barrel across the curled fingers.
+            Vector3 up=transform.up;
+            var shoulder=leftShoulder.position;
+            var arm=leftElbow.position-shoulder;
+            var origin=transform.position+up*(shoulder.y-transform.position.y);
+            var probe=transform.forward*.43f-transform.right*.23f;
+            if(Physics.SphereCast(origin,.095f,probe.normalized,out var hit,probe.magnitude,1,QueryTriggerInteraction.Ignore)){
+                float tuck=1-Mathf.InverseLerp(.10f,probe.magnitude,hit.distance);
+                var folded=-up-transform.forward*.28f+transform.right*.12f;
+                leftShoulder.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(arm,folded),tuck)*leftShoulder.rotation;
+            }
+            Vector3 forearm=leftPalm.position-leftElbow.position;
+            Vector3 lifted=Vector3.RotateTowards(up,forearm.normalized,17*Mathf.Deg2Rad,0);
+            leftElbow.rotation=Quaternion.FromToRotation(forearm,lifted)*leftElbow.rotation;
+            Vector3 axis=(leftIndex.position+leftLittle.position)*.5f-leftPalm.position;
+            Vector3 barrel=torchAim.position-torchLens.position;
+            Vector3 straight=Vector3.RotateTowards(lifted,up,9*Mathf.Deg2Rad,0);
+            leftPalm.rotation=Quaternion.LookRotation(straight,transform.forward)
+                *Quaternion.Inverse(Quaternion.LookRotation(axis,barrel))*leftPalm.rotation;
+        }
         void PoseEquipment(){
             if(!crowbar)return;
             if(!TorchEquipped){

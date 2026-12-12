@@ -13,6 +13,7 @@ public static class HaewolReview {
     static void Test(){
         if(!EditorApplication.isPlaying)throw new Exception("Play mode only");
         var t=UnityEngine.Object.FindFirstObjectByType<HospitalTour>();
+        if(!t||t.Entered)throw new InvalidOperationException("Start Play Check in a fresh Haewol session.");
         if(!t.reviewing)t.StartCoroutine(Isolated(t));
     }
     static System.Collections.IEnumerator Isolated(HospitalTour t){
@@ -98,14 +99,29 @@ public static class HaewolReview {
         p.Teleport(new Vector3(6.91f,.025f,3.32f));p.yaw=90;p.transform.rotation=Quaternion.Euler(0,90,0);
         yield return new WaitForSeconds(.28f);
         Check("Doors start closed",t.doors.All(d=>!d.Open)&&Physics.Raycast(p.transform.position+Vector3.up,Vector3.right,1.5f,1));
-        p.Teleport(new Vector3(7.49f,.025f,3.32f));p.yaw=90;p.transform.rotation=Quaternion.Euler(0,90,0);
+        motor.Move(p.LimitTorchApproach(Vector3.right*.94f));
+        yield return new WaitForSeconds(.31f);
+        Check("Torch blocks forward approach "+p.transform.position+" lens "+p.torchLens.position,
+              p.transform.position.x<7.54f&&p.transform.position.x>7.16f&&p.torchLens.position.x<7.92f);
+        Check("Back and slide allowed",p.LimitTorchApproach(Vector3.left*.1f).x<-.099f&&p.LimitTorchApproach(Vector3.forward*.1f).z>.099f);
+        p.Teleport(new Vector3(7.44f,.025f,3.32f));p.yaw=90;p.transform.rotation=Quaternion.Euler(0,90,0);
         yield return new WaitForSeconds(.44f);
         Check("Close beam "+p.flashlight.spotAngle,p.flashlight.spotAngle>70&&p.flashlight.intensity<18);
         HaewolBuilder.Capture(p.view,"CloseLight");
+        float WristAngle()=>Vector3.Angle(p.leftPalm.position-p.leftElbow.position,(p.leftIndex.position+p.leftLittle.position)*.5f-p.leftPalm.position);
+        var bounds=p.torchParts[0].bounds;
+        Check("Rodin torch fit "+bounds.size,bounds.size.magnitude>.16f&&bounds.size.magnitude<.3f&&bounds.Contains(p.torchLens.position-(p.torchAim.position-p.torchLens.position).normalized*.08f));
+        Check("Held wrist "+WristAngle(),WristAngle()<12);
+        p.Teleport(new Vector3(7.7f,.025f,3.32f));p.yaw=90;p.transform.rotation=Quaternion.Euler(0,90,0);
+        yield return new WaitForSeconds(.42f);
+        var light=p.flashlight;
+        Check("Contact beam "+light.spotAngle+" intensity "+light.intensity,light.enabled&&light.intensity>.16f&&light.intensity<4&&light.transform.position.x<7.62f&&light.spotAngle>70);
+        Check("Turn against door retracts hand "+p.torchLens.position,p.torchLens.position.x<7.93f&&p.leftPalm.position.x<7.91f);
+        HaewolBuilder.Capture(p.view,"ContactLight");
         t.CheckDoors(true);
         yield return new WaitForSeconds(1.12f);
         Check("Open pharmacy",t.doors.Count(d=>d.Open)==1&&!Physics.Raycast(p.transform.position+Vector3.up,Vector3.right,1.45f,1));
-        var pharmacy=t.doors.First(d=>d.Open);
+        var pharmacy=t.doors.First(d=>d.gameObject.activeInHierarchy&&Mathf.Abs(d.transform.position.x-8)<.02f&&Mathf.Abs(d.transform.position.z-3.3f)<.02f);
         Check("Keep clear of swing",float.IsInfinity(pharmacy.Distance(new Vector3(8.87f,.02f,3.32f))));
         p.Teleport(new Vector3(9.62f,.025f,3.32f));p.yaw=-90;p.transform.rotation=Quaternion.Euler(0,-90,0);
         yield return new WaitForSeconds(.25f);t.CheckDoors(true);yield return new WaitForSeconds(1);
@@ -118,6 +134,10 @@ public static class HaewolReview {
             yield return new WaitForSeconds(.48f);
             HaewolBuilder.Capture(p.view,offset==0?"Mirror":"MirrorWomen");
         }
+        p.Teleport(new Vector3(-13.55f,.026f,.89f));p.yaw=180;p.pitch=50;p.transform.rotation=Quaternion.Euler(0,180,0);
+        yield return new WaitForSeconds(.44f);
+        HaewolBuilder.Capture(p.view,"SinkLight");
+        Check("Sink glare "+light.intensity,light.intensity<7);
         p.Teleport(new Vector3(-4.09f,.485f,3.13f));
         yield return new WaitForSeconds(.56f);
         var feet=p.visual.GetComponentsInChildren<Transform>().Where(b=>b.name.StartsWith("Foot.")).ToArray();
@@ -125,7 +145,7 @@ public static class HaewolReview {
         p.Teleport(new Vector3(0,.026f,4.1f));yield return new WaitForSeconds(.35f);
         Check("Far beam",Mathf.Abs(p.flashlight.spotAngle-55)<.1f);
         p.Equip(0);
-        Check("Light unequips",!p.TorchEquipped&&!p.flashlight.enabled&&p.torchParts.Length==3&&p.torchParts.All(r=>!r.enabled));
+        Check("Light unequips",!p.TorchEquipped&&!p.flashlight.enabled&&p.torchParts.Length>0&&p.torchParts.All(r=>!r.enabled));
         yield return new WaitForEndOfFrame();
         var wrist=p.leftPalm;
         Check("Relaxed left wrist",Vector3.Angle(wrist.position-p.leftElbow.position,(p.leftIndex.position+p.leftLittle.position)*.5f-wrist.position)<10);
@@ -133,6 +153,8 @@ public static class HaewolReview {
         yield return new WaitForEndOfFrame();
         p.view.transform.position=p.transform.position+new Vector3(1.7f,1.1f,.45f);p.view.transform.LookAt(p.rightPalm.position);
         HaewolBuilder.Capture(p.view,"Grip");
+        p.view.transform.position=p.leftPalm.position+new Vector3(-.54f,.094f,.193f);p.view.transform.LookAt(p.leftPalm.position);
+        HaewolBuilder.Capture(p.view,"TorchGrip");
         Check("Independent hands",p.Tool==1&&p.TorchEquipped&&p.crowbar.gameObject.activeSelf);
         p.Attack(true);yield return new WaitForSeconds(.63f);
         Check("Single swing only",p.Impacts==1&&p.Combo==0);

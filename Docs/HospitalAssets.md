@@ -38,6 +38,7 @@ A single square professional PBR albedo texture atlas, four tileable aged off-wh
 
 |모델|생성 ID|
 |---|---|
+|WardTorch|10504124-23c0-4092-9749-27b1dc493874|
 |TwinLight|bb0fcfd4-7ee6-4f8c-b182-bbed03fe5928|
 |ServicePipe|51dadb07-068a-49bd-b5ad-2ad41a45eb03|
 |IntakeHeader|d5c2a844-6545-43b7-a29c-59fe96cc4ae4|

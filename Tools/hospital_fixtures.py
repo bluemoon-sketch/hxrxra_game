@@ -16,7 +16,7 @@ dims.update(Reception=(3.024,.788,1.054),Terminal=(.508,.559,.483),Files=(1.67,.
 dims.update(Privacy=(.532,.062,.974),Sash=(2.84,.161,1.48),WashPanel=(2.065,.066,2.078),Waste=(.315,.315,.521),
             PharmacyCounter=(2.425,.667,1.047),Compound=(2.12,.73,1.393),PharmaCase=(1.18,.524,2.037),SignCase=(8.52,.274,1.39),Portico=(8.57,3.42,3.861),Cladding=(3.545,.115,1.127),
             Stall=(.923,.101,1.84),Desk=(1.93,.884,.841),RecordsCart=(.842,.452,.981),MainDoor=(1.434,.19,2.32))
-dims.update(TallUrinal=(.419,.445,1.315),ScreenPanel=(2.065,.066,2.078),ClinicLeaf=(.93,.117,2.325),Marquee=(8.52,.271,1.39),PortalLeaf=(1.434,.19,2.32),MenPlate=(.361,.042,.361),WomenPlate=(.361,.042,.361),TwinLight=(1.39,.36,.115),ServicePipe=(.187,2.092,.442),IntakeHeader=(1.77,.076,.531),HideLocker=(.912,.774,2.08),
+dims.update(WardTorch=(.052,.052,.181),TallUrinal=(.419,.445,1.315),ScreenPanel=(2.065,.066,2.078),ClinicLeaf=(.93,.117,2.325),Marquee=(8.52,.271,1.39),PortalLeaf=(1.434,.19,2.32),MenPlate=(.361,.042,.361),WomenPlate=(.361,.042,.361),TwinLight=(1.39,.36,.115),ServicePipe=(.187,2.092,.442),IntakeHeader=(1.77,.076,.531),HideLocker=(.912,.774,2.08),
  WardBed=(1.069,2.167,1.11),Drape=(2.79,.145,2.165),IVStand=(.48,.48,2.05),
  DoctorDesk=(1.76,.857,.788),DoctorPC=(.593,.629,.495),BreakTable=(1.66,.776,.823),VisitorSeat=(.553,.54,.859),
  Roster=(2.23,.104,1.17),Distribution=(.95,.78,2.318),SupplyRack=(2.081,.766,2.227),LabUnit=(.943,.912,1.431),
