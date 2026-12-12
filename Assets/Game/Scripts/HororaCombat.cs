@@ -197,6 +197,22 @@ namespace Ponyeo {
                 origin=center+path.normalized*Mathf.Max(0,hit.distance-.01f);
             flashlight.transform.SetPositionAndRotation(origin,aim);
         }
+        internal Vector3 FitToolToHand(){
+            Vector3 grip=(knuckle.position+pinky.position)*.5f;
+            if(Bar){
+                for(int i=0;i<gripJoints.Length;i++)gripJoints[i].localRotation=closedGrip[i];
+                // Keep the wrist in the authored pose. Only the prop follows the finger axis.
+                var axis=(knuckle.position-pinky.position).normalized;
+                var palmDir=(grip-rightPalm.position).normalized;
+                // The shaft sits in the curl, between the proximal and middle joints.
+                Vector3 jointCenter=(gripJoints[3].position+gripJoints[5].position)*.5f;
+                grip=Vector3.Lerp(grip,jointCenter,.65f)-palmDir*.012f;
+                var rot=Quaternion.LookRotation(-palmDir,axis);
+                var item=Tool==1?crowbar:cutters;
+                item.SetPositionAndRotation(grip-rot*new Vector3(Tool==1?.029f:.057f,Tool==1?.113f:.098f,Tool==1?.004f:0),rot);
+            }
+            return grip;
+        }
         void PoseEquipment(){
             if(!crowbar)return;
             if(!TorchEquipped){
@@ -214,19 +230,7 @@ namespace Ponyeo {
                     joint.localRotation=Quaternion.Slerp(Quaternion.identity,joint.localRotation,.19f+.044f*(i/2));
                 }
             }
-            Vector3 grip=(knuckle.position+pinky.position)*.5f;
-            if(Bar){
-                for(int i=0;i<gripJoints.Length;i++)gripJoints[i].localRotation=closedGrip[i];
-                // Keep the wrist in the authored pose. Only the prop follows the finger axis.
-                var axis=(knuckle.position-pinky.position).normalized;
-                var palmDir=(grip-rightPalm.position).normalized;
-                // The shaft sits in the curl, between the proximal and middle joints.
-                Vector3 jointCenter=(gripJoints[3].position+gripJoints[5].position)*.5f;
-                grip=Vector3.Lerp(grip,jointCenter,.65f)-palmDir*.012f;
-                var rot=Quaternion.LookRotation(-palmDir,axis);
-                var item=Tool==1?crowbar:cutters;
-                item.SetPositionAndRotation(grip-rot*new Vector3(Tool==1?.029f:.057f,Tool==1?.113f:.098f,Tool==1?.004f:0),rot);
-            }
+            Vector3 grip=FitToolToHand();
             Vector3 point=Tool==2?cutters.TransformPoint(0,.514f,0):Bar?crowbar.TransformPoint(.014f,.649f,0):Kicking?ankle.position+transform.forward*.105f:grip;
             streak.transform.position=point;
             streak.emitting=Combo!=0&&Bar&&Time.time>attackHitAt-.113f&&Time.time<attackHitAt+.115f;

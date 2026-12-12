@@ -111,10 +111,10 @@ def clear_scale(mesh):
     # dark contact shadows and reflections of the removed bottles into it.
     for f in bm.faces:
         p=f.calc_center_median()
-        if not (.02<p.x<1.02 and -.31<p.y<.31 and 1.008<p.z<1.018):continue
+        if not (-.32<p.y<.36 and .997<p.z<1.021 and abs(f.normal.z)>.88):continue
         for l in f.loops:
             x,y,z=l.vert.co
-            l[uv].uv=(.129+(x-.5)*.064+y*.036,.124-(x-.5)*.026+y*.066)
+            l[uv].uv=(.129+x*.033+y*.062,.124-x*.017+y*.09)
     bmesh.ops.triangulate(bm,faces=patches)
     bm.normal_update()
     bm.to_mesh(mesh);bm.free()

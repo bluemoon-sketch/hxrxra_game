@@ -33,7 +33,7 @@ namespace Ponyeo {
         const string knownLocksKey=checkpoint+".knownLocks";
         [System.Flags] enum DoorLock {
             None=0, Emergency=1, Reception=2, TreatmentWest=4, TreatmentSouth=8,
-            ExamWest=16, ExamNorth=32, Dispensary=64
+            ExamWest=16, ExamNorth=32, Dispensary=64, DispensaryBoards=128
         }
         HospitalDoor treatmentWest,treatmentSouth,examWest,examNorth;
         const string releasedKey=checkpoint+".releasedDoors";
@@ -58,10 +58,11 @@ namespace Ponyeo {
         }
         [System.NonSerialized] GUIStyle keyText;
         // Interaction prompts take only the action. Never reveal the target before inspection.
-        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup }
+        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pry }
         void KeyPrompt(PromptAction action){
             string label=action switch{
                 PromptAction.Inspect=>"조사",
+                PromptAction.Pry=>"빠루 사용",
                 PromptAction.Pickup=>"줍기",
                 PromptAction.Hide=>"숨기",
                 PromptAction.Exit=>"나가기",
@@ -144,6 +145,10 @@ namespace Ponyeo {
             if(!choice||player.Busy)return;
             lastDoor=choice;
             canOpen=true;
+            if(Boarded(choice)){
+                if(use)StartCoroutine(DispensaryInteraction(CanPry));
+                return;
+            }
             if(choice==clinicEntrance&&!PharmacyBroken){
                 if(!use)return;
                 var reaction=clinicCross?ArrivalDialogue.Scene.ClinicRetry:ArrivalDialogue.Scene.ClinicBlocked;

@@ -1,28 +1,34 @@
 using UnityEngine;
 
 namespace Ponyeo {
+    internal static class WardProp {
+        // Rodin models are bottom-centred in metres. Keep the FBX import transform intact.
+        public static void Place(Transform parent, string name, Vector3 at, float yaw,
+                                 float scale, bool solid, Vector3 collisionScale) {
+            var pivot = new GameObject(name).transform;
+            pivot.SetParent(parent, false);
+            pivot.localPosition = at;
+            pivot.localRotation = Quaternion.Euler(0, yaw, 0);
+            pivot.localScale = Vector3.one * scale;
+            var art = Object.Instantiate(Resources.Load<GameObject>("WardClutter/Models/" + name), pivot, false);
+            var mesh = art.GetComponentInChildren<MeshRenderer>();
+            mesh.gameObject.layer = 11;
+            mesh.sharedMaterial = Resources.Load<Material>("WardClutter/" + name);
+            if (!solid) return;
+            var size = art.transform.localRotation * Vector3.Scale(mesh.localBounds.size, art.transform.localScale);
+            var box = pivot.gameObject.AddComponent<BoxCollider>();
+            box.size = name == "WiltedPot" ? new Vector3(.24f, .36f, .24f)
+                : Vector3.Scale(new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z)), collisionScale);
+            box.center = Vector3.up * (box.size.y * .5f);
+        }
+    }
+
     public sealed partial class HospitalTour {
         void PrepareWardClutter() {
             void Place(int floor, string model, Vector3 position, float yaw, float scale = 1f, bool onDesk = false) {
-                var parent = floors[floor].transform;
-                var pivot = new GameObject(model).transform;
-                pivot.SetParent(parent, false);
-                pivot.localPosition = position;
-                pivot.localRotation = Quaternion.Euler(0, yaw, 0);
-                pivot.localScale = Vector3.one * scale;
-                var art = Instantiate(Resources.Load<GameObject>("WardClutter/Models/" + model), pivot, false);
-                var mesh = art.GetComponentInChildren<MeshRenderer>();
-                mesh.gameObject.layer = 11;
-                mesh.sharedMaterial = Resources.Load<Material>("WardClutter/" + model);
-
                 // Desktop props are already covered by the desk's collision volume.
-                if (onDesk) return;
-                var obstacle = pivot.gameObject.AddComponent<BoxCollider>();
-                var size = mesh.localBounds.size;
-                var extent = art.transform.localRotation * Vector3.Scale(size, art.transform.localScale);
-                obstacle.size = model == "WiltedPot" ? new Vector3(.24f, .36f, .24f)
-                    : new Vector3(Mathf.Abs(extent.x) * .84f, Mathf.Abs(extent.y) * .8f, Mathf.Abs(extent.z) * .83f);
-                obstacle.center = Vector3.up * (obstacle.size.y * .5f);
+                WardProp.Place(floors[floor].transform, model, position, yaw, scale, !onDesk,
+                    new Vector3(.84f, .8f, .83f));
             }
 
             void OnDesk(string model, float x, float z, float yaw) {

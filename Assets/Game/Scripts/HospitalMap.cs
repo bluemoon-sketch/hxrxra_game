@@ -183,7 +183,7 @@ namespace Ponyeo {
             // Leave both side doors free to swing. The pillar occupies the SE corner.
             Obstruction("Treatment supplies",passageSouth,.68f);
             Place("SupplyRack",5.94f,19.73f,2);
-            Place("IVStand",7.43f,19.92f,-7);
+            Place("IVStand",7.52f,19.87f,0);
             var cart=Place("LinenCart",6.63f,18.94f,-8).gameObject.AddComponent<BoxCollider>();
             cart.size=new Vector3(.7f,1.72f,.7f);
             cart.center=Vector3.up*.86f;

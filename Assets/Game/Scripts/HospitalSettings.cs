@@ -123,6 +123,7 @@ namespace Ponyeo {
             knownLocks=(DoorLock)Progress(knownLocksKey,(int)DoorLock.Reception);
             releasedDoors=(DoorLock)Progress(releasedKey);
             knownLocks&=~releasedDoors;
+            RestoreDispensaryBoards();
             clinicCross=Progress(clinicCrossKey)==1;
             // Only the three original obstructions are known at the emergency skip.
             knownHallBlocks=Progress(hallKey,0b111);

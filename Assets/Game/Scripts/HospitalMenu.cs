@@ -60,6 +60,9 @@ namespace Ponyeo {
             if(bowlSound){
                 if(cheatsOpen)bowlSound.Pause();else bowlSound.UnPause();
             }
+            if(prySound){
+                if(cheatsOpen)prySound.Pause();else prySound.UnPause();
+            }
             if(Ringing){
                 if(cheatsOpen)phoneRing.Pause();else phoneRing.UnPause();
             }

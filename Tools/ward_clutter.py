@@ -5,6 +5,65 @@ import sys
 import bpy
 from mathutils import Matrix, Vector
 
+def reshelve(mesh):
+    """Move the nine fused Rodin bottles as a group, retaining their label UVs."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=.00001)
+    cut = bmesh.ops.bisect_plane(bm, geom=list(bm.verts)+list(bm.edges)+list(bm.faces),
+        plane_co=(0, 0, .946), plane_no=(0, 0, 1), dist=1e-7)
+    bmesh.ops.split_edges(bm, edges=[e for e in cut['geom_cut'] if isinstance(e, bmesh.types.BMEdge)])
+    # Select connected components above the tray, excluding raised rim and handle.
+    for v in bm.verts:
+        v.tag = False
+    bottles = []
+    for root in bm.verts:
+        if root.tag:
+            continue
+        island = [root]
+        root.tag = True
+        for v in island:
+            for e in v.link_edges:
+                w = e.other_vert(v)
+                if not w.tag:
+                    w.tag = True
+                    island.append(w)
+        if all(abs(v.co.x)<.16 and abs(v.co.y)<.29 and v.co.z>.945 for v in island):
+            bottles.append(island)
+    assert len(bottles) == 9
+    for island in bottles:
+        for v in island:
+            v.co.z -= .403
+            v.co.y += .07
+    # Rejoin the rails, seal the cuts and sample the empty shelf's enamel.
+    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=.000002)
+    edges = [e for e in bm.edges if e.is_boundary and
+             all(min(abs(v.co.z-.946),abs(v.co.z-.543)) < .00001 for v in e.verts)]
+    caps = bmesh.ops.holes_fill(bm, edges=edges, sides=0)['faces']
+    bmesh.ops.triangulate(bm, faces=caps)
+    # Remove the irregular footprints instead of projecting their vertical faces
+    # flat, which would leave overlapping triangles.
+    footprints = [v for v in bm.verts if abs(v.co.x)<.17 and -.294<v.co.y<.18
+                  and .9413<v.co.z<.9461]
+    bmesh.ops.delete(bm, geom=footprints, context='VERTS')
+    border = [e for e in bm.edges if e.is_boundary and all(.937<v.co.z<.949 for v in e.verts)]
+    patch = bmesh.ops.holes_fill(bm, edges=border, sides=0)['faces']
+    assert patch and not any(e.is_boundary for e in bm.edges)
+    bmesh.ops.triangulate(bm, faces=patch)
+    bm.normal_update()
+    uv = bm.loops.layers.uv.active
+    for f in bm.faces:
+        p = f.calc_center_median()
+        if .94 < p.z < .9461 and abs(p.x)<.214 and abs(p.y)<.33 and f.normal.z>.25:
+            for loop in f.loops:
+                x,y,_ = loop.vert.co
+                loop[uv].uv = (.526+.386*y, .386-.398*x)
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+
+
 out = Path.cwd() / 'Assets/Game/Resources/WardClutter/Models'
 out.mkdir(parents=True, exist_ok=True)
 
@@ -43,6 +102,8 @@ for name, metres, resolution in [
     # Horizontal office supplies are sized by their longest edge, rather than thickness.
     span = max(hi - lo) if name in {'CashLedger', 'AddingMachine', 'EnamelCup', 'ChartSorter', 'StampPad', 'ExamCouch', 'PanScale'} else hi.z-lo.z
     obj.data.transform(Matrix.Scale(metres/span, 4) @ Matrix.Translation(-origin))
+    if name == 'MedicineCart':
+        reshelve(obj.data)
     obj.data.update()
     bpy.ops.export_scene.fbx(filepath=str(out / (name + '.fbx')), object_types={'MESH'},
                              bake_anim=False, axis_forward='-Z', axis_up='Y', path_mode='STRIP')

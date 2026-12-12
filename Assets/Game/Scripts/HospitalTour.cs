@@ -139,6 +139,7 @@ namespace Ponyeo {
         }
         // Match the animated arm to the rotating bar, using the actual imported finger bases.
         void LateUpdate(){
+            if(prying){PosePry();return;}
             if(inspectingItem)RenderItemView();
             if(InspectingSafe)UpdateSafeOutline();
             if(flinch>0){PoseFlinch();return;}
@@ -299,6 +300,7 @@ namespace Ponyeo {
             if(nearChip)KeyPrompt(PromptAction.Pickup);
             else if(nearMap||nearSafe||nearBadge)KeyPrompt(PromptAction.Inspect);
             else if(nearLocker)KeyPrompt(PromptAction.Hide);
+            else if(canOpen&&Boarded(lastDoor))KeyPrompt(CanPry?PromptAction.Pry:PromptAction.Inspect);
             else if(canOpen)KeyPrompt(knownLock?PromptAction.Locked:canClose?PromptAction.Close:
                 lastDoor==clinicEntrance&&clinicCross?PromptAction.Blocked:PromptAction.Open);
         }

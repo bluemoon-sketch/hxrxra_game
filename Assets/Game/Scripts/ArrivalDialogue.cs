@@ -17,7 +17,7 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={0,3,1,2,3};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards }
         public Scene Current {get;private set;}
         const string Hero="호로라";
         // The first four expressions share a sheet. Additional portraits use a full texture.
@@ -142,6 +142,7 @@ namespace Ponyeo {
 #endif
         int Count=>Current switch{
             Scene.StaffBadge=>staffBadge.Length,
+            Scene.InspectBoards or Scene.PryBoards=>1,
             Scene.ClinicBlocked or Scene.ClinicRetry or Scene.PatientReaction=>1,
             Scene.TurnBack or Scene.BrokenHandle or Scene.LockedDoor=>1,Scene.Ring=>ring.Length,Scene.Call=>call.Length,
             Scene.Barricade=>barricade.Length,Scene.MapPickup=>mapPickup.Length,Scene.MensRoomFirst=>mensRoomFirst.Length,
@@ -154,6 +155,8 @@ namespace Ponyeo {
                 Scene.Barricade=>barricade[Line],
                 Scene.MapPickup=>mapPickup[Line],
                 Scene.StaffBadge=>staffBadge[Line],
+                Scene.InspectBoards=>(Hero,"드디어 빠루의 위대함을 보여줄 때야.",1),
+                Scene.PryBoards=>(Hero,"빠루로 빠루게!!",3),
                 Scene.MensRoomFirst=>mensRoomFirst[Line],
                 Scene.MensRoomAfterWomens=>(Hero,"으, 냄새... 남자들이란",Frown),
                 Scene.BrokenHandle=>(Hero,"손잡이가 완전히 망가졌나봐, 열리지 않아",2),
