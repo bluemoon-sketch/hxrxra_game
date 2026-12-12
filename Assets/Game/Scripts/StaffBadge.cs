@@ -1,0 +1,138 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+
+namespace Ponyeo {
+    public sealed partial class HospitalTour {
+        const string badgeKey=checkpoint+".staffBadge221";
+        public bool HasStaffBadge {get;private set;}
+        bool nearBadge,inspectingItem;
+        ItemView rotatingItem;
+        GameObject deskBadge;
+        MeshFilter badgeModel;
+        Material badgePrint,badgeViewer;
+        Texture2D badgeArt,rotateIcon;
+        RenderTexture badgeImage;
+        Vector2 badgeAngles;
+        bool badgeDirty;
+
+        void PrepareStaffBadge(){
+            badgeArt=Resources.Load<Texture2D>("StaffBadge/Artwork");
+            rotateIcon=Resources.Load<Texture2D>("StaffBadge/Rotate");
+            badgeModel=Resources.Load<GameObject>("StaffBadge/Card").GetComponentInChildren<MeshFilter>();
+            badgeViewer=new Material(Resources.Load<Shader>("StaffBadge/Inspect")){mainTexture=badgeArt};
+            badgePrint=new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            badgePrint.SetTexture("_BaseMap",badgeArt);
+            badgePrint.SetFloat("_Smoothness",.28f);
+
+            // Looking south from the staff side, the right-hand desk is the western one.
+            var anchor=new GameObject("Staff ID 221").transform;
+            anchor.SetParent(floors[0].transform,false);
+            anchor.localPosition=new Vector3(-2.40f,.792f,10.29f);
+            anchor.localRotation=Quaternion.Euler(90,168,0);
+            deskBadge=anchor.gameObject;
+            var card=Instantiate(badgeModel.gameObject,anchor,false);
+            card.GetComponent<MeshRenderer>().sharedMaterial=badgePrint;
+            card.layer=11;
+            var glint=Instantiate(mapSparkle,anchor,false);
+            glint.transform.localPosition=new Vector3(-.029f,.043f,-.011f);
+            glint.transform.localScale*=.28f;
+            // The map's point light would wash out a card this small.
+            glint.GetComponentInChildren<Light>(true).enabled=false;
+            glint.SetActive(true);
+        }
+        void SetStaffBadge(bool owned){
+            HasStaffBadge=owned;
+            nearBadge=false;
+            deskBadge.SetActive(!owned);
+        }
+        bool TryStaffBadge(bool use){
+            if(!Entered||level!=0||HasStaffBadge||BlockInput||player.Busy||!deskBadge.activeInHierarchy)return false;
+            var from=player.transform.position+Vector3.up*1.23f;
+            var to=deskBadge.transform.position+Vector3.up*.04f;
+            var delta=to-from;
+            if(delta.sqrMagnitude>1.26f*1.26f||Vector3.Dot(player.view.transform.forward,delta.normalized)<.32f||
+               Physics.Linecast(from,to,1,QueryTriggerInteraction.Ignore))return false;
+            nearBadge=!use;
+            if(use){
+                deskBadge.SetActive(false);
+                Resume(true);
+                BeginItemView(ItemView.Badge);
+            }
+            return true;
+        }
+        void BeginItemView(ItemView kind){
+            rotatingItem=kind;
+            inspectingItem=true;
+            badgeViewer.mainTexture=kind==ItemView.Chip?chipArt:badgeArt;
+            badgeAngles=Vector2.zero;
+            badgeDirty=true;
+        }
+        void UpdateItemView(Keyboard keyboard){
+            if(keyboard.escapeKey.wasPressedThisFrame){
+                inspectingItem=false;
+                ReleaseBadgeImage();
+                resumeFrame=Time.frameCount;
+                if(InventoryOpen)return;
+                SetStaffBadge(true);
+                if(ReadControls){PlayerPrefs.SetInt(badgeKey,1);PlayerPrefs.Save();}
+                Resume(false);
+                opening.Begin(player,ArrivalDialogue.Scene.StaffBadge);
+                return;
+            }
+            var mouse=Mouse.current;
+            if(mouse==null||!mouse.leftButton.isPressed)return;
+            var delta=mouse.delta.ReadValue();
+            if(delta.sqrMagnitude==0)return;
+            // Half a turn per 40% of the viewport height, even while the game is paused.
+            badgeAngles+=delta*(450f/Mathf.Max(Screen.height,1));
+            badgeAngles.x%=360f;
+            badgeAngles.y=Mathf.Clamp(badgeAngles.y,-78,78);
+            badgeDirty=true;
+        }
+        void RenderItemView(){
+            int size=Mathf.Clamp(Screen.height,512,1280);
+            if(badgeImage&&(badgeImage.width!=size||!badgeImage.IsCreated()))ReleaseBadgeImage();
+            if(!badgeDirty&&badgeImage)return;
+            if(!badgeImage){
+                badgeImage=RenderTexture.GetTemporary(size,size,24,RenderTextureFormat.ARGB32);
+                badgeImage.filterMode=FilterMode.Bilinear;
+            }
+            var turn=Quaternion.AngleAxis(badgeAngles.y,Vector3.right)*Quaternion.AngleAxis(-badgeAngles.x,Vector3.up);
+            bool chip=rotatingItem==ItemView.Chip;
+            var model=Matrix4x4.Rotate(turn)*(chip?Matrix4x4.Scale(Vector3.one*1.82f):badgeModel.transform.localToWorldMatrix);
+            var view=Matrix4x4.TRS(Vector3.back,Quaternion.identity,new Vector3(1,1,-1));
+            var projection=GL.GetGPUProjectionMatrix(Matrix4x4.Ortho(-.075f,.075f,-.075f,.075f,.01f,2),true);
+            badgeViewer.SetMatrix("_ObjectToClip",projection*view*model);
+            badgeViewer.SetMatrix("_Orientation",model);
+            using var cmd=new CommandBuffer{name="Item inspection"};
+            cmd.SetRenderTarget(badgeImage);
+            cmd.ClearRenderTarget(true,true,Color.clear);
+            cmd.DrawMesh(chip?chipMesh:badgeModel.sharedMesh,Matrix4x4.identity,badgeViewer,0,0);
+            Graphics.ExecuteCommandBuffer(cmd);
+            // A glancing edge isn't enough. The marked face must turn toward the viewer.
+            if(chip&&(turn*Vector3.forward).z<-.6f)IdentifyChip();
+            badgeDirty=false;
+        }
+        void DrawItemView(){
+            if(Event.current.type!=EventType.Repaint||!badgeImage)return;
+            GUI.color=new Color(.006f,.013f,.022f,.85f);
+            GUI.DrawTexture(uiBounds,Texture2D.whiteTexture);
+            GUI.color=Color.white;
+            GUI.DrawTexture(new Rect(336,56,608,608),badgeImage);
+            if(rotatingItem==ItemView.Chip)SafeText(new Rect(320,29,640,53),ChipName,28,Color.white);
+            DrawSafeExit();
+            GUI.DrawTexture(new Rect(558,633,50,50),rotateIcon,ScaleMode.ScaleToFit);
+            SafeText(new Rect(610,634,112,48),"돌려보기",23,Color.white);
+        }
+        void ReleaseBadgeImage(){
+            if(badgeImage)RenderTexture.ReleaseTemporary(badgeImage);
+            badgeImage=null;
+        }
+        void ReleaseStaffBadge(){
+            ReleaseBadgeImage();
+            if(badgeViewer)Destroy(badgeViewer);
+            if(badgePrint)Destroy(badgePrint);
+        }
+    }
+}

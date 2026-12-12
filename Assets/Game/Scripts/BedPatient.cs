@@ -7,6 +7,9 @@ namespace Ponyeo {
     sealed class BedPatient {
         public readonly Transform root;
         readonly Transform[] joints;
+        readonly PatientScream jaw;
+        public void Release()=>jaw.Release();
+        public Vector3 Face=>joints[2].TransformPoint(0,.10f,.11f);
         readonly AnimationClip run;
         readonly Vector3 bed,exit;
         public const float StartRun=10.86f, Impact=11.92f;
@@ -21,6 +24,7 @@ namespace Ponyeo {
             skeleton.name=original.rootBone.name;
             var byName=skeleton.GetComponentsInChildren<Transform>().ToDictionary(b=>b.name);
             joints=original.bones.Select(b=>byName[b.name]).ToArray();
+            jaw=new PatientScream(joints[2]);
             var actor=root.gameObject.AddComponent<SkinnedMeshRenderer>();
             actor.sharedMesh=original.sharedMesh;
             actor.sharedMaterials=original.sharedMaterials;
@@ -39,6 +43,8 @@ namespace Ponyeo {
         void Bend(int i,float x,float y=0,float z=0)=>joints[i].localRotation=Quaternion.Euler(x,y,z);
 
         public void Pose(float t,Transform camera=null){
+            float cryOpen=Ease(t,5.09f,5.23f)*(1-Ease(t,5.68f,5.98f));
+            jaw.Pose(cryOpen*(.94f+.06f*Sin(55*t)));
             var landing=bed+new Vector3(1.25f,.015f,-.49f);
             if(t>=StartRun){
                 // Thread the gap to the right of the IV stand, ram the leaves and turn up the hall.
@@ -98,6 +104,14 @@ namespace Ponyeo {
             Bend(1,-16+1.3f*breath+15*rise-43*arch+8*wrench+21*coil+12*vault,
                 -47*shoulder+74*arch-78*wrench+2*tremor,23*shoulder-31*arch-13*wrench-6*stare);
             Bend(2,8-28*Jerk(t,5,5.27f,5.74f)-17*stare-9*vault,12-10*rise,-13+10*rise+23*stare);
+            // The head catches up with the torso in a snap, then goes still before the neck twists.
+            float scream=Ease(t,5.1f,5.26f)*(1-Ease(t,5.68f,5.99f));
+            if(scream>0&&camera){
+                float strain=Jerk(t,5.21f,5.3f,5.61f);
+                var gaze=Quaternion.LookRotation(camera.position-joints[2].position);
+                var cry=gaze*Quaternion.Euler(-29-7*strain,0,-6+3*Sin(t*65)*strain);
+                joints[2].rotation=Quaternion.Slerp(joints[2].rotation,cry,scream);
+            }
             // The face stays trained on the doorway while the ribs rotate underneath it.
             float possessed=Ease(t,6.035f,6.115f)*(1-Ease(t,8.235f,8.334f));
             if(possessed>0&&camera){

@@ -35,14 +35,16 @@ namespace Ponyeo {
         DoorLock knownLocks;
         [System.NonSerialized] GUIStyle keyText;
         // Interaction prompts take only the action. Never reveal the target before inspection.
-        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked }
+        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup }
         void KeyPrompt(PromptAction action){
             string label=action switch{
                 PromptAction.Inspect=>"조사",
+                PromptAction.Pickup=>"줍기",
                 PromptAction.Hide=>"숨기",
                 PromptAction.Exit=>"나가기",
                 PromptAction.Open=>"열기",
                 PromptAction.Locked=>"열기(잠김)",
+                PromptAction.Blocked=>"열기(X)",
                 PromptAction.Close=>"닫기",
                 _=>throw new System.ArgumentOutOfRangeException(nameof(action))
             };
@@ -60,7 +62,6 @@ namespace Ponyeo {
             GUI.contentColor=Color.black;GUI.Label(textRect,label,keyText);
             textRect.y-=2;textRect.x--;GUI.contentColor=Color.white;GUI.Label(textRect,label,keyText);
         }
-        bool frontClosed;
         // Keep the prompt at the threshold. Only make room for the moving panel on use.
         IEnumerator StepClear(Vector3 away,float distance){
             var motor=player.GetComponent<CharacterController>();
@@ -85,24 +86,6 @@ namespace Ponyeo {
             player.Animate("Idle",.1f);InSequence=false;
             return false;
         }
-        IEnumerator SwingFront(float side,float offset){
-            InSequence=true;canOpen=false;
-            float needed=side>0?1.92f:.42f;
-            if(Mathf.Abs(offset)<needed){
-                var away=Vector3.forward*side;
-                yield return StepClear(away,needed-Mathf.Abs(offset));
-                if(!HasClearance(Vector3.back*.71f,away,needed))yield break;
-            }
-            player.Animate("Interact",.07f);player.ShowEquipment(false);
-            doorAudio.Front(cues,closing:!frontClosed);
-            for(float t=0;t<.78f;t+=Time.deltaTime){
-                float u=Mathf.SmoothStep(0,1,t/.78f);
-                SetDoor(frontClosed?u:1-u);
-                yield return null;
-            }
-            SetDoor(frontClosed?1:0);frontClosed=!frontClosed;
-            player.ShowEquipment(true);player.Animate("Idle",.1f);InSequence=false;
-        }
         const float DoorReach=1.35f;
         HospitalDoor lastDoor;
         public void CheckDoors(bool use){
@@ -116,16 +99,9 @@ namespace Ponyeo {
                 return;
             }
             var pos=player.transform.position;
+            if(level==0&&PharmacyBroken&&clinicCross&&clinicEntrance.Distance(pos)<=DoorReach)
+                MarkClinicBlocked(false);
             if(level==0&&Entered&&CheckPharmacy(pos))return;
-            float offset=pos.z+.71f;
-            float frontSide=offset==0?-Mathf.Sign(player.view.transform.forward.z):Mathf.Sign(offset);
-            bool atFront=Mathf.Abs(offset)<=(frontSide>0?2.13f:DoorReach);
-            if(level==0&&open&&!player.Busy&&Mathf.Abs(pos.x-.6f)<1.09f&&atFront&&
-                frontSide*player.view.transform.forward.z<-.24f){
-                canOpen=true;canClose=!frontClosed;
-                if(use)StartCoroutine(SwingFront(frontSide,offset));
-                return;
-            }
             float best=float.PositiveInfinity;
             HospitalDoor choice=null;
             var view=Vector3.ProjectOnPlane(player.view.transform.forward,Vector3.up).normalized;
@@ -145,6 +121,13 @@ namespace Ponyeo {
             if(!choice||player.Busy)return;
             lastDoor=choice;
             canOpen=true;
+            if(choice==clinicEntrance&&!PharmacyBroken){
+                if(!use)return;
+                var reaction=clinicCross?ArrivalDialogue.Scene.ClinicRetry:ArrivalDialogue.Scene.ClinicBlocked;
+                MarkClinicBlocked(true);
+                StartCoroutine(TryHandle(reaction));
+                return;
+            }
             if(choice==pharmacy){
                 if(use)StartCoroutine(TryHandle(ArrivalDialogue.Scene.BrokenHandle));
                 return;

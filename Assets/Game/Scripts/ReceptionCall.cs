@@ -177,6 +177,7 @@ namespace Ponyeo {
             for(float t=0;t<1.05f;t+=Time.deltaTime){
                 lift=1-Mathf.SmoothStep(0,1,t/.68f);
                 grasp=1-Mathf.SmoothStep(0,1,(t-.68f)/.37f);
+                if(t>.84f)SetDoor(1-Mathf.Pow((t-.84f)/.21f,3));
                 cam.position=Vector3.Lerp(close,callAngle,lift);
                 cam.LookAt(Vector3.Lerp(target,callFocus,lift));
                 yield return null;
@@ -184,13 +185,85 @@ namespace Ponyeo {
             grasp=lift=0;
             receiver.SetLocalPositionAndRotation(cradle,Quaternion.identity);
             phoneLamp.enabled=false;
+            yield return EntranceSlam();
             view.fieldOfView=wide;
+        }
+
+        GameObject entranceBoards;
+        Material boardTimber;
+        AudioClip slam;
+        void PrepareEntranceBoards(){
+            slam=Resources.Load<AudioClip>("Foley/EntranceSlam");
+            entranceBoards=Instantiate(Resources.Load<GameObject>("OutsideBoards"),grounds.transform,false);
+            entranceBoards.SetActive(false);
+            entranceBoards.transform.position=new Vector3(0,0,-.96f);
+            boardTimber=new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            boardTimber.SetTexture("_BaseMap",Resources.Load<Texture2D>("WeatheredFir"));
+            boardTimber.SetFloat("_Smoothness",.14f);
+            entranceBoards.GetComponentInChildren<MeshRenderer>(true).sharedMaterial=boardTimber;
+            // Local spill from the EXIT sign keeps the timber readable with the torch off.
+            var spill=new GameObject("Exit sign spill").AddComponent<Light>();
+            spill.transform.SetParent(entranceBoards.transform,false);
+            spill.transform.position=new Vector3(0,2.62f,.56f);
+            spill.transform.LookAt(new Vector3(0,1.23f,-.96f));
+            spill.type=LightType.Spot;
+            spill.spotAngle=117;
+            spill.innerSpotAngle=71;
+            spill.range=3.8f;
+            spill.intensity=.85f;
+            spill.color=new Color(.62f,.94f,.85f);
+        }
+        void SealEntrance(){
+            SetDoor(0);
+            entranceBoards.SetActive(true);
+        }
+
+        IEnumerator EntranceSlam(){
+            SealEntrance();
+            cues.PlayOneShot(slam,.91f);
+            var body=player.transform;
+            var view=player.view;
+            var cam=view.transform;
+            var start=cam.position;
+            var look=cam.rotation;
+            var stand=body.position;
+            var door=new Vector3(0,1.29f,-.71f);
+            var facing=Quaternion.LookRotation(Vector3.ProjectOnPlane(door-body.position,Vector3.up));
+            var beam=player.flashlight;
+            // Stay at the counter for the impact. Let her turn before revealing the boards.
+            for(float t=0;t<1.22f;t+=Time.deltaTime){
+                float jolt=Mathf.Exp(-10*t)*Mathf.Sin(73*t);
+                flinch=.34f*Mathf.SmoothStep(0,1,t/.15f)*(1-Mathf.SmoothStep(0,1,(t-.15f)/.42f));
+                float turn=Mathf.SmoothStep(0,1,(t-.14f)/.66f);
+                body.position=stand-Vector3.forward*(.19f*Mathf.SmoothStep(0,1,t/.24f));
+                body.rotation=Quaternion.Slerp(Quaternion.identity,facing,turn);
+                float pull=Mathf.SmoothStep(0,1,t/.7f);
+                cam.position=Vector3.Lerp(start,body.position+new Vector3(.82f,1.71f,.44f),pull)+Vector3.up*(.049f*jolt);
+                var shoulder=Quaternion.LookRotation(body.position+Vector3.up*1.34f-cam.position);
+                cam.rotation=Quaternion.Slerp(Quaternion.Slerp(look,shoulder,pull),
+                    Quaternion.LookRotation(door-Vector3.right*1.65f-cam.position),Mathf.SmoothStep(0,1,(t-.39f)/.64f));
+                beam.enabled=player.lightOn&&turn>.32f;
+                beam.transform.SetPositionAndRotation(body.position+Vector3.up*1.38f,body.rotation*Quaternion.Euler(8*(1-turn),0,0));
+                yield return null;
+            }
+            flinch=0;
+            body.rotation=facing;
+            // Match her eyeline from the aisle. Leave time for the silhouette to read without UI.
+            for(float t=0;t<1.44f;t+=Time.deltaTime){
+                float u=1-Mathf.Pow(1-t/1.44f,3);
+                cam.position=Vector3.Lerp(new Vector3(1.06f,1.54f,3.76f),new Vector3(.49f,1.37f,2.92f),u);
+                cam.LookAt(door-Vector3.up*.18f);
+                view.fieldOfView=Mathf.Lerp(43,39,u);
+                yield return null;
+            }
+            opening.Begin(player,ArrivalDialogue.Scene.Barricade);
+            while(opening.Active)yield return null;
         }
 
         static readonly Vector3 counter03=new(3.57f,.013f,8.28f);
         void FinishReceptionCall(bool save){
             open=true;
-            SetDoor(1);
+            SealEntrance();
             UpdatePhoneCord();
             if(!inside)SetAtmosphere(true);
             player.Teleport(counter03);

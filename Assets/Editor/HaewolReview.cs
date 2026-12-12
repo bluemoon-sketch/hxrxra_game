@@ -79,13 +79,16 @@ public static class HaewolReview {
         float error=0;int samples=0;bool captured=false;
         var cradle=t.receiver.position;
         float wide=p.view.fieldOfView;
-        int ringLines=0,callLines=0;
+        int ringLines=0,callLines=0,barricadeLines=0;
         string[] callers={"호로라","???","호로라","포녀","포녀","호로라","포녀","포녀","호로라"};
         while(t.InSequence){
             if(t.opening.Active){
                 var panel=t.opening;
                 if(panel.Current==ArrivalDialogue.Scene.Ring){
                     Check("Ring "+(++ringLines),t.Ringing&&t.BlockInput&&p.transform.position.z<3&&panel.speaker.text=="호로라");
+                }else if(panel.Current==ArrivalDialogue.Scene.Barricade){
+                    Check("Barricade "+(++barricadeLines),callLines==9&&t.blocker.activeSelf&&
+                        !t.mapSparkle.activeInHierarchy&&t.BlockInput&&panel.speaker.text=="호로라");
                 }else{
                     Check("Call "+(++callLines),!t.Ringing&&!t.phoneRing.isPlaying&&t.BlockInput&&
                         panel.speaker.text==callers[panel.Line]&&Vector3.Distance(t.receiver.position,cradle)>.35f);
@@ -109,7 +112,8 @@ public static class HaewolReview {
             t.phoneCord.enabled&&t.phoneCord.positionCount>200&&!t.phoneLamp.enabled&&p.view.fieldOfView==wide&&t.Entered&&!t.AtEntrance());
         yield return new WaitForSeconds(.45f);
         Check("Control returned",!t.BlockInput&&!t.opening.Active);
-        Check("Entered dark lobby",!t.blocker.activeSelf&&p.transform.position.z>1.8f);
+        Check("Entrance sealed after the call",barricadeLines==3&&t.blocker.activeSelf&&
+            Quaternion.Angle(t.leaves[1].localRotation,Quaternion.identity)<.01f&&p.transform.position.z>1.8f);
         HaewolBuilder.Capture(p.view,"InGame");
         Check("Map ready at the phone",t.mapSparkle.activeInHierarchy&&!t.HasMap&&t.TryMapPickup(false));
         var paper=t.mapPickup.transform;
@@ -144,6 +148,16 @@ public static class HaewolReview {
             var delta=p.transform.position-start;
             Check((step?"Moving":"Vertical")+" jump "+delta+" height "+(top-start.y),top-start.y>.36f&&motor.isGrounded&&(step?delta.z>.65f:Mathf.Abs(delta.z)<.03f));
         }
+        var clinic=t.doors.Single(d=>d.gameObject.activeInHierarchy&&
+            Vector3.Distance(d.transform.position,new Vector3(-8,.026f,12.65f))<.05f);
+        p.Teleport(clinic.transform.position+Vector3.right*.95f);p.yaw=-90;p.PlaceCamera(1);
+        foreach(var line in new[]{ArrivalDialogue.Scene.ClinicBlocked,ArrivalDialogue.Scene.ClinicRetry}){
+            t.CheckDoors(true);
+            yield return new WaitForSeconds(.42f);
+            Check("Clinic obstruction "+line,!clinic.Open&&t.opening.Active&&t.opening.Current==line);
+            t.opening.Next();
+            while(t.InSequence)yield return null;
+        }
         p.Teleport(new Vector3(6.91f,.025f,3.32f));p.yaw=90;p.transform.rotation=Quaternion.Euler(0,90,0);
         yield return new WaitForSeconds(.28f);
         var pharmacy=t.doors.First(d=>d.gameObject.activeInHierarchy&&Mathf.Abs(d.transform.position.x-8)<.02f&&Mathf.Abs(d.transform.position.z-3.3f)<.02f);
@@ -162,6 +176,8 @@ public static class HaewolReview {
         yield return new WaitForSeconds(.18f);
         Check("Crawler roars, slams and jams the door",roared&&!attacker.gameObject.activeSelf&&t.PharmacyBroken&&!pharmacy.Open&&
             Physics.Raycast(p.transform.position+Vector3.up,Vector3.right,1.5f,1)&&!t.BlockInput);
+        Check("Clinic opens inward after pharmacy",clinic.Open&&
+            !Physics.Raycast(clinic.transform.position+Vector3.right*.9f+Vector3.up,Vector3.left,1.8f,1));
         motor.Move(p.LimitTorchApproach(Vector3.right*.94f));
         yield return new WaitForSeconds(.31f);
         Check("Torch blocks forward approach "+p.transform.position+" lens "+p.torchLens.position,

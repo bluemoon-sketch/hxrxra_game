@@ -8,6 +8,7 @@ namespace Ponyeo {
         HospitalDoor secondStall;
         Transform secondToilet;
         BowlSurge pool;
+        AudioSource bowlSound;
         bool BowlFilled=>pool&&pool.gameObject.activeSelf;
 
         void PrepareSecondStall(Transform floor){
@@ -40,14 +41,17 @@ namespace Ponyeo {
                 go.transform.localPosition=Vector3.back*.12f;
                 pool=go.AddComponent<BowlSurge>();
                 pool.Build();
+                PrepareChip();
             }
             if(!pool)return;
             pool.gameObject.SetActive(filled);
+            floatingChip.SetActive(filled&&chipState==ChipState.Missing);
             if(filled)pool.Pose(3);
         }
 
         IEnumerator FillSecondStall(){
             SetBowlFilled(true);
+            floatingChip.SetActive(false);
             if(ReadControls){PlayerPrefs.SetInt(bowlSave,1);PlayerPrefs.Save();}
             var view=player.view;
             var cam=view.transform;
@@ -63,11 +67,23 @@ namespace Ponyeo {
             var bounce=new GameObject("Porcelain bounce").AddComponent<Light>();
             bounce.transform.position=basin.TransformPoint(-.07f,.80f,.261f);
             bounce.range=.62f*scale;bounce.color=new Color(1,.83f,.68f);
-            cues.PlayOneShot(Resources.Load<AudioClip>("WardAudio/Drain"),.8f);
+            // Two drain gurgles and a short silence before the first jet breaks the surface.
+            const float lead=1.39f,duration=4.43f;
+            pool.Pose(0);
+            bowlSound=pool.gameObject.AddComponent<AudioSource>();
+            bowlSound.playOnAwake=false;
+            bowlSound.clip=Resources.Load<AudioClip>("Foley/BowlSurge");
+            bowlSound.volume=.86f;
+            bowlSound.Play();
             try{
-                for(float t=0;t<2.85f;t+=Time.deltaTime){
-                    float u=Mathf.SmoothStep(0,1,Mathf.Min(t/.52f,(2.85f-t)/.52f));
-                    pool.Pose(Mathf.Max(0,t-.35f));
+                for(float t=0;t<duration;t+=Time.deltaTime){
+                    float u=Mathf.SmoothStep(0,1,Mathf.Min(t/.68f,(duration-t)/.52f));
+                    if(t>=lead)pool.Pose(t-lead);
+                    if(t>lead+1.55f&&chipState==ChipState.Missing){
+                        float rise=Mathf.SmoothStep(0,1,(t-lead-1.55f)/.45f);
+                        floatingChip.transform.localPosition=chipRest-Vector3.up*(.052f*(1-rise));
+                        if(!floatingChip.activeSelf)floatingChip.SetActive(true);
+                    }
                     player.MirrorFade(Mathf.Lerp(fade,1,Mathf.Clamp01(u*2)));
                     cam.SetPositionAndRotation(Vector3.Lerp(eye,close,u),Quaternion.Slerp(rotation,look,u));
                     view.fieldOfView=Mathf.Lerp(wide,43,u);
@@ -78,8 +94,11 @@ namespace Ponyeo {
                     yield return null;
                 }
             }finally{
+                Destroy(bowlSound);bowlSound=null;
                 Destroy(bounce.gameObject);
                 pool.Pose(3);
+                floatingChip.transform.localPosition=chipRest;
+                floatingChip.SetActive(chipState==ChipState.Missing);
                 lamp.intensity=beam;lamp.enabled=player.lightOn;
                 view.fieldOfView=wide;
                 player.SetPlayerVisible(true);player.PlaceCamera(1);
@@ -116,17 +135,17 @@ namespace Ponyeo {
             surface.vertices=vertices;surface.triangles=indices;
         }
         public void Pose(float t){
-            bool settled=t>=2.3f;
-            float level=Mathf.SmoothStep(.287f,.548f,t/1.18f);
+            bool settled=t>=2.65f;
+            float level=Mathf.SmoothStep(.287f,.548f,t/1.76f);
             // Follow the narrow drain below the lip; a fixed disc protrudes through the pedestal.
             float widen=Mathf.InverseLerp(.287f,.411f,level);
             float lip=Mathf.InverseLerp(.411f,.49f,level);
             float width=.117f+.12f*widen+.025f*lip;
             float depth=.142f+.139f*widen+.036f*lip;
             float shift=.075f-.056f*widen-.019f*lip;
-            float jet=.365f*Mathf.Exp(-45*(t-.51f)*(t-.51f))+.109f*Mathf.Exp(-60*(t-.92f)*(t-.92f));
-            float crest=.112f*Mathf.Exp(-60*(t-.64f)*(t-.64f));
-            float swell=Mathf.Clamp01(t*2)*Mathf.Clamp01((2.3f-t)/1.3f);
+            float jet=.401f*Mathf.Exp(-47*(t-.49f)*(t-.49f))+.155f*Mathf.Exp(-32*(t-1.04f)*(t-1.04f));
+            float crest=.135f*Mathf.Exp(-33*(t-.76f)*(t-.76f));
+            float swell=Mathf.Clamp01(t*2)*Mathf.Clamp01((2.65f-t)/1.3f);
             float origin=.102f*Mathf.Clamp01(1-t*1.6f);
             for(int i=0;i<vertices.Length;i++){
                 float r=i==0?0:((i-1)/Sides+1f)/Rings;

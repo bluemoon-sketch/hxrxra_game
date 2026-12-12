@@ -5,8 +5,9 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         public Texture2D pauseArt,actionPlate;
-        static readonly Key[] defaults={Key.W,Key.S,Key.A,Key.D,Key.LeftShift,Key.LeftCtrl,Key.Space,Key.E,Key.F,Key.Q,Key.Digit1,Key.Digit2,Key.Digit3,Key.M};
-        static readonly string[] commands={"앞으로","뒤로","왼쪽","오른쪽","달리기","앉기","점프","조사 · 문 열기 / 닫기 · 숨기 / 나가기","손전등 전원","깨살 권법","손전등 장착 / 해제","빠루 장착 / 해제","절단기 장착 / 해제","지도 열기 / 닫기"};
+        static readonly Key[] defaults={Key.W,Key.S,Key.A,Key.D,Key.LeftShift,Key.LeftCtrl,Key.Space,Key.E,Key.F,Key.Q,Key.Digit1,Key.Digit2,Key.Digit3,Key.M,Key.I};
+        static readonly string[] commands={"앞으로","뒤로","왼쪽","오른쪽","달리기","앉기","점프","상호작용","손전등 전원","깨살 권법","손전등 장착 / 해제","빠루 장착 / 해제","절단기 장착 / 해제","지도 열기 / 닫기","인벤토리 열기 / 닫기"};
+        const int controlRows=8,controlColumnWidth=505;
         readonly Key[] keys=(Key[])defaults.Clone();
         int page,waiting=-1,resumeFrame=-1;
         bool cheatsOpen;
@@ -16,11 +17,10 @@ namespace Ponyeo {
                 var value=(Key)PlayerPrefs.GetInt(prefix+i,(int)defaults[i]);
                 if(value!=Key.None&&value!=Key.Escape&&Enum.IsDefined(typeof(Key),value))keys[i]=value;
             }
-            // Older saves could bind M before the map had its own slot.
-            if(Array.IndexOf(keys,Key.M,0,keys.Length-1)>=0&&keys[^1]==Key.M)
-                keys[^1]=Array.Find(defaults,key=>Array.IndexOf(keys,key)<0);
+            // Keep older bindings when a newly added action's default key is already in use.
             for(int i=0;i<keys.Length;i++)
-                if(keys[i]==Key.Tab)keys[i]=Array.Find(defaults,key=>Array.IndexOf(keys,key)<0);
+                if(keys[i]==Key.Tab||Array.IndexOf(keys,keys[i],0,i)>=0)
+                    keys[i]=Array.Find(defaults,key=>Array.IndexOf(keys,key)<0);
         }
         void SaveKeys(){
             for(int i=0;i<keys.Length;i++)PlayerPrefs.SetInt(prefix+i,(int)keys[i]);
@@ -53,6 +53,12 @@ namespace Ponyeo {
             if(opening&&opening.canvas)opening.canvas.enabled=!cheatsOpen;
             if(patientSound){
                 if(cheatsOpen)patientSound.Pause();else patientSound.UnPause();
+            }
+            if(pharmacySound){
+                if(cheatsOpen)pharmacySound.Pause();else pharmacySound.UnPause();
+            }
+            if(bowlSound){
+                if(cheatsOpen)bowlSound.Pause();else bowlSound.UnPause();
             }
             if(Ringing){
                 if(cheatsOpen)phoneRing.Pause();else phoneRing.UnPause();
@@ -88,11 +94,19 @@ namespace Ponyeo {
         }
         [NonSerialized] GUIStyle title,caption,menuText;
         static readonly Color rose=new(1,.671f,.657f);
-        void Menu(){
+        void DrawMenuBackground(string heading){
             title??=new GUIStyle(style){fontSize=37,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft};
             caption??=new GUIStyle(style){fontSize=16,alignment=TextAnchor.MiddleLeft};
             menuText??=new GUIStyle(style){fontSize=19,alignment=TextAnchor.MiddleLeft,padding=new RectOffset(21,16,0,0)};
             GUI.DrawTexture(uiBounds,pauseArt,ScaleMode.ScaleAndCrop);
+            GUI.color=new Color(.72f,.79f,.81f);
+            GUI.Label(new Rect(86,32,520,52),"명숙 종합병원     /     "+(level+1)+"F",caption);
+            GUI.color=Color.white;
+            GUI.Label(new Rect(86,109,520,52),heading,title);
+        }
+        void Menu(){
+            DrawMenuBackground(cheatsOpen?"치트  /  단계 이동":
+                new[]{"일시정지","조작 방법","키 설정","설정","포녀 실종사건","게임 종료","불러오기"}[page]);
             void Label(float x,float y,string text,GUIStyle font,Color color){
                 GUI.color=color;GUI.Label(new Rect(x,y,1120,52),text,font);GUI.color=Color.white;
             }
@@ -107,15 +121,12 @@ namespace Ponyeo {
                 }
                 return GUI.Button(r,GUIContent.none,GUIStyle.none);
             }
-            Label(86,32,"명숙 종합병원     /     "+(level+1)+"F",caption,new Color(.72f,.79f,.81f));
             if(cheatsOpen){
-                Label(86,109,"치트  /  단계 이동",title,Color.white);
                 if(Action(new Rect(87,202,440,55),"01     원무과  ·  통화 직후","1F"))Restart(EntryMode.AfterCall);
                 Label(87,270,"03번 창구 앞으로 이동하고 기존 저장 기록을 덮어씁니다.",caption,Color.white);
                 Label(87,590,"TAB  /  ESC     게임으로 돌아가기",caption,rose);
                 return;
             }
-            Label(86,109,new[]{"일시정지","조작 방법","키 설정","설정","포녀 실종사건","게임 종료","불러오기"}[page],title,Color.white);
             if(page==0){
                 string[] entries={"불러오기","설정","조작 방법","타이틀","게임 종료"};
                 for(int i=0;i<5;i++)if(Action(new Rect(87,202+i*69,322,55),entries[i]))page=new[]{6,3,1,4,5}[i];
@@ -152,20 +163,19 @@ namespace Ponyeo {
             }
             if(page==1){
                 for(int i=0;i<commands.Length;i++){
-                    int col=i<7?0:1;
-                    int row=i<7?i:i-7;
-                    Label(87+col*467,185+row*44,commands[i],caption,Color.white);
+                    int col=i/controlRows,row=i%controlRows;
+                    Label(87+col*controlColumnWidth,185+row*44,commands[i],caption,Color.white);
                     string val=KeyLabel(keys[i]);
                     if(i==9)val+="   /   좌클릭";
                     if(i<4){var arrow=new[]{Key.UpArrow,Key.DownArrow,Key.LeftArrow,Key.RightArrow}[i];
                         if(Array.IndexOf(keys,arrow)<0)val+="   /   "+"↑↓←→"[i];}
-                    Label(340+col*467,185+row*44,val,caption,rose);
+                    Label(392+col*controlColumnWidth,185+row*44,val,caption,rose);
                 }
                 if(Action(new Rect(87,631,243,48),"뒤로","ESC"))Back();
                 if(Action(new Rect(346,631,243,48),"키 설정"))page=2;
             }else{
                 for(int i=0;i<commands.Length;i++){
-                    if(Action(new Rect(87+i/7*467,193+i%7*51,443,44),commands[i],waiting==i?"입력 대기":KeyLabel(keys[i]),waiting==i))waiting=i;
+                    if(Action(new Rect(87+i/controlRows*controlColumnWidth,183+i%controlRows*47,484,42),commands[i],waiting==i?"입력 대기":KeyLabel(keys[i]),waiting==i))waiting=i;
                 }
                 Label(87,559,waiting<0?"바꿀 항목을 선택하세요. 이미 사용 중인 키를 누르면 두 키가 바뀝니다.":"새 키를 누르세요. TAB은 치트 창 전용입니다. ESC로 취소합니다.",caption,rose);
                 if(Action(new Rect(87,631,243,48),"뒤로","ESC"))Back();

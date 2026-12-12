@@ -6,9 +6,10 @@ namespace Ponyeo {
     public sealed partial class HospitalTour {
         const string pharmacyKey=checkpoint+".pharmacy";
         public bool PharmacyBroken {get;private set;}
-        HospitalDoor pharmacy,emergencyLink,receptionExit;
+        HospitalDoor pharmacy,clinicEntrance,emergencyLink,receptionExit;
         WardMonster crawler;
-        AudioClip pharmacySlam,pharmacyImpact;
+        AudioClip pharmacySlam,pharmacyImpact,pharmacyKnocks,pharmacyShock,pharmacyRoar;
+        AudioSource pharmacySound;
 
         void PrepareFirstFloor(){
             var floor=floors[0].transform;
@@ -16,6 +17,7 @@ namespace Ponyeo {
             HospitalDoor Door(float x,float z)=>doors.Single(d=>d.transform.parent==floor&&
                 (d.transform.localPosition-new Vector3(x,.026f,z)).sqrMagnitude<.0025f);
             pharmacy=Door(8,3.3f);
+            clinicEntrance=Door(-8,12.65f);
             emergencyLink=Door(-10.2f,17);
             PrepareSecondStall(floor);
             receptionExit=Door(-2.85f,15.75f);
@@ -24,11 +26,16 @@ namespace Ponyeo {
             yelpBubble=Resources.Load<Texture2D>("HororaYelp");
             pharmacySlam=Resources.Load<AudioClip>("Doors/FireCloseA");
             pharmacyImpact=Resources.Load<AudioClip>("Foley/WallHitA");
+            pharmacyKnocks=Resources.Load<AudioClip>("Foley/PharmacyKnocks");
+            pharmacyShock=Resources.Load<AudioClip>("Foley/PharmacyShock");
+            pharmacyRoar=Resources.Load<AudioClip>("Foley/PharmacyRoar");
         }
 
         void SetPharmacyBroken(bool broken){
             PharmacyBroken=broken;
             pharmacy.Swing(broken?0:1,-1);
+            // Open into the clinic, leaving the west corridor clear. The map updates on approach.
+            clinicEntrance.Swing(broken?1:0,1);
             if(broken)JamLeaves(0);
             Physics.SyncTransforms();
         }
@@ -42,7 +49,13 @@ namespace Ponyeo {
         bool CheckPharmacy(Vector3 position){
             if(PharmacyBroken)return false;
             var local=pharmacy.transform.InverseTransformPoint(position);
-            if(Mathf.Abs(local.x)>pharmacy.span*.5f+.05f||local.z>.5f||local.z<-.46f)return false;
+            if(Mathf.Abs(local.x)>pharmacy.span*.5f+.05f||local.z>.5f||local.z< -1.77f)return false;
+            // Catch a deliberate approach two steps early, not someone crossing the lobby.
+            if(local.z<-.46f){
+                var travel=player.GetComponent<CharacterController>().velocity;
+                travel.y=0;
+                if(travel.x<.15f||travel.x<Mathf.Abs(travel.z))return false;
+            }
             StartCoroutine(PharmacyScare());
             return true;
         }
@@ -67,19 +80,57 @@ namespace Ponyeo {
             GUI.DrawTexture(new Rect(x,y,width,height),yelpBubble);
         }
 
+        IEnumerator ApproachPharmacy(Vector3 stand){
+            var view=player.view;
+            var cam=view.transform;
+            var body=player.transform;
+            var walk=player.animationPlayer["Walk"];
+            var start=stand-Vector3.right*(walk.length*1.125f);
+            var entry=pharmacy.transform.position;
+            player.Teleport(start);
+            player.yaw=90;player.pitch=6;
+            body.rotation=Quaternion.Euler(0,90,0);
+            player.ShowEquipment(false);
+            player.flashlight.enabled=player.lightOn;
+            pharmacySound=pharmacy.gameObject.AddComponent<AudioSource>();
+            pharmacySound.playOnAwake=false;
+            pharmacySound.spatialBlend=.42f;
+            pharmacySound.minDistance=4;
+            pharmacySound.PlayOneShot(pharmacyKnocks,.92f);
+            // Hold on the empty doorway for both pairs of knocks. Follow one full walk cycle.
+            const float pause=1.4f,steps=1.02f;
+            bool moving=false;
+            for(float t=0;t<pause+steps;t+=Time.deltaTime){
+                if(!moving&&t>=pause){
+                    moving=true;
+                    player.Animate("Walk",.07f);
+                    walk.time=0;
+                    walk.speed=walk.length/steps;
+                }
+                float u=Mathf.Clamp01((t-pause)/steps);
+                float push=Mathf.SmoothStep(0,1,t/(pause+steps));
+                body.position=Vector3.Lerp(start,stand,u);
+                cam.position=start+new Vector3(-1.51f+.33f*push+.7f*u,1.61f-.18f*push,-.69f);
+                cam.LookAt(entry+new Vector3(.58f,1.03f-.15f*push,0));
+                view.fieldOfView=Mathf.Lerp(54,45,push);
+                var lamp=body.position+new Vector3(.21f,1.34f,.16f);
+                player.flashlight.transform.SetPositionAndRotation(lamp,
+                    Quaternion.LookRotation(entry+new Vector3(1.18f,.78f-.23f*push,0)-lamp));
+                yield return null;
+            }
+            body.position=stand;
+            player.Animate("Idle",.07f);
+            player.flashlight.enabled=false;
+            player.SetPlayerVisible(false);
+        }
+
         IEnumerator PharmacyScare(){
             InSequence=true;
-            hint="";
             var view=player.view;
             var cam=view.transform;
             float wide=view.fieldOfView;
-            player.flashlight.enabled=false;
             var stand=new Vector3(7.13f,.013f,3.30f);
-            player.Teleport(stand);
-            player.yaw=90;player.pitch=6;
-            player.transform.rotation=Quaternion.Euler(0,90,0);
-            player.ShowEquipment(false);
-            player.SetPlayerVisible(false);
+            yield return ApproachPharmacy(stand);
             var light=new GameObject("Pharmacy spill").AddComponent<Light>();
             light.range=5.6f;
             light.color=new Color(.69f,.84f,1);
@@ -91,13 +142,18 @@ namespace Ponyeo {
             var hidden=start+new Vector3(1.12f,0,-1.22f);
             monster.SetPositionAndRotation(hidden,Quaternion.LookRotation(start-hidden));
             crawler.BeginScare();
-            for(float t=0;t<.27f;t+=Time.deltaTime){
-                float u=1-Mathf.Pow(1-t/.27f,2);
+            pharmacySound.spatialBlend=0;
+            pharmacySound.PlayOneShot(pharmacyShock,.86f);
+            var eye=new Vector3(7.87f,.47f,3.26f);
+            var face=new Vector3(8.55f,.40f,3.35f);
+            for(float t=0;t<.24f;t+=Time.deltaTime){
+                float u=1-Mathf.Pow(1-t/.24f,2);
                 monster.position=Vector3.Lerp(hidden,start,u)+Vector3.up*(.085f*Mathf.Sin(u*Mathf.PI));
                 monster.rotation=Quaternion.Slerp(Quaternion.LookRotation(start-hidden),Quaternion.LookRotation(Vector3.left),u);
-                cam.position=new Vector3(7.32f,.89f,3.08f);
-                cam.LookAt(new Vector3(8.6f,.56f,3.30f));
-                view.fieldOfView=Mathf.Lerp(66,53,u);
+                float zoom=Mathf.SmoothStep(0,1,(t-.045f)/.19f);
+                cam.position=Vector3.Lerp(new Vector3(7.17f,1.04f,3.08f),eye,zoom);
+                cam.LookAt(face+Vector3.up*(.095f*Mathf.Sin(u*Mathf.PI)));
+                view.fieldOfView=Mathf.Lerp(63,33,zoom);
                 light.intensity=Mathf.Lerp(.7f,3.2f,u);
                 yield return null;
             }
@@ -105,6 +161,7 @@ namespace Ponyeo {
             const float reaction=.51f,impact=1.85f;
             bool slam=false,struck=false,flinched=false;
             crawler.RoarAtDoor();
+            pharmacySound.PlayOneShot(pharmacyRoar);
             for(float t=0;t<impact+.62f;t+=Time.deltaTime){
                 float close=Mathf.InverseLerp(impact-.25f,impact,t);
                 float shock=Mathf.Max(0,t-impact);
@@ -113,20 +170,22 @@ namespace Ponyeo {
                 monster.position=start+Vector3.right*(.52f*retreat-.13f*close);
                 crawler.PushLeaves(pharmacy,t,close,impact);
                 pharmacy.Swing(1-close,-1);
-                if(!slam&&t>=impact-.96f){slam=true;cues.PlayOneShot(pharmacySlam,.92f);}
+                if(!slam&&t>=impact-.96f){slam=true;cues.PlayOneShot(pharmacySlam,.73f);}
                 if(!struck&&t>=impact){
                     struck=true;
-                    cues.PlayOneShot(pharmacyImpact,.86f);
+                    cues.PlayOneShot(pharmacyImpact,.68f);
                     SetPharmacyBroken(true);
                     if(ReadControls){PlayerPrefs.SetInt(pharmacyKey,1);PlayerPrefs.Save();}
                 }
                 if(struck)JamLeaves(recoil);
 
                 if(t<reaction){
-                    float rise=Mathf.Sin(Mathf.PI*t/.94f);
-                    cam.position=new Vector3(7.32f+.11f*rise,.89f-.18f*rise,3.08f);
-                    cam.LookAt(new Vector3(8.6f,.56f+.04f*rise,3.30f));
-                    view.fieldOfView=53-6*rise;
+                    float rise=Mathf.SmoothStep(0,1,(t+.035f)/.24f);
+                    float kick=Mathf.Exp(-8*t)*Mathf.Sin(61*t);
+                    cam.position=eye+new Vector3(-.055f*rise,.16f*rise+.023f*kick,0);
+                    cam.LookAt(face+Vector3.up*(.225f*rise));
+                    cam.Rotate(0,0,1.8f*kick);
+                    view.fieldOfView=33+4*rise;
                     light.intensity=3.2f;
                 }else if(t<1.47f){
                     // Cut on the roar and keep both Horora and the doorway in frame.
@@ -159,6 +218,7 @@ namespace Ponyeo {
             crawler.EndScare();
             monster.position=start;
             Destroy(light.gameObject);
+            Destroy(pharmacySound);pharmacySound=null;
             view.fieldOfView=wide;
             player.Animate("Idle",.1f);
             player.ShowEquipment(true);
@@ -194,9 +254,6 @@ namespace Ponyeo {
         }
         internal void RoarAtDoor(){
             Play("Idle",.045f,true);
-            Vocalize(true);
-            throat.volume=.94f;
-            throat.pitch=.84f;
         }
         internal void PushLeaves(HospitalDoor door,float time,float close,float impact){
             pushedDoor=door;

@@ -161,6 +161,13 @@ namespace Ponyeo {
             new(6.35f,14.408f),new(-6.35f,15.086f),new(-6.35f,24.692f)
         };
         const string hallKey=checkpoint+".knownHallBlocks";
+        const string clinicCrossKey=checkpoint+".clinicCross";
+        bool clinicCross;
+        void MarkClinicBlocked(bool marked){
+            if(clinicCross==marked)return;
+            clinicCross=marked;
+            if(ReadControls){PlayerPrefs.SetInt(clinicCrossKey,marked?1:0);PlayerPrefs.Save();}
+        }
         int knownHallBlocks;
         void CheckHallBlocks(){
             if(level!=0||!Entered||BlockInput||knownHallBlocks==(1<<hallBlocks.Length)-1)return;
@@ -215,6 +222,7 @@ namespace Ponyeo {
                 Stamp(mark,center,52,54);
             }
             if(PharmacyBroken)DoorMark(pharmacy,MapInk.Cross);
+            if(clinicCross)DoorMark(clinicEntrance,MapInk.Cross);
             if((knownLocks&DoorLock.Emergency)!=0)DoorMark(emergencyLink,MapInk.Padlock);
             if((knownLocks&DoorLock.Reception)!=0)DoorMark(receptionExit,MapInk.Padlock);
             for(int i=0;i<hallBlocks.Length;i++){

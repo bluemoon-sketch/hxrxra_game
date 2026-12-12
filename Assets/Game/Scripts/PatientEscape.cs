@@ -13,9 +13,12 @@ namespace Ponyeo {
         static readonly (float time,string name,string fallback,float gain)[] escapeSounds={
             (.33f,"Moan","WardAudio/WardPatientIdleB",.87f),
             (3.21f,"Breath","WardAudio/WardPatientIdleC",.62f),
-            (4.98f,"SitUp","WardAudio/WardPatientImpact",.85f),
-            (6.01f,"Joints","WardAudio/WardPatientIdleA",.66f),
-            (6.01f,"JointCracks","WardAudio/WardPatientImpact",.86f),
+            (4.98f,"SitUp","WardAudio/WardPatientImpact",.58f),
+            (5.10f,"Scream","WardAudio/WardPatientAttackA",.9f),
+            (5.10f,"Sting","WardAudio/WardPatientImpact",.72f),
+            (6.01f,"Joints","WardAudio/WardPatientIdleA",.73f),
+            (6.01f,"JointCracks","WardAudio/WardPatientImpact",.98f),
+            (6.01f,"JointStrain","WardAudio/WardPatientIdleB",.79f),
             (8.38f,"Gasp","WardAudio/WardPatientAttackA",.71f),
             (9.52f,"Rail","Doors/LockerCloseA",.68f),
             (10.39f,"Landing","Foley/WallHitA",.74f),
@@ -83,7 +86,7 @@ namespace Ponyeo {
                     }
                     patientActor.Pose(t,cam);
                     whisper=Ease(.6f,.88f)*(1-Ease(2.48f,2.9f));
-                    float recoil=Kick(5.02f,.09f)+Kick(10.42f,.065f)+Kick(BedPatient.Impact,.22f);
+                    float recoil=Kick(10.42f,.065f)+Kick(BedPatient.Impact,.22f);
                     float back=Ease(14.45f,15.58f);
                     Vector3 position,focus;
                     float lens;
@@ -98,6 +101,12 @@ namespace Ponyeo {
                         position=new Vector3(-9.37f-.28f*push-.72f*drift,1.69f-.39f*push+.14f*rise,19.27f+.31f*push-.45f*rise+.43f*drift);
                         focus=new Vector3(-10.65f,1.01f+.4f*rise+.16f*drift,21.15f-.25f*rise);
                         lens=44-9*push+11*rise-15*drift;
+                        // Crash in on the scream, settling back into the existing joint sequence.
+                        float punch=Ease(5.08f,5.28f)*(1-Ease(5.57f,6.02f));
+                        var face=patientActor.Face;
+                        position=Vector3.Lerp(position,face+new Vector3(.085f,-.015f,-.87f),punch);
+                        focus=Vector3.Lerp(focus,face,punch);
+                        lens=Lerp(lens,31,punch);
                     }else if(t<9.5f){
                         position=new Vector3(-10.61f,1.54f,19.57f+.085f*Ease(8.34f,9.5f));
                         focus=new Vector3(-10.65f,1.63f,20.76f);
@@ -110,6 +119,12 @@ namespace Ponyeo {
                     }
                     position+=new Vector3(recoil*.48f,.009f*Sin(t*2.6f)+recoil,-Abs(recoil));
                     var aim=Quaternion.LookRotation(focus-position)*Quaternion.Euler(0,0,recoil*17);
+                    if(t>=5.1f&&t<5.85f){
+                        float u=t-5.1f;
+                        float shake=Ease(5.1f,5.17f)*(1-Ease(5.23f,5.85f));
+                        position+=aim*new Vector3(.021f*Sin(63*u),.027f*Sin(49*u),.022f*Sin(37*u))*shake;
+                        aim*=Quaternion.Euler(1.5f*Sin(54*u)*shake,1.2f*Sin(41*u)*shake,2.2f*Sin(36*u)*shake);
+                    }
                     if(t<3.05f)aim=Quaternion.Slerp(look,aim,.55f*Ease(0,1.25f));
                     if(t>=3.05f&&t<14.45f)player.MirrorFade(1);
                     else if(t>=14.45f)player.MirrorFade(1-Ease(15.17f,15.52f));
@@ -124,6 +139,8 @@ namespace Ponyeo {
                     lamp.intensity=Lerp(power,beam,back)*flicker;
                     yield return null;
                 }
+                opening.Begin(player,ArrivalDialogue.Scene.PatientReaction);
+                while(opening.BlocksInput)yield return null;
                 CompletePatientGimmick();
             }finally{
                 if(!PatientGimmickCleared&&smashed)wreck.SetBroken(false);

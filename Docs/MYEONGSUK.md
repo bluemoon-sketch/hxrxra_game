@@ -45,6 +45,7 @@ Unity 6 URP 탐색 데모. 기존 참조를 유지하기 위해 씬 경로는 `A
 ## 제작 파일
 
 - 03번 창구 지도는 [Rodin 원본](https://hyper3d.ai/workspace/rodin/fa80e35a-5f96-482d-b2f3-2f70c423db13)을 `ArtSource/Rodin/ReceptionMap.glb`에 보관한다. Blender에서 `Tools/reception_map.py`를 실행하면 종이 두께와 접힌 모양을 적용한 FBX와 텍스처를 만든다.
+- 사용자가 명시적으로 요청하지 않은 상황 설명이나 진행 팁을 띄우지 않는다. 정문이 막힌 이유나 접근 방법을 설명하는 하단 안내창도 추가하지 않는다.
 - 모든 조사 대상은 `KeyPrompt(PromptAction.Inspect)`를 사용해 **E 조사**만 표시한다. 조사 전에는 대상 이름, 구분 기호, 설명을 붙이지 않는다. 물건 이름은 획득 후에만 표시한다.
 - 조사할 수 있는 물건에 `Assets/Game/Prefabs/PickupSparkle.prefab`을 자식으로 붙이면 같은 반짝임을 쓸 수 있다. 표면 위에 두고 조사 가능할 때만 켠다. 크기는 프리팹 인스턴스의 스케일로, 색과 주기는 `PickupSparkle.mat`의 Glow와 Pulse rate로 조절한다. 물건을 비활성화하면 효과도 함께 사라진다.
 

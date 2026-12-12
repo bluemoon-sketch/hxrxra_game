@@ -87,13 +87,16 @@ namespace Ponyeo {
         void SaveEntry(int id){
             if(!ReadControls)return;
             PlayerPrefs.SetInt(mapKey,HasMap?1:0);
+            PlayerPrefs.SetInt(badgeKey,HasStaffBadge?1:0);
             PlayerPrefs.SetInt(pharmacyKey,PharmacyBroken?1:0);
+            PlayerPrefs.SetInt(clinicCrossKey,clinicCross?1:0);
             PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);
             PlayerPrefs.SetInt(hallKey,knownHallBlocks);
             PlayerPrefs.SetInt(washroomKey,(int)washroomVisit);
             PlayerPrefs.SetInt(mirrorKey,markedPane);
             PlayerPrefs.SetInt(safeSave,(int)safeState);
             PlayerPrefs.SetInt(bowlSave,BowlFilled?1:0);
+            PlayerPrefs.SetInt(chipKey,(int)chipState);
             PlayerPrefs.SetInt(patientKey,PatientGimmickCleared?1:0);
             PlayerPrefs.SetInt(checkpoint,id);PlayerPrefs.Save();
             if(id==afterCallCheckpoint)quickSaveUntil=Time.time+2f;
@@ -110,11 +113,14 @@ namespace Ponyeo {
             // The quicksave can still be at reception after collecting the key and escaping.
             SetPatientGimmick(mode==EntryMode.Load&&PlayerPrefs.GetInt(patientKey,0)==1);
             HasMap=mode==EntryMode.Load&&PlayerPrefs.GetInt(mapKey,0)==1;
+            SetStaffBadge(mode==EntryMode.Load&&PlayerPrefs.GetInt(badgeKey,0)==1);
             knownLocks=mode==EntryMode.Load?(DoorLock)PlayerPrefs.GetInt(knownLocksKey,0):DoorLock.None;
+            clinicCross=mode==EntryMode.Load&&PlayerPrefs.GetInt(clinicCrossKey,0)==1;
             knownHallBlocks=mode==EntryMode.Load?PlayerPrefs.GetInt(hallKey,0):0;
             washroomVisit=mode==EntryMode.Load?(WashroomVisit)PlayerPrefs.GetInt(washroomKey,0):WashroomVisit.None;
             SetMarkedPane(mode==EntryMode.Load?PlayerPrefs.GetInt(mirrorKey,0):0);
             RestoreSafe(mode==EntryMode.Load?(SafeState)PlayerPrefs.GetInt(safeSave,0):SafeState.Locked);
+            chipState=mode==EntryMode.Load?(ChipState)PlayerPrefs.GetInt(chipKey,0):ChipState.Missing;
             SetBowlFilled(mode==EntryMode.Load&&PlayerPrefs.GetInt(bowlSave,0)==1);
             SetPharmacyBroken(mode==EntryMode.Load&&PlayerPrefs.GetInt(pharmacyKey,0)==1);
             RefreshMapPickup();
@@ -124,7 +130,7 @@ namespace Ponyeo {
                 return;
             }
             id=Mathf.Clamp(id,0,7);
-            open=true;SetDoor(1);SetLevel(id/2,(id&1)==1);
+            open=true;SealEntrance();SetLevel(id/2,(id&1)==1);
             RefreshMapPickup();
         }
         static void Quit(){

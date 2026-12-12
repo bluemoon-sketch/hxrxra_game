@@ -17,7 +17,7 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={0,3,1,2,3};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction }
         public Scene Current {get;private set;}
         const string Hero="호로라";
         // The first four expressions share a sheet. Additional portraits use a full texture.
@@ -38,9 +38,19 @@ namespace Ponyeo {
             ("포녀","저기, 나 구하러 와준거지? 고마워,\n이대로 평생 갇히는 줄 알았어...",2),
             (Hero,"조금만 기다려, 내가 곧 갈게!",3)
         };
+        static readonly (string speaker,string text,int face)[] barricade={
+            (Hero,"쒯... 입구가 막혔잖아?",Angry),
+            (Hero,"이 뭔 공포게임 같은 일이...",Frown),
+            (Hero,"포녀, 제발 무사해줘!",2)
+        };
         static readonly (string speaker,string text,int face)[] mapPickup={
             (Hero,"와 갓겜, 지도가 있어!",3),
             (Hero,"길치에게 지도 없는 탐험을 시키는 개발자가 있다?\n바하로 깨살이지.",1)
+        };
+        static readonly (string speaker,string text,int face)[] staffBadge={
+            (Hero,"김수진이라... 예쁜 간호사 언니네.",3),
+            (Hero,"피가 묻어있어.",2),
+            (Hero,"무슨 일이 있었던 걸까...",Frown)
         };
         static readonly (string speaker,string text,int face)[] mensRoomFirst={
             (Hero,"아니, 습관처럼 남자 화장실 들어온거 아니냐구요?",2),
@@ -131,18 +141,25 @@ namespace Ponyeo {
         }
 #endif
         int Count=>Current switch{
+            Scene.StaffBadge=>staffBadge.Length,
+            Scene.ClinicBlocked or Scene.ClinicRetry or Scene.PatientReaction=>1,
             Scene.TurnBack or Scene.BrokenHandle or Scene.LockedDoor=>1,Scene.Ring=>ring.Length,Scene.Call=>call.Length,
-            Scene.MapPickup=>mapPickup.Length,Scene.MensRoomFirst=>mensRoomFirst.Length,
+            Scene.Barricade=>barricade.Length,Scene.MapPickup=>mapPickup.Length,Scene.MensRoomFirst=>mensRoomFirst.Length,
             Scene.MensRoomAfterWomens=>1,_=>lines.Length
         };
         void Display(){
             var (name,text,cell)=Current switch{
                 Scene.Ring=>ring[Line],
                 Scene.Call=>call[Line],
+                Scene.Barricade=>barricade[Line],
                 Scene.MapPickup=>mapPickup[Line],
+                Scene.StaffBadge=>staffBadge[Line],
                 Scene.MensRoomFirst=>mensRoomFirst[Line],
                 Scene.MensRoomAfterWomens=>(Hero,"으, 냄새... 남자들이란",Frown),
                 Scene.BrokenHandle=>(Hero,"손잡이가 완전히 망가졌나봐, 열리지 않아",2),
+                Scene.ClinicBlocked=>(Hero,"끙... 뭔가 막고있는 것 같아.",Frown),
+                Scene.ClinicRetry=>(Hero,"막혀 있어서 열리지 않아.",2),
+                Scene.PatientReaction=>(Hero,"뭐야, 저 사람... 미쳤나봐...!!",2),
                 Scene.LockedDoor=>lockedDoor[lastLockedLine],
                 Scene.TurnBack=>(Hero,"지금은 돌아갈 때가 아니야",2),
                 _=>(Hero,lines[Line],faces[Line])
