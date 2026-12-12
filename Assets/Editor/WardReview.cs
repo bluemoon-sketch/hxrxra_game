@@ -194,6 +194,66 @@ public static class WardReview {
         Check("Not on second floor",monsters.All(x=>!x.gameObject.activeInHierarchy));
         t.SetLevel(0,true);yield return null;
         Check("Only unlocked monsters return",monsters.All(x=>x.gameObject.activeInHierarchy==(x!=crawler)&&!x.Pursuing)&&passage.Open);
+        if(Application.isBatchMode)yield return LockerChecks(t,matron,m,warden,Check);
         File.AppendAllText(Log,"Completed\n");
+    }
+    static IEnumerator LockerChecks(HospitalTour t,WardMonster matron,WardMonster patient,WardMonster warden,System.Action<string,bool> check){
+        var p=t.player;
+        var motor=p.GetComponent<CharacterController>();
+        var unit=t.lockers.First(x=>x.gameObject.activeInHierarchy&&Mathf.Abs(x.position.x+1.99f)<.03f);
+        var hinge=unit.Find("Hinge");
+        bool record=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-recordLocker")>=0;
+        if(record)Directory.CreateDirectory("Logs/Hospital/LockerShots");
+        void Place(WardMonster actor,float x,float z,bool watching){
+            actor.gameObject.SetActive(false);
+            var at=unit.TransformPoint(x,.02f,z);
+            var face=Vector3.ProjectOnPlane(p.transform.position-at,Vector3.up);
+            actor.transform.SetPositionAndRotation(at,Quaternion.LookRotation(watching?face:-face));
+            actor.gameObject.SetActive(true);
+        }
+        IEnumerator Case(string label,WardMonster actor,bool watching,bool caught,float x,float z,bool both=false){
+            foreach(var a in new[]{matron,patient,warden})a.gameObject.SetActive(false);
+            p.Teleport(unit.TransformPoint(0,.02f,-1.25f));
+            p.transform.rotation=unit.rotation;
+            p.view.transform.rotation=unit.rotation;
+            Place(actor,x,z,watching);
+            if(both)Place(patient,1.72f,-3.37f,true);
+            Physics.SyncTransforms();
+            bool entered=t.TryLocker(true);
+            check(label+" starts hiding",entered);
+            if(!entered)yield break;
+            bool hid=false,sawRun=false,sawAttack=false;
+            int hiddenFrames=0,frame=0;
+            for(;frame<420&&t.InSequence;frame++){
+                yield return null;
+                if(t.Hidden){hid=true;hiddenFrames++;}
+                sawRun|=actor.Motion=="Run";
+                sawAttack|=actor.Motion=="Attack";
+                if(record&&caught&&!both&&frame%2==0)HaewolBuilder.Capture(p.view,"LockerShots/"+label+frame.ToString("D3"),960,540);
+                if(frame%30==0)File.AppendAllText(Log,$"{label} {frame}: {actor.Motion} {actor.transform.position} player {p.transform.position} hidden {t.Hidden}\n");
+                if(hiddenFrames==60&&!caught)t.ExitLocker();
+                if(frame>320&&t.Hidden)t.ExitLocker();
+            }
+            bool hit=p.Busy&&p.animationPlayer.IsPlaying("Hit");
+            check(label+" sight and contact",hid&&(caught?sawRun&&sawAttack&&hit:!sawAttack&&!hit&&hiddenFrames>=60));
+            check(label+" control, light and door restored",!t.Hidden&&!t.BlockInput&&motor.enabled&&p.flashlight.enabled==p.lightOn
+                &&Quaternion.Angle(hinge.localRotation,Quaternion.identity)<.01f);
+            if(caught)check(label+" clear of attacker",Vector3.Distance(actor.transform.position,p.transform.position)>.62f);
+            if(both)check("Only nearer witness attacks",patient.Motion!="Attack");
+            for(int end=frame+14;frame<end;frame++){
+                yield return null;
+                if(record&&caught&&!both&&frame%2==0)HaewolBuilder.Capture(p.view,"LockerShots/"+label+frame.ToString("D3"),960,540);
+            }
+            if(record&&caught&&!both)File.AppendAllText(Log,label+" frames "+frame+"\n");
+            check(label+" no repeated impact",!p.Busy);
+        }
+        yield return Case("Matron",matron,true,true,.15f,-3.14f);
+        yield return Case("Patient",patient,true,true,.15f,-3.14f);
+        yield return Case("Behind",matron,false,false,.15f,-2.6f);
+        yield return Case("BehindPatient",patient,false,false,.15f,-2.6f);
+        yield return Case("Wall",patient,true,false,0,2.65f);
+        yield return Case("WallMatron",matron,true,false,0,2.65f);
+        yield return Case("Warden",warden,true,false,.1f,-3.14f);
+        yield return Case("Both",matron,true,true,.15f,-3.14f,true);
     }
 }

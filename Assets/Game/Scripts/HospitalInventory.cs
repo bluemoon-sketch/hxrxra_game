@@ -6,8 +6,12 @@ namespace Ponyeo {
     public sealed partial class HospitalTour {
         public bool InventoryOpen {get;private set;}
         Texture2D inventorySlots;
+        RenderTexture pawnIcon;
         const int inventoryColumns=6,itemsPerPage=inventoryColumns*4;
-        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn }
+        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese }
+        const string cheeseKey=checkpoint+".cheese";
+        const int startingCheese=20,cheeseHealing=50;
+        int cheeseCount=startingCheese;
         readonly List<(string name,Texture2D icon,Rect uv,ItemView view)> inventory=new();
         int selectedItem;
         bool inventoryMapOpen;
@@ -21,8 +25,8 @@ namespace Ponyeo {
                 inventory.Add(("두껍게 녹슨 열쇠",Resources.Load<Texture2D>("ExamKey/InventoryKey"),full,ItemView.RustyExamKey));
             if(lab.Complete)
                 inventory.Add(("제2 진료실 열쇠",Resources.Load<Texture2D>("ExamKey/InventoryClean"),full,ItemView.CleanExamKey));
-            if(chipState!=ChipState.Missing)inventory.Add((ChipName,chipArt,new Rect(0,0,.5f,1),ItemView.Chip));
-            if(pawnLocation==pawnInBag)inventory.Add((pawnName,pawnArt,new Rect(.5f,0,.5f,1),ItemView.Pawn));
+            if(chipState!=ChipState.Missing)inventory.Add((ChipName,chipArt,ChipFace(ItemView.Chip),ItemView.Chip));
+            if(pawnLocation==pawnInBag)inventory.Add((pawnName,pawnArt,ChipFace(ItemView.Pawn),ItemView.Pawn));
             // The badge print atlas contains both sides. Show only the front in the grid.
             if(HasStaffBadge)inventory.Add(("피가 묻은 사원증",badgeArt,new Rect(.003f,.003f,.494f,.994f),ItemView.Badge));
             if(HasMap){
@@ -35,6 +39,7 @@ namespace Ponyeo {
             inventory.Add(("손전등",belt,new Rect(0,0,1f/3,1),ItemView.Torch));
             inventory.Add(("크로우바",belt,new Rect(1f/3,0,1f/3,1),ItemView.Crowbar));
             inventory.Add(("절단기",belt,new Rect(2f/3,0,1f/3,1),ItemView.Cutters));
+            if(cheeseCount>0)inventory.Add(("치즈",Resources.Load<Texture2D>("Cheese/Icon"),full,ItemView.Cheese));
             selectedItem=0;
             inventoryMapOpen=false;
             inventoryPointer=Vector2.negativeInfinity;
@@ -45,6 +50,23 @@ namespace Ponyeo {
             var kind=inventory[index].view;
             if(kind==ItemView.Map)inventoryMapOpen=true;
             else BeginItemView(kind);
+        }
+
+        bool CanEatCheese=>cheeseCount>0&&player.hp>0&&player.hp<100;
+        void EatCheese(){
+            if(!CanEatCheese)return;
+            player.hp=Mathf.Min(100,player.hp+cheeseHealing);
+            cheeseCount--;
+            if(ReadControls){
+                PlayerPrefs.SetInt(cheeseKey,cheeseCount);
+                PlayerPrefs.Save();
+            }
+            if(cheeseCount>0)return;
+            inspectingItem=false;
+            ReleaseBadgeImage();
+            inventory.RemoveAt(selectedItem);
+            selectedItem=Mathf.Min(selectedItem,inventory.Count-1);
+            resumeFrame=Time.frameCount;
         }
 
         void ChangeInventoryPage(int direction){
@@ -98,17 +120,36 @@ namespace Ponyeo {
             return true;
         }
 
-        void DrawItemIcon(int index,Vector2 center,float size){
+        void DrawItemIcon(int index,Vector2 center,bool selected){
             var item=inventory[index];
             if(!item.icon)return;
+            bool chip=item.view is ItemView.Chip or ItemView.Pawn;
+            float size=selected&&!chip?76:70;
             float aspect=item.icon.width*item.uv.width/(item.icon.height*item.uv.height);
             var icon=new Rect(0,0,size*Mathf.Min(1,aspect),size/Mathf.Max(1,aspect)){center=center};
-            GUI.DrawTextureWithTexCoords(icon,item.icon,item.uv);
+            if(item.view!=ItemView.Pawn){
+                GUI.DrawTextureWithTexCoords(icon,item.icon,item.uv);
+                if(item.view==ItemView.Cheese){
+                    var count=new Rect(center.x+7,center.y+18,38,24);
+                    SafeText(new Rect(count.x+1,count.y+1,count.width,count.height),cheeseCount.ToString(),18,Color.black);
+                    SafeText(count,cheeseCount.ToString(),18,Color.white);
+                }
+                return;
+            }
+            // The pawn atlas has opaque corners. Isolate its face for IMGUI's circular clip.
+            if(!pawnIcon)pawnIcon=new RenderTexture(256,256,0){name="Pawn icon",useMipMap=true};
+            if(!pawnIcon.IsCreated()){
+                var previous=RenderTexture.active;
+                Graphics.Blit(item.icon,pawnIcon,item.uv.size,item.uv.position);
+                RenderTexture.active=previous;
+            }
+            GUI.DrawTexture(icon,pawnIcon,ScaleMode.StretchToFill,true,0,Color.white,0,size*.5f);
         }
 
         void DrawInventoryInfo(){
             var item=inventory[selectedItem];
             string description=item.view switch{
+                ItemView.Cheese=>"내 삶의 원동력, 인생의 동반자! 치즈야.\n가장 좋아하는 음식 중 하나라구.",
                 ItemView.CleanExamKey=>"두꺼운 녹이 벗겨진 열쇠야.\n숫자 2가 선명하게 보여.",
                 ItemView.RustyExamKey=>"\"2\" 라고 적힌걸 보니, 제2 진료실의 열쇠 같다.\n녹이 많이 슬어서 그냥 사용했다간\n부러질 것 같아.",
                 ItemView.Map=>"1층의 약도야.\n특이사항이 있으면 직접 마커로 표시할게.",
@@ -126,6 +167,8 @@ namespace Ponyeo {
             itemBody??=new GUIStyle(style){fontSize=21,alignment=TextAnchor.UpperLeft,wordWrap=true};
             const float left=748,width=462;
             GUI.Label(new Rect(left,252,width,54),item.name,itemTitle);
+            if(item.view==ItemView.Cheese)
+                SafeText(new Rect(left+width-72,252,72,54),$"× {cheeseCount}",23,Color.white);
             SafeRect(new Rect(left+3,321,width-6,1),new Color(.69f,.76f,.81f,.38f));
             SafeRect(new Rect(left+3,320,52,3),rose);
             if(description==null)return;
@@ -172,7 +215,7 @@ namespace Ponyeo {
                 GUI.DrawTextureWithTexCoords(slot,inventorySlots,uv);
                 GUI.color=Color.white;
                 if(!occupied)continue;
-                DrawItemIcon(index,slot.center,selected?76:70);
+                DrawItemIcon(index,slot.center,selected);
                 if(GUI.Button(slot,GUIContent.none,GUIStyle.none)){OpenItem(index);return;}
             }
             DrawInventoryInfo();

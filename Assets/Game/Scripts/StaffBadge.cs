@@ -62,9 +62,10 @@ namespace Ponyeo {
             if(!InventoryOpen)player.StopLocomotion();
             rotatingItem=kind;
             inspectingItem=true;
-            if(kind is ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.RustyExamKey or ItemView.CleanExamKey){
+            if(kind is ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.RustyExamKey or ItemView.CleanExamKey or ItemView.Cheese){
                 // Read the imported mesh even when unequipped. Ignore the player's hand pose.
                 var part=kind switch{
+                    ItemView.Cheese=>Resources.Load<GameObject>("Cheese/Wedge").GetComponentInChildren<MeshRenderer>(),
                     ItemView.EmergencyKey=>keyMesh.GetComponent<MeshRenderer>(),
                     ItemView.RustyExamKey=>rustyKeyModel,
                     ItemView.CleanExamKey=>Resources.Load<GameObject>("ExamKey/Clean").GetComponentInChildren<MeshRenderer>(),
@@ -73,8 +74,9 @@ namespace Ponyeo {
                     _=>player.cutters.GetComponentInChildren<MeshRenderer>(true)
                 };
                 inspectionMesh=part.GetComponent<MeshFilter>().sharedMesh;
-                badgeViewer.mainTexture=part.sharedMaterial.GetTexture("_BaseMap");
+                badgeViewer.mainTexture=kind==ItemView.Cheese?Resources.Load<Texture2D>("Cheese/Gold"):part.sharedMaterial.GetTexture("_BaseMap");
                 var pose=kind switch{
+                    ItemView.Cheese=>Quaternion.Euler(0,0,-9)*Quaternion.Euler(-35,0,0)*Quaternion.Euler(0,208,0),
                     ItemView.RustyExamKey or ItemView.CleanExamKey=>Quaternion.AngleAxis(180,Vector3.up)*Quaternion.AngleAxis(-24,Vector3.forward),
                     ItemView.EmergencyKey=>Quaternion.AngleAxis(-24,Vector3.forward),
                     ItemView.Torch=>Quaternion.AngleAxis(130,Vector3.forward)*Quaternion.AngleAxis(-24,Vector3.right),
@@ -89,7 +91,7 @@ namespace Ponyeo {
                 inspectionMesh=chip?chipMesh:badgeModel.sharedMesh;
                 badgeViewer.mainTexture=kind==ItemView.Pawn?pawnArt:chip?chipArt:badgeArt;
                 inspectionPose=chip?Matrix4x4.Scale(Vector3.one*1.82f):badgeModel.transform.localToWorldMatrix;
-                if(kind==ItemView.Pawn)inspectionPose=Matrix4x4.Rotate(Quaternion.Euler(0,180,0))*inspectionPose;
+                if(ShowChipSymbol(kind))inspectionPose=Matrix4x4.Rotate(Quaternion.Euler(0,180,0))*inspectionPose;
             }
             badgeAngles=Vector2.zero;
             badgeDirty=true;
@@ -114,6 +116,10 @@ namespace Ponyeo {
                     if(ReadControls){PlayerPrefs.SetInt(badgeKey,1);PlayerPrefs.Save();}
                     opening.Begin(player,ArrivalDialogue.Scene.StaffBadge);
                 }
+                return;
+            }
+            if(rotatingItem==ItemView.Cheese&&InventoryOpen&&(keyboard.eKey.wasPressedThisFrame||Down(Key.E))){
+                EatCheese();
                 return;
             }
             var mouse=Mouse.current;
@@ -150,7 +156,15 @@ namespace Ponyeo {
             badgeDirty=false;
         }
         void DrawItemView(){
-            if(Event.current.type!=EventType.Repaint||!badgeImage)return;
+            if(!badgeImage)return;
+            if(Event.current.type==EventType.Repaint)DrawItemPreview();
+            if(!InventoryOpen||rotatingItem!=ItemView.Cheese)return;
+            bool enabled=GUI.enabled;
+            GUI.enabled=enabled&&CanEatCheese;
+            if(DrawActionButton("먹기"))EatCheese();
+            GUI.enabled=enabled;
+        }
+        void DrawItemPreview(){
             if(InventoryOpen){
                 DrawMenuBackground("인벤토리");
                 DrawInventoryInfo();

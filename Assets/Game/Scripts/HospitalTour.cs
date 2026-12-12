@@ -69,6 +69,7 @@ namespace Ponyeo {
             paused=pause;Cursor.lockState=pause?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=pause;
         }
         void OnDestroy(){
+            if(pulseInk)Destroy(pulseInk);
             if(boardTimber)Destroy(boardTimber);
             wreck?.Release();
             patientActor?.Release();
@@ -78,6 +79,7 @@ namespace Ponyeo {
             if(trayLight)Destroy(trayLight);
             if(chipPrint)Destroy(chipPrint);
             if(pawnPrint)Destroy(pawnPrint);
+            if(pawnIcon)Destroy(pawnIcon);
             if(chipMesh)Destroy(chipMesh);
             if(padClick)Destroy(padClick);
             foreach(var material in safeMaterials.Values)Destroy(material);
@@ -310,6 +312,7 @@ namespace Ponyeo {
             if(Hidden&&!paused){DrawSlit();return;}
             if(paused){Menu();return;}
             if(InspectingSafe){DrawSafe();return;}
+            DrawPulse();
             player.DrawToolbelt(style,uiBounds);
             if(Time.time<labNoticeUntil)GUI.Label(new Rect(390,58,500,36),"제2 진료실 열쇠 획득",style);
             else if(Time.time<chipNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{(pickedPawn?pawnName:ChipName)} 획득    [{Binding(Key.I)}] 인벤토리",style);

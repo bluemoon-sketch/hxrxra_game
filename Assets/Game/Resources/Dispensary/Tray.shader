@@ -17,8 +17,8 @@ Shader "Hidden/Horora/Dispensary Tray" {
                 Quad o;
                 float2 corner=float2(id==1||id==4||id==5,id==2||id==3||id==5);
                 o.p=(corner*2-1)*2.3;
-                float2 point=_Foot.xy+o.p*float2(1,_Foot.w)*_Foot.z;
-                o.vertex=mul(_ToScreen,float4(point,0,1));
+                float2 footPosition=_Foot.xy+o.p*float2(1,_Foot.w)*_Foot.z;
+                o.vertex=mul(_ToScreen,float4(footPosition,0,1));
                 return o;
             }
             half4 Shadow(Quad i):SV_Target{

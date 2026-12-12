@@ -139,7 +139,7 @@ namespace Ponyeo {
             cam.position=focus+new Vector3(.20f,.32f,-.46f);
             cam.LookAt(focus-Vector3.up*.041f);
             view.fieldOfView=39;
-            yield return new WaitForSeconds(.4f);
+            yield return new WaitForSeconds(1f);
             // Return to Horora before her first line, keeping the ringing phone in frame.
             cam.position=body.position+new Vector3(.42f,1.54f,-1.37f);
             cam.LookAt(body.position+new Vector3(.05f,1.13f,.82f));

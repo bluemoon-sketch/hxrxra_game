@@ -33,6 +33,8 @@ namespace Ponyeo {
         }
         public void ExitLocker(){if(Hidden)leaveLocker=true;}
         IEnumerator Shelter(Transform unit){
+            // Remember only a direct sighting while Horora is still outside.
+            var witness=LockerWitness();
             InSequence=true;nearLocker=null;leaveLocker=false;
             var motor=player.GetComponent<CharacterController>();
             motor.enabled=false;player.ShowEquipment(false);
@@ -65,6 +67,7 @@ namespace Ponyeo {
             shelterFill=1;Brightness();
             beam.enabled=false;beam.intensity=power;
             body.SetPositionAndRotation(front,unit.rotation);Frame(1);
+            if(!witness)witness=LockerWitness();
             player.Animate("Interact",.07f);
             doorAudio.OpenLocker(cues,exiting:false);
             void SwingDoor(float u)=>lockerPivot.localRotation=Quaternion.Euler(0,103*Ease(u),0);
@@ -95,6 +98,14 @@ namespace Ponyeo {
                 Hidden=true;player.SetPlayerVisible(false);
                 float pan=0,tilt=8;
                 view.SetPositionAndRotation(unit.TransformPoint(0,1.725f,-.433f),outward*Quaternion.Euler(9,0,0));
+                if(witness&&witness.isActiveAndEnabled&&!witness.Stunned){
+                    yield return InspectLocker(witness,unit);
+                    if(LockerHunter){
+                        Hidden=false;
+                        yield return PullFromLocker(unit,insidePoint,front);
+                        break;
+                    }
+                }
                 while(!leaveLocker){
                     if(ReadControls&&!paused&&Mouse.current!=null){
                         var d=Mouse.current.delta.ReadValue()*Sensitivity;
@@ -110,13 +121,19 @@ namespace Ponyeo {
             }
             lockerPivot=null;shelterFill=0;Brightness();player.Teleport(front);
             body.rotation=outward;player.yaw=outward.eulerAngles.y;
-            player.flashlight.enabled=player.lightOn;InSequence=false;player.PlaceCamera(1);
+            player.flashlight.enabled=player.lightOn;InSequence=false;
+            if(LockerHunter){
+                LockerHunter.FinishLockerStrike();
+                LockerHunter=null;
+            }
+            player.PlaceCamera(1);
         }
         void DrawSlit(){
             GUI.color=new Color(.006f,.009f,.01f,.997f);
             GUI.DrawTexture(Rect.MinMaxRect(uiBounds.xMin,uiBounds.yMin,uiBounds.xMax,267),Texture2D.whiteTexture);
             GUI.DrawTexture(Rect.MinMaxRect(uiBounds.xMin,453,uiBounds.xMax,uiBounds.yMax),Texture2D.whiteTexture);
-            GUI.color=Color.white;KeyPrompt(PromptAction.Exit);
+            GUI.color=Color.white;
+            if(!LockerHunter)KeyPrompt(PromptAction.Exit);
         }
     }
     public partial class HororaPlayer {

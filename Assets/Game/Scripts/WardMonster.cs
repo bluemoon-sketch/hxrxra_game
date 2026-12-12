@@ -108,6 +108,12 @@ namespace Ponyeo {
         bool Clear(Vector3 target,float height){
             return !Physics.Linecast(transform.position+Vector3.up*height,target+Vector3.up*height,1,QueryTriggerInteraction.Ignore);
         }
+        bool InSight(Vector3 target,float height,bool requireFacing){
+            var delta=Flat(target-transform.position);
+            return tour.Entered&&target.z>.35f&&delta.magnitude<(Pursuing?11:7.6f)
+                &&(Vector3.Dot(transform.forward,delta.normalized)>.26f||!requireFacing&&(Pursuing||delta.magnitude<2.1f))
+                &&Clear(target,height);
+        }
         void Update(){
             float dt=Time.deltaTime;
             if(PharmacyActor){
@@ -129,6 +135,7 @@ namespace Ponyeo {
                 return;
             }
             DoorClearance();
+            if(tour&&tour.LockerHunter==this)return;
             if(tour&&(tour.InSequence||tour.Hidden)){
                 Pursuing=attacking=false;recover=0;path.Reset();Play("Idle");return;
             }
@@ -145,8 +152,7 @@ namespace Ponyeo {
             var delta=Flat(target-transform.position);
             float distance=delta.magnitude;
             float facing=Vector3.Dot(transform.forward,delta.normalized);
-            bool visible=tour.Entered&&target.z>.35f&&distance<(Pursuing?11:7.6f)
-                &&(Pursuing||distance<2.1f||facing>.26f)&&Clear(target,p.Crouched?.72f:1.02f);
+            bool visible=InSight(target,p.Crouched?.72f:1.02f,false);
             if(visible)Track(target);
             else if(Pursuing&&(search-=dt)<=0){
                 Pursuing=false;path.Reset();
@@ -155,7 +161,7 @@ namespace Ponyeo {
             }
             if(attacking){
                 attackTime+=dt;
-                if(!contact&&attackTime>=clips["Attack"].length*.505f){
+                if(!contact&&attackTime>=StrikeTime){
                     contact=true;
                     if(visible&&distance<=1.62f&&facing>.59f&&Clear(target,.73f))
                         p.WardImpact(transform.position,contactSound);
@@ -183,6 +189,10 @@ namespace Ponyeo {
                 }
                 Play("Idle");return;
             }
+            MoveToward(goal,dt);
+        }
+        float StrikeTime=>clips["Attack"].length*.505f;
+        void MoveToward(Vector3 goal,float dt){
             Vector3 step=Flat(path.Next(transform.position,goal)-transform.position);
             Turn(step,dt);
             float speed=ducking?.9f:Pursuing?2.58f:.92f;

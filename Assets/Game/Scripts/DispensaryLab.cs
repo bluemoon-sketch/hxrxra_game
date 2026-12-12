@@ -13,6 +13,7 @@ namespace Ponyeo {
         // A restored key supersedes the tray and retains both papers.
         struct LabProgress {
             const int restored=1<<8;
+            public static LabProgress KeyRestored=>new LabProgress{Save=restored|3};
             public int Save {get;private set;}
             public bool Complete=>(Save&restored)!=0;
             public bool Filed=>(Save&3)==3;
@@ -27,7 +28,7 @@ namespace Ponyeo {
             }
             public bool Correct=>Count==3&&Has(Reagent.Citrate)&&Has(Reagent.Water)&&Has(Reagent.Edta);
             public static LabProgress Restore(int data,bool rusty){
-                if((data&restored)!=0)return new LabProgress{Save=restored|3};
+                if((data&restored)!=0)return KeyRestored;
                 if(!rusty)return default;
                 var result=new LabProgress{Save=data&255};
                 if(!result.Filed||result.Count>3)result.Save&=3;
@@ -41,7 +42,7 @@ namespace Ponyeo {
             }
             public void Select(int slot,bool rusty){
                 if(!Available(slot,rusty))return;
-                if(slot==basin)Save=Correct?restored|3:3;
+                if(slot==basin)Save=Correct?KeyRestored.Save:3;
                 else Save|=1<<slot;
             }
         }

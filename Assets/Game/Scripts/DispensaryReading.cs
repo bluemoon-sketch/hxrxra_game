@@ -113,7 +113,7 @@ namespace Ponyeo {
                 var pivot=labProps[slot];
                 var part=pivot.GetComponentInChildren<MeshFilter>(true);
                 var local=pivot.worldToLocalMatrix*part.transform.localToWorldMatrix;
-                var facing=Matrix4x4.Rotate(Quaternion.Euler(tilt,0,0))*local;
+                var facing=Matrix4x4.Rotate(Quaternion.Euler(-tilt,0,0))*local;
                 float radius=local.MultiplyVector(part.sharedMesh.bounds.extents).magnitude;
                 var model=Matrix4x4.TRS(new Vector3(x,0,0),Quaternion.identity,Vector3.one*scale)*facing;
                 var mat=part.GetComponent<MeshRenderer>().sharedMaterial;
@@ -125,7 +125,7 @@ namespace Ponyeo {
                 cmd.DrawProcedural(Matrix4x4.identity,trayLight,0,MeshTopology.Triangles,6,1,props);
                 cmd.DrawMesh(part.sharedMesh,Matrix4x4.identity,trayLight,0,1,props);
             }
-            if(labView==LabView.Insert)Place(basin,640,1120,22);
+            if(labView==LabView.Insert)Place(basin,640,1080,19);
             else if(labView==LabView.Bottle)Place(labSlot,640,1540,8);
             else {
                 int column=0;
@@ -161,9 +161,7 @@ namespace Ponyeo {
                 for(int i=0;i<reagents.Length;i++)if(lab.Has((Reagent)i))DrugLabel(TrayCenter(column++),i);
                 action="조제하기";
             }else{
-                SafeText(new Rect(320,63,640,46),"조제 완료",26,Color.white);
                 GUI.DrawTexture(new Rect(538,112,204,204),Resources.Load<Texture2D>("ExamKey/InventoryKey"));
-                SafeText(new Rect(320,513,640,46),"두껍게 녹슨 열쇠",25,Color.white);
                 action="열쇠 넣기";
             }
             if(DrawActionButton(action))ConfirmLabView();

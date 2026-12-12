@@ -7,6 +7,8 @@ namespace Ponyeo {
         enum ChipState { Missing, Collected, Identified }
         ChipState chipState;
         string ChipName=>chipState==ChipState.Identified?"룩 문양 칩":"피가 묻은 칩";
+        bool ShowChipSymbol(ItemView kind)=>kind==ItemView.Pawn||(kind==ItemView.Chip&&chipState==ChipState.Identified);
+        Rect ChipFace(ItemView kind)=>new(ShowChipSymbol(kind)?.5f:0,0,.5f,1);
         GameObject floatingChip;
         static readonly Vector3 chipRest=new(.034f,.554f,-.085f);
         Mesh chipMesh;
@@ -94,6 +96,7 @@ namespace Ponyeo {
             SaveChip(ChipState.Identified);
             var item=inventory[selectedItem];
             item.name=ChipName;
+            item.uv=ChipFace(item.view);
             inventory[selectedItem]=item;
         }
 

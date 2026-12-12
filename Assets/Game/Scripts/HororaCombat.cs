@@ -27,6 +27,8 @@ namespace Ponyeo {
 
         public void WardImpact(Vector3 source,AudioClip impact){
             if(!tour||tour.BlockInput||Time.time<staggerUntil)return;
+            // The hospital has no death transition. Keep its last pulse alive.
+            hp=Mathf.Max(1f,hp-15f);
             ResetCombo();
             hitPending=false;attackUntil=0;
             recoil=Vector3.ProjectOnPlane(transform.position-source,Vector3.up).normalized;
