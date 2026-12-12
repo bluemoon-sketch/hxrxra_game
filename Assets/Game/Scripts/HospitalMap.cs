@@ -155,6 +155,30 @@ namespace Ponyeo {
         Texture2D floorPlan;
         [System.NonSerialized] GUIStyle mapText;
 
+        // Fixed save bits in Ward1 order: east and west of reception, then west of treatment.
+        // These are the full-width collision strips, not the loose furniture around them.
+        static readonly Vector2[] hallBlocks={
+            new(6.35f,14.408f),new(-6.35f,15.086f),new(-6.35f,24.692f)
+        };
+        const string hallKey=checkpoint+".knownHallBlocks";
+        int knownHallBlocks;
+        void CheckHallBlocks(){
+            if(level!=0||!Entered||BlockInput||knownHallBlocks==(1<<hallBlocks.Length)-1)return;
+            var floor=floors[0].transform;
+            var pos=floor.InverseTransformPoint(player.transform.position);
+            var look=floor.InverseTransformDirection(player.view.transform.forward);
+            for(int i=0;i<hallBlocks.Length;i++){
+                int bit=1<<i;
+                if((knownHallBlocks&bit)!=0)continue;
+                var block=hallBlocks[i];
+                // Stay between the two corridor walls. Allow approaches from either end.
+                float dz=block.y-pos.z;
+                if(Mathf.Abs(pos.x-block.x)>1.65f||Mathf.Abs(dz)>2.8f||Mathf.Sign(dz)*look.z<.45f)continue;
+                knownHallBlocks|=bit;
+                if(ReadControls){PlayerPrefs.SetInt(hallKey,knownHallBlocks);PlayerPrefs.Save();}
+            }
+        }
+
         // Centers of the rooms in Ward1–4.json order, in hospital X/Z metres.
         static readonly Vector2[] roomCenters={
             new(0,12.35f),new(-12,2.5f),new(-12,7.5f),new(-12,13.5f),
@@ -176,6 +200,30 @@ namespace Ponyeo {
         // Wall centers in the 1127 x 1396 map artwork. Positive Z points up the page.
         static Vector2 PlanPoint(float x,float z)=>new(Mathf.Lerp(138,989,(x+16)/32),Mathf.Lerp(1263,143,z/42));
 
+        void DrawMapNotes(Vector2 start,float scale,Vector2 here){
+            if(level!=0)return;
+            void Stamp(Texture2D mark,Vector2 center,float width,float height){
+                var p=start+center*scale;
+                GUI.DrawTexture(new Rect(p.x-width*scale*.5f,p.y-height*scale*.5f,width*scale,height*scale),mark);
+            }
+            void DoorMark(HospitalDoor door,Texture2D mark){
+                var location=door.transform.localPosition;
+                var center=PlanPoint(location.x,location.z);
+                // Leave the player arrow on its true position when standing against a door.
+                var delta=center-here;
+                if(delta.sqrMagnitude<36*36)center=here+delta.normalized*36;
+                Stamp(mark,center,52,54);
+            }
+            if(PharmacyBroken)DoorMark(pharmacy,MapInk.Cross);
+            if((knownLocks&DoorLock.Emergency)!=0)DoorMark(emergencyLink,MapInk.Padlock);
+            if((knownLocks&DoorLock.Reception)!=0)DoorMark(receptionExit,MapInk.Padlock);
+            for(int i=0;i<hallBlocks.Length;i++){
+                if((knownHallBlocks&(1<<i))==0)continue;
+                var block=hallBlocks[i];
+                Stamp(MapInk.Hatching,PlanPoint(block.x,block.y),88,36);
+            }
+        }
+
         void DrawFloorMap(){
             if(Event.current.type!=EventType.Repaint)return;
             if(!floorPlan)floorPlan=Resources.Load<Texture2D>("HospitalPlan");
@@ -191,21 +239,6 @@ namespace Ponyeo {
             var start=new Vector2((Screen.width-1127*scale)*.5f,(Screen.height-1396*scale)*.5f);
             GUI.matrix=Matrix4x4.identity;
             GUI.DrawTexture(new Rect(start.x,start.y,1127*scale,1396*scale),floorPlan);
-            if(level==0&&PharmacyBroken){
-                var location=pharmacy.transform.localPosition;
-                var center=start+PlanPoint(location.x,location.z)*scale;
-                var red=new Color32(199,21,28,255);
-                void Stroke(float angle,float width,float length){
-                    var saved=GUI.matrix;
-                    GUIUtility.RotateAroundPivot(angle,center);
-                    GUI.DrawTexture(new Rect(center.x-width*scale*.5f,center.y-length*scale*.5f,width*scale,length*scale),Texture2D.whiteTexture);
-                    GUI.matrix=saved;
-                }
-                GUI.color=red;
-                Stroke(0,10,pharmacy.span*26.67f);
-                Stroke(45,7,46);Stroke(-45,7,46);
-                GUI.color=Color.white;
-            }
             Color ink=new Color32(16,48,51,255),teal=new Color32(29,91,84,255),rust=new Color32(145,49,24,255);
             void Print(string text,Vector2 point,int size,Color color){
                 mapText.fontSize=Mathf.RoundToInt(size*scale);
@@ -218,6 +251,7 @@ namespace Ponyeo {
             Vector3 world=floors[level].transform.InverseTransformPoint(player.transform.position);
             bool outside=level==0&&world.z<0;
             Vector2 here=PlanPoint(world.x,world.z);
+            DrawMapNotes(start,scale,here);
             void Place(string text,Vector2 point,Color color){
                 if(!outside&&Mathf.Abs(here.x-point.x)<100&&Mathf.Abs(here.y-point.y)<36)
                     point.y+=here.y>=point.y?-36:36;

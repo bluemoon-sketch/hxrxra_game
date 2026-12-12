@@ -38,16 +38,11 @@ namespace Ponyeo {
             pharmacy.hinges[1].localRotation=Quaternion.Euler(0,-3.7f*recoil-2,0);
         }
 
-        bool CheckPharmacy(Vector3 position,bool use){
+        bool CheckPharmacy(Vector3 position){
+            if(PharmacyBroken)return false;
             var local=pharmacy.transform.InverseTransformPoint(position);
-            if(Mathf.Abs(local.x)>pharmacy.span*.5f+.05f||local.z>.5f||local.z< -.94f)return false;
-            if(!PharmacyBroken){
-                if(local.z<-.46f)return false;
-                StartCoroutine(PharmacyScare());
-                return true;
-            }
-            canOpen=!player.Busy&&player.view.transform.forward.x>.1f;
-            if(canOpen&&use)StartCoroutine(TryHandle(ArrivalDialogue.Scene.BrokenHandle));
+            if(Mathf.Abs(local.x)>pharmacy.span*.5f+.05f||local.z>.5f||local.z<-.46f)return false;
+            StartCoroutine(PharmacyScare());
             return true;
         }
 

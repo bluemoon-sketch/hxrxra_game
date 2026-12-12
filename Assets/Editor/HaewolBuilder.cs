@@ -15,7 +15,7 @@ public static class HaewolBuilder {
     [Serializable] public class Room {public string name;public float x,z,tx,tz,ex,ez;}
     [Serializable] public class Lamp {public float x,y,z,power;public string color;}
     [Serializable] public class Door {public float x,z,width;public string axis;}
-    [Serializable] public class Fixture {public string name;public float x,y,z,yaw,width,height;}
+    [Serializable] public class Fixture {public string name;public float x,y,z,yaw,width,height,depth;}
     [Serializable] public class Layout {public Fixture[] fixtures;public Box[] boxes;public Lamp[] lights;public Room[] rooms;public Door[] doors;}
     [Serializable] public class Entry{public string key,hex;}
     [Serializable] public class Palette{public Entry[] entries;}
@@ -101,6 +101,9 @@ public static class HaewolBuilder {
             var m=Surface(n,n=="DoctorPC"?new Color(.81f,.828f,.93f):n=="HideLocker"?new Color(.54f,.62f,.64f):Color.white,Art+n+".png");
             m.SetFloat("_Smoothness",n=="PryIron"?.49f:.216f);
             if(n is "WardTorch" or "PryIron" or "Shears"){
+                var equipment=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Game/Art/Rodin/HororaEquipment.shader");
+                if(!equipment)throw new InvalidOperationException("Missing Horora equipment shader");
+                m.shader=equipment;
                 // Match the rig's low ambient fill even when the room goes black.
                 m.EnableKeyword("_EMISSION");
                 m.SetTexture("_EmissionMap",m.GetTexture("_BaseMap"));
@@ -221,7 +224,7 @@ public static class HaewolBuilder {
         foreach(var item in plan.fixtures){
             string model=item.name=="WardBed"?Model(item.name,beds[bed++]):item.name;
             var fixture=Place(f,item.name,new Vector3(item.x,item.y,item.z),item.yaw,model:model);
-            fixture.localScale=new Vector3(item.width,item.height,1);
+            fixture.localScale=new Vector3(item.width,item.height,item.depth>0?item.depth:1);
             if(item.name=="HideLocker"){
                 var hinge=Node("Hinge",fixture).transform;
                 hinge.localPosition=new Vector3(-.399f,0,-.32f);

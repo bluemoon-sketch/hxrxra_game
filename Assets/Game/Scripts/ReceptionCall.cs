@@ -140,10 +140,12 @@ namespace Ponyeo {
             cam.LookAt(focus-Vector3.up*.041f);
             view.fieldOfView=39;
             yield return new WaitForSeconds(.4f);
+            // Return to Horora before her first line, keeping the ringing phone in frame.
+            FramePhoneApproach(0);
+            view.fieldOfView=wide;
             opening.Begin(player,ArrivalDialogue.Scene.Ring);
             while(opening.Active)yield return null;
 
-            view.fieldOfView=wide;
             yield return WalkToPhone();
             player.Animate("Idle",.15f);
             var callAngle=body.position+new Vector3(.88f,1.49f,.36f);
@@ -203,9 +205,17 @@ namespace Ponyeo {
             if(save)SaveEntry(afterCallCheckpoint);
         }
 
+        void FramePhoneApproach(float walk){
+            var cam=player.view.transform;
+            var origin=player.transform.position;
+            // Clear the right entrance leaf before pulling back to the tracking shot.
+            var k=Mathf.SmoothStep(0,1,walk);
+            cam.position=origin+Vector3.Lerp(new Vector3(.42f,1.54f,-1.37f),new Vector3(.65f,1.69f,-1.83f),k);
+            cam.LookAt(origin+Vector3.Lerp(new Vector3(.05f,1.13f,.82f),new Vector3(.12f,1.19f,.34f),k));
+        }
         IEnumerator WalkToPhone(){
             var body=player.transform;
-            var cam=player.view.transform;
+            var start=body.position;
             // Through the aisle between the two rows, around the east end of the back bench.
             Vector3[] route={
                 new(2.14f,.013f,4.63f),new(5.63f,.013f,5.07f),
@@ -222,8 +232,7 @@ namespace Ponyeo {
                     float left=Vector3.Distance(body.position,route[^1]);
                     var turn=Quaternion.Slerp(Quaternion.identity,facing,Mathf.SmoothStep(0,1,left/.74f));
                     body.rotation=Quaternion.RotateTowards(body.rotation,turn,305*Time.deltaTime);
-                    cam.position=body.position+new Vector3(.65f,1.69f,-1.83f);
-                    cam.LookAt(body.position+new Vector3(.12f,1.19f,.34f));
+                    FramePhoneApproach(Vector3.Distance(start,body.position)/1.35f);
                     player.flashlight.transform.SetPositionAndRotation(body.position+Vector3.up*1.28f,body.rotation*Quaternion.Euler(12,0,0));
                     yield return null;
                 }

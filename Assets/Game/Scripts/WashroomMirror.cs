@@ -14,23 +14,91 @@ namespace Ponyeo {
         readonly Plane[] planes=new Plane[6];
         readonly UniversalRenderPipeline.SingleCameraRequest request=new();
         const float Left=-15.432f,Right=-13.128f,Bottom=1.165f,Top=2.197f;
+        internal const float Surface=.288f;
+        internal static float PaneX(int pane)=>pane==0?-14.95f:-13.61f;
+        internal float bloodX,grin,tears;
+        internal bool closeUp;
+        Transform head;
+        Renderer body;
+        Material[] normal,haunted;
+        Material face;
+        Quaternion rest;
+        bool tilted;
+
+        internal void PrepareFace(Transform skull,Renderer skin){
+            head=skull;
+            body=skin;
+            normal=skin.sharedMaterials;
+            haunted=skin.sharedMaterials;
+            face=new Material(Resources.Load<Shader>("MirrorGrin"));
+            face.mainTexture=normal[1].mainTexture;
+            haunted[1]=face;
+        }
+        internal void EndCloseUp(){
+            RestoreHead();
+            grin=tears=0;
+            closeUp=false;
+            if(face)Destroy(face);
+            face=null;
+        }
+        void RestoreHead(){
+            if(tilted&&head)head.localRotation=rest;
+            tilted=false;
+        }
+        void Update()=>RestoreHead();
+        void RenderPane(){
+            if(!face||grin<=0){
+                RenderPipeline.SubmitRenderRequest(reflection,request);
+                return;
+            }
+            // Skinning runs after LateUpdate. Hold the pose for this frame only,
+            // while the source camera is in first person, then restore before animation.
+            rest=head.localRotation;
+            tilted=true;
+            try{
+                face.SetFloat("_Grin",grin);
+                face.SetFloat("_Tears",tears);
+                body.sharedMaterials=haunted;
+                head.rotation=Quaternion.Euler(3*grin,0,8*grin+4*tears)*head.rotation;
+                // Use metres in head space, independent of the imported rig scale.
+                face.SetMatrix("_WorldToHead",Matrix4x4.TRS(head.position,head.rotation,Vector3.one).inverse);
+                RenderPipeline.SubmitRenderRequest(reflection,request);
+            }finally{
+                body.sharedMaterials=normal;
+            }
+        }
         void LateUpdate(){
-            if(!source||!panes||!source.enabled)return;
+            if(!source||!panes||!source.enabled||source.cullingMask==0)return;
             Vector3 eye=source.transform.position;
-            float surface=eye.z>=5?5.288f:.288f;
+            float surface=eye.z>=5?5+Surface:Surface;
             float distance=eye.z-surface;
             if(eye.x> -9||eye.x< -16||distance<.06f||distance>4.82f)return;
             GeometryUtility.CalculateFrustumPlanes(source,planes);
             var bounds=new Bounds(new Vector3((Left+Right)*.5f,(Bottom+Top)*.5f,surface),new Vector3(Right-Left,Top-Bottom,.02f));
             if(!GeometryUtility.TestPlanesAABB(planes,bounds))return;
-            if(!target){
-                target=new RenderTexture(1024,464,24,RenderTextureFormat.ARGB32){wrapMode=TextureWrapMode.Clamp};
+            int width=closeUp?1792:1024;
+            if(!target||target.width!=width){
+                if(target){target.Release();Destroy(target);}
+                target=new RenderTexture(width,closeUp?1008:464,24,RenderTextureFormat.ARGB32){wrapMode=TextureWrapMode.Clamp};
                 request.destination=target;
                 properties=new MaterialPropertyBlock();
                 properties.SetTexture("_Reflection",target);
                 properties.SetVector("_Bounds",new Vector4(Left,Bottom,Right-Left,Top-Bottom));
-                panes.SetPropertyBlock(properties);
             }
+            // During the push-in spend the render pixels on the part of the glass on screen.
+            float l=Left,r=Right,b=Bottom,t=Top;
+            if(closeUp){
+                for(int i=0;i<4;i++){
+                    var ray=source.ViewportPointToRay(new Vector3(i%2,i/2,0));
+                    if(ray.direction.z>=-.05f){l=Left;r=Right;b=Bottom;t=Top;break;}
+                    var p=ray.GetPoint((surface-ray.origin.z)/ray.direction.z);
+                    l=i==0?p.x:Mathf.Min(l,p.x);r=i==0?p.x:Mathf.Max(r,p.x);
+                    b=i==0?p.y:Mathf.Min(b,p.y);t=i==0?p.y:Mathf.Max(t,p.y);
+                }
+            }
+            properties.SetVector("_Window",new Vector4(l,b,r-l,t-b));
+            properties.SetFloat("_BloodX",surface==Surface?bloodX:0);
+            panes.SetPropertyBlock(properties);
             // Window projection from the reflected eye. The mirror itself is the near plane.
             reflection.transform.SetPositionAndRotation(new Vector3(eye.x,eye.y,surface-distance),Quaternion.identity);
             reflection.clearFlags=CameraClearFlags.SolidColor;
@@ -38,10 +106,11 @@ namespace Ponyeo {
             reflection.cullingMask=(source.cullingMask|(1<<9))&~(1<<12);
             reflection.useOcclusionCulling=false;
             reflection.nearClipPlane=distance;reflection.farClipPlane=distance+12;
-            reflection.projectionMatrix=Matrix4x4.Frustum(Left-eye.x,Right-eye.x,Bottom-eye.y,Top-eye.y,distance,distance+12);
-            RenderPipeline.SubmitRenderRequest(reflection,request);
+            reflection.projectionMatrix=Matrix4x4.Frustum(l-eye.x,r-eye.x,b-eye.y,t-eye.y,distance,distance+12);
+            RenderPane();
         }
         void OnDisable(){
+            EndCloseUp();
             if(panes)panes.SetPropertyBlock(null);
             if(target){target.Release();Destroy(target);}
         }

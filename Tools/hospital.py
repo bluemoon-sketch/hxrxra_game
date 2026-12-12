@@ -23,7 +23,10 @@ font=bpy.data.fonts.load('C:/Windows/Fonts/malgunbd.ttf',check_existing=True)
 def start(name):
  global objs,parts,info,asset
  asset=name;objs=[];parts=defaultdict(lambda:[[],[],[]]);info=dict(boxes=[],rooms=[],doors=[],lights=[],panels=[],fixtures=[])
-def prop(name,x,y,z,yaw=0,width=1,height=1):info['fixtures'].append(dict(name=name,x=x,y=y,z=z,yaw=yaw,width=width,height=height))
+def prop(name,x,y,z,yaw=0,width=1,height=1,depth=1):
+ item=dict(name=name,x=x,y=y,z=z,yaw=yaw,width=width,height=height)
+ if depth!=1:item['depth']=depth
+ info['fixtures'].append(item)
 def vec(p):return (-p[0],-p[2],p[1])
 def add(m,vs,fs):
  a,b,c=parts[m];n=len(a);a.extend(map(vec,vs));b.extend([tuple(n+i for i in f) for f in fs])
@@ -199,12 +202,12 @@ def chair(x,z,amount=1):
   return
  for i in range(amount):prop('VisitorSeat',x+i*.62,.002,z)
  bounds(x+(amount-1)*.31,.427,z,amount*.62,.854,.53)
-def desk(x,z,computer=True):
+def desk(x,z,computer=True,*,phone=True):
  prop('DoctorDesk' if computer else 'BreakTable',x,.002,z,180)
  bounds(x,.4,z,1.74,.80,.847)
  if computer:
   prop('DoctorPC',x-.283,.792,z+.021,180)
-  prop('Telephone',x+.331,.792,z,174)
+  if phone:prop('Telephone',x+.331,.792,z,174)
 def cabinet(x,z,num=1):
  for i in range(num):
   a=x+i*.926
@@ -236,17 +239,23 @@ def wc(z,male):
  prop('Waste',-12.42,0,z+.47)
  bounds(-12.42,.25,z+.47,.295,.5,.295)
  count=2 if male else 3
+ # Keep the tank against the tiles and leave the full inward door sweep clear.
+ front=z+2.643
+ scale=1.5
+ seat=z+4.397-.3685*(scale-1)
  for i in range(count+1):
   a=-15.84+1.35*i
-  prop('ScreenPanel',a,.001,z+3.793,-90,.961)
-  bounds(a,1.046,z+3.793,.064,2.07,1.981)
+  prop('ScreenPanel',a,.001,z+3.723,-90,1.029)
+  bounds(a,1.046,z+3.723,.064,2.07,2.121)
   if i==count:continue
-  prop('Toilet',a+.675,.004,z+4.397)
-  bounds(a+.675,.217,z+4.397,.464,.434,.74);bounds(a+.675,.625,z+4.651,.451,.391,.219)
-  prop('WashPanel',a+.11,.001,z+2.783,0,.098)
-  prop('WashPanel',a+1.24,.001,z+2.783,0,.098)
-  info['doors'].append(dict(x=a+.675,z=z+2.783,axis='stall',width=.923))
-  if not male:prop('Waste',a+1.097,.001,z+4.299)
+  x=a+(.675 if male else .625)
+  prop('Toilet',x,.004,seat,width=scale,height=scale,depth=scale)
+  bounds(x,.217*scale,seat,.464*scale,.434*scale,.74*scale)
+  bounds(x,.625*scale,seat+.254*scale,.451*scale,.391*scale,.219*scale)
+  prop('WashPanel',a+.11,.001,front,0,.098)
+  prop('WashPanel',a+1.24,.001,front,0,.098)
+  info['doors'].append(dict(x=a+.675,z=front,axis='stall',width=.923))
+  if not male:prop('Waste',a+1.143,.001,z+4.299)
  for i in range(2):
   a=-14.95+i*1.34
   prop('Washbasin',a,.433,z+.499,180)
@@ -261,7 +270,7 @@ def wc(z,male):
    bounds(-15.554,.586,z+1.43+i*.84,.443,1.17,.417)
    if i==0:prop('Privacy',-15.509,.419,z+1.851)
  lamp(-14.4,z+.57,'cool',.39,2.17)
-def bay(x,z,kind):
+def bay(x,z,kind,*,phone=True):
  if kind=='med':
   rack(x-1.98,z+1.74,True);rack(x+.19,z+1.74,True);desk(x+.22,z-.81,False)
  elif kind=='supplies' and z>34:
@@ -294,7 +303,7 @@ def bay(x,z,kind):
  elif kind=='rest':
   chair(x-2,z+1.6,5);desk(x-.7,z+.62,False)
  else:
-  desk(x+.31,z+.77);chair(x+.38,z+1.63)
+  desk(x+.31,z+.77,phone=phone);chair(x+.38,z+1.63)
   if kind=='office':rack(x-2.2,z+2.05)
   else:bed(x-1.84,z-.55,True)
 def roomset(floor):
@@ -385,7 +394,10 @@ def roomset(floor):
  wall('x',-16,-8,24);wall('x',-16,-8,30,[(-13.31,1.74)])
  west=[[('제1진료실','exam'),('응급실','ward'),('관리실','office')],[('201호','ward'),('202호','ward'),('보호자실','rest')],[('채혈실','lab'),('영상검사실','lab'),('의무기록실','supplies')],[('401호','ward'),('402호','ward'),('보호실','ward')]][floor]
  for j,(name,kind) in enumerate(west):
-  z=[13.5,20.5,27][j];bay(-12,z,kind);room(name,-10.26,z-.88,-8,[12.65,22.1,26.57][j],1,-13,z)
+  z=[13.5,20.5,27][j]
+  # Reserve the right side of the first exam desk for the interactive safe.
+  bay(-12,z,kind,phone=name!='제1진료실')
+  room(name,-10.26,z-.88,-8,[12.65,22.1,26.57][j],1,-13,z)
   # Leave both leaves of the connecting door and the approach clear.
   cabinet(-14.75 if kind=='lab' else [-15.31,-9.95,-9.45][j],[16.483,23.483,29.483][j])
   lamp(-12,z)

@@ -47,7 +47,7 @@ public static class HaewolReview {
         motor.Move(p.LimitDrive(Vector3.back*2));
         Check("Room to turn around at spawn",!t.opening.Active&&p.transform.position.z>HospitalTour.ReturnLine+1);
         motor.Move(p.LimitDrive(Vector3.back*4));
-        Check("Portrait boundary",t.opening.Active&&t.BlockInput);
+        Check("Portrait boundary",t.opening.Active&&t.BlockInput&&(p.view.cullingMask&(1<<9))!=0&&p.CameraFade==0);
         yield return new WaitForSeconds(.45f);
         t.opening.Next();
         yield return new WaitForSeconds(1);
@@ -70,7 +70,7 @@ public static class HaewolReview {
         var canvas=t.opening.canvas;
         canvas.renderMode=RenderMode.ScreenSpaceCamera;canvas.worldCamera=p.view;canvas.planeDistance=.5f;
         for(int i=0;i<5;i++){
-            Check("Opening "+(i+1),t.opening.Line==i&&t.BlockInput);
+            Check("Opening "+(i+1),t.opening.Line==i&&t.BlockInput&&(p.view.cullingMask&(1<<9))!=0&&p.CameraFade==0);
             Canvas.ForceUpdateCanvases();yield return null;
             HaewolBuilder.Capture(p.view,"Dialogue"+(i+1),1440,810);
             t.opening.Next();
@@ -337,22 +337,31 @@ public static class HaewolReview {
         p.Teleport(new Vector3(1,.025f,41.54f));
         yield return new WaitForSeconds(.2f);
         int blocked=0,near=0,leaks=0;
+        var bodyMesh=p.visual.GetComponentsInChildren<SkinnedMeshRenderer>().First(r=>r.name=="Twins_Body");
+        Check("Character dither shader",bodyMesh.sharedMaterials.All(m=>m.shader.name=="Horora/Character"&&m.shader.isSupported));
+        var gear=p.torchParts.Concat(p.crowbar.GetComponentsInChildren<Renderer>(true))
+            .Concat(p.cutters.GetComponentsInChildren<Renderer>(true)).ToArray();
+        Check("Held items share the character fade",gear.Length>=3&&gear.SelectMany(r=>r.sharedMaterials)
+            .All(m=>m.shader.name=="Horora/Equipment"&&m.shader.isSupported));
         foreach(int tilt in new[]{0,45,-24}){
             p.pitch=tilt;
             for(int angle=0;angle<360;angle+=5){
                 p.yaw=angle;p.PlaceCamera(1f/60);
                 var pos=p.view.transform.position;
                 if(Physics.CheckSphere(pos,.11f,1,QueryTriggerInteraction.Ignore))blocked++;
-                if(Vector3.Distance(pos,p.transform.position+Vector3.up*1.42f)<.85f){
-                    near++;if((p.view.cullingMask&(1<<9))!=0)leaks++;
+                float distance=Vector3.Distance(pos,p.transform.position+Vector3.up*1.42f);
+                if(distance<.39f||(p.view.cullingMask&(1<<9))==0)leaks++;
+                if(distance<.85f){
+                    near++;
+                    if(p.CameraFade<=0||p.CameraFade>=1)leaks++;
                 }
             }
         }
-        Check($"Wall orbit 216 samples, blocked {blocked}, close {near}, visible inside {leaks}",blocked==0&&near>0&&leaks==0);
+        Check($"Wall orbit 216 samples, blocked {blocked}, close {near}, fade or clearance errors {leaks}",blocked==0&&near>0&&leaks==0);
         p.pitch=5;p.yaw=180;yield return new WaitForSeconds(.3f);
         HaewolBuilder.Capture(p.view,"Wall");
         p.Teleport(new Vector3(0,.025f,5.8f));yield return new WaitForSeconds(.34f);
-        Check("Player visible again",(p.view.cullingMask&(1<<9))!=0);
+        Check("Player opaque again",(p.view.cullingMask&(1<<9))!=0&&p.CameraFade==0);
         Check("Completed",true);
     }
     [MenuItem("Horora/Hospital/Review")]

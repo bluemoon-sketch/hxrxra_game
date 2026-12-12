@@ -17,9 +17,11 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={0,3,1,2,3};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens }
         public Scene Current {get;private set;}
         const string Hero="호로라";
+        // The first four expressions share a sheet. Additional portraits use a full texture.
+        const int Frown=4,Angry=5;
         static readonly (string speaker,string text,int face)[] ring={
             (Hero,"마치 약속한 듯이 전화가 울리네?",0),
             (Hero,"익숙한 공겜 클리셰잖아... 창의력을 발휘해 줘.",1),
@@ -40,6 +42,11 @@ namespace Ponyeo {
             (Hero,"와 갓겜, 지도가 있어!",3),
             (Hero,"길치에게 지도 없는 탐험을 시키는 개발자가 있다?\n바하로 깨살이지.",1)
         };
+        static readonly (string speaker,string text,int face)[] mensRoomFirst={
+            (Hero,"아니, 습관처럼 남자 화장실 들어온거 아니냐구요?",2),
+            (Hero,"그냥 가까운데부터 온거 거든요?",Angry),
+            (Hero,"그런데 나, 누구한테 말하고 있는거지?",0)
+        };
         static readonly (string speaker,string text,int face)[] lockedDoor={
             (Hero,"어딘가 열쇠가 있을까?",0),
             (Hero,"잠겨 있네.",1),
@@ -55,6 +62,7 @@ namespace Ponyeo {
         RectTransform basePanel;
         [SerializeField] Text dialogue,prompt;
         [SerializeField] RawImage portrait;
+        Material sheetMaterial;
         [SerializeField] CanvasGroup group;
         float began;
         int finished=-1;
@@ -68,10 +76,9 @@ namespace Ponyeo {
                 lastLockedLine=lastLockedLine>=0&&pick>=lastLockedLine?pick+1:pick;
             }
             hero=player;began=Time.unscaledTime;
-            if(scene is Scene.Entrance or Scene.TurnBack){
-                hero.SetPlayerVisible(false);
-                hero.flashlight.enabled=false;
-            }
+            // Dialogue freezes the gameplay camera, including any previous wall fade.
+            hero.SetPlayerVisible(true);
+            if(scene is Scene.Entrance or Scene.TurnBack)hero.flashlight.enabled=false;
             if(!font)font=Font.CreateDynamicFontFromOSFont(new[]{"Malgun Gothic","Noto Sans CJK KR","Apple SD Gothic Neo","Arial"},36);
             foreach(var caption in canvas.GetComponentsInChildren<Text>(true))caption.font=font;
             Line=0;canvas.gameObject.SetActive(true);
@@ -125,13 +132,16 @@ namespace Ponyeo {
 #endif
         int Count=>Current switch{
             Scene.TurnBack or Scene.BrokenHandle or Scene.LockedDoor=>1,Scene.Ring=>ring.Length,Scene.Call=>call.Length,
-            Scene.MapPickup=>mapPickup.Length,_=>lines.Length
+            Scene.MapPickup=>mapPickup.Length,Scene.MensRoomFirst=>mensRoomFirst.Length,
+            Scene.MensRoomAfterWomens=>1,_=>lines.Length
         };
         void Display(){
             var (name,text,cell)=Current switch{
                 Scene.Ring=>ring[Line],
                 Scene.Call=>call[Line],
                 Scene.MapPickup=>mapPickup[Line],
+                Scene.MensRoomFirst=>mensRoomFirst[Line],
+                Scene.MensRoomAfterWomens=>(Hero,"으, 냄새... 남자들이란",Frown),
                 Scene.BrokenHandle=>(Hero,"손잡이가 완전히 망가졌나봐, 열리지 않아",2),
                 Scene.LockedDoor=>lockedDoor[lastLockedLine],
                 Scene.TurnBack=>(Hero,"지금은 돌아갈 때가 아니야",2),
@@ -140,7 +150,16 @@ namespace Ponyeo {
             speaker.text=name;
             speaker.color=name==Hero?Rose:new Color(.56f,.86f,1);
             portrait.enabled=name==Hero;
-            portrait.uvRect=new Rect(cell%2*.5f+.002f,cell<2?.506f:.006f,.496f,.492f);
+            var expression=cell switch{
+                Frown=>Resources.Load<Texture2D>("HororaFrown"),
+                Angry=>Resources.Load<Texture2D>("HororaAngry"),
+                _=>null
+            };
+            // The portrait shader samples four cells. Standalone portraits use the regular UI shader.
+            if(!sheetMaterial)sheetMaterial=portrait.material;
+            portrait.material=expression?null:sheetMaterial;
+            portrait.texture=expression?expression:sheet;
+            portrait.uvRect=expression?new Rect(0,0,1,1):new Rect(cell%2*.5f+.002f,cell<2?.506f:.006f,.496f,.492f);
             dialogue.text=text;
             prompt.text="E";
         }
@@ -148,15 +167,17 @@ namespace Ponyeo {
             if(!Active)return;
             if(++Line<Count){Display();return;}
             finished=Time.frameCount;canvas.gameObject.SetActive(false);
-            if(Current is Scene.Entrance or Scene.TurnBack)hero.SetPlayerVisible(true);
             if(Current==Scene.TurnBack)hero.flashlight.enabled=hero.lightOn;
         }
         public void Frame(bool input=true){
             if(!Active)return;
             float time=Time.unscaledTime-began;
             group.alpha=Mathf.SmoothStep(0,1,time/.36f);
-            var eye=new Vector3(.12f,1.54f,Mathf.Lerp(-9.4f,-8.4f,Mathf.SmoothStep(0,1,time/18)));
-            if(Current==Scene.Entrance)hero.view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(new Vector3(0,2.57f,-3)-eye));
+            if(Current==Scene.Entrance){
+                var stand=hero.transform.position;
+                var eye=stand+new Vector3(.44f,1.44f,Mathf.Lerp(-3.05f,-2.7f,Mathf.SmoothStep(0,1,time/18)));
+                hero.view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(new Vector3(stand.x*.65f,1.47f,-.7f)-eye));
+            }
             var k=Keyboard.current;var m=Mouse.current;
             if(!input||time<=.36f)return;
             bool advance=k!=null&&(k.eKey.wasPressedThisFrame||hero.tour.Down(Key.E)||

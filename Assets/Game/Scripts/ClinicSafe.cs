@@ -1,0 +1,281 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Ponyeo {
+    public sealed partial class HospitalTour {
+        // One key, one lock. Opening the safe and taking the key are separate checkpoints.
+        enum SafeState { Locked, Open, CarryingKey, DoorUnlocked }
+        enum SafeView { None, Moving, Keypad, Contents, Letter }
+        enum SafeTarget { None, Key, Note }
+        const string safeSave=checkpoint+".clinicSafe";
+        const float insideDepth=.675f,insideFov=34;
+        SafeState safeState;
+        SafeView safeView;
+        SafeTarget safeTarget;
+        Transform vault,safeHinge;
+        GameObject emergencyKey,safeGlint;
+        Texture2D letter;
+        readonly Dictionary<string,Material> safeMaterials=new();
+        bool nearSafe;
+        string pin="";
+        float wrongUntil,keyNoticeUntil;
+        AudioClip padClick;
+        Vector2 safeAim;
+        bool InspectingSafe=>safeView!=SafeView.None;
+
+        Material VaultMaterial(string slot){
+            if(safeMaterials.TryGetValue(slot,out var existing))return existing;
+            var mat=new Material(Shader.Find("Universal Render Pipeline/Lit")){name=slot};
+            var (color,metal,sheen)=slot switch{
+                "Brass"=>(new Color(1,.74f,.35f),.48f,.56f),
+                "Steel"=>(new Color(.77f,.8f,.79f),.62f,.48f),
+                "Tag"=>(new Color(.73f,.095f,.07f),.02f,.3f),
+                "Inner"=>(new Color(.23f,.31f,.30f),.18f,.32f),
+                "Trim"=>(new Color(.33f,.4f,.38f),.25f,.47f),
+                "Felt"=>(new Color(.14f,.16f,.16f),0f,.04f),
+                "Enamel"=>(Color.white,.12f,.26f),
+                _=>(Color.white,0f,.08f)
+            };
+            mat.SetColor("_BaseColor",color);
+            mat.SetFloat("_Metallic",metal);
+            mat.SetFloat("_Smoothness",sheen);
+            if(slot=="Enamel")mat.SetTexture("_BaseMap",Resources.Load<Texture2D>("ClinicSafe/Enamel"));
+            if(slot=="Letter")mat.SetTexture("_BaseMap",letter);
+            safeMaterials.Add(slot,mat);
+            return mat;
+        }
+        void PrepareClinicSafe(){
+            letter=Resources.Load<Texture2D>("ClinicSafe/Letter");
+            vault=Instantiate(Resources.Load<GameObject>("ClinicSafe/Vault"),floors[0].transform).transform;
+            vault.name="ClinicSafe";
+            vault.localPosition=new Vector3(-11.25f,.792f,14.27f);
+            vault.localRotation=Quaternion.Euler(0,-90,0);
+            foreach(var r in vault.GetComponentsInChildren<MeshRenderer>()){
+                var slots=r.sharedMaterials;
+                for(int i=0;i<slots.Length;i++)slots[i]=VaultMaterial(slots[i].name);
+                r.sharedMaterials=slots;
+            }
+            var box=vault.gameObject.AddComponent<BoxCollider>();
+            box.center=new Vector3(0,.215f,0);box.size=new Vector3(.52f,.43f,.42f);
+            safeHinge=new GameObject("Hinge").transform;
+            safeHinge.SetParent(vault,false);
+            safeHinge.localPosition=new Vector3(.256f,.215f,-.15f);
+            vault.Find("Door").SetParent(safeHinge,true);
+            emergencyKey=vault.Find("Key").gameObject;
+            safeGlint=Instantiate(mapSparkle,vault);
+            safeGlint.transform.localPosition=new Vector3(-.14f,.235f,-.222f);
+            safeGlint.transform.localScale*=.7f;
+            // Short, softly tapered key tone, shared by mouse and keyboard input.
+            var samples=new float[2400];
+            for(int i=0;i<samples.Length;i++){
+                float t=i/(float)samples.Length;
+                samples[i]=Mathf.Sin(2*Mathf.PI*48*t)*Mathf.Sin(Mathf.PI*t)*(1-t);
+            }
+            padClick=AudioClip.Create("Clinic keypad",samples.Length,1,48000,false);
+            padClick.SetData(samples,0);
+        }
+        void SwingSafe(float amount)=>safeHinge.localRotation=Quaternion.Euler(0,-106*amount,0);
+        void RestoreSafe(SafeState state){
+            safeState=state;
+            SwingSafe(state==SafeState.Locked?0:1);
+            emergencyKey.SetActive(state<SafeState.CarryingKey);
+            safeGlint.SetActive(state<SafeState.CarryingKey);
+        }
+        void AdvanceSafe(SafeState state){
+            safeState=state;
+            if(state==SafeState.DoorUnlocked)knownLocks&=~DoorLock.Emergency;
+            if(!ReadControls)return;
+            PlayerPrefs.SetInt(safeSave,(int)state);
+            PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);
+            PlayerPrefs.Save();
+        }
+        bool TryClinicSafe(bool use){
+            nearSafe=false;
+            if(level!=0||!Entered||BlockInput||player.Busy)return false;
+            var from=player.transform.position+Vector3.up*1.24f;
+            var to=vault.TransformPoint(0,.24f,0);
+            var delta=to-from;
+            if(delta.sqrMagnitude>1.85f*1.85f||Vector3.Dot(player.view.transform.forward,delta.normalized)<.32f)return false;
+            if(Physics.Linecast(from,to,out var hit,1,QueryTriggerInteraction.Ignore)&&!hit.transform.IsChildOf(vault))return false;
+            nearSafe=!use;
+            if(use)StartCoroutine(InspectVault());
+            return true;
+        }
+
+        void VaultCamera(float depth,float fov,Vector2 aim){
+            var cam=player.view;
+            var pos=vault.TransformPoint(0,.215f,-depth);
+            var rot=Quaternion.LookRotation(vault.TransformPoint(aim.x,.215f+aim.y,.05f)-pos);
+            cam.transform.SetPositionAndRotation(pos,rot);
+            cam.fieldOfView=fov;
+            var lamp=player.flashlight;
+            lamp.transform.SetPositionAndRotation(pos,rot);
+            lamp.enabled=true;
+            lamp.intensity=depth*depth*1.7f;
+        }
+        IEnumerator InspectVault(){
+            InSequence=true;safeView=SafeView.Moving;safeGlint.SetActive(false);
+            player.UpdateGait(0,false);player.ShowEquipment(false);player.SetPlayerVisible(false);
+            var cam=player.view;
+            var lamp=player.flashlight;
+            float fov=cam.fieldOfView,beam=lamp.intensity,cone=lamp.spotAngle,inner=lamp.innerSpotAngle;
+            lamp.spotAngle=80;lamp.innerSpotAngle=50;
+            pin="";wrongUntil=keyNoticeUntil=0;safeAim=Vector2.zero;
+            safeTarget=SafeTarget.None;
+            try{
+                for(float t=0;t<.32f;t+=Time.deltaTime){
+                    float u=Mathf.SmoothStep(0,1,t/.32f);
+                    VaultCamera(Mathf.Lerp(1.13f,.84f,u),Mathf.Lerp(48,39,u),Vector2.zero);
+                    yield return null;
+                }
+                VaultCamera(.84f,39,Vector2.zero);
+                if(safeState==SafeState.Locked){
+                    safeView=SafeView.Keypad;
+                    while(safeState==SafeState.Locked){
+                        yield return null;
+                        if(paused||Time.frameCount==resumeFrame||Keyboard.current==null)continue;
+                        Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
+                        if(Keyboard.current.escapeKey.wasPressedThisFrame)yield break;
+                        ReadPin(Keyboard.current);
+                    }
+                    Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
+                    safeView=SafeView.Moving;
+                    cues.PlayOneShot(Resources.Load<AudioClip>("Doors/LockerOpen"),.68f);
+                    for(float t=0;t<.78f;t+=Time.deltaTime){
+                        SwingSafe(Mathf.SmoothStep(0,1,t/.78f));
+                        yield return null;
+                    }
+                    SwingSafe(1);
+                }
+                for(float t=0;t<.26f;t+=Time.deltaTime){
+                    float u=Mathf.SmoothStep(0,1,t/.26f);
+                    VaultCamera(Mathf.Lerp(.84f,insideDepth,u),Mathf.Lerp(39,insideFov,u),Vector2.zero);
+                    yield return null;
+                }
+                safeView=SafeView.Contents;
+                VaultCamera(insideDepth,insideFov,safeAim);
+                while(true){
+                    yield return null;
+                    if(paused||Time.frameCount==resumeFrame||Keyboard.current==null)continue;
+                    bool back=Keyboard.current.escapeKey.wasPressedThisFrame,use=Down(Key.E);
+                    if(safeView==SafeView.Letter){
+                        if(back||use)safeView=SafeView.Contents;
+                        continue;
+                    }
+                    if(back)yield break;
+                    AimInsideSafe();
+                    if(!use)continue;
+                    if(safeTarget==SafeTarget.Note)safeView=SafeView.Letter;
+                    else if(safeTarget==SafeTarget.Key){
+                        AdvanceSafe(SafeState.CarryingKey);
+                        emergencyKey.SetActive(false);
+                        safeTarget=SafeTarget.None;
+                        keyNoticeUntil=Time.time+2f;
+                    }
+                }
+            }finally{
+                safeView=SafeView.None;
+                safeGlint.SetActive(safeState<SafeState.CarryingKey);
+                Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
+                cam.fieldOfView=fov;
+                lamp.intensity=beam;lamp.spotAngle=cone;lamp.innerSpotAngle=inner;lamp.enabled=player.lightOn;
+                player.SetPlayerVisible(true);player.ShowEquipment(true);player.PlaceCamera(1);
+                resumeFrame=Time.frameCount;InSequence=false;
+            }
+        }
+        void AimInsideSafe(){
+            var axes=new Vector2((Held(Key.D)?1:0)-(Held(Key.A)?1:0),(Held(Key.W)?1:0)-(Held(Key.S)?1:0));
+            safeAim+=axes*(Time.deltaTime*.32f);
+            if(Mouse.current!=null)safeAim+=Mouse.current.delta.ReadValue()*(.00064f*Sensitivity);
+            safeAim.x=Mathf.Clamp(safeAim.x,-.195f,.195f);
+            safeAim.y=Mathf.Clamp(safeAim.y,-.14f,.14f);
+            VaultCamera(insideDepth,insideFov,safeAim);
+            // Intersect the centre ray at the depth of the hanging ring and the letter.
+            safeTarget=SafeTarget.None;
+            if(emergencyKey.activeSelf&&new Rect(-.193f,-.14f,.146f,.264f).Contains(safeAim))safeTarget=SafeTarget.Key;
+            else if(new Rect(-.021f,-.165f,.218f,.257f).Contains(safeAim))safeTarget=SafeTarget.Note;
+        }
+
+        const string padKeys="123456789C0←";
+        static readonly Key[] numberKeys={Key.Digit0,Key.Digit1,Key.Digit2,Key.Digit3,Key.Digit4,Key.Digit5,Key.Digit6,Key.Digit7,Key.Digit8,Key.Digit9};
+        static Rect PadButton(int i)=>new(726+74*(i%3),272+68*(i/3),68,60);
+        static Vector2 PadPointer(){
+            if(Mouse.current==null)return Vector2.zero;
+            var p=Mouse.current.position.ReadValue();
+            float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
+            return new Vector2(640,360)+new Vector2(p.x-Screen.width*.5f,Screen.height*.5f-p.y)/scale;
+        }
+        void ReadPin(Keyboard k){
+            char button=' ';
+            if(k.backspaceKey.wasPressedThisFrame)button='←';
+            if(k.deleteKey.wasPressedThisFrame)button='C';
+            for(int i=0;i<10;i++)
+                if(k[numberKeys[i]].wasPressedThisFrame||k[Key.Numpad0+i].wasPressedThisFrame)button=(char)('0'+i);
+            if(Mouse.current!=null&&Mouse.current.leftButton.wasPressedThisFrame)
+                for(int i=0;i<padKeys.Length;i++)if(PadButton(i).Contains(PadPointer()))button=padKeys[i];
+            if(button==' ')return;
+            cues.PlayOneShot(padClick,.20f);
+            wrongUntil=0;
+            if(button=='C'){pin="";return;}
+            if(button=='←'){if(pin.Length>0)pin=pin[..^1];return;}
+            pin+=button;
+            if(pin.Length!=4)return;
+            if(pin=="7131")AdvanceSafe(SafeState.Open);
+            else{pin="";wrongUntil=Time.time+1.2f;}
+        }
+        static void SafeRect(Rect rect,Color tint){
+            GUI.color=tint;GUI.DrawTexture(rect,Texture2D.whiteTexture);GUI.color=Color.white;
+        }
+        void SafeText(Rect rect,string message,int size,Color ink){
+            int old=style.fontSize;style.fontSize=size;
+            GUI.color=ink;GUI.Label(rect,message,style);GUI.color=Color.white;
+            style.fontSize=old;
+        }
+        void DrawSafe(){
+            if(safeView==SafeView.Moving)return;
+            var white=new Color(.96f,.94f,.85f);
+            var dark=new Color(.02f,.026f,.027f,.9f);
+            void Caption(string text,float y,float w){
+                var bar=new Rect(640-w/2,y,w,42);
+                SafeRect(bar,dark);SafeText(bar,text,19,white);
+            }
+            if(safeView==SafeView.Letter){
+                SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
+                GUI.DrawTexture(new Rect(370,15,540,635),letter,ScaleMode.ScaleToFit);
+                Caption($"[{Binding(Key.E)}]   쪽지 접기",660,206);
+                return;
+            }
+            if(safeView==SafeView.Keypad){
+                // Cover the worn, unreadable keys on the Rodin front during close inspection.
+                SafeRect(new Rect(702,154,264,412),dark);
+                SafeRect(new Rect(704,151,256,405),new Color(.35f,.36f,.32f));
+                SafeRect(new Rect(706,153,252,401),new Color(.103f,.124f,.121f));
+                var display=new Rect(726,177,216,73);
+                SafeRect(display,new Color(.02f,.045f,.041f));
+                bool wrong=Time.time<wrongUntil;
+                string digits=string.Join("  ",pin.PadRight(4,'_').ToCharArray());
+                SafeText(display,wrong?"비밀번호 오류":digits,wrong?20:31,
+                    wrong?new Color(1,.37f,.24f):new Color(.56f,1,.75f));
+                var pointer=PadPointer();
+                for(int i=0;i<padKeys.Length;i++){
+                    var b=PadButton(i);
+                    SafeRect(b,Color.black);
+                    b.height-=4;
+                    SafeRect(b,b.Contains(pointer)?new Color(.42f,.46f,.41f):new Color(.21f,.23f,.22f));
+                    SafeText(b,padKeys[i].ToString(),25,i==9||i==11?new Color(1,.64f,.35f):white);
+                }
+                Caption("숫자 키 또는 클릭으로 입력      [Esc]  나가기",644,448);
+                return;
+            }
+            bool focus=safeTarget!=SafeTarget.None;
+            SafeRect(new Rect(636,356,8,8),dark);
+            SafeRect(new Rect(638,358,4,4),white);
+            if(Time.time<keyNoticeUntil)Caption("응급실 열쇠를 획득했다.",48,298);
+            string action=safeTarget==SafeTarget.Key?"응급실 열쇠 획득":"쪽지 읽기";
+            string prompt=focus?$"      [{Binding(Key.E)}]  {action}":"";
+            Caption($"마우스로 시야 이동{prompt}      [Esc]  나가기",649,focus?565:388);
+        }
+    }
+}

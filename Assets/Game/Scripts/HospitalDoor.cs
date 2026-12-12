@@ -22,13 +22,7 @@ namespace Ponyeo {
         public float Distance(Vector3 point){
             if(heldOpen)return float.PositiveInfinity;
             var p=transform.InverseTransformPoint(point);
-            if(Mathf.Abs(p.x)>span*.5f+.13f||Mathf.Abs(p.y)>.55f)return float.PositiveInfinity;
-            if(Open){
-                // Keep a capsule-width margin beyond the entire leaf sweep.
-                float swept=span/hinges.Length;
-                if(Mathf.Abs(p.z)<.46f||(-Side*p.z>0&&Mathf.Abs(p.z)<swept+.39f))return float.PositiveInfinity;
-                return Mathf.Max(.01f,Mathf.Abs(p.z)-.7f);
-            }
+            if(Mathf.Abs(p.x)>span*.5f+.22f||Mathf.Abs(p.y)>.55f)return float.PositiveInfinity;
             return Mathf.Abs(p.z);
         }
     }
@@ -67,8 +61,38 @@ namespace Ponyeo {
             textRect.y-=2;textRect.x--;GUI.contentColor=Color.white;GUI.Label(textRect,label,keyText);
         }
         bool frontClosed;
-        IEnumerator SwingFront(){
+        // Keep the prompt at the threshold. Only make room for the moving panel on use.
+        IEnumerator StepClear(Vector3 away,float distance){
+            var motor=player.GetComponent<CharacterController>();
+            var body=player.transform;
+            var start=body.position;
+            var initial=body.rotation;
+            var facing=Quaternion.LookRotation(-away);
+            float duration=Mathf.Max(.14f,distance/1.65f);
+            player.UpdateGait(distance/duration,false,true);
+            for(float t=0;t<duration;){
+                t+=Time.deltaTime;
+                body.rotation=Quaternion.Slerp(initial,facing,Mathf.SmoothStep(0,1,t/.2f));
+                float step=distance*Mathf.SmoothStep(0,1,t/duration)-Vector3.Dot(body.position-start,away);
+                motor.Move(away*step);
+                player.PlaceCamera(Time.deltaTime);
+                yield return null;
+            }
+        }
+        bool HasClearance(Vector3 origin,Vector3 away,float needed){
+            if(Vector3.Dot(player.transform.position-origin,away)>=needed-.025f)return true;
+            // A wall or prop stopped the backstep. Leave the door where it was.
+            player.Animate("Idle",.1f);InSequence=false;
+            return false;
+        }
+        IEnumerator SwingFront(float side,float offset){
             InSequence=true;canOpen=false;
+            float needed=side>0?1.92f:.42f;
+            if(Mathf.Abs(offset)<needed){
+                var away=Vector3.forward*side;
+                yield return StepClear(away,needed-Mathf.Abs(offset));
+                if(!HasClearance(Vector3.back*.71f,away,needed))yield break;
+            }
             player.Animate("Interact",.07f);player.ShowEquipment(false);
             doorAudio.Front(cues,closing:!frontClosed);
             for(float t=0;t<.78f;t+=Time.deltaTime){
@@ -79,9 +103,12 @@ namespace Ponyeo {
             SetDoor(frontClosed?1:0);frontClosed=!frontClosed;
             player.ShowEquipment(true);player.Animate("Idle",.1f);InSequence=false;
         }
-        const float DoorReach=.72f;
+        const float DoorReach=1.35f;
+        HospitalDoor lastDoor;
         public void CheckDoors(bool use){
             canOpen=canClose=knownLock=false;
+            var previous=lastDoor;
+            lastDoor=null;
             if(BlockInput)return;
             if(AtEntrance()){
                 canOpen=true;
@@ -89,36 +116,44 @@ namespace Ponyeo {
                 return;
             }
             var pos=player.transform.position;
-            if(level==0&&Entered&&CheckPharmacy(pos,use))return;
+            if(level==0&&Entered&&CheckPharmacy(pos))return;
             float offset=pos.z+.71f;
-            // On the swing side of the main door, keep the entire leaf clear.
-            bool atFront=offset>0 ? offset>1.91f&&offset<2.13f :
-                -offset<=DoorReach&&(frontClosed||offset<-.46f);
+            float frontSide=offset==0?-Mathf.Sign(player.view.transform.forward.z):Mathf.Sign(offset);
+            bool atFront=Mathf.Abs(offset)<=(frontSide>0?2.13f:DoorReach);
             if(level==0&&open&&!player.Busy&&Mathf.Abs(pos.x-.6f)<1.09f&&atFront&&
-                Mathf.Sign(offset)*player.view.transform.forward.z<-.24f){
+                frontSide*player.view.transform.forward.z<-.24f){
                 canOpen=true;canClose=!frontClosed;
-                if(use)StartCoroutine(SwingFront());
+                if(use)StartCoroutine(SwingFront(frontSide,offset));
                 return;
             }
             float best=float.PositiveInfinity;
             HospitalDoor choice=null;
+            var view=Vector3.ProjectOnPlane(player.view.transform.forward,Vector3.up).normalized;
             foreach(var door in doors){
-                if(door==pharmacy||!door.gameObject.activeInHierarchy)continue;
-                float d=door.Distance(player.transform.position);
-                if(d>=best)continue;
-                float z=door.transform.InverseTransformPoint(pos).z;
-                float reach=DoorReach;
-                if(door.Open&&-door.Side*z>0)reach+=door.span/door.hinges.Length;
-                if(Mathf.Abs(z)>reach)continue;
+                if((door==pharmacy&&!PharmacyBroken)||!door.gameObject.activeInHierarchy)continue;
+                float d=door.Distance(pos);
+                // A small release margin avoids flicker at the edge of reach.
+                if(d>DoorReach+(door==previous ? .12f : 0))continue;
                 var center=door.transform.position;
-                var delta=center-player.transform.position;
-                if(Vector3.Dot(player.view.transform.forward,delta)<-.08f)continue;
-                if(Physics.Linecast(player.transform.position+Vector3.up,center+Vector3.up,out var hit,1,QueryTriggerInteraction.Ignore)&&!hit.transform.IsChildOf(door.transform))continue;
-                best=d;choice=door;
+                var delta=center-pos;
+                var right=door.transform.right;
+                var closest=delta-right*Mathf.Clamp(Vector3.Dot(delta,right),-door.span*.5f,door.span*.5f);
+                if(Vector3.Dot(view,closest)<-.08f||delta.sqrMagnitude>=best)continue;
+                if(Physics.Linecast(pos+Vector3.up,center+Vector3.up,out var hit,1,QueryTriggerInteraction.Ignore)&&!hit.transform.IsChildOf(door.transform))continue;
+                best=delta.sqrMagnitude;choice=door;
             }
             if(!choice||player.Busy)return;
+            lastDoor=choice;
             canOpen=true;
+            if(choice==pharmacy){
+                if(use)StartCoroutine(TryHandle(ArrivalDialogue.Scene.BrokenHandle));
+                return;
+            }
             var key=choice==emergencyLink?DoorLock.Emergency:choice==receptionExit?DoorLock.Reception:DoorLock.None;
+            if(key==DoorLock.Emergency&&safeState>=SafeState.CarryingKey){
+                if(use&&safeState==SafeState.CarryingKey)AdvanceSafe(SafeState.DoorUnlocked);
+                key=DoorLock.None;
+            }
             if(key!=DoorLock.None){
                 knownLock=(knownLocks&key)!=0;
                 if(!use)return;
@@ -147,8 +182,17 @@ namespace Ponyeo {
         IEnumerator OpenDoor(HospitalDoor door){
             InSequence=true;canOpen=false;
             var body=player.transform;
-            float side=door.transform.InverseTransformPoint(body.position).z>0?1:-1;
+            float z=door.transform.InverseTransformPoint(body.position).z;
             bool closing=door.Open;
+            float side=closing&&z==0?door.Side:Mathf.Sign(z);
+            if(closing){
+                float needed=.40f+(side==door.Side?0:door.span/door.hinges.Length);
+                if(Mathf.Abs(z)<needed){
+                    var away=side*door.transform.forward;
+                    yield return StepClear(away,needed-Mathf.Abs(z));
+                    if(!HasClearance(door.transform.position,away,needed))yield break;
+                }
+            }
             float swingSide=closing?door.Side:side;
             var face=Quaternion.LookRotation(-side*door.transform.forward);
             var initial=body.rotation;

@@ -48,6 +48,7 @@ namespace Ponyeo {
             if(!phoneRing.clip)phoneRing.clip=Resources.Load<AudioClip>("WardAudio/PhoneRing");
             UpdatePhoneCord();
             PrepareFirstFloor();
+            PrepareClinicSafe();
             StartEntry();
         }
         void Resume(bool pause){
@@ -55,6 +56,8 @@ namespace Ponyeo {
             paused=pause;Cursor.lockState=pause?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=pause;
         }
         void OnDestroy(){
+            if(padClick)Destroy(padClick);
+            foreach(var material in safeMaterials.Values)Destroy(material);
             ReleaseOptions();
             if(paused)Time.timeScale=1;
             Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
@@ -211,6 +214,25 @@ namespace Ponyeo {
             yield return ReceptionCall();
             FinishReceptionCall(true);
         }
+        enum WashroomVisit { None, WomenOnly, MenVisited }
+        WashroomVisit washroomVisit;
+        bool CheckWashrooms(){
+            if(!Entered||washroomVisit==WashroomVisit.MenVisited||BlockInput)return false;
+            // All four floors share the west washrooms. Count entry only once the
+            // player's center is a capsule radius beyond the wall at x = -8.
+            var pos=floors[level].transform.InverseTransformPoint(player.transform.position);
+            if(pos.x> -8.26f||pos.x< -16||pos.z<=0||pos.z>=10)return false;
+            bool mens=pos.z<5;
+            if(mens?player.Busy:washroomVisit==WashroomVisit.WomenOnly)return false;
+            bool menFirst=washroomVisit==WashroomVisit.None;
+            washroomVisit=mens?WashroomVisit.MenVisited:WashroomVisit.WomenOnly;
+            PlayerPrefs.SetInt(washroomKey,(int)washroomVisit);
+            PlayerPrefs.Save();
+            if(!mens)return false;
+            player.UpdateGait(0,false);
+            opening.Begin(player,menFirst?ArrivalDialogue.Scene.MensRoomFirst:ArrivalDialogue.Scene.MensRoomAfterWomens);
+            return true;
+        }
         void Update(){
             var k=Keyboard.current;if(k==null)return;
             float z=player.transform.position.z,x=player.transform.position.x;
@@ -222,17 +244,21 @@ namespace Ponyeo {
             if((!InSequence||Hidden)&&HandleMenu(k))return;
             if(InSequence)return;
             if(level==0&&inside!=(z>.35f))SetAtmosphere(z>.35f);
+            CheckHallBlocks();
             hint="";
             bool use=Down(Key.E)&&!player.Busy;
             if(player.Crouched&&NearEntrance())hint="일어서서 정문으로 접근하기";
             canOpen=canClose=false;
+            if(CheckWashrooms())return;
+            if(CheckMensMirror())return;
             if(TryMapPickup(use||k.eKey.wasPressedThisFrame))return;
+            if(TryClinicSafe(use))return;
             if(TryLocker(use))return;
             CheckDoors(use);
         }
         void OnGUI(){
             if(!cheatsOpen&&yelpScale>0){DrawYelp();return;}
-            if(!cheatsOpen&&((InSequence&&!Hidden)||opening&&opening.Active))return;
+            if(!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe)||opening&&opening.Active))return;
             if(style==null)style=new GUIStyle(GUI.skin.label){font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20),fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};
             // Keep the 1280 x 720 layout centered without stretching text on wider screens.
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
@@ -244,10 +270,11 @@ namespace Ponyeo {
             if(mapOpen){DrawFloorMap();return;}
             if(Hidden&&!paused){DrawSlit();return;}
             if(paused){Menu();return;}
+            if(InspectingSafe){DrawSafe();return;}
             player.DrawToolbelt(style,uiBounds);
             if(Time.time<mapNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"병원 지도 획득    [{Binding(Key.M)}] 지도 열기",style);
             else if(Time.time<quickSaveUntil)GUI.Label(new Rect(440,58,400,36),"퀵 세이브 완료",style);
-            if(nearMap)KeyPrompt(PromptAction.Inspect);
+            if(nearMap||nearSafe)KeyPrompt(PromptAction.Inspect);
             else if(nearLocker)KeyPrompt(PromptAction.Hide);
             else if(canOpen)KeyPrompt(knownLock?PromptAction.Locked:canClose?PromptAction.Close:PromptAction.Open);
             else if(hint.Length>0){

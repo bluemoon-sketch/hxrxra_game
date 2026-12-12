@@ -171,16 +171,31 @@ namespace Ponyeo {
                 *Quaternion.Inverse(Quaternion.LookRotation(axis,barrel))*leftPalm.rotation;
             AlignLeftWrist();
         }
-        void AimTorchAtView(){
-            // Converge on a stable point on the camera beam. A hit test here
-            // would swing the grip whenever the center ray passed a shelf edge.
-            var pivot=leftElbow.position;
-            var target=view.transform.position+view.transform.forward*6f-pivot;
-            var barrel=(torchAim.position-torchLens.position).normalized;
-            var perpendicular=Vector3.ProjectOnPlane(torchLens.position-pivot,barrel);
-            var point=perpendicular+barrel*Mathf.Sqrt(target.sqrMagnitude-perpendicular.sqrMagnitude);
-            // Rotate forearm, hand and prop together, preserving the wrist.
-            leftElbow.rotation=Quaternion.FromToRotation(point,target)*leftElbow.rotation;
+        void AimHospitalTorch(){
+            // Keep the stable camera beam for free look and backpedalling.
+            // On a turn, bring the light to the lens and use the body's yaw.
+            float turn=Mathf.SmoothStep(0,1,lensBlend);
+            var cam=view.transform;
+            var aim=Quaternion.Euler(pitch,yaw+travelYaw,0);
+            var direction=aim*Vector3.forward;
+            if(!Busy||Jumping){
+                var pivot=leftElbow.position;
+                var target=Vector3.Lerp(cam.position,pivot,turn)+direction*6f-pivot;
+                var barrel=(torchAim.position-torchLens.position).normalized;
+                var perpendicular=Vector3.ProjectOnPlane(torchLens.position-pivot,barrel);
+                var point=perpendicular+barrel*Mathf.Sqrt(target.sqrMagnitude-perpendicular.sqrMagnitude);
+                var converge=Quaternion.FromToRotation(point,target);
+                // Rotate forearm, hand and prop together, preserving the wrist.
+                leftElbow.rotation=Quaternion.Slerp(converge,Quaternion.FromToRotation(barrel,direction),turn)*leftElbow.rotation;
+            }
+            if(turn==0&&travelYaw==0)return;
+            var origin=Vector3.Lerp(cam.position,torchLens.position,turn);
+            // Keep the emitting point on the player's side of a nearby wall.
+            var center=transform.position+Vector3.up*(1.42f-.35f*Mathf.SmoothStep(0,1,crouchBlend));
+            var path=origin-center;
+            if(Physics.SphereCast(center,.045f,path.normalized,out var hit,path.magnitude,1,QueryTriggerInteraction.Ignore))
+                origin=center+path.normalized*Mathf.Max(0,hit.distance-.01f);
+            flashlight.transform.SetPositionAndRotation(origin,aim);
         }
         void PoseEquipment(){
             if(!crowbar)return;

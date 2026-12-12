@@ -79,6 +79,8 @@ namespace Ponyeo {
         // 0..7 encode the four floors and their two entry directions.
         const int afterCallCheckpoint=8;
         const string patientKey=checkpoint+".patientGimmick";
+        const string washroomKey=checkpoint+".washrooms";
+        const string mirrorKey=checkpoint+".mirror7131";
         enum EntryMode { NewGame, Load, AfterCall }
         static EntryMode nextEntry;
         float quickSaveUntil;
@@ -87,6 +89,10 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(mapKey,HasMap?1:0);
             PlayerPrefs.SetInt(pharmacyKey,PharmacyBroken?1:0);
             PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);
+            PlayerPrefs.SetInt(hallKey,knownHallBlocks);
+            PlayerPrefs.SetInt(washroomKey,(int)washroomVisit);
+            PlayerPrefs.SetInt(mirrorKey,markedPane);
+            PlayerPrefs.SetInt(safeSave,(int)safeState);
             PlayerPrefs.SetInt(patientKey,id!=afterCallCheckpoint&&PatientGimmickCleared?1:0);
             PlayerPrefs.SetInt(checkpoint,id);PlayerPrefs.Save();
             if(id==afterCallCheckpoint)quickSaveUntil=Time.time+2f;
@@ -104,6 +110,10 @@ namespace Ponyeo {
             SetPatientGimmick(mode==EntryMode.Load&&id>=0&&id<afterCallCheckpoint&&PlayerPrefs.GetInt(patientKey,0)==1);
             HasMap=mode==EntryMode.Load&&PlayerPrefs.GetInt(mapKey,0)==1;
             knownLocks=mode==EntryMode.Load?(DoorLock)PlayerPrefs.GetInt(knownLocksKey,0):DoorLock.None;
+            knownHallBlocks=mode==EntryMode.Load?PlayerPrefs.GetInt(hallKey,0):0;
+            washroomVisit=mode==EntryMode.Load?(WashroomVisit)PlayerPrefs.GetInt(washroomKey,0):WashroomVisit.None;
+            SetMarkedPane(mode==EntryMode.Load?PlayerPrefs.GetInt(mirrorKey,0):0);
+            RestoreSafe(mode==EntryMode.Load?(SafeState)PlayerPrefs.GetInt(safeSave,0):SafeState.Locked);
             SetPharmacyBroken(mode==EntryMode.Load&&PlayerPrefs.GetInt(pharmacyKey,0)==1);
             RefreshMapPickup();
             if(mode==EntryMode.NewGame){StartCoroutine(Establish());return;}
