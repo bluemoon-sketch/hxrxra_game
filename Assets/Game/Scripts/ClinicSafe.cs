@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
@@ -16,6 +17,11 @@ namespace Ponyeo {
         SafeTarget safeTarget;
         Transform vault,safeHinge;
         GameObject emergencyKey,safeGlint;
+        MeshFilter keyMesh,noteMesh;
+        Material outlineInk;
+        RenderTexture safeOutline;
+        SafeTarget outlinedTarget;
+        Matrix4x4 outlinedProjection;
         Texture2D letter;
         readonly Dictionary<string,Material> safeMaterials=new();
         bool nearSafe;
@@ -59,11 +65,20 @@ namespace Ponyeo {
             }
             var box=vault.gameObject.AddComponent<BoxCollider>();
             box.center=new Vector3(0,.215f,0);box.size=new Vector3(.52f,.43f,.42f);
+            // Older loaded floor layouts can still have the desk phone inside the safe.
+            var interior=new Bounds(box.center,box.size);
+            foreach(Transform item in vault.parent){
+                if(item.name!="Telephone"||!interior.Contains(vault.InverseTransformPoint(item.position)))continue;
+                item.gameObject.SetActive(false);
+                Destroy(item.gameObject);
+            }
             safeHinge=new GameObject("Hinge").transform;
             safeHinge.SetParent(vault,false);
             safeHinge.localPosition=new Vector3(.256f,.215f,-.15f);
             vault.Find("Door").SetParent(safeHinge,true);
             emergencyKey=vault.Find("Key").gameObject;
+            keyMesh=emergencyKey.GetComponent<MeshFilter>();
+            noteMesh=vault.Find("Note").GetComponent<MeshFilter>();
             safeGlint=Instantiate(mapSparkle,vault);
             safeGlint.transform.localPosition=new Vector3(-.14f,.235f,-.222f);
             safeGlint.transform.localScale*=.7f;
@@ -159,7 +174,8 @@ namespace Ponyeo {
                 while(true){
                     yield return null;
                     if(paused||Time.frameCount==resumeFrame||Keyboard.current==null)continue;
-                    bool back=Keyboard.current.escapeKey.wasPressedThisFrame,use=Down(Key.E);
+                    bool back=Keyboard.current.escapeKey.wasPressedThisFrame;
+                    bool use=Keyboard.current.eKey.wasPressedThisFrame||Down(Key.E);
                     if(safeView==SafeView.Letter){
                         if(back||use)safeView=SafeView.Contents;
                         continue;
@@ -177,6 +193,8 @@ namespace Ponyeo {
                 }
             }finally{
                 safeView=SafeView.None;
+                safeTarget=SafeTarget.None;
+                ReleaseSafeOutline();
                 safeGlint.SetActive(safeState<SafeState.CarryingKey);
                 Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
                 cam.fieldOfView=fov;
@@ -192,10 +210,54 @@ namespace Ponyeo {
             safeAim.x=Mathf.Clamp(safeAim.x,-.195f,.195f);
             safeAim.y=Mathf.Clamp(safeAim.y,-.14f,.14f);
             VaultCamera(insideDepth,insideFov,safeAim);
-            // Intersect the centre ray at the depth of the hanging ring and the letter.
-            safeTarget=SafeTarget.None;
-            if(emergencyKey.activeSelf&&new Rect(-.193f,-.14f,.146f,.264f).Contains(safeAim))safeTarget=SafeTarget.Key;
-            else if(new Rect(-.021f,-.165f,.218f,.257f).Contains(safeAim))safeTarget=SafeTarget.Note;
+            // Keep the hanging ring easy to aim at, without selecting the empty space under the tag.
+            bool onKey=new Rect(-.148f,-.013f,.072f,.119f).Contains(safeAim)||
+                new Rect(-.18f,-.053f,.062f,.113f).Contains(safeAim)||
+                new Rect(-.126f,-.128f,.028f,.132f).Contains(safeAim)||
+                new Rect(-.12f,-.128f,.046f,.04f).Contains(safeAim);
+            safeTarget=emergencyKey.activeSelf&&onKey?SafeTarget.Key:
+                new Rect(-.019f,-.169f,.196f,.248f).Contains(safeAim)?SafeTarget.Note:SafeTarget.None;
+        }
+
+        void ReleaseSafeOutline(){
+            if(safeOutline)RenderTexture.ReleaseTemporary(safeOutline);
+            safeOutline=null;
+            outlinedTarget=SafeTarget.None;
+        }
+        void UpdateSafeOutline(){
+            if(safeView!=SafeView.Contents||safeTarget==SafeTarget.None||paused)return;
+            var target=safeTarget==SafeTarget.Key?keyMesh:noteMesh;
+            var cam=player.view;
+            var projection=GL.GetGPUProjectionMatrix(cam.projectionMatrix,true)*
+                cam.worldToCameraMatrix*target.transform.localToWorldMatrix;
+            // Bound the cost on high-resolution displays. Reuse the silhouette while the view is still.
+            int h=Mathf.Min(1080,Screen.height);
+            int w=Mathf.RoundToInt(h*cam.aspect);
+            if(w<1||h<1)return;
+            if(safeOutline&&(safeOutline.width!=w||safeOutline.height!=h||!safeOutline.IsCreated()))ReleaseSafeOutline();
+            if(safeOutline&&outlinedTarget==safeTarget&&outlinedProjection==projection)return;
+            if(!outlineInk){
+                outlineInk=new Material(Resources.Load<Shader>("ClinicSafe/SelectionOutline"));
+                safeMaterials.Add("SelectionOutline",outlineInk);
+            }
+            if(!safeOutline)safeOutline=RenderTexture.GetTemporary(w,h,0,RenderTextureFormat.ARGB32);
+            safeOutline.filterMode=FilterMode.Bilinear;
+            var mask=RenderTexture.GetTemporary(w,h,0,RenderTextureFormat.R8,RenderTextureReadWrite.Linear,4);
+            mask.wrapMode=TextureWrapMode.Clamp;
+            mask.filterMode=FilterMode.Bilinear;
+            using(var cmd=new CommandBuffer{name="Clinic safe selection"}){
+                outlineInk.SetMatrix("_ObjectToClip",projection);
+                cmd.SetRenderTarget(mask);
+                cmd.ClearRenderTarget(false,true,Color.clear);
+                var mesh=target.sharedMesh;
+                for(int i=0;i<mesh.subMeshCount;i++)
+                    cmd.DrawMesh(mesh,Matrix4x4.identity,outlineInk,i,0);
+                cmd.Blit(mask,safeOutline,outlineInk,1);
+                Graphics.ExecuteCommandBuffer(cmd);
+            }
+            RenderTexture.ReleaseTemporary(mask);
+            outlinedProjection=projection;
+            outlinedTarget=safeTarget;
         }
 
         const string padKeys="123456789C0←";
@@ -233,20 +295,30 @@ namespace Ponyeo {
             GUI.color=ink;GUI.Label(rect,message,style);GUI.color=Color.white;
             style.fontSize=old;
         }
+        void DrawSafeExit(){
+            var panel=new Rect(uiBounds.xMax-190,uiBounds.yMin+22,166,54);
+            void Round(Rect rect,Color color,float radius){
+                GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,color,0,radius);
+            }
+            Round(panel,new Color(.018f,.024f,.03f,.88f),8);
+            var key=new Rect(panel.x+10,panel.y+9,60,36);
+            Round(key,Color.white,6);
+            Round(new Rect(key.x+2,key.y+2,key.width-4,32),new Color(.08f,.09f,.1f),4);
+            SafeText(key,"ESC",19,Color.white);
+            SafeText(new Rect(key.xMax+4,panel.y,84,54),"나가기",23,Color.white);
+        }
         void DrawSafe(){
             if(safeView==SafeView.Moving)return;
             var white=new Color(.96f,.94f,.85f);
             var dark=new Color(.02f,.026f,.027f,.9f);
-            void Caption(string text,float y,float w){
-                var bar=new Rect(640-w/2,y,w,42);
-                SafeRect(bar,dark);SafeText(bar,text,19,white);
-            }
+            if(safeView==SafeView.Contents&&safeTarget!=SafeTarget.None&&outlinedTarget==safeTarget&&safeOutline)
+                GUI.DrawTexture(uiBounds,safeOutline);
             if(safeView==SafeView.Letter){
                 SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
-                GUI.DrawTexture(new Rect(370,15,540,635),letter,ScaleMode.ScaleToFit);
-                Caption($"[{Binding(Key.E)}]   쪽지 접기",660,206);
-                return;
+                GUI.DrawTexture(new Rect(350,20,580,680),letter,ScaleMode.ScaleToFit);
             }
+            DrawSafeExit();
+            if(safeView==SafeView.Letter)return;
             if(safeView==SafeView.Keypad){
                 // Cover the worn, unreadable keys on the Rodin front during close inspection.
                 SafeRect(new Rect(702,154,264,412),dark);
@@ -266,16 +338,16 @@ namespace Ponyeo {
                     SafeRect(b,b.Contains(pointer)?new Color(.42f,.46f,.41f):new Color(.21f,.23f,.22f));
                     SafeText(b,padKeys[i].ToString(),25,i==9||i==11?new Color(1,.64f,.35f):white);
                 }
-                Caption("숫자 키 또는 클릭으로 입력      [Esc]  나가기",644,448);
                 return;
             }
             bool focus=safeTarget!=SafeTarget.None;
             SafeRect(new Rect(636,356,8,8),dark);
             SafeRect(new Rect(638,358,4,4),white);
-            if(Time.time<keyNoticeUntil)Caption("응급실 열쇠를 획득했다.",48,298);
-            string action=safeTarget==SafeTarget.Key?"응급실 열쇠 획득":"쪽지 읽기";
-            string prompt=focus?$"      [{Binding(Key.E)}]  {action}":"";
-            Caption($"마우스로 시야 이동{prompt}      [Esc]  나가기",649,focus?565:388);
+            if(Time.time<keyNoticeUntil){
+                var bar=new Rect(491,48,298,42);
+                SafeRect(bar,dark);SafeText(bar,"응급실 열쇠를 획득했다.",19,white);
+            }
+            if(focus)KeyPrompt(PromptAction.Inspect);
         }
     }
 }

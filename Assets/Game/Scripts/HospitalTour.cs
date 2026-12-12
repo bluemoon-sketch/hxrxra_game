@@ -48,6 +48,7 @@ namespace Ponyeo {
             if(!phoneRing.clip)phoneRing.clip=Resources.Load<AudioClip>("WardAudio/PhoneRing");
             UpdatePhoneCord();
             PrepareFirstFloor();
+            PreparePatientEscape();
             PrepareClinicSafe();
             StartEntry();
         }
@@ -56,6 +57,8 @@ namespace Ponyeo {
             paused=pause;Cursor.lockState=pause?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=pause;
         }
         void OnDestroy(){
+            wreck?.Release();
+            ReleaseSafeOutline();
             if(padClick)Destroy(padClick);
             foreach(var material in safeMaterials.Values)Destroy(material);
             ReleaseOptions();
@@ -92,9 +95,12 @@ namespace Ponyeo {
         public void CompletePatientGimmick(){
             if(PatientGimmickCleared)return;
             SetPatientGimmick(true);
+            if(ReadControls){PlayerPrefs.SetInt(patientKey,1);PlayerPrefs.Save();}
         }
         void SetPatientGimmick(bool cleared){
             PatientGimmickCleared=cleared;
+            wreck?.SetBroken(cleared);
+            if(patientActor!=null)patientActor.root.gameObject.SetActive(!cleared);
             foreach(var monster in floors[0].GetComponentsInChildren<WardMonster>(true)){
                 if(monster.voice==WardVoice.WardPatient&&!monster.showcase)
                     monster.gameObject.SetActive(cleared);
@@ -126,6 +132,7 @@ namespace Ponyeo {
         }
         // Match the animated arm to the rotating bar, using the actual imported finger bases.
         void LateUpdate(){
+            if(InspectingSafe)UpdateSafeOutline();
             if(flinch>0){PoseFlinch();return;}
             if(mapReach>0){PoseMapPickup();return;}
             if(Ringing||grasp>0)PosePhone();
@@ -252,11 +259,12 @@ namespace Ponyeo {
             if(CheckWashrooms())return;
             if(CheckMensMirror())return;
             if(TryMapPickup(use||k.eKey.wasPressedThisFrame))return;
-            if(TryClinicSafe(use))return;
+            if(TryClinicSafe(use||k.eKey.wasPressedThisFrame))return;
             if(TryLocker(use))return;
             CheckDoors(use);
         }
         void OnGUI(){
+            if(!cheatsOpen&&whisper>0){DrawWhisper();return;}
             if(!cheatsOpen&&yelpScale>0){DrawYelp();return;}
             if(!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe)||opening&&opening.Active))return;
             if(style==null)style=new GUIStyle(GUI.skin.label){font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20),fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};

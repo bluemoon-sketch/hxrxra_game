@@ -1,0 +1,51 @@
+Shader "Hidden/Horora/ClinicSelection"
+{
+    Properties { _MainTex ("Selection", 2D) = "black" {} }
+    SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline" }
+        Cull Off ZWrite Off ZTest Always
+
+        // The note is a single plane. Draw its silhouette just like the multi-part key.
+        Pass
+        {
+            HLSLPROGRAM
+            #pragma vertex Project
+            #pragma fragment Fill
+            float4x4 _ObjectToClip;
+            float4 Project(float4 vertex : POSITION) : SV_POSITION
+            {
+                return mul(_ObjectToClip, vertex);
+            }
+            half4 Fill() : SV_Target { return 1; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            HLSLPROGRAM
+            #pragma vertex vert_img
+            #pragma fragment Outline
+            #include "UnityCG.cginc"
+            sampler2D _MainTex;
+            float4 _MainTex_TexelSize;
+            half4 Outline(v2f_img i) : SV_Target
+            {
+                float2 uv = i.uv;
+                float2 px = abs(_MainTex_TexelSize.xy) * (_MainTex_TexelSize.w / 720.0);
+                half inside = tex2D(_MainTex, uv).r;
+                half edge = 0, glow = 0;
+                [unroll] for (int n = 0; n < 8; n++)
+                {
+                    float angle = n * (UNITY_PI / 4.0);
+                    float2 d = float2(cos(angle), sin(angle)) * px;
+                    edge = max(edge, tex2D(_MainTex, uv + d * 2.1).r);
+                    glow += tex2D(_MainTex, uv + d * 4.8).r;
+                }
+                // Keep the writing and the enamel on the key untouched.
+                return half4(1, .86, .54, (1 - inside) * saturate(edge + glow * .065));
+            }
+            ENDHLSL
+        }
+    }
+}

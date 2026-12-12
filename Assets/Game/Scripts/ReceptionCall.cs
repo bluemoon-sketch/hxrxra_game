@@ -141,7 +141,8 @@ namespace Ponyeo {
             view.fieldOfView=39;
             yield return new WaitForSeconds(.4f);
             // Return to Horora before her first line, keeping the ringing phone in frame.
-            FramePhoneApproach(0);
+            cam.position=body.position+new Vector3(.42f,1.54f,-1.37f);
+            cam.LookAt(body.position+new Vector3(.05f,1.13f,.82f));
             view.fieldOfView=wide;
             opening.Begin(player,ArrivalDialogue.Scene.Ring);
             while(opening.Active)yield return null;
@@ -205,39 +206,30 @@ namespace Ponyeo {
             if(save)SaveEntry(afterCallCheckpoint);
         }
 
-        void FramePhoneApproach(float walk){
-            var cam=player.view.transform;
-            var origin=player.transform.position;
-            // Clear the right entrance leaf before pulling back to the tracking shot.
-            var k=Mathf.SmoothStep(0,1,walk);
-            cam.position=origin+Vector3.Lerp(new Vector3(.42f,1.54f,-1.37f),new Vector3(.65f,1.69f,-1.83f),k);
-            cam.LookAt(origin+Vector3.Lerp(new Vector3(.05f,1.13f,.82f),new Vector3(.12f,1.19f,.34f),k));
-        }
         IEnumerator WalkToPhone(){
             var body=player.transform;
-            var start=body.position;
-            // Through the aisle between the two rows, around the east end of the back bench.
-            Vector3[] route={
-                new(2.14f,.013f,4.63f),new(5.63f,.013f,5.07f),
-                new(5.98f,.013f,6.94f),new(4.24f,.013f,7.89f),counter03
-            };
-            const float speed=1.63f;
-            player.Animate("Walk",.12f);
-            player.animationPlayer["Walk"].speed=speed/1.125f;
+            var cam=player.view.transform;
+            // Cut past the benches. One walk cycle contains two footfalls.
+            var walk=player.animationPlayer["Walk"];
+            const float speed=1.12f;
+            float distance=1.5f*walk.length*1.125f;
+            float duration=distance/speed;
+            var start=counter03+new Vector3(.87f,0,-.49f).normalized*distance;
+            var facing=Quaternion.LookRotation(counter03-start);
+            player.Animate("Walk",.08f);
+            walk.time=0;
+            walk.speed=speed/1.125f;
             player.flashlight.enabled=player.lightOn;
-            foreach(var point in route){
-                var facing=Quaternion.LookRotation(point-body.position);
-                while(body.position!=point){
-                    body.position=Vector3.MoveTowards(body.position,point,speed*Time.deltaTime);
-                    float left=Vector3.Distance(body.position,route[^1]);
-                    var turn=Quaternion.Slerp(Quaternion.identity,facing,Mathf.SmoothStep(0,1,left/.74f));
-                    body.rotation=Quaternion.RotateTowards(body.rotation,turn,305*Time.deltaTime);
-                    FramePhoneApproach(Vector3.Distance(start,body.position)/1.35f);
-                    player.flashlight.transform.SetPositionAndRotation(body.position+Vector3.up*1.28f,body.rotation*Quaternion.Euler(12,0,0));
-                    yield return null;
-                }
+            for(float t=0;t<duration;t+=Time.deltaTime){
+                float u=t/duration;
+                var turn=Quaternion.Slerp(facing,Quaternion.identity,Mathf.SmoothStep(0,1,(u-.54f)/.46f));
+                body.SetPositionAndRotation(Vector3.Lerp(start,counter03,u),turn);
+                cam.position=Vector3.Lerp(start,counter03,.32f+.68f*u)+new Vector3(.65f,1.69f,-1.83f);
+                cam.LookAt(Vector3.Lerp(body.position+Vector3.up*1.19f,receiver.position,.48f));
+                player.flashlight.transform.SetPositionAndRotation(body.position+Vector3.up*1.28f,turn*Quaternion.Euler(12,0,0));
+                yield return null;
             }
-            body.rotation=Quaternion.identity;
+            body.SetPositionAndRotation(counter03,Quaternion.identity);
             player.flashlight.enabled=false;
         }
     }

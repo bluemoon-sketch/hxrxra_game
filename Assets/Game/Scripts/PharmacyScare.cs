@@ -17,6 +17,7 @@ namespace Ponyeo {
                 (d.transform.localPosition-new Vector3(x,.026f,z)).sqrMagnitude<.0025f);
             pharmacy=Door(8,3.3f);
             emergencyLink=Door(-10.2f,17);
+            PrepareSecondStall(floor);
             receptionExit=Door(-2.85f,15.75f);
             crawler=floor.GetComponentsInChildren<WardMonster>(true).Single(m=>m.voice==WardVoice.Crawler);
             crawler.gameObject.SetActive(false);

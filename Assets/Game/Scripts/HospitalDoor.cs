@@ -208,6 +208,9 @@ namespace Ponyeo {
                 yield return null;
             }
             door.Swing(closing?0:1,swingSide);
+            if(!closing&&door==emergencyLink&&!PatientGimmickCleared&&patientActor!=null)
+                yield return PatientEscape();
+            if(!closing&&door==secondStall&&!BowlFilled)yield return FillSecondStall();
             if(door.stair!=0){
                 SetLevel(level+door.stair,door.stair<0);
                 door.Swing(0,side);

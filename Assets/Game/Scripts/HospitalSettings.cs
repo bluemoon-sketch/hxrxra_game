@@ -93,7 +93,8 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(washroomKey,(int)washroomVisit);
             PlayerPrefs.SetInt(mirrorKey,markedPane);
             PlayerPrefs.SetInt(safeSave,(int)safeState);
-            PlayerPrefs.SetInt(patientKey,id!=afterCallCheckpoint&&PatientGimmickCleared?1:0);
+            PlayerPrefs.SetInt(bowlSave,BowlFilled?1:0);
+            PlayerPrefs.SetInt(patientKey,PatientGimmickCleared?1:0);
             PlayerPrefs.SetInt(checkpoint,id);PlayerPrefs.Save();
             if(id==afterCallCheckpoint)quickSaveUntil=Time.time+2f;
         }
@@ -106,14 +107,15 @@ namespace Ponyeo {
             var mode=nextEntry;
             nextEntry=EntryMode.NewGame;
             int id=PlayerPrefs.GetInt(checkpoint);
-            // Tab 01 and the reception quicksave always precede the patient gimmick.
-            SetPatientGimmick(mode==EntryMode.Load&&id>=0&&id<afterCallCheckpoint&&PlayerPrefs.GetInt(patientKey,0)==1);
+            // The quicksave can still be at reception after collecting the key and escaping.
+            SetPatientGimmick(mode==EntryMode.Load&&PlayerPrefs.GetInt(patientKey,0)==1);
             HasMap=mode==EntryMode.Load&&PlayerPrefs.GetInt(mapKey,0)==1;
             knownLocks=mode==EntryMode.Load?(DoorLock)PlayerPrefs.GetInt(knownLocksKey,0):DoorLock.None;
             knownHallBlocks=mode==EntryMode.Load?PlayerPrefs.GetInt(hallKey,0):0;
             washroomVisit=mode==EntryMode.Load?(WashroomVisit)PlayerPrefs.GetInt(washroomKey,0):WashroomVisit.None;
             SetMarkedPane(mode==EntryMode.Load?PlayerPrefs.GetInt(mirrorKey,0):0);
             RestoreSafe(mode==EntryMode.Load?(SafeState)PlayerPrefs.GetInt(safeSave,0):SafeState.Locked);
+            SetBowlFilled(mode==EntryMode.Load&&PlayerPrefs.GetInt(bowlSave,0)==1);
             SetPharmacyBroken(mode==EntryMode.Load&&PlayerPrefs.GetInt(pharmacyKey,0)==1);
             RefreshMapPickup();
             if(mode==EntryMode.NewGame){StartCoroutine(Establish());return;}

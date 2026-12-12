@@ -51,6 +51,9 @@ namespace Ponyeo {
             cheatsOpen=!cheatsOpen;
             // Keep the dialogue active so its coroutine waits while the menu is up.
             if(opening&&opening.canvas)opening.canvas.enabled=!cheatsOpen;
+            if(patientSound){
+                if(cheatsOpen)patientSound.Pause();else patientSound.UnPause();
+            }
             if(Ringing){
                 if(cheatsOpen)phoneRing.Pause();else phoneRing.UnPause();
             }
