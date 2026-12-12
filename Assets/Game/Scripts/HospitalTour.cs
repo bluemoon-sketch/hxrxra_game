@@ -11,7 +11,15 @@ namespace Ponyeo {
         public Light canopy;
         public AudioSource weather, cues;
         public int level;
-        public bool InSequence {get; private set;}
+        bool inSequence;
+        public bool InSequence {
+            get=>inSequence;
+            private set {
+                // Stop input-driven motion only on entry. The sequence may then direct a walk.
+                if(value&&!inSequence)player.StopLocomotion();
+                inSequence=value;
+            }
+        }
         public ArrivalDialogue opening;
 #if UNITY_EDITOR
         [System.NonSerialized] public bool reviewing;
@@ -51,6 +59,8 @@ namespace Ponyeo {
             PreparePatientEscape();
             PrepareClinicSafe();
             PrepareStaffBadge();
+            PrepareRustyExamKey();
+            PrepareDispensaryLab();
             PrepareWardClutter();
             StartEntry();
         }
@@ -64,7 +74,10 @@ namespace Ponyeo {
             patientActor?.Release();
             ReleaseSafeOutline();
             ReleaseStaffBadge();
+            ReleaseTray();
+            if(trayLight)Destroy(trayLight);
             if(chipPrint)Destroy(chipPrint);
+            if(pawnPrint)Destroy(pawnPrint);
             if(chipMesh)Destroy(chipMesh);
             if(padClick)Destroy(padClick);
             foreach(var material in safeMaterials.Values)Destroy(material);
@@ -102,7 +115,7 @@ namespace Ponyeo {
         public void CompletePatientGimmick(){
             if(PatientGimmickCleared)return;
             SetPatientGimmick(true);
-            if(ReadControls){PlayerPrefs.SetInt(patientKey,1);PlayerPrefs.Save();}
+            SaveEntry(afterEmergencyCheckpoint);
         }
         void SetPatientGimmick(bool cleared){
             PatientGimmickCleared=cleared;
@@ -139,6 +152,7 @@ namespace Ponyeo {
         }
         // Match the animated arm to the rotating bar, using the actual imported finger bases.
         void LateUpdate(){
+            if(tumble!=null){tumble.Pose(tumbleTime);return;}
             if(prying){PosePry();return;}
             if(inspectingItem)RenderItemView();
             if(InspectingSafe)UpdateSafeOutline();
@@ -245,7 +259,6 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(washroomKey,(int)washroomVisit);
             PlayerPrefs.Save();
             if(!mens)return false;
-            player.UpdateGait(0,false);
             opening.Begin(player,menFirst?ArrivalDialogue.Scene.MensRoomFirst:ArrivalDialogue.Scene.MensRoomAfterWomens);
             return true;
         }
@@ -255,6 +268,7 @@ namespace Ponyeo {
             AmbienceFrame(Time.deltaTime);
             for(int i=0;i<rain.Length;i++)rain[i].localPosition=new Vector3(rain[i].localPosition.x,Mathf.Repeat(11-Time.time*9.8f,11)-(i%2)*11,rain[i].localPosition.z);
             if(inspectingItem){UpdateItemView(k);return;}
+            if(labView!=LabView.None){UpdateLabView(k);return;}
             if(ReadControls&&HandleCheats(k))return;
             if(opening&&opening.BlocksInput){opening.Frame(ReadControls);return;}
             if(!ReadControls)return;
@@ -265,12 +279,14 @@ namespace Ponyeo {
             CheckHallBlocks();
             bool use=Down(Key.E)&&!player.Busy;
             canOpen=canClose=false;
-            nearBadge=false;
-            if(CheckWashrooms())return;
+            nearBadge=nearExamKey=nearLab=false;
+            if(CheckWashrooms()||CheckSujin(use))return;
             if(CheckMensMirror())return;
             if(TryBloodChip(use||k.eKey.wasPressedThisFrame))return;
             if(TryMapPickup(use||k.eKey.wasPressedThisFrame))return;
             if(TryStaffBadge(use||k.eKey.wasPressedThisFrame))return;
+            if(TryRustyExamKey(use))return;
+            if(TryLab(use))return;
             if(TryClinicSafe(use||k.eKey.wasPressedThisFrame))return;
             if(TryLocker(use))return;
             CheckDoors(use);
@@ -288,17 +304,19 @@ namespace Ponyeo {
             GUI.matrix=Matrix4x4.TRS(offset,Quaternion.identity,new Vector3(scale,scale,1));
             GUI.color=GUI.contentColor=Color.white;
             if(inspectingItem){DrawItemView();return;}
+            if(labView!=LabView.None){DrawLabView();return;}
             if(InventoryOpen){DrawInventory();return;}
             if(mapOpen){DrawFloorMap();return;}
             if(Hidden&&!paused){DrawSlit();return;}
             if(paused){Menu();return;}
             if(InspectingSafe){DrawSafe();return;}
             player.DrawToolbelt(style,uiBounds);
-            if(Time.time<chipNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{ChipName} 획득    [{Binding(Key.I)}] 인벤토리",style);
+            if(Time.time<labNoticeUntil)GUI.Label(new Rect(390,58,500,36),"제2 진료실 열쇠 획득",style);
+            else if(Time.time<chipNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{(pickedPawn?pawnName:ChipName)} 획득    [{Binding(Key.I)}] 인벤토리",style);
             else if(Time.time<mapNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{firstFloorMapName} 획득    [{Binding(Key.M)}] 지도 열기",style);
             else if(Time.time<quickSaveUntil)GUI.Label(new Rect(440,58,400,36),"퀵 세이브 완료",style);
-            if(nearChip)KeyPrompt(PromptAction.Pickup);
-            else if(nearMap||nearSafe||nearBadge)KeyPrompt(PromptAction.Inspect);
+            if(nearChip||nearPawn)KeyPrompt(PromptAction.Pickup);
+            else if(nearMap||nearSafe||nearBadge||nearExamKey||nearLab)KeyPrompt(PromptAction.Inspect);
             else if(nearLocker)KeyPrompt(PromptAction.Hide);
             else if(canOpen&&Boarded(lastDoor))KeyPrompt(CanPry?PromptAction.Pry:PromptAction.Inspect);
             else if(canOpen)KeyPrompt(knownLock?PromptAction.Locked:canClose?PromptAction.Close:

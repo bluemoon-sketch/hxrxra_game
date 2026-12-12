@@ -1,0 +1,75 @@
+using System.Linq;
+using UnityEngine;
+
+namespace Ponyeo {
+    // Local-space blocking for the recoil, seated landing, brace and rise.
+    // Sample over Idle each LateUpdate, leaving the controller upright on the tiles.
+    internal sealed class HororaTumble {
+        readonly Transform root,hips,spine,head;
+        readonly Limb leftLeg,rightLeg,leftArm,rightArm;
+
+        readonly struct Limb {
+            readonly Transform top,joint,end;
+            public Limb(Transform a,Transform b,Transform c){top=a;joint=b;end=c;}
+            public void Reach(Transform root,Vector3 goal,Vector3 pole,float weight,bool plantFoot=false){
+                var a=top.position;
+                var aim=root.TransformPoint(goal)-a;
+                float l=Vector3.Distance(a,joint.position),r=Vector3.Distance(joint.position,end.position);
+                float dist=Mathf.Clamp(aim.magnitude,Mathf.Abs(l-r)+.001f,l+r-.001f);
+                var axis=aim.normalized;
+                var bend=Vector3.ProjectOnPlane(root.TransformDirection(pole),axis).normalized;
+                float along=(l*l+dist*dist-r*r)/(2*dist);
+                var middle=a+axis*along+bend*Mathf.Sqrt(Mathf.Max(0,l*l-along*along));
+                var rest=end.rotation;
+                var from=top.rotation;
+                var fold=joint.localRotation;
+                top.rotation=Quaternion.FromToRotation(joint.position-a,middle-a)*from;
+                joint.rotation=Quaternion.FromToRotation(end.position-middle,a+axis*dist-middle)*joint.rotation;
+                top.rotation=Quaternion.Slerp(from,top.rotation,weight);
+                joint.localRotation=Quaternion.Slerp(fold,joint.localRotation,weight);
+                if(plantFoot)end.rotation=rest;
+            }
+        }
+
+        public HororaTumble(HororaPlayer player){
+            root=player.transform;
+            var rig=player.visual.GetComponentsInChildren<Transform>();
+            Transform Bone(string name)=>rig.First(b=>b.name==name);
+            hips=Bone("Hips");spine=Bone("Spine");head=Bone("Head");
+            Limb Leg(string s)=>new(Bone("Thigh."+s),Bone("Shin."+s),Bone("Foot."+s));
+            Limb Arm(string s)=>new(Bone("UpperArm."+s),Bone("Forearm."+s),Bone("Hand."+s));
+            leftLeg=Leg("L");rightLeg=Leg("R");leftArm=Arm("L");rightArm=Arm("R");
+        }
+
+        public void Pose(float time){
+            float Ease(float start,float finish)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,finish,time));
+            float weight=Ease(0,.14f)*(1-Ease(2.57f,3.06f));
+            if(weight<=0)return;
+            float fall=Mathf.Pow(Mathf.Clamp01(time/.45f),1.75f);
+            float impact=Ease(.42f,.53f)*(1-Ease(.53f,.78f));
+            float sit=Ease(.72f,1.33f);
+            float tuck=Ease(1.4f,1.99f);
+            float rise=Ease(1.93f,2.84f);
+            float recoil=Ease(0,.22f)*(1-sit);
+            var seat=Vector3.Lerp(new Vector3(0,.865f,0),new Vector3(.03f,.145f,-.38f),fall);
+            seat+=new Vector3(0,.027f,-.03f)*impact;
+            seat=Vector3.Lerp(seat,new Vector3(.08f,.275f,-.16f),tuck);
+            seat=Vector3.Lerp(seat,new Vector3(0,.865f,0),rise);
+            hips.position=Vector3.Lerp(hips.position,root.TransformPoint(seat),weight);
+            float lean=-37*recoil-13*impact-14*sit+54*tuck-40*rise;
+            spine.rotation=Quaternion.AngleAxis(lean,root.right)*spine.rotation;
+            head.rotation=Quaternion.AngleAxis(-.68f*lean+16*impact,root.right)*head.rotation;
+
+            // Let one heel skid, then draw both feet underneath her before pushing off.
+            float slide=Ease(.14f,.5f)*(1-tuck);
+            leftLeg.Reach(root,new Vector3(-.15f,.086f+.088f*impact,.1f+.21f*slide),new Vector3(-.32f,.5f,1),weight,true);
+            rightLeg.Reach(root,new Vector3(.15f,.086f,-.08f+.17f*slide),new Vector3(.43f,.5f,1),weight,true);
+            var brace=new Vector3(.32f,.055f,-.59f);
+            var hand=Vector3.Lerp(new Vector3(.42f,1.4f,.19f),brace,Ease(.12f,.49f));
+            hand=Vector3.Lerp(hand,new Vector3(.32f,.19f,.13f),Ease(1.46f,1.99f));
+            hand=Vector3.Lerp(hand,new Vector3(.22f,.88f,.075f),rise);
+            rightArm.Reach(root,hand,new Vector3(.56f,-.32f,-1),weight);
+            leftArm.Reach(root,seat+new Vector3(-.22f,.62f-.28f*sit+.08f*rise,.24f),new Vector3(-.6f,-1,-.1f),weight);
+        }
+    }
+}

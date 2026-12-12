@@ -33,9 +33,9 @@ namespace Ponyeo {
         const string knownLocksKey=checkpoint+".knownLocks";
         [System.Flags] enum DoorLock {
             None=0, Emergency=1, Reception=2, TreatmentWest=4, TreatmentSouth=8,
-            ExamWest=16, ExamNorth=32, Dispensary=64, DispensaryBoards=128
+            ExamWest=16, ExamNorth=32, Dispensary=64, DispensaryBoards=128, InjectionWest=256
         }
-        HospitalDoor treatmentWest,treatmentSouth,examWest,examNorth;
+        HospitalDoor treatmentWest,treatmentSouth,examWest,examNorth,injectionWest;
         const string releasedKey=checkpoint+".releasedDoors";
         DoorLock knownLocks,releasedDoors;
         DoorLock LockFor(HospitalDoor door){
@@ -45,6 +45,7 @@ namespace Ponyeo {
             if(door==treatmentSouth)return DoorLock.TreatmentSouth;
             if(door==examWest)return DoorLock.ExamWest;
             if(door==examNorth)return DoorLock.ExamNorth;
+            if(door==injectionWest)return DoorLock.InjectionWest;
             if(door==dispensaryLink)return DoorLock.Dispensary;
             return DoorLock.None;
         }
@@ -56,7 +57,26 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);
             PlayerPrefs.Save();
         }
-        [System.NonSerialized] GUIStyle keyText;
+        [System.NonSerialized] GUIStyle keyText,actionLabel;
+        void DrawInteractionKey(Rect rect,bool useBinding){
+            string key=useBinding?Binding(Key.E):"E";
+            if(key=="E"){
+                GUI.DrawTextureWithTexCoords(rect,hidePrompt,new Rect(.303f,.243f,.158f,.457f));
+                return;
+            }
+            GUI.DrawTexture(rect,actionPlate);
+            GUI.Label(rect,key,style);
+        }
+        bool DrawActionButton(string label){
+            var button=new Rect(512,614,256,64);
+            GUI.color=Color.white;
+            actionLabel??=new GUIStyle(style){fontSize=24,fontStyle=FontStyle.Bold};
+            float width=actionLabel.CalcSize(new GUIContent(label)).x;
+            float x=button.center.x-(width+60)*.5f;
+            DrawInteractionKey(new Rect(x,button.center.y-20,40,40),true);
+            GUI.Label(new Rect(x+60,button.y,width,button.height),label,actionLabel);
+            return GUI.Button(button,GUIContent.none,GUIStyle.none);
+        }
         // Interaction prompts take only the action. Never reveal the target before inspection.
         enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pry }
         void KeyPrompt(PromptAction action){
@@ -78,10 +98,7 @@ namespace Ponyeo {
             };
             float width=keyText.CalcSize(new GUIContent(label)).x;
             var rect=new Rect(640-(width+50)*.5f,526,40,40);
-            GUI.DrawTextureWithTexCoords(rect,hidePrompt,new Rect(.303f,.243f,.158f,.457f));
-            if(action!=PromptAction.Inspect&&Binding(Key.E)!="E"){
-                GUI.DrawTexture(rect,actionPlate);GUI.Label(rect,Binding(Key.E),style);
-            }
+            DrawInteractionKey(rect,action!=PromptAction.Inspect);
             var textRect=new Rect(rect.x+51,rect.y+2,width,40);
             GUI.contentColor=Color.black;GUI.Label(textRect,label,keyText);
             textRect.y-=2;textRect.x--;GUI.contentColor=Color.white;GUI.Label(textRect,label,keyText);

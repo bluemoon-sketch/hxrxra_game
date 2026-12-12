@@ -88,12 +88,16 @@ namespace Ponyeo {
             if(!ReadControls)return;
             PlayerPrefs.SetInt(mapKey,HasMap?1:0);
             PlayerPrefs.SetInt(badgeKey,HasStaffBadge?1:0);
+            PlayerPrefs.SetInt(examKeySave,HasRustyExamKey?1:0);
+            PlayerPrefs.SetInt(labSave,lab.Save);
+            SaveRecords();
             PlayerPrefs.SetInt(pharmacyKey,PharmacyBroken?1:0);
             PlayerPrefs.SetInt(clinicCrossKey,clinicCross?1:0);
             PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);
             PlayerPrefs.SetInt(releasedKey,(int)releasedDoors);
             PlayerPrefs.SetInt(hallKey,knownHallBlocks);
             PlayerPrefs.SetInt(washroomKey,(int)washroomVisit);
+            PlayerPrefs.SetInt(sujinKey,pawnLocation);
             PlayerPrefs.SetInt(mirrorKey,markedPane);
             PlayerPrefs.SetInt(safeSave,(int)safeState);
             PlayerPrefs.SetInt(bowlSave,BowlFilled?1:0);
@@ -117,17 +121,24 @@ namespace Ponyeo {
                 _=>0
             };
             int id=Progress(checkpoint,afterEmergencyCheckpoint);
-            SetPatientGimmick(Progress(patientKey,1)==1);
+            // The reception checkpoint predates the escape, even in saves with a stale flag.
+            SetPatientGimmick(id!=afterCallCheckpoint&&Progress(patientKey,1)==1);
             HasMap=Progress(mapKey,1)==1;
             SetStaffBadge(Progress(badgeKey,1)==1);
+            bool rusty=Progress(examKeySave)==1;
+            lab=LabProgress.Restore(Progress(labSave),rusty);
+            RestoreRecords(mode==EntryMode.Load);
+            SetRustyExamKey(rusty);
             knownLocks=(DoorLock)Progress(knownLocksKey,(int)DoorLock.Reception);
             releasedDoors=(DoorLock)Progress(releasedKey);
+            if(lab.Complete)releasedDoors|=examKeyDoors;
             knownLocks&=~releasedDoors;
             RestoreDispensaryBoards();
             clinicCross=Progress(clinicCrossKey)==1;
             // Only the three original obstructions are known at the emergency skip.
             knownHallBlocks=Progress(hallKey,0b111);
             washroomVisit=(WashroomVisit)Progress(washroomKey,(int)WashroomVisit.MenVisited);
+            RestorePawn(Progress(sujinKey));
             SetMarkedPane(Progress(mirrorKey,1));
             RestoreSafe((SafeState)Progress(safeSave,(int)SafeState.DoorUnlocked));
             chipState=(ChipState)Progress(chipKey,(int)ChipState.Identified);

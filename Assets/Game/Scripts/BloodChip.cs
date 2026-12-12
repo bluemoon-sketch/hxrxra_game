@@ -49,23 +49,23 @@ namespace Ponyeo {
             return mesh;
         }
 
+        GameObject PlaceChip(Transform parent,Vector3 position,bool pawn,Texture2D art,out Material print){
+            if(!chipMesh)chipMesh=MakeChip();
+            print=new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            print.SetTexture("_BaseMap",art);
+            print.SetFloat("_Smoothness",.43f);
+            var chip=new GameObject(pawn?"Pawn chip":"Bloodstained chip"){layer=11};
+            chip.transform.SetParent(parent,false);
+            chip.transform.localPosition=position;
+            chip.transform.localRotation=pawn?Quaternion.Euler(-90,108,0):Quaternion.Euler(90,-15,0);
+            chip.AddComponent<MeshFilter>().sharedMesh=chipMesh;
+            chip.AddComponent<MeshRenderer>().sharedMaterial=print;
+            PickupSparkle(chip.transform,chip.transform.position);
+            return chip;
+        }
         void PrepareChip(){
-            chipMesh=MakeChip();
             chipArt=Resources.Load<Texture2D>("BloodChip");
-            chipPrint=new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            chipPrint.SetTexture("_BaseMap",chipArt);
-            chipPrint.SetFloat("_Smoothness",.43f);
-            floatingChip=new GameObject("Bloodstained chip"){layer=11};
-            floatingChip.transform.SetParent(pool.transform,false);
-            floatingChip.transform.localPosition=chipRest;
-            floatingChip.transform.localRotation=Quaternion.Euler(90,-15,0);
-            floatingChip.AddComponent<MeshFilter>().sharedMesh=chipMesh;
-            floatingChip.AddComponent<MeshRenderer>().sharedMaterial=chipPrint;
-            var glint=Instantiate(mapSparkle,floatingChip.transform,false);
-            glint.transform.localPosition=new Vector3(-.009f,.012f,-.03f);
-            glint.transform.localScale*=.27f;
-            glint.GetComponentInChildren<Light>(true).enabled=false;
-            glint.SetActive(true);
+            floatingChip=PlaceChip(pool.transform,chipRest,false,chipArt,out chipPrint);
         }
         void SaveChip(ChipState state){
             chipState=state;
@@ -84,6 +84,7 @@ namespace Ponyeo {
             if(use){
                 floatingChip.SetActive(false);
                 SaveChip(ChipState.Collected);
+                pickedPawn=false;
                 chipNoticeUntil=Time.time+2.2f;
             }
             return true;
@@ -94,6 +95,42 @@ namespace Ponyeo {
             var item=inventory[selectedItem];
             item.name=ChipName;
             inventory[selectedItem]=item;
+        }
+
+        // 0 is unseen, 1..4 retain the floor where Sujin vanished, -1 is collected.
+        const string sujinKey=checkpoint+".sujin",pawnName="폰 문양의 칩";
+        const int pawnInBag=-1;
+        int pawnLocation;
+        bool nearPawn,pickedPawn;
+        GameObject pawnDrop;
+        Material pawnPrint;
+        Texture2D pawnArt;
+        void RestorePawn(int location){
+            pawnLocation=location>=pawnInBag&&location<=floors.Length?location:0;
+            nearPawn=false;
+            if(pawnDrop)pawnDrop.SetActive(false);
+            if(pawnLocation==0)return;
+            if(!pawnArt)pawnArt=Resources.Load<Texture2D>("PawnChip");
+            if(!chipMesh)chipMesh=MakeChip();
+            if(pawnLocation==pawnInBag)return;
+            var floor=floors[pawnLocation-1].transform;
+            if(!pawnDrop)pawnDrop=PlaceChip(floor,new Vector3(-11.98f,.012f,7.05f),true,pawnArt,out pawnPrint);
+            pawnDrop.transform.SetParent(floor,false);
+            pawnDrop.SetActive(true);
+        }
+        void SavePawn(int location){
+            RestorePawn(location);
+            if(ReadControls){PlayerPrefs.SetInt(sujinKey,pawnLocation);PlayerPrefs.Save();}
+        }
+        bool TryPawn(Vector3 pos,bool use){
+            if(pawnLocation!=level+1||player.Busy||pos.z>=7.56f&&pos.x< -11.74f)return false;
+            var delta=pawnDrop.transform.localPosition-pos;
+            delta.y=0;
+            if(delta.sqrMagnitude>1.43f*1.43f)return false;
+            if(!use){nearPawn=true;return true;}
+            Resume(true);
+            BeginItemView(ItemView.Pawn);
+            return true;
         }
     }
 }

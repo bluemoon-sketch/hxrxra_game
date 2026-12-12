@@ -32,6 +32,12 @@ A single square transparent game VFX sprite for a sharp impact in a supernatural
 
 A single square professional PBR albedo texture atlas, four tileable aged off-white dirty hospital plaster wall textures in exact 2x2 equal square quadrants. Completely flat diffuse scan, no geometry, no light sources no text no trim no frame no gutters no gaps. Very consistent pearl ivory paint with hints of grey green from 1990s Korean hospital abandoned in damp weather. Each quadrant looks like a 3.5 meter tall painted plaster surface. Each has its own subtle realistic imperfection arrangement. Top left water runoff stains clustered only in the upper left, top right scattered worn through chipped flaking paint over old yellow plaster, bottom left slight grey mildew with thin capillary hairline cracks, bottom right mostly clean aged plaster with soft streaks of hand scuffs. Restrained photoreal, fine grain micropitting, all outside edges of each quadrant are light ivory and seamless. No seams, no labels, no objects, no floor or ceiling.
 
+### LabSheet.png
+
+조제실 문서 바탕은 `Assets/Game/Resources/Dispensary/LabSheet.png`에 있다. 본문은 게임에서 한글로 표시한다.
+
+Vertical 3:4 edge-to-edge flat scan of a single blank archival medical research stationery sheet. Full bleed ivory warm paper, subtle fine fibers, softly aged edges, muted teal medical cross small in upper left and thin teal header rule at 6 percent from top. Nearly invisible pale jade watermark center, very faint faded red circular seal bottom right. Vintage Korean hospital horror game stationery, beautifully restrained and authentic. Absolutely no lettering, no writing, no lines in body. Keep central 84% empty and light for overlaid text. No desk, no perspective, no outside margins.
+
 ## Rodin
 
 원본은 `ArtSource/Rodin`에 보관한다. 남성 표지 모델은 BluePlate를 MenPlate로 내보낸다. 남녀 표지의 측면 마감과 여성 표지의 정면 도안은 `Tools/hospital_refit.py`에서 수정한다. 같은 파일의 `bake_clinic_doors()`는 ClinicLeaf 원본에서 관찰창과 보호판 비율이 다른 B~E형 문짝을 내보낸다.
@@ -100,4 +106,6 @@ A single square professional PBR albedo texture atlas, four tileable aged off-wh
 |ClinicLeaf|edf933db-4635-41b6-aecb-43bcfe2f1624|
 |ScreenPanel|4314eb9d-e6f8-4cbf-b9dd-f9bca05646ec|
 |TallUrinal|ef624354-f352-4dbe-9a4a-341bda565551|
+|LabPapers|6cbd621b-6903-4c8f-a7a0-83ef030fc311|
+|LabBasin|3c7c61c4-6f73-40fc-8ca0-536f7d19b543|
 

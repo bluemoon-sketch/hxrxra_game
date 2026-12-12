@@ -27,6 +27,7 @@ namespace Ponyeo {
             treatmentSouth=Door(-2.45f,20.02f);
             examWest=Door(8,21.12f);
             examNorth=Door(10.43f,24.45f);
+            injectionWest=Door(8,27.75f);
             PrepareEastPassage(floor);
             ClinicalRooms.Furnish(floors);
             crawler=floor.GetComponentsInChildren<WardMonster>(true).Single(m=>m.voice==WardVoice.Crawler);
@@ -79,13 +80,14 @@ namespace Ponyeo {
         // "꺄락!" is hand-lettered on the transparent speech balloon.
         Texture2D yelpBubble;
         void DrawYelp(){
-            if(Event.current.type!=EventType.Repaint||!yelpBubble)return;
+            var bubble=sujinYelp?sujinYelp:yelpBubble;
+            if(Event.current.type!=EventType.Repaint||!bubble)return;
             var top=player.view.WorldToScreenPoint(head.position+Vector3.up*.287f);
-            float width=190*Mathf.Min(Screen.height/720f,Screen.width/1280f)*yelpScale;
-            float height=width*yelpBubble.height/yelpBubble.width;
+            float width=(sujinYelp?222:190)*Mathf.Min(Screen.height/720f,Screen.width/1280f)*yelpScale;
+            float height=width*bubble.height/bubble.width;
             float x=Mathf.Clamp(top.x-width*.45f,0,Screen.width-width);
             float y=Mathf.Max(5,Screen.height-top.y-height);
-            GUI.DrawTexture(new Rect(x,y,width,height),yelpBubble);
+            GUI.DrawTexture(new Rect(x,y,width,height),bubble);
         }
 
         IEnumerator ApproachPharmacy(Vector3 stand){

@@ -78,9 +78,7 @@ namespace Ponyeo {
             emergencyKey=vault.Find("Key").gameObject;
             keyMesh=emergencyKey.GetComponent<MeshFilter>();
             noteMesh=vault.Find("Note").GetComponent<MeshFilter>();
-            safeGlint=Instantiate(mapSparkle,vault);
-            safeGlint.transform.localPosition=new Vector3(-.14f,.235f,-.222f);
-            safeGlint.transform.localScale*=.7f;
+            safeGlint=PickupSparkle(vault,vault.TransformPoint(-.14f,.135f,-.222f));
             // Short, softly tapered key tone, shared by mouse and keyboard input.
             var samples=new float[2400];
             for(int i=0;i<samples.Length;i++){
@@ -182,7 +180,10 @@ namespace Ponyeo {
                     if(back)yield break;
                     AimInsideSafe();
                     if(!use)continue;
-                    if(safeTarget==SafeTarget.Note)safeView=SafeView.Letter;
+                    if(safeTarget==SafeTarget.Note){
+                        safeView=SafeView.Letter;
+                        RegisterRecord(RecordId.Letter);
+                    }
                     else if(safeTarget==SafeTarget.Key){
                         AdvanceSafe(SafeState.CarryingKey);
                         emergencyKey.SetActive(false);
@@ -306,18 +307,19 @@ namespace Ponyeo {
             SafeText(key,"ESC",19,Color.white);
             SafeText(new Rect(key.xMax+4,panel.y,84,54),"나가기",23,Color.white);
         }
+        void DrawLetter(){
+            SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
+            GUI.DrawTexture(new Rect(350,20,580,680),letter,ScaleMode.ScaleToFit);
+            DrawSafeExit();
+        }
         void DrawSafe(){
             if(safeView==SafeView.Moving)return;
+            if(safeView==SafeView.Letter){DrawLetter();return;}
             var white=new Color(.96f,.94f,.85f);
             var dark=new Color(.02f,.026f,.027f,.9f);
             if(safeView==SafeView.Contents&&safeTarget!=SafeTarget.None&&outlinedTarget==safeTarget&&safeOutline)
                 GUI.DrawTexture(uiBounds,safeOutline);
-            if(safeView==SafeView.Letter){
-                SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
-                GUI.DrawTexture(new Rect(350,20,580,680),letter,ScaleMode.ScaleToFit);
-            }
             DrawSafeExit();
-            if(safeView==SafeView.Letter)return;
             if(safeView==SafeView.Keypad){
                 // Cover the worn, unreadable keys on the Rodin front during close inspection.
                 SafeRect(new Rect(702,154,264,412),dark);

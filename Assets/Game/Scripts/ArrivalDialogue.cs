@@ -17,7 +17,7 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={0,3,1,2,3};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin }
         public Scene Current {get;private set;}
         const string Hero="호로라";
         // The first four expressions share a sheet. Additional portraits use a full texture.
@@ -52,6 +52,25 @@ namespace Ponyeo {
             (Hero,"피가 묻어있어.",2),
             (Hero,"무슨 일이 있었던 걸까...",Frown)
         };
+        static readonly (string speaker,string text,int face)[] labNotes={
+            (Hero,"오우, 공포게임에서 봤던 내용이야.",3),
+            (Hero,"녹을 제거할 수 있는 용액을 조제할 수 있겠어!",1),
+            (Hero,"일일이 기억할 수 없을것 같으니깐 챙겨두자...",0)
+        };
+        static readonly (string speaker,string text,int face)[] labRetry={
+            (Hero,"어음... 잘못된 것 같아",Frown),
+            (Hero,"다시 해볼까?",2)
+        };
+        static readonly (string speaker,string text,int face)[] rustyExamKey={
+            (Hero,"열쇠에 2라고 적혀 있어.",0),
+            (Hero,"아마도 이 진료실의 문을 여는 열쇠인가 봐.",1),
+            (Hero,"그런데, 녹이 슬어서 이대로 사용했다간...\n부러지고 말거야.",Frown),
+            (Hero,"뭔가, 좋은 방법이 없을까?",2)
+        };
+        static readonly (string speaker,string text,int face)[] sujin={
+            (Hero,"저기... 누구세요?",2),
+            (Hero,"길을 좀 묻고싶은데, 괜찮으신가요...?",0)
+        };
         static readonly (string speaker,string text,int face)[] mensRoomFirst={
             (Hero,"아니, 습관처럼 남자 화장실 들어온거 아니냐구요?",2),
             (Hero,"그냥 가까운데부터 온거 거든요?",Angry),
@@ -79,6 +98,7 @@ namespace Ponyeo {
         HororaPlayer hero;
 
         public void Begin(HororaPlayer player,Scene scene=Scene.Entrance){
+            player.StopLocomotion();
             Current=scene;
             if(scene==Scene.LockedDoor){
                 // Pick once per attempt, skipping the previous line on retries.
@@ -141,7 +161,11 @@ namespace Ponyeo {
         }
 #endif
         int Count=>Current switch{
+            Scene.Sujin=>sujin.Length,
             Scene.StaffBadge=>staffBadge.Length,
+            Scene.RustyExamKey=>rustyExamKey.Length,
+            Scene.LabNotes=>labNotes.Length,
+            Scene.LabRetry=>labRetry.Length,
             Scene.InspectBoards or Scene.PryBoards=>1,
             Scene.ClinicBlocked or Scene.ClinicRetry or Scene.PatientReaction=>1,
             Scene.TurnBack or Scene.BrokenHandle or Scene.LockedDoor=>1,Scene.Ring=>ring.Length,Scene.Call=>call.Length,
@@ -150,11 +174,15 @@ namespace Ponyeo {
         };
         void Display(){
             var (name,text,cell)=Current switch{
+                Scene.Sujin=>sujin[Line],
                 Scene.Ring=>ring[Line],
                 Scene.Call=>call[Line],
                 Scene.Barricade=>barricade[Line],
                 Scene.MapPickup=>mapPickup[Line],
                 Scene.StaffBadge=>staffBadge[Line],
+                Scene.RustyExamKey=>rustyExamKey[Line],
+                Scene.LabNotes=>labNotes[Line],
+                Scene.LabRetry=>labRetry[Line],
                 Scene.InspectBoards=>(Hero,"드디어 빠루의 위대함을 보여줄 때야.",1),
                 Scene.PryBoards=>(Hero,"빠루로 빠루게!!",3),
                 Scene.MensRoomFirst=>mensRoomFirst[Line],

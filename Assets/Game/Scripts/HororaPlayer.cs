@@ -121,6 +121,13 @@ namespace Ponyeo {
             if(name is "Walk" or "Run" or "Idle" or "Crouch" or "Sneak")animationPlayer[name].wrapMode=WrapMode.Loop;
             animationPlayer.CrossFade(name,fade);locomotion=name;
         }}
+        internal void StopLocomotion(){
+            // BlockInput skips Update, but the previous loop and SmoothDamp velocity survive it.
+            movement=movementSmooth=Vector3.zero;
+            turnSpeed=0;
+            if(locomotion is "Walk" or "Run" or "Sneak")
+                Animate(Crouched?"Crouch":"Idle",Time.timeScale==0?0:.08f);
+        }
         public void UpdateGait(float actualSpeed,bool run,bool backwards=false){
             if(Busy||Time.time<=dodgeUntil||!animationPlayer)return;
             string clip=Crouched?(actualSpeed>.1f?"Sneak":"Crouch"):actualSpeed>.12f?(run&&actualSpeed>1.5f?"Run":"Walk"):"Idle";
@@ -183,7 +190,8 @@ namespace Ponyeo {
             float actualSpeed=travel.magnitude/Mathf.Max(.001f,Time.deltaTime);
             // Match the feet to the smoothed motion, including coasting after S is released.
             bool backwards=(axes.y<0 || axes==Vector2.zero) && Vector3.Dot(travel,viewYaw*Vector3.forward)<-.05f*Time.deltaTime;
-            UpdateGait(actualSpeed,run,backwards);
+            // LimitDrive can start a dialogue in the middle of this movement frame.
+            if(!tour||!tour.BlockInput)UpdateGait(actualSpeed,run,backwards);
             if(input&&(!tour||TorchEquipped)&&(tour?tour.Down(Key.F):k.fKey.wasPressedThisFrame))lightOn=!lightOn;
             if(lightOn&&!tour)charge=Mathf.Max(0,charge-Time.deltaTime);
             if(g&&k.rKey.wasPressedThisFrame && !Busy && AdventureRules.CanReplace(charge,batteries)){reloadAt=Time.time+1.2f;Animate("Interact");g.Toast("건전지 교체 중…");}

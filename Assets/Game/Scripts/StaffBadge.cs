@@ -36,12 +36,7 @@ namespace Ponyeo {
             var card=Instantiate(badgeModel.gameObject,anchor,false);
             card.GetComponent<MeshRenderer>().sharedMaterial=badgePrint;
             card.layer=11;
-            var glint=Instantiate(mapSparkle,anchor,false);
-            glint.transform.localPosition=new Vector3(-.029f,.043f,-.011f);
-            glint.transform.localScale*=.28f;
-            // The map's point light would wash out a card this small.
-            glint.GetComponentInChildren<Light>(true).enabled=false;
-            glint.SetActive(true);
+            PickupSparkle(anchor,anchor.position);
         }
         void SetStaffBadge(bool owned){
             HasStaffBadge=owned;
@@ -64,12 +59,15 @@ namespace Ponyeo {
             return true;
         }
         void BeginItemView(ItemView kind){
+            if(!InventoryOpen)player.StopLocomotion();
             rotatingItem=kind;
             inspectingItem=true;
-            if(kind is ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey){
+            if(kind is ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.RustyExamKey or ItemView.CleanExamKey){
                 // Read the imported mesh even when unequipped. Ignore the player's hand pose.
                 var part=kind switch{
                     ItemView.EmergencyKey=>keyMesh.GetComponent<MeshRenderer>(),
+                    ItemView.RustyExamKey=>rustyKeyModel,
+                    ItemView.CleanExamKey=>Resources.Load<GameObject>("ExamKey/Clean").GetComponentInChildren<MeshRenderer>(),
                     ItemView.Torch=>player.torchParts[0],
                     ItemView.Crowbar=>player.crowbar.GetComponentInChildren<MeshRenderer>(true),
                     _=>player.cutters.GetComponentInChildren<MeshRenderer>(true)
@@ -77,6 +75,7 @@ namespace Ponyeo {
                 inspectionMesh=part.GetComponent<MeshFilter>().sharedMesh;
                 badgeViewer.mainTexture=part.sharedMaterial.GetTexture("_BaseMap");
                 var pose=kind switch{
+                    ItemView.RustyExamKey or ItemView.CleanExamKey=>Quaternion.AngleAxis(180,Vector3.up)*Quaternion.AngleAxis(-24,Vector3.forward),
                     ItemView.EmergencyKey=>Quaternion.AngleAxis(-24,Vector3.forward),
                     ItemView.Torch=>Quaternion.AngleAxis(130,Vector3.forward)*Quaternion.AngleAxis(-24,Vector3.right),
                     _=>Quaternion.AngleAxis(-34,Vector3.forward)*Quaternion.AngleAxis(kind==ItemView.Crowbar?18:-13,Vector3.up)
@@ -86,10 +85,11 @@ namespace Ponyeo {
                 inspectionPose=Matrix4x4.Rotate(pose*part.transform.localRotation)*
                     Matrix4x4.Scale(Vector3.one*(.069f/bounds.extents.magnitude))*Matrix4x4.Translate(-bounds.center);
             }else{
-                bool chip=kind==ItemView.Chip;
+                bool chip=kind is ItemView.Chip or ItemView.Pawn;
                 inspectionMesh=chip?chipMesh:badgeModel.sharedMesh;
-                badgeViewer.mainTexture=chip?chipArt:badgeArt;
+                badgeViewer.mainTexture=kind==ItemView.Pawn?pawnArt:chip?chipArt:badgeArt;
                 inspectionPose=chip?Matrix4x4.Scale(Vector3.one*1.82f):badgeModel.transform.localToWorldMatrix;
+                if(kind==ItemView.Pawn)inspectionPose=Matrix4x4.Rotate(Quaternion.Euler(0,180,0))*inspectionPose;
             }
             badgeAngles=Vector2.zero;
             badgeDirty=true;
@@ -100,10 +100,20 @@ namespace Ponyeo {
                 ReleaseBadgeImage();
                 resumeFrame=Time.frameCount;
                 if(InventoryOpen)return;
-                SetStaffBadge(true);
-                if(ReadControls){PlayerPrefs.SetInt(badgeKey,1);PlayerPrefs.Save();}
                 Resume(false);
-                opening.Begin(player,ArrivalDialogue.Scene.StaffBadge);
+                if(rotatingItem==ItemView.Pawn){
+                    SavePawn(pawnInBag);
+                    pickedPawn=true;
+                    chipNoticeUntil=Time.time+2.2f;
+                }else if(rotatingItem==ItemView.RustyExamKey){
+                    SetRustyExamKey(true);
+                    if(ReadControls){PlayerPrefs.SetInt(examKeySave,1);PlayerPrefs.Save();}
+                    opening.Begin(player,ArrivalDialogue.Scene.RustyExamKey);
+                }else if(rotatingItem==ItemView.Badge){
+                    SetStaffBadge(true);
+                    if(ReadControls){PlayerPrefs.SetInt(badgeKey,1);PlayerPrefs.Save();}
+                    opening.Begin(player,ArrivalDialogue.Scene.StaffBadge);
+                }
                 return;
             }
             var mouse=Mouse.current;

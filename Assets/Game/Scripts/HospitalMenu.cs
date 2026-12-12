@@ -57,6 +57,9 @@ namespace Ponyeo {
             if(pharmacySound){
                 if(cheatsOpen)pharmacySound.Pause();else pharmacySound.UnPause();
             }
+            if(sobs){
+                if(cheatsOpen)sobs.Pause();else sobs.UnPause();
+            }
             if(bowlSound){
                 if(cheatsOpen)bowlSound.Pause();else bowlSound.UnPause();
             }

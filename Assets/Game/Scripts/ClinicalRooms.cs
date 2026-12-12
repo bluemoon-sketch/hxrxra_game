@@ -30,6 +30,23 @@ namespace Ponyeo {
             }
         }
 
+        static void StackRecords(Transform floor) {
+            // The Rodin pivot includes the scattered papers. Mirror around the
+            // carcass, resting the second cupboard on the .973 m top panel.
+            var lower = floor.Find("FallenRecords");
+            lower.localPosition = new Vector3(-6.77f, .002f, 24.56f);
+            lower.localRotation = Quaternion.identity;
+            lower.localScale = new Vector3(1.246f, 1.29f, 1);
+            var upper = Object.Instantiate(lower, floor, false);
+            upper.name = "Upper records";
+            // The lower model includes loose documents resting on the floor.
+            var stacked = Resources.Load<GameObject>("WardClutter/Models/UpperRecords");
+            upper.GetComponentInChildren<MeshFilter>(true).sharedMesh =
+                stacked.GetComponentInChildren<MeshFilter>().sharedMesh;
+            upper.localPosition = new Vector3(-6.602f, 1.246f, 24.56f);
+            upper.localScale = new Vector3(-1.246f, 1.29f, 1);
+        }
+
         public static void Furnish(GameObject[] floors) {
             var floor = floors[0].transform;
             if (floor.Find("Clinical furnishings")) return;
@@ -43,6 +60,7 @@ namespace Ponyeo {
                 }
             }
             ClearOldFurniture(floor);
+            StackRecords(floor);
             var group = new GameObject("Clinical furnishings").transform;
             group.SetParent(floor, false);
 
@@ -74,8 +92,6 @@ namespace Ponyeo {
             foreach (Transform worktop in floor) {
                 if (worktop.name != "Compound") continue;
                 Prop(worktop, "PanScale", new Vector3(-.59f, 1.017f, .005f), 168, solid: false);
-                Prop(worktop, "AmberJar", new Vector3(-.318f, 1.017f, .128f), 21, .85f, false);
-                Prop(worktop, "AmberJar", new Vector3(-.186f, 1.017f, .08f), -7, 1.03f, false);
             }
         }
     }

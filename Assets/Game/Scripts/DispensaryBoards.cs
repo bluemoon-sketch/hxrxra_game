@@ -75,8 +75,9 @@ namespace Ponyeo {
             var turn=pryAngle*Quaternion.Inverse(bar.rotation);
             var goal=pryHook+turn*(hand.position-bar.TransformPoint(-.054f,.64f,0));
             PoseRightArm(Vector3.Lerp(hand.position,goal,pryReach),
-                Quaternion.Slerp(hand.rotation,turn*hand.rotation,pryReach),body.TransformDirection(.8f,-1,-.27f));
-            AlignRightWrist(0,pryReach);
+                Quaternion.Slerp(hand.rotation,turn*hand.rotation,pryReach),body.TransformDirection(-.38f,-1,-.26f));
+            // Relax the wrist in transit and hold the hook on its mark at full reach.
+            AlignRightWrist(.54f*Mathf.Sin(pryReach*Mathf.PI),pryReach);
             player.FitToolToHand();
         }
 
@@ -96,7 +97,7 @@ namespace Ponyeo {
             float wide=view.fieldOfView,beam=lamp.intensity;
             var start=body.position;
             var initial=body.rotation;
-            var stand=door.TransformPoint(-.46f,0,.91f);
+            var stand=door.TransformPoint(-.22f,0,.765f);
             stand.y=start.y;
             var facing=Quaternion.LookRotation(-door.forward);
             var eye=cam.position;
@@ -137,9 +138,10 @@ namespace Ponyeo {
                     pryPull=load*(1-Ease(snap+.12f,.27f));
                     // Pull back from the lower lip only after the board snaps free.
                     if(t<=snap)pryHook=planks[i].TransformPoint(-.78f,-.077f,-.014f);
-                    else pryHook=door.TransformPoint(-.78f,i==0?1.312f:.93f,.262f+.19f*release);
-                    var axis=Quaternion.AngleAxis((i==0?17:-9)-21*load,door.right)*-door.forward;
-                    pryAngle=Quaternion.LookRotation(door.right,axis);
+                    else pryHook=door.TransformPoint(-.78f,i==0?1.312f:.93f,.262f+.128f*release);
+                    var axis=Quaternion.AngleAxis((i==0?13:-21)-13*load+8*release,door.right)*-door.forward;
+                    float roll=(i==0?15f:4f)+14*load-11*release;
+                    pryAngle=Quaternion.LookRotation(door.right,axis)*Quaternion.AngleAxis(roll,Vector3.up);
                     if(!tapped&&t>=.4f){tapped=true;prySound.PlayOneShot(tap,.27f);}
                     if(!creaked&&t>=snap-.39f){creaked=true;prySound.PlayOneShot(rip,i==0?.79f:.72f);}
                     if(!landed&&t>=hit){landed=true;prySound.PlayOneShot(drop,.42f);}

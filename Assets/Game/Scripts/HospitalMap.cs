@@ -11,6 +11,16 @@ namespace Ponyeo {
         const string mapKey=checkpoint+".map";
         const string firstFloorMapName="명숙 병원 1F 약도";
 
+        // Use the map's world size and height even on tilted cards and scaled props.
+        GameObject PickupSparkle(Transform parent,Vector3 surface,bool active=true){
+            var source=mapSparkle.transform;
+            var glow=Instantiate(mapSparkle,surface+Vector3.up*source.localPosition.y,Quaternion.identity);
+            glow.transform.localScale=source.lossyScale;
+            glow.transform.SetParent(parent,true);
+            glow.SetActive(active);
+            return glow;
+        }
+
         void RefreshMapPickup(){
             nearMap=false;
             mapPickup.SetActive(!HasMap);
@@ -261,6 +271,7 @@ namespace Ponyeo {
             if((knownLocks&DoorLock.TreatmentSouth)!=0)DoorMark(treatmentSouth,MapInk.Padlock);
             if((knownLocks&DoorLock.ExamWest)!=0)DoorMark(examWest,MapInk.Padlock);
             if((knownLocks&DoorLock.ExamNorth)!=0)DoorMark(examNorth,MapInk.Padlock);
+            if((knownLocks&DoorLock.InjectionWest)!=0)DoorMark(injectionWest,MapInk.Padlock);
             if((knownLocks&DoorLock.Dispensary)!=0)DoorMark(dispensaryLink,MapInk.Padlock);
             for(int i=0;i<hallBlocks.Length;i++){
                 if((knownHallBlocks&(1<<i))==0)continue;

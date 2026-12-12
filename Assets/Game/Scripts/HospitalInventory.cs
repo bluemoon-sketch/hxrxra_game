@@ -5,18 +5,24 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         public bool InventoryOpen {get;private set;}
+        Texture2D inventorySlots;
         const int inventoryColumns=6,itemsPerPage=inventoryColumns*4;
-        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters }
+        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn }
         readonly List<(string name,Texture2D icon,Rect uv,ItemView view)> inventory=new();
         int selectedItem;
         bool inventoryMapOpen;
         Vector2 inventoryPointer;
-        [System.NonSerialized] GUIStyle detailLabel,itemTitle,itemBody;
+        [System.NonSerialized] GUIStyle itemTitle,itemBody;
 
         void CollectInventory(){
             inventory.Clear();
             var full=new Rect(0,0,1,1);
+            if(HasRustyExamKey)
+                inventory.Add(("두껍게 녹슨 열쇠",Resources.Load<Texture2D>("ExamKey/InventoryKey"),full,ItemView.RustyExamKey));
+            if(lab.Complete)
+                inventory.Add(("제2 진료실 열쇠",Resources.Load<Texture2D>("ExamKey/InventoryClean"),full,ItemView.CleanExamKey));
             if(chipState!=ChipState.Missing)inventory.Add((ChipName,chipArt,new Rect(0,0,.5f,1),ItemView.Chip));
+            if(pawnLocation==pawnInBag)inventory.Add((pawnName,pawnArt,new Rect(.5f,0,.5f,1),ItemView.Pawn));
             // The badge print atlas contains both sides. Show only the front in the grid.
             if(HasStaffBadge)inventory.Add(("피가 묻은 사원증",badgeArt,new Rect(.003f,.003f,.494f,.994f),ItemView.Badge));
             if(HasMap){
@@ -56,6 +62,13 @@ namespace Ponyeo {
             }
             if(Time.frameCount==resumeFrame)return true;
             bool back=k.escapeKey.wasPressedThisFrame;
+            if(recordLetterOpen){
+                if(back||k.eKey.wasPressedThisFrame||Down(Key.E)){
+                    recordLetterOpen=false;
+                    return true;
+                }
+                if(!Down(Key.I))return true;
+            }
             if(inventoryMapOpen&&(back||Down(Key.M))){
                 inventoryMapOpen=false;
                 return true;
@@ -63,12 +76,18 @@ namespace Ponyeo {
             if(back||Down(Key.I)){
                 InventoryOpen=false;
                 inventoryMapOpen=false;
+                recordLetterOpen=false;
                 inventory.Clear();
                 Resume(false);
                 resumeFrame=Time.frameCount;
                 return true;
             }
             if(inventoryMapOpen)return true;
+            if(recordsTab){HandleRecords(k);return true;}
+            if(k.rightArrowKey.wasPressedThisFrame&&selectedItem==inventory.Count-1){
+                recordsTab=true;
+                return true;
+            }
             if(k.leftArrowKey.wasPressedThisFrame)selectedItem=Mathf.Max(0,selectedItem-1);
             if(k.rightArrowKey.wasPressedThisFrame)selectedItem=Mathf.Min(inventory.Count-1,selectedItem+1);
             if(k.upArrowKey.wasPressedThisFrame&&selectedItem>=inventoryColumns)selectedItem-=inventoryColumns;
@@ -90,9 +109,12 @@ namespace Ponyeo {
         void DrawInventoryInfo(){
             var item=inventory[selectedItem];
             string description=item.view switch{
+                ItemView.CleanExamKey=>"두꺼운 녹이 벗겨진 열쇠야.\n숫자 2가 선명하게 보여.",
+                ItemView.RustyExamKey=>"\"2\" 라고 적힌걸 보니, 제2 진료실의 열쇠 같다.\n녹이 많이 슬어서 그냥 사용했다간\n부러질 것 같아.",
                 ItemView.Map=>"1층의 약도야.\n특이사항이 있으면 직접 마커로 표시할게.",
                 ItemView.Chip when chipState==ChipState.Identified=>"체스 게임의 룩 문양이 그려져 있어.\n사실 체스 잘 몰라, 헤헷.",
                 ItemView.Chip=>"피가 묻어있어.\n어디에 쓰는걸까?",
+                ItemView.Pawn=>"체스의 폰 말이 그려진 칩이야.\n어디에 쓰는걸까?",
                 ItemView.Badge=>"김수진 간호사의 사원증이야.\n모퉁이에 피가 묻은 흔적이 있어.",
                 ItemView.EmergencyKey=>"잠긴 응급실 문을 여는 열쇠야.\n공포 게임에선 왜 금고 안에\n열쇠 같은 게 들어있었을까?\n깊게 생각하면 지는 거야.",
                 ItemView.Torch=>"공포 스트리머의 필수 소양이야.\n건전지는 무한에 가깝게 챙겨왔어.",
@@ -117,8 +139,12 @@ namespace Ponyeo {
 
         void DrawInventory(){
             if(inventoryMapOpen){DrawFloorMap();return;}
-            DrawMenuBackground("인벤토리");
+            if(recordLetterOpen){DrawLetter();return;}
+            DrawMenuBackground("");
             DrawSafeExit();
+            DrawInventoryTabs();
+            if(recordsTab){DrawRecords();return;}
+            if(!inventorySlots)inventorySlots=Resources.Load<Texture2D>("InventorySlots");
             var e=Event.current;
             if(inventory.Count>itemsPerPage){
                 if(e.type==EventType.ScrollWheel&&e.delta.y!=0){
@@ -135,33 +161,22 @@ namespace Ponyeo {
             for(int i=0;i<itemsPerPage;i++){
                 int index=first+i;
                 var slot=new Rect(87+i%inventoryColumns*104,182+i/inventoryColumns*104,92,92);
-                if(index>=inventory.Count){
-                    GUI.color=new Color(.64f,.72f,.78f,.37f);
-                    GUI.DrawTexture(slot,actionPlate);
-                    GUI.color=Color.white;
-                    continue;
-                }
-                if(moved&&slot.Contains(e.mousePosition))selectedItem=index;
-                bool selected=index==selectedItem;
-                if(selected){
-                    GUI.color=rose;
-                    GUI.DrawTexture(new Rect(slot.x-2,slot.y-2,slot.width+4,slot.height+4),Texture2D.whiteTexture);
-                }
-                GUI.color=selected?new Color(1,.78f,.75f):new Color(.88f,.94f,1);
-                GUI.DrawTexture(slot,actionPlate);
+                bool occupied=index<inventory.Count;
+                if(occupied&&moved&&slot.Contains(e.mousePosition))selectedItem=index;
+                bool selected=occupied&&index==selectedItem;
+                // Keep the fine highlight legible when the 887px artwork is scaled down.
+                if(selected)SafeRect(new Rect(slot.x-1,slot.y-1,slot.width+2,slot.height+2),rose);
+                const float inset=14f/887f;
+                var uv=new Rect((selected?.5f:0)+inset*.5f,inset,.5f-inset,1-2*inset);
+                GUI.color=occupied?Color.white:new Color(.74f,.82f,.86f,.4f);
+                GUI.DrawTextureWithTexCoords(slot,inventorySlots,uv);
                 GUI.color=Color.white;
+                if(!occupied)continue;
                 DrawItemIcon(index,slot.center,selected?76:70);
                 if(GUI.Button(slot,GUIContent.none,GUIStyle.none)){OpenItem(index);return;}
             }
-            var action=new Rect(512,614,256,64);
             DrawInventoryInfo();
-            GUI.color=action.Contains(e.mousePosition)?rose:new Color(.84f,.91f,.98f,.90f);
-            GUI.DrawTexture(action,actionPlate);
-            GUI.color=Color.white;
-            detailLabel??=new GUIStyle(style){fontSize=24,fontStyle=FontStyle.Bold};
-            GUI.DrawTextureWithTexCoords(new Rect(560,626,40,40),hidePrompt,new Rect(.303f,.243f,.158f,.457f));
-            GUI.Label(new Rect(612,614,112,64),"상세보기",detailLabel);
-            if(GUI.Button(action,GUIContent.none,GUIStyle.none))OpenItem(selectedItem);
+            if(DrawActionButton("상세보기"))OpenItem(selectedItem);
         }
     }
 }

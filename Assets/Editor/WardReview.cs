@@ -175,7 +175,9 @@ public static class WardReview {
         Check("Gets up in place",m.Motion=="GetUp"&&Vector3.Distance(m.transform.position,grounded)<.01f);
         yield return new WaitForSeconds(m.GetComponent<Animation>()["GetUp"].length);
         Check("Returns to patrol",!m.Stunned&&m.HP==m.maxHP&&m.GetComponent<CharacterController>().enabled);
-        foreach(var guard in new[]{matron,crawler}){
+        Check("Patient unlock leaves pharmacy dormant",!crawler.gameObject.activeSelf&&!crawler.Pursuing);
+        {
+            var guard=matron;
             var start=guard.transform.position;
             p.Teleport(start+guard.transform.forward*1.98f);
             yield return new WaitForSeconds(.42f);
@@ -191,7 +193,7 @@ public static class WardReview {
         t.SetLevel(1,false);yield return null;
         Check("Not on second floor",monsters.All(x=>!x.gameObject.activeInHierarchy));
         t.SetLevel(0,true);yield return null;
-        Check("Starts patrolling again",monsters.All(x=>x.gameObject.activeInHierarchy&&!x.Pursuing)&&passage.Open);
+        Check("Only unlocked monsters return",monsters.All(x=>x.gameObject.activeInHierarchy==(x!=crawler)&&!x.Pursuing)&&passage.Open);
         File.AppendAllText(Log,"Completed\n");
     }
 }
