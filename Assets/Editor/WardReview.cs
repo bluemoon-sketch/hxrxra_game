@@ -70,7 +70,7 @@ public static class WardReview {
         yield return null;
         while(t.InSequence)yield return null;
         yield return new WaitForSeconds(.12f);
-        Check("Only the patient starts inactive",m.tour==t&&!m.gameObject.activeSelf&&monsters.Count(x=>x.isActiveAndEnabled)==3);
+        Check("Patient and crawler start inactive",m.tour==t&&!m.gameObject.activeSelf&&!crawler.gameObject.activeSelf&&monsters.Count(x=>x.isActiveAndEnabled)==2);
         p.Teleport(new Vector3(0,.026f,-2.28f));
         yield return new WaitForSeconds(.4f);
         t.StartCoroutine(t.Enter());
@@ -83,7 +83,7 @@ public static class WardReview {
         Check("Patient absent through the reception call",!m.gameObject.activeSelf&&!m.Pursuing&&!m.GetComponent<AudioSource>());
         Check("Open link cannot be closed",passage.Open&&float.IsInfinity(passage.Distance(new Vector3(8.52f,0,39.3f))));
         Check("Matron in nurses' lounge",Vector3.Distance(matron.transform.position,new Vector3(1.22f,0,27.21f))<.15f);
-        Check("Crawler waiting inside pharmacy",Vector3.Distance(crawler.transform.position,new Vector3(8.89f,0,3.3f))<.05f&&!crawler.Pursuing);
+        Check("Pharmacy empty after call",!crawler.gameObject.activeSelf&&!crawler.Pursuing);
         var reception=p.transform.position;
         p.Teleport(m.transform.position);
         yield return new WaitForSeconds(.5f);

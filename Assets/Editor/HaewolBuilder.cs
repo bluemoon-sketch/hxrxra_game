@@ -343,7 +343,7 @@ public static class HaewolBuilder {
             go.transform.SetPositionAndRotation(start,Quaternion.Euler(0,yaw,0));
             monster.tour=tour;
             monster.patrol=patrol;
-            if(monster.voice==WardVoice.WardPatient){
+            if(monster.voice is WardVoice.WardPatient or WardVoice.Crawler){
                 go.SetActive(false);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(go);
             }

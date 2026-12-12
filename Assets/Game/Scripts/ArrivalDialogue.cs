@@ -17,7 +17,7 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={0,3,1,2,3};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor }
         public Scene Current {get;private set;}
         const string Hero="호로라";
         static readonly (string speaker,string text,int face)[] ring={
@@ -40,6 +40,14 @@ namespace Ponyeo {
             (Hero,"와 갓겜, 지도가 있어!",3),
             (Hero,"길치에게 지도 없는 탐험을 시키는 개발자가 있다?\n바하로 깨살이지.",1)
         };
+        static readonly (string speaker,string text,int face)[] lockedDoor={
+            (Hero,"어딘가 열쇠가 있을까?",0),
+            (Hero,"잠겨 있네.",1),
+            (Hero,"열리지 않아.",2),
+            (Hero,"쒯... 잠겼어.",2),
+            (Hero,"왜 안열리지?",0)
+        };
+        int lastLockedLine=-1;
         public Text speaker;
         static readonly Color Rose=new Color(1,.58f,.68f);
         static readonly Color Muted=new Color(.71f,.76f,.83f);
@@ -54,6 +62,11 @@ namespace Ponyeo {
 
         public void Begin(HororaPlayer player,Scene scene=Scene.Entrance){
             Current=scene;
+            if(scene==Scene.LockedDoor){
+                // Pick once per attempt, skipping the previous line on retries.
+                int pick=Random.Range(0,lockedDoor.Length-(lastLockedLine>=0?1:0));
+                lastLockedLine=lastLockedLine>=0&&pick>=lastLockedLine?pick+1:pick;
+            }
             hero=player;began=Time.unscaledTime;
             if(scene is Scene.Entrance or Scene.TurnBack){
                 hero.SetPlayerVisible(false);
@@ -111,7 +124,7 @@ namespace Ponyeo {
         }
 #endif
         int Count=>Current switch{
-            Scene.TurnBack or Scene.BrokenHandle=>1,Scene.Ring=>ring.Length,Scene.Call=>call.Length,
+            Scene.TurnBack or Scene.BrokenHandle or Scene.LockedDoor=>1,Scene.Ring=>ring.Length,Scene.Call=>call.Length,
             Scene.MapPickup=>mapPickup.Length,_=>lines.Length
         };
         void Display(){
@@ -120,6 +133,7 @@ namespace Ponyeo {
                 Scene.Call=>call[Line],
                 Scene.MapPickup=>mapPickup[Line],
                 Scene.BrokenHandle=>(Hero,"손잡이가 완전히 망가졌나봐, 열리지 않아",2),
+                Scene.LockedDoor=>lockedDoor[lastLockedLine],
                 Scene.TurnBack=>(Hero,"지금은 돌아갈 때가 아니야",2),
                 _=>(Hero,lines[Line],faces[Line])
             };

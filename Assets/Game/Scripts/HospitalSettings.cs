@@ -86,6 +86,7 @@ namespace Ponyeo {
             if(!ReadControls)return;
             PlayerPrefs.SetInt(mapKey,HasMap?1:0);
             PlayerPrefs.SetInt(pharmacyKey,PharmacyBroken?1:0);
+            PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);
             PlayerPrefs.SetInt(patientKey,id!=afterCallCheckpoint&&PatientGimmickCleared?1:0);
             PlayerPrefs.SetInt(checkpoint,id);PlayerPrefs.Save();
             if(id==afterCallCheckpoint)quickSaveUntil=Time.time+2f;
@@ -102,6 +103,7 @@ namespace Ponyeo {
             // Tab 01 and the reception quicksave always precede the patient gimmick.
             SetPatientGimmick(mode==EntryMode.Load&&id>=0&&id<afterCallCheckpoint&&PlayerPrefs.GetInt(patientKey,0)==1);
             HasMap=mode==EntryMode.Load&&PlayerPrefs.GetInt(mapKey,0)==1;
+            knownLocks=mode==EntryMode.Load?(DoorLock)PlayerPrefs.GetInt(knownLocksKey,0):DoorLock.None;
             SetPharmacyBroken(mode==EntryMode.Load&&PlayerPrefs.GetInt(pharmacyKey,0)==1);
             RefreshMapPickup();
             if(mode==EntryMode.NewGame){StartCoroutine(Establish());return;}

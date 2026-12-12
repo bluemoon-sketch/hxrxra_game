@@ -35,16 +35,20 @@ namespace Ponyeo {
 
     public sealed partial class HospitalTour {
         public HospitalDoor[] doors;
-        bool canOpen,canClose;
+        bool canOpen,canClose,knownLock;
+        const string knownLocksKey=checkpoint+".knownLocks";
+        [System.Flags] enum DoorLock { None=0, Emergency=1, Reception=2 }
+        DoorLock knownLocks;
         [System.NonSerialized] GUIStyle keyText;
         // Interaction prompts take only the action. Never reveal the target before inspection.
-        enum PromptAction { Inspect, Hide, Exit, Open, Close }
+        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked }
         void KeyPrompt(PromptAction action){
             string label=action switch{
                 PromptAction.Inspect=>"조사",
                 PromptAction.Hide=>"숨기",
                 PromptAction.Exit=>"나가기",
                 PromptAction.Open=>"열기",
+                PromptAction.Locked=>"열기(잠김)",
                 PromptAction.Close=>"닫기",
                 _=>throw new System.ArgumentOutOfRangeException(nameof(action))
             };
@@ -77,7 +81,7 @@ namespace Ponyeo {
         }
         const float DoorReach=.72f;
         public void CheckDoors(bool use){
-            canOpen=canClose=false;
+            canOpen=canClose=knownLock=false;
             if(BlockInput)return;
             if(AtEntrance()){
                 canOpen=true;
@@ -112,13 +116,33 @@ namespace Ponyeo {
                 if(Physics.Linecast(player.transform.position+Vector3.up,center+Vector3.up,out var hit,1,QueryTriggerInteraction.Ignore)&&!hit.transform.IsChildOf(door.transform))continue;
                 best=d;choice=door;
             }
-            if(choice&&(choice==emergencyLink||choice==receptionExit)){
-                hint="문이 잠겨 있다.";
+            if(!choice||player.Busy)return;
+            canOpen=true;
+            var key=choice==emergencyLink?DoorLock.Emergency:choice==receptionExit?DoorLock.Reception:DoorLock.None;
+            if(key!=DoorLock.None){
+                knownLock=(knownLocks&key)!=0;
+                if(!use)return;
+                if(!knownLock){
+                    knownLocks|=key;
+                    if(ReadControls){PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);PlayerPrefs.Save();}
+                }
+                StartCoroutine(TryHandle(ArrivalDialogue.Scene.LockedDoor));
                 return;
             }
-            canClose=choice&&choice.Open;
-            canOpen=choice&&!player.Busy;
-            if(canOpen&&use)StartCoroutine(OpenDoor(choice));
+            canClose=choice.Open;
+            if(use)StartCoroutine(OpenDoor(choice));
+        }
+        IEnumerator TryHandle(ArrivalDialogue.Scene reaction){
+            InSequence=true;
+            canOpen=false;
+            player.ShowEquipment(false);
+            player.Animate("Interact",.06f);
+            yield return new WaitForSeconds(.30f);
+            opening.Begin(player,reaction);
+            player.Animate("Idle",.15f);
+            while(opening.BlocksInput)yield return null;
+            player.ShowEquipment(true);
+            InSequence=false;
         }
         IEnumerator OpenDoor(HospitalDoor door){
             InSequence=true;canOpen=false;

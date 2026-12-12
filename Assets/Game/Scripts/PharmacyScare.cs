@@ -19,6 +19,7 @@ namespace Ponyeo {
             emergencyLink=Door(-10.2f,17);
             receptionExit=Door(-2.85f,15.75f);
             crawler=floor.GetComponentsInChildren<WardMonster>(true).Single(m=>m.voice==WardVoice.Crawler);
+            crawler.gameObject.SetActive(false);
             yelpBubble=Resources.Load<Texture2D>("HororaYelp");
             pharmacySlam=Resources.Load<AudioClip>("Doors/FireCloseA");
             pharmacyImpact=Resources.Load<AudioClip>("Foley/WallHitA");
@@ -39,27 +40,15 @@ namespace Ponyeo {
 
         bool CheckPharmacy(Vector3 position,bool use){
             var local=pharmacy.transform.InverseTransformPoint(position);
-            if(Mathf.Abs(local.x)>pharmacy.span*.5f+.12f||local.z>0||local.z< -1.38f)return false;
+            if(Mathf.Abs(local.x)>pharmacy.span*.5f+.05f||local.z>.5f||local.z< -.94f)return false;
             if(!PharmacyBroken){
+                if(local.z<-.46f)return false;
                 StartCoroutine(PharmacyScare());
                 return true;
             }
-            canOpen=!player.Busy&&local.z>=-.94f&&player.view.transform.forward.x>.1f;
-            if(canOpen&&use)StartCoroutine(TryBrokenHandle());
+            canOpen=!player.Busy&&player.view.transform.forward.x>.1f;
+            if(canOpen&&use)StartCoroutine(TryHandle(ArrivalDialogue.Scene.BrokenHandle));
             return true;
-        }
-
-        IEnumerator TryBrokenHandle(){
-            InSequence=true;
-            canOpen=false;
-            player.ShowEquipment(false);
-            player.Animate("Interact",.06f);
-            yield return new WaitForSeconds(.30f);
-            opening.Begin(player,ArrivalDialogue.Scene.BrokenHandle);
-            player.Animate("Idle",.15f);
-            while(opening.BlocksInput)yield return null;
-            player.ShowEquipment(true);
-            InSequence=false;
         }
 
         float yelpScale,flinch;
@@ -89,7 +78,7 @@ namespace Ponyeo {
             var cam=view.transform;
             float wide=view.fieldOfView;
             player.flashlight.enabled=false;
-            var stand=new Vector3(6.69f,.013f,3.30f);
+            var stand=new Vector3(7.13f,.013f,3.30f);
             player.Teleport(stand);
             player.yaw=90;player.pitch=6;
             player.transform.rotation=Quaternion.Euler(0,90,0);
@@ -100,8 +89,23 @@ namespace Ponyeo {
             light.color=new Color(.69f,.84f,1);
             light.transform.position=new Vector3(7.24f,1.77f,3.78f);
             var monster=crawler.transform;
-            var start=monster.position;
+            var doorCenter=pharmacy.transform.position;
+            var start=doorCenter+new Vector3(.89f,-.014f,0);
+            // A brief sideways spring from behind the right jamb, entirely inside the pharmacy.
+            var hidden=start+new Vector3(1.12f,0,-1.22f);
+            monster.SetPositionAndRotation(hidden,Quaternion.LookRotation(start-hidden));
             crawler.BeginScare();
+            for(float t=0;t<.27f;t+=Time.deltaTime){
+                float u=1-Mathf.Pow(1-t/.27f,2);
+                monster.position=Vector3.Lerp(hidden,start,u)+Vector3.up*(.085f*Mathf.Sin(u*Mathf.PI));
+                monster.rotation=Quaternion.Slerp(Quaternion.LookRotation(start-hidden),Quaternion.LookRotation(Vector3.left),u);
+                cam.position=new Vector3(7.32f,.89f,3.08f);
+                cam.LookAt(new Vector3(8.6f,.56f,3.30f));
+                view.fieldOfView=Mathf.Lerp(66,53,u);
+                light.intensity=Mathf.Lerp(.7f,3.2f,u);
+                yield return null;
+            }
+            monster.rotation=Quaternion.LookRotation(Vector3.left);
             const float reaction=.51f,impact=1.85f;
             bool slam=false,struck=false,flinched=false;
             crawler.RoarAtDoor();
@@ -134,7 +138,7 @@ namespace Ponyeo {
                     if(!flinched){flinched=true;player.SetPlayerVisible(true);player.Flinch();}
                     float step=Mathf.SmoothStep(0,1,u/.36f);
                     flinch=Mathf.SmoothStep(0,1,u/.14f)*(1-Mathf.SmoothStep(0,1,(u-.29f)/.52f));
-                    player.transform.position=stand+new Vector3(-.33f*step,.095f*Mathf.Sin(step*Mathf.PI),0);
+                    player.transform.position=stand+new Vector3(-.76f*step,.12f*Mathf.Sin(step*Mathf.PI),0);
                     yelpScale=Mathf.SmoothStep(0,1,u/.095f)*(1+.18f*Mathf.Sin(Mathf.Clamp01(u/.21f)*Mathf.PI))
                         *(1-Mathf.SmoothStep(0,1,(u-.78f)/.16f));
                     cam.position=new Vector3(4.67f,1.42f,2.12f);
@@ -156,8 +160,8 @@ namespace Ponyeo {
             }
             yelpScale=flinch=0;
             JamLeaves(0);
-            monster.position=start;
             crawler.EndScare();
+            monster.position=start;
             Destroy(light.gameObject);
             view.fieldOfView=wide;
             player.Animate("Idle",.1f);
@@ -173,39 +177,41 @@ namespace Ponyeo {
     }
 
     public sealed partial class WardMonster {
-        bool WaitingInPharmacy=>tour&&!showcase&&voice==WardVoice.Crawler&&!tour.PharmacyBroken;
-        bool stagingPharmacy;
+        // This actor has no patrol, pursuit, hitbox or combat attack, even on the impact frame.
+        bool PharmacyActor=>tour&&!showcase&&voice==WardVoice.Crawler&&transform.parent==tour.floors[0].transform;
         HospitalDoor pushedDoor;
-        Transform headJoint;
+        Transform chestJoint,headJoint;
         Transform[] shoulders,elbows,wrists;
         float brace,shove,snarl;
 
         internal void BeginScare(){
-            stagingPharmacy=true;
+            gameObject.SetActive(true);
             body.enabled=false;
             throat.Stop();
-            var chestJoint=transform.Find("Hip/Chest");
+            Play("Run",0,true);
+            clips["Run"].speed=1.85f;
+            chestJoint=transform.Find("Hip/Chest");
             headJoint=chestJoint.Find("Head");
             shoulders=new[]{chestJoint.Find("ShoulderR"),chestJoint.Find("ShoulderL")};
             elbows=new[]{shoulders[0].Find("ElbowR"),shoulders[1].Find("ElbowL")};
             wrists=new[]{elbows[0].Find("WristR"),elbows[1].Find("WristL")};
         }
         internal void RoarAtDoor(){
-            // Use the raised chest from the crawler's attack, without scheduling a combat hit.
-            Play("Attack",.073f,true);
+            Play("Idle",.045f,true);
+            Vocalize(true);
             throat.volume=.94f;
             throat.pitch=.84f;
-            clips["Attack"].speed=.83f;
         }
         internal void PushLeaves(HospitalDoor door,float time,float close,float impact){
             pushedDoor=door;
-            snarl=Mathf.Sin(Mathf.PI*Mathf.Clamp01(time/.95f));
+            snarl=Mathf.SmoothStep(0,1,time/.22f)*(1-Mathf.SmoothStep(0,1,(time-.44f)/.54f));
             brace=Mathf.SmoothStep(0,1,(time-impact+.78f)/.48f)*(1-Mathf.SmoothStep(0,1,(time-impact)/.25f));
             shove=close;
         }
         void LateUpdate(){
-            if(!stagingPharmacy||!pushedDoor)return;
-            headJoint.localRotation*=Quaternion.Euler(-14*snarl,6*snarl*Mathf.Sin(Time.time*37),0);
+            if(!pushedDoor)return;
+            chestJoint.localRotation*=Quaternion.Euler(-24*snarl,0,0);
+            headJoint.localRotation*=Quaternion.Euler(-23*snarl,6*snarl*Mathf.Sin(Time.time*37),0);
             // Plant each claw on its leaf, then follow the moving panel through the slam.
             for(int i=0;i<2;i++){
                 float sign=i==0?1:-1;
@@ -213,6 +219,9 @@ namespace Ponyeo {
                 float wrap=Mathf.SmoothStep(0,1,shove*2);
                 var target=hinge.TransformPoint(sign*(.86f-.38f*shove),.63f,Mathf.Lerp(-.19f,.31f,wrap));
                 var arm=shoulders[i];var elbow=elbows[i];var wrist=wrists[i];
+                arm.localRotation*=Quaternion.Euler(-17*snarl,0,sign*16*snarl);
+                elbow.localRotation*=Quaternion.Euler(26*snarl,0,0);
+                if(brace<=0)continue;
                 float upper=elbow.localPosition.magnitude,lower=wrist.localPosition.magnitude;
                 var delta=target-arm.position;
                 float d=Mathf.Clamp(delta.magnitude,Mathf.Abs(upper-lower)+.001f,upper+lower-.001f);
@@ -225,11 +234,9 @@ namespace Ponyeo {
             }
         }
         internal void EndScare(){
-            stagingPharmacy=false;
             pushedDoor=null;
-            clips["Attack"].speed=throat.pitch=1;
-            body.enabled=true;
-            Play("Idle",0,true);
+            clips["Run"].speed=throat.pitch=1;
+            gameObject.SetActive(false);
         }
     }
 }

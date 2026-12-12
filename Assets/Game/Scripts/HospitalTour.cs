@@ -249,7 +249,7 @@ namespace Ponyeo {
             else if(Time.time<quickSaveUntil)GUI.Label(new Rect(440,58,400,36),"퀵 세이브 완료",style);
             if(nearMap)KeyPrompt(PromptAction.Inspect);
             else if(nearLocker)KeyPrompt(PromptAction.Hide);
-            else if(canOpen)KeyPrompt(canClose?PromptAction.Close:PromptAction.Open);
+            else if(canOpen)KeyPrompt(knownLock?PromptAction.Locked:canClose?PromptAction.Close:PromptAction.Open);
             else if(hint.Length>0){
                 var box=new Rect(380,529,520,48);
                 GUI.color=new Color(.01f,.018f,.021f,.84f);

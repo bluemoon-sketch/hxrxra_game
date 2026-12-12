@@ -35,7 +35,7 @@ namespace Ponyeo {
         void OnEnable(){
             PrepareVoice();
             HP=maxHP;
-            body.enabled=true;
+            body.enabled=!PharmacyActor;
             transform.Find("Hip").localRotation=Quaternion.identity;
             Pursuing=attacking=contact=false;
             recover=search=cooldown=idle=0;preview=.7f;sample=0;
@@ -53,7 +53,7 @@ namespace Ponyeo {
             clips.CrossFade(motion,fade);
         }
         public void Hit(int damage,Vector3 point){
-            if(damage<=0||!isActiveAndEnabled||Stunned||tour&&tour.BlockInput||WaitingInPharmacy)return;
+            if(damage<=0||!isActiveAndEnabled||Stunned||tour&&tour.BlockInput||PharmacyActor)return;
             HP=Mathf.Max(0,HP-damage);
             if(HP==0){KnockDown();return;}
             bool heavy=damage>=38;
@@ -109,10 +109,13 @@ namespace Ponyeo {
             return !Physics.Linecast(transform.position+Vector3.up*height,target+Vector3.up*height,1,QueryTriggerInteraction.Ignore);
         }
         void Update(){
-            if(WaitingInPharmacy&&!stagingPharmacy)return;
             float dt=Time.deltaTime;
+            if(PharmacyActor){
+                if(dt<=0&&!voicePaused){throat.Pause();voicePaused=true;}
+                if(dt>0&&voicePaused){throat.UnPause();voicePaused=false;}
+                return;
+            }
             VoiceFrame(dt);
-            if(stagingPharmacy)return;
             if(dt<=0)return;
 
             if(Stunned){Recover(dt);return;}

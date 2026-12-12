@@ -148,15 +148,19 @@ public static class HaewolReview {
         yield return new WaitForSeconds(.28f);
         var pharmacy=t.doors.First(d=>d.gameObject.activeInHierarchy&&Mathf.Abs(d.transform.position.x-8)<.02f&&Mathf.Abs(d.transform.position.z-3.3f)<.02f);
         Check("Pharmacy starts wide open",pharmacy.Open&&!t.PharmacyBroken&&!Physics.Raycast(p.transform.position+Vector3.up,Vector3.right,1.5f,1));
+        var attacker=t.floors[0].GetComponentsInChildren<WardMonster>(true).Single(m=>m.voice==WardVoice.Crawler);
+        Check("Empty before entry",!attacker.gameObject.activeSelf);
+        p.Teleport(new Vector3(7.6f,.025f,3.32f));p.yaw=90;p.transform.rotation=Quaternion.Euler(0,90,0);
         t.CheckDoors(false);
         Check("Approach starts ambush without E",t.InSequence);
-        var attacker=t.floors[0].GetComponentsInChildren<WardMonster>().Single(m=>m.voice==WardVoice.Crawler);
         bool roared=false;
         while(t.InSequence){
-            if(attacker.Motion=="Attack"&&attacker.transform.position.x<9.3f&&pharmacy.Open)roared=true;
+            if(attacker.gameObject.activeSelf&&attacker.Motion=="Idle"&&attacker.transform.position.x<9.3f&&pharmacy.Open)roared=true;
             yield return null;
         }
-        Check("Crawler roars, slams and jams the door",roared&&t.PharmacyBroken&&!pharmacy.Open&&
+        p.Teleport(new Vector3(6.91f,.025f,3.32f));p.yaw=90;p.transform.rotation=Quaternion.Euler(0,90,0);
+        yield return new WaitForSeconds(.18f);
+        Check("Crawler roars, slams and jams the door",roared&&!attacker.gameObject.activeSelf&&t.PharmacyBroken&&!pharmacy.Open&&
             Physics.Raycast(p.transform.position+Vector3.up,Vector3.right,1.5f,1)&&!t.BlockInput);
         motor.Move(p.LimitTorchApproach(Vector3.right*.94f));
         yield return new WaitForSeconds(.31f);
@@ -188,8 +192,24 @@ public static class HaewolReview {
         Check("Turn against door retracts hand "+p.torchLens.position,p.torchLens.position.x<7.93f&&p.leftPalm.position.x<7.91f);
         HaewolBuilder.Capture(p.view,"ContactLight");
         t.CheckDoors(true);
-        yield return new WaitForSeconds(1.12f);
+        yield return new WaitForSeconds(.55f);
+        Check("Broken handle on E",t.opening.Active&&t.opening.Current==ArrivalDialogue.Scene.BrokenHandle);
+        t.opening.Next();
+        while(t.InSequence)yield return null;
         Check("Broken pharmacy cannot reopen",!pharmacy.Open&&!t.InSequence);
+        foreach(var at in new[]{new Vector3(-10.2f,.026f,17),new Vector3(-2.85f,.026f,15.75f)}){
+            var locked=t.doors.First(d=>Vector3.Distance(d.transform.position,at)<.05f);
+            p.Teleport(at-Vector3.forward*.61f);
+            yield return new WaitForSeconds(.16f);
+            for(int attempt=0;attempt<2;attempt++){
+                t.CheckDoors(true);
+                yield return new WaitForSeconds(.42f);
+                Check("Locked door "+at+" attempt "+attempt,!locked.Open&&t.opening.Active&&
+                    t.opening.Current==ArrivalDialogue.Scene.LockedDoor&&t.opening.speaker.text=="호로라");
+                t.opening.Next();
+                while(t.InSequence)yield return null;
+            }
+        }
         p.Teleport(new Vector3(7.33f,.02f,40.21f));yield return new WaitForSeconds(.33f);
         Check("Electrical equipment is not a locker",!t.TryLocker(false));
         foreach(float offset in new[]{0f,5f}){
