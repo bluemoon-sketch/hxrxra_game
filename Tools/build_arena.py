@@ -1,0 +1,20 @@
+# Reuses only Blender modeling helpers from the environment authoring source.
+exec(compile(open('C:/Repos/hxrxra_game/Tools/build_environment.py',encoding='utf-8-sig').read().split("a=start('FloorShell')")[0],'<helpers>','exec'))
+a=start('Arena')
+cube(a,'Floor',(0,-.15,9),(16,.3,20),'Concrete');cube(a,'Ceiling',(0,5,9),(16,.2,20),'Concrete')
+for x in [-8,8]:cube(a,'Wall',(x,2.5,9),(.2,5,20),'Plaster')
+for z in [-1,19]:cube(a,'Wall',(0,2.5,z),(16,5,.2),'Plaster')
+for x in [-6,6]:
+    for z in [4,9,14]:cube(a,'Pillar',(x,2.5,z),(.55,5,.55),'Concrete')
+export(a)
+a=start('Ponye0')
+cube(a,'Uniform',(0,.93,0),(.32,.38,.19),'Paper',.05);sphere(a,'Skirt',(0,.64,0),(.28,.25,.2),'Dark')
+sphere(a,'Hair',(0,1.35,0),(.21,.28,.17),'Dark');sphere(a,'Face',(0,1.34,.09),(.16,.19,.11),'Paper')
+for x in [-.065,.065]:sphere(a,'Eye',(x,1.37,.185),(.028,.045,.015),'Dark')
+cube(a,'Smile',(0,1.27,.195),(.06,.012,.009),'Red');cube(a,'Ribbon',(0,1.06,.12),(.12,.07,.03),'Red')
+for s in [-1,1]:
+    bar(a,'Arm',(s*.19,1.08,0),(s*.24,.73,.04),.047,'Paper');sphere(a,'Hand',(s*.24,.7,.04),(.045,.06,.04),'Paper')
+    bar(a,'Leg',(s*.095,.55,0),(s*.095,.09,0),.055,'Dark');cube(a,'Shoe',(s*.095,.05,.035),(.13,.1,.21),'Steel')
+export(a)
+bpy.ops.wm.save_as_mainfile(filepath=ROOT+'/ArtSource/Arena_Ponye0.blend')
+print('Arena and provisional Ponye0 modeled and exported in Blender.')

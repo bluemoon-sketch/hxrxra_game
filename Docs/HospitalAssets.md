@@ -1,0 +1,94 @@
+# 명숙 종합병원 제작 리소스
+
+## 이미지젠
+
+Unity에서 사용하는 파일은 `Assets/Game/Art/Hospital`에 있다. 원본 표정 시트에서 눈썹과 눈, 입은 셰이더로 분리해 표시한다.
+
+### HidePrompt.png
+
+One tiny, restrained in-game interaction HUD prompt as a transparent RGBA sprite. Landscape very wide canvas, aspect ratio 3:1. The only visible content across the center in a tight single horizontal row is exactly: a keyboard E key followed by the Korean word 숨기. On the left one small charcoal black square keycap with very slightly rounded corners, thin ivory white outline and a centered white uppercase E. Directly to the right, a small space, then ONLY the Korean text “숨기” in crisp white medium-weight modern Korean Gothic sans serif, glyphs height 72% the height of the keycap, vertically centered with E. Small sharp subtle charcoal shadow to keep white Hangul legible against a flashlight. Clean and simple flat monochrome graphic. No background, no plate behind the text, no HUD frame, no glow, no gradient, no extra icons, no quotes, no other letters or elements. Fill most of canvas width leaving a small clear margin.
+
+### Toolbelt.png
+
+A transparent game inventory icon atlas, very wide horizontal 3:1 image, one row of THREE equal square cells with generous clear margins. Each isolated tool is diagonally oriented lower left to upper right within its own cell, complete and centered. Left third: black compact metal flashlight with silver glass lens (off). Middle third: classic well worn red painted steel crowbar with a curved steel claw. Right third: long industrial bolt cutters with two ochre yellow rubber handles and black steel jaws. Hand-painted grounded survival horror game art, muted weathered colors, precise chunky readable silhouettes, bright fine cool silver rim lighting on dark edges to pop against a black game scene. Transparent background. No shadows, labels, numbers, frames, people or dividers, only the three icons evenly spaced at x=1/6, 1/2 and 5/6.
+
+### Paused.png
+
+An actual full bleed pixel-perfect game pause screen BACKGROUND ART asset in 16:9 landscape, an elegant minimal diegetic hospital information terminal aesthetic for a rainy Korean survival horror title. No words no letters no numbers no typography. Edge to edge matte midnight blue graphite glass. A restrained, delicate ivory line-art architectural elevation of an abandoned 4 story 1990s Korean hospital façade and trees in night rain only along the bottom right 30%, dust and delicate silver rain lines at far right, tiny muted coral medical cross near top left. Very thin cool grey rule with a single small visible dusty rose ECG pulse peak in the middle runs horizontally across the upper 14 percent. Remaining area, particularly left half and center 70% near solid ink black subtle fine noise with quiet negative space to overlay dynamic live Korean menu labels later. Premium utilitarian medical system, straight precise hairlines. No buttons, no boxes, no menus, no HUD, no bloom, no badges, no outlines around screen, no people. Restrained polished professional graphic design.
+
+### ActionPlate.png
+
+Single game UI button skin, ultra wide 5:1 landscape. Full bleed, fill entire image with a single finely worn dark slate blue black rectangular flat key tile from an analog hospital directory control terminal, subtle fine matte grain. The plate extends right up to all four image boundaries. One very thin inset straight desaturated blue grey rectangular hairline frame running 2 percent from all four edges, thin pale ivory vertical accent on far left edge. Empty dark space inside occupying 97 percent, absolutely no text no numbers no icons no logos no branding, no shadow or drop shadow, no gradients. Restrained minimalist precision utilitarian system UI game art, straight-on orthographic texture.
+
+### Enamel.png
+
+A high detail tileable environment art material texture for an old run-down Korean general hospital corridor. Wide landscape 2:1 asset filling the entire canvas. Orthographic straight-on true albedo scan of one uninterrupted aged seafoam desaturated hospital green enamel paint wall surface, faded to pale dirty green grey. Water damage and small patches of peeling green paint reveal dull ochre plaster, scuffs from gurneys, grime towards the bottom edge, sparse dark fine streaks. Worn but understated. Even flat light, no shadows no perspective. Entire picture only wall texture flat to borders. Seamless horizontally. Absolutely no text, lines, trim, tiles, objects, panels, floor, furniture, railings or other details. Realistic worn paint microdetail for a grounded survival horror video game.
+
+### Strike.png
+
+A single square transparent game VFX sprite for a sharp impact in a supernatural animated action game. One luminous irregular broken shockwave ring made of quick ivory dry-brush wind slivers, white hot four point center spark, fine needle thin radiating shards around it, restrained pale gold sparks. Mostly transparent, especially between the narrow fragmented ring and the center. Dramatic Japanese cel animation hand-drawn energy, very fast and crisp calligraphic tapered marks. All isolated within the middle 85 percent of a fully transparent canvas. No background, no character or weapon, no text, no UI. Use white and ivory only so the sprite is tintable.
+
+### Weather.png
+
+A single square professional PBR albedo texture atlas, four tileable aged off-white dirty hospital plaster wall textures in exact 2x2 equal square quadrants. Completely flat diffuse scan, no geometry, no light sources no text no trim no frame no gutters no gaps. Very consistent pearl ivory paint with hints of grey green from 1990s Korean hospital abandoned in damp weather. Each quadrant looks like a 3.5 meter tall painted plaster surface. Each has its own subtle realistic imperfection arrangement. Top left water runoff stains clustered only in the upper left, top right scattered worn through chipped flaking paint over old yellow plaster, bottom left slight grey mildew with thin capillary hairline cracks, bottom right mostly clean aged plaster with soft streaks of hand scuffs. Restrained photoreal, fine grain micropitting, all outside edges of each quadrant are light ivory and seamless. No seams, no labels, no objects, no floor or ceiling.
+
+## Rodin
+
+원본은 `ArtSource/Rodin`에 보관한다. 남성 표지 모델은 BluePlate를 MenPlate로 내보낸다.
+
+|모델|생성 ID|
+|---|---|
+|TwinLight|bb0fcfd4-7ee6-4f8c-b182-bbed03fe5928|
+|ServicePipe|51dadb07-068a-49bd-b5ad-2ad41a45eb03|
+|IntakeHeader|d5c2a844-6545-43b7-a29c-59fe96cc4ae4|
+|HideLocker|632c1184-56f5-4695-96c4-4c44cec8f810|
+|WardBed|df1cfc8b-0bca-42f6-8deb-8eddd5166364|
+|Drape|52c0ce2b-63c5-4529-89cf-690c1812f1b8|
+|IVStand|bb4976bd-00a1-4374-a4dc-66360ffb7fad|
+|DoctorDesk|7932912b-0259-4760-ab1c-d51adc041a30|
+|DoctorPC|275d9fb2-894f-4c5e-89e8-c59f7e00b95e|
+|BreakTable|cc40c33d-a46b-41e1-a539-b8e7236581e8|
+|VisitorSeat|536568b9-067e-40dd-921e-e2be89647245|
+|Roster|04586f7d-72bd-4800-aa9d-9ec9be0c8b4d|
+|Distribution|e5e797f7-f331-4082-9daf-6eb5f08c762f|
+|SupplyRack|1760c93d-3fb6-4c3f-895d-87c398ac6068|
+|LabUnit|fa88a18b-01e6-42b2-8d96-e8d4a1c5bfa0|
+|StepsDoor|460836d4-1fd2-4de8-9beb-d9c3ffb14b32|
+|ExitCase|66f8c6c3-d1f1-482d-af43-eba8fc1295b6|
+|FusePanel|855e5607-5ede-4538-a487-e6cfec1f7890|
+|FuseBase|18e381c0-d5a1-44f0-8669-031dcc2913d6|
+|Cartridge|3c506fc8-4a42-449d-8639-d141d4dfe3ff|
+|Generator|cdcb9392-61e3-4a1f-adf5-cb158f4b48aa|
+|SupplyCrate|72154dc9-ffcd-4b4f-ad7c-f58c73e51e87|
+|LinenCart|a232006f-4858-4be2-9a8c-a587dc2e7daf|
+|Remnant01|1761c1a9-2bd6-480c-85a0-c39f491405fa|
+|Remnant02|ecf7c8d3-ed32-47ee-9709-4507e244a4a1|
+|Remnant03|987f78ad-718f-4fee-84e5-4086c1a293c0|
+|Remnant04|44f9a225-d3e6-4ca8-aae8-58823f69e15a|
+|Remnant05|47e19776-d2d0-4814-bc68-33ab20200c0c|
+|Remnant06|f3994f15-74d3-4f37-9230-c558d737b67d|
+|Remnant07|3e881f55-2c60-4282-862e-ee8cdfe9c683|
+|Remnant08|4b8f740f-e190-43d2-91cf-fe06e46c082f|
+|Remnant09|6feb646c-9c75-4b72-ba3c-b36335c12bab|
+|Remnant10|07256ef3-9773-4f54-bfd0-0b8ada20eb60|
+|Remnant11|9692c345-c472-4769-8c00-5044671669c5|
+|Remnant12|50fc2d20-b4c7-4c8a-8c1f-e8a950e016e0|
+|Remnant13|933fcb54-6bae-4789-9733-24cb8444d05b|
+|Remnant14|533d3fec-67aa-4fb0-8617-9db2a4011873|
+|Remnant15|f1bc7d41-e8a3-4eb3-b05a-e0bbd2aa46c2|
+|Remnant16|77135689-3274-483e-a76c-3e2c5bae0f63|
+|Remnant17|ebf3cb4d-edd0-4fc9-9a2c-b8c777b5101f|
+|Remnant18|89128098-3f10-44e4-b4dc-65c241240499|
+|Remnant19|cdd93123-b550-4987-806a-5b490be85dd2|
+|Remnant20|dc372fa1-b62d-461a-8fcd-6fb30bb504df|
+|PryIron|c922733d-66cc-469d-b59f-2f7b1338536a|
+|Shears|60f5f1c4-70be-4280-816c-55bf9842bd17|
+|MenPlate|b7689a56-2417-4626-bde0-62b4fb1df977|
+|WomenPlate|b347317c-a4ef-4ad4-afbe-45b12ea6b3c6|
+|BluePlate|bc34acfd-76bc-4fb2-b32b-264a02f477f1|
+|Marquee|78e9ddbc-b096-49e6-a199-87198ecc64d2|
+|PortalLeaf|b03844a9-9148-4fe5-959d-8f4002fd316b|
+|ClinicLeaf|edf933db-4635-41b6-aecb-43bcfe2f1624|
+|ScreenPanel|4314eb9d-e6f8-4cbf-b9dd-f9bca05646ec|
+|TallUrinal|ef624354-f352-4dbe-9a4a-341bda565551|
+

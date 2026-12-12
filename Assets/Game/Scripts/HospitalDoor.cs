@@ -1,0 +1,121 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using System.Collections;
+
+namespace Ponyeo {
+    public sealed class HospitalDoor : MonoBehaviour {
+        public Transform[] hinges;
+        public float span;
+        public int stair;
+        public bool stall;
+        public float Side{get;private set;}
+        public bool Open {get;private set;}
+        public void Swing(float t,float side){
+            Side=side;
+            float angle=side*89f*Mathf.SmoothStep(0,1,t);
+            for(int i=0;i<hinges.Length;i++)hinges[i].localRotation=Quaternion.Euler(0,i==0?angle:-angle,0);
+            Open=t>=1;
+        }
+        public float Distance(Vector3 point){
+            var p=transform.InverseTransformPoint(point);
+            if(Mathf.Abs(p.x)>span*.5f+.13f||Mathf.Abs(p.y)>.55f)return float.PositiveInfinity;
+            if(Open){
+                // Keep a capsule-width margin beyond the entire leaf sweep.
+                float swept=span/hinges.Length;
+                if(Mathf.Abs(p.z)<.46f||(-Side*p.z>0&&Mathf.Abs(p.z)<swept+.39f))return float.PositiveInfinity;
+                return Mathf.Max(.01f,Mathf.Abs(p.z)-.7f);
+            }
+            return Mathf.Abs(p.z);
+        }
+    }
+
+    public sealed partial class HospitalTour {
+        public HospitalDoor[] doors;
+        bool canOpen,canClose;
+        GUIStyle keyText;
+        void KeyPrompt(string label){
+            keyText??=new GUIStyle(style){fontSize=26,fontStyle=FontStyle.Bold};
+            float width=keyText.CalcSize(new GUIContent(label)).x;
+            var rect=new Rect(640-(width+50)*.5f,526,40,40);
+            GUI.DrawTextureWithTexCoords(rect,hidePrompt,new Rect(.303f,.243f,.158f,.457f));
+            if(Binding(Key.E)!="E"){
+                GUI.DrawTexture(rect,actionPlate);GUI.Label(rect,Binding(Key.E),style);
+            }
+            var textRect=new Rect(rect.x+51,rect.y+2,width,40);
+            GUI.color=Color.black;GUI.Label(textRect,label,keyText);
+            textRect.y-=2;textRect.x--;GUI.color=Color.white;GUI.Label(textRect,label,keyText);
+        }
+        bool frontClosed;
+        IEnumerator SwingFront(){
+            InSequence=true;canOpen=false;
+            player.Animate("Interact",.07f);player.ShowEquipment(false);
+            cues.PlayOneShot(creak,.45f);
+            for(float t=0;t<.78f;t+=Time.deltaTime){
+                float u=Mathf.SmoothStep(0,1,t/.78f);
+                SetDoor(frontClosed?u:1-u);
+                yield return null;
+            }
+            SetDoor(frontClosed?1:0);frontClosed=!frontClosed;
+            player.ShowEquipment(true);player.Animate("Idle",.1f);InSequence=false;
+        }
+        public void CheckDoors(bool use){
+            if(AtEntrance()){
+                canOpen=true;
+                if(use)StartCoroutine(Enter());
+                return;
+            }
+            var pos=player.transform.position;
+            float offset=pos.z+.71f;
+            if(level==0&&open&&!player.Busy&&Mathf.Abs(pos.x-.6f)<1.09f&&Mathf.Abs(offset)<2.56f&&
+                (offset>1.91f||offset<-.53f)&&offset*player.view.transform.forward.z<-.24f){
+                canOpen=true;canClose=!frontClosed;
+                if(use)StartCoroutine(SwingFront());
+                return;
+            }
+            float best=1.58f;
+            HospitalDoor choice=null;
+            foreach(var door in doors){
+                if(!door.gameObject.activeInHierarchy)continue;
+                float d=door.Distance(player.transform.position);
+                if(d>=best)continue;
+                var center=door.transform.position;
+                var delta=center-player.transform.position;
+                if(Vector3.Dot(player.view.transform.forward,delta)<-.08f)continue;
+                if(Physics.Linecast(player.transform.position+Vector3.up,center+Vector3.up,out var hit,1,QueryTriggerInteraction.Ignore)&&!hit.transform.IsChildOf(door.transform))continue;
+                best=d;choice=door;
+            }
+            canClose=choice&&choice.Open;
+            canOpen=choice&&!player.Busy;
+            if(canOpen&&use)StartCoroutine(OpenDoor(choice));
+        }
+        IEnumerator OpenDoor(HospitalDoor door){
+            InSequence=true;canOpen=false;
+            var body=player.transform;
+            float side=door.transform.InverseTransformPoint(body.position).z>0?1:-1;
+            bool closing=door.Open;
+            float swingSide=closing?door.Side:side;
+            var face=Quaternion.LookRotation(-side*door.transform.forward);
+            var initial=body.rotation;
+            player.ShowEquipment(false);
+            player.Animate("Interact",.07f);
+            cues.PlayOneShot(thud,.28f);
+            bool creaking=false;
+            for(float t=0;t<.864f;t+=Time.deltaTime){
+                float u=Mathf.SmoothStep(0,1,t/.26f);
+                body.rotation=Quaternion.Slerp(initial,face,u);
+                if(!creaking&&t>.22f){creaking=true;cues.PlayOneShot(creak,.37f);}
+                float progress=Mathf.Clamp01((t-.21f)/.65f);
+                door.Swing(closing?1-progress:progress,swingSide);
+                player.PlaceCamera(Time.deltaTime);
+                yield return null;
+            }
+            door.Swing(closing?0:1,swingSide);
+            if(door.stair!=0){
+                SetLevel(level+door.stair,door.stair<0);
+                door.Swing(0,side);
+            }
+            player.ShowEquipment(true);player.Animate("Idle",.1f);
+            InSequence=false;
+        }
+    }
+}

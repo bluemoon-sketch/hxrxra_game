@@ -1,0 +1,92 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using System.Linq;
+
+namespace Ponyeo {
+    public sealed partial class HospitalTour {
+        const string options="Myeongsuk.settings.",checkpoint="Myeongsuk.entry";
+        readonly string[] names={"해상도","그래픽","FPS","감마 (밝기)","마우스 감도"};
+        readonly int[] values={0,1,0,10,8};
+        readonly int[] count={1,4,2,21,19};
+        Vector2Int[] sizes;
+        ColorAdjustments exposure;
+        UniversalRenderPipelineAsset pipeline;
+        RenderPipelineAsset previous;
+        int oldVsync,oldLimit;
+        public float Sensitivity=>.2f+.1f*values[4];
+        void LoadOptions(){
+            oldVsync=QualitySettings.vSyncCount;oldLimit=Application.targetFrameRate;
+            previous=QualitySettings.renderPipeline;
+            if(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp){
+                pipeline=Instantiate(urp);
+                QualitySettings.renderPipeline=pipeline;
+            }
+            var profile=FindFirstObjectByType<Volume>().profile;
+            if(!profile.TryGet(out exposure))exposure=profile.Add<ColorAdjustments>();
+            var current=new Vector2Int(Screen.width,Screen.height);
+            sizes=Screen.resolutions.Where(r=>r.width>=1024&&r.height>=576).Select(r=>new Vector2Int(r.width,r.height))
+                .Append(current).Distinct().OrderBy(s=>s.x).ThenBy(s=>s.y).ToArray();
+            count[0]=sizes.Length;
+            var selected=new Vector2Int(PlayerPrefs.GetInt(options+"width",current.x),PlayerPrefs.GetInt(options+"height",current.y));
+            values[0]=System.Array.IndexOf(sizes,selected);
+            if(values[0]<0)values[0]=System.Array.IndexOf(sizes,current);
+            for(int i=1;i<values.Length;i++)values[i]=Mathf.Clamp(PlayerPrefs.GetInt(options+i,values[i]),0,count[i]-1);
+            ApplyOptions(sizes[values[0]]!=current);
+        }
+        void ReleaseOptions(){
+            if(pipeline){QualitySettings.renderPipeline=previous;Destroy(pipeline);}
+            QualitySettings.vSyncCount=oldVsync;Application.targetFrameRate=oldLimit;
+        }
+        void Brightness(){
+            if(exposure)exposure.postExposure.Override((inside?-.86f:0)+(values[3]-10)*.15f);
+        }
+        string Setting(int i)=>i switch{
+            0=>sizes[values[0]].x+" × "+sizes[values[0]].y,
+            1=>new[]{"최상","상","중","하"}[values[1]],
+            2=>values[2]==0?"60":"30",
+            3=>(values[3]*5+50)+"%",
+            _=>Sensitivity.ToString("0.0")
+        };
+        void Change(int i,int dir){
+            values[i]=i<3?(values[i]+dir+count[i])%count[i]:Mathf.Clamp(values[i]+dir,0,count[i]-1);
+            if(i==0){
+                PlayerPrefs.SetInt(options+"width",sizes[values[0]].x);
+                PlayerPrefs.SetInt(options+"height",sizes[values[0]].y);
+            }else PlayerPrefs.SetInt(options+i,values[i]);
+            PlayerPrefs.Save();ApplyOptions(i==0);
+        }
+        void ApplyOptions(bool resize){
+            var size=sizes[values[0]];
+            if(resize)Screen.SetResolution(size.x,size.y,Screen.fullScreenMode);
+            QualitySettings.vSyncCount=0;Application.targetFrameRate=values[2]==0?60:30;
+            if(pipeline){
+                pipeline.renderScale=new[]{1.18f,1,.85f,.7f}[values[1]];
+                pipeline.shadowDistance=new[]{30f,22f,16f,11f}[values[1]];
+            }
+            Brightness();
+        }
+        void SaveEntry(bool down){
+            if(!ReadControls)return;
+            PlayerPrefs.SetInt(checkpoint,level*2+(down?1:0));PlayerPrefs.Save();
+        }
+        static bool restore;
+        void Restart(bool load){
+            restore=load;Resume(false);SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        }
+        void StartEntry(){
+            if(!restore){StartCoroutine(Establish());return;}
+            restore=false;
+            int id=Mathf.Clamp(PlayerPrefs.GetInt(checkpoint),0,7);
+            open=true;SetDoor(1);SetLevel(id/2,(id&1)==1);
+        }
+        static void Quit(){
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying=false;
+#else
+            Application.Quit();
+#endif
+        }
+    }
+}

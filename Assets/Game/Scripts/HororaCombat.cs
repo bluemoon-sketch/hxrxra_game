@@ -1,0 +1,161 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Ponyeo {
+    public interface IStrikeTarget {
+        void Hit(int damage,Vector3 point);
+    }
+
+    public partial class HororaPlayer {
+        public Texture2D toolbelt;
+        public Renderer[] torchParts;
+        public Transform leftShoulder,leftElbow,leftPalm,leftIndex,leftLittle;
+        public Transform[] leftFingers;
+        public bool TorchEquipped {get;private set;}=true;
+        public Transform crowbar, cutters, rightPalm, knuckle, pinky, ankle;
+        public Transform[] gripJoints;
+        public Quaternion[] closedGrip;
+        public TrailRenderer streak;
+        public SpriteRenderer flash;
+        public int Tool {get;private set;}
+        public int Combo {get;private set;}
+        public int Impacts {get;private set;}
+        bool buffered,impactDue;
+        float started,burstTime=-10;
+        bool Bar=>Tool!=0;
+        bool Kicking=>!Bar&&Combo==2;
+        static readonly string[] arcs={"ArcIn","ArcOut","ArcDown"};
+        static readonly string[] labels={"손전등","빠루","절단기"};
+        public void Equip(int slot){
+            if(Busy||TurningBack||!tour||tour.BlockInput||slot<0||slot>2)return;
+            if(slot==0){
+                TorchEquipped=!TorchEquipped;
+                foreach(var part in torchParts)part.enabled=TorchEquipped;
+                lightOn=TorchEquipped;flashlight.enabled=lightOn;
+                return;
+            }
+            Tool=slot==Tool?0:slot;
+            ShowEquipment(true);
+        }
+        public void ShowEquipment(bool show){
+            if(crowbar)crowbar.gameObject.SetActive(show&&Tool==1);
+            if(cutters)cutters.gameObject.SetActive(show&&Tool==2);
+        }
+        void Timed(string clip,float seconds,float fade){
+            var a=animationPlayer?[clip];
+            if(a!=null){
+                a.wrapMode=WrapMode.ClampForever;a.time=0;a.speed=a.length/seconds;
+                Animate(clip,fade);
+            }
+        }
+        void ResetCombo(){
+            buffered=impactDue=false;Combo=0;
+            if(streak){streak.emitting=false;streak.Clear();}
+            if(flash)flash.enabled=false;
+            burstTime=-10;
+            ShowEquipment(true);
+        }
+        void QueueStrike(){
+            if(tour.BlockInput||Crouched||TurningBack||Jumping||Time.time<landingUntil||Time.time<dodgeUntil)return;
+            if(Combo>0){
+                if(Combo<(Bar?3:2)&&Time.time>=started+.075f&&Time.time<attackUntil)buffered=true;
+                return;
+            }
+            if(!Busy&&motor.isGrounded)BeginStrike(1);
+        }
+        void BeginStrike(int index){
+            Combo=index;buffered=false;started=Time.time;
+            heavy=Kicking||Bar&&index==3;
+            float length=Bar?(index==3?.74f:index==2?.55f:.52f):Kicking?.75f:.51f;
+            attackUntil=started+length;
+            attackHitAt=started+length*(heavy?.49f:Bar?.42f:.3833f);
+            hitPending=true;
+            transform.rotation=Quaternion.Euler(0,yaw,0);
+            Timed(Bar?arcs[index-1]:Kicking?"FlyKick":"Punch",length,.055f);
+            ShowEquipment(true);
+            if(streak){streak.emitting=false;streak.Clear();}
+        }
+        void UpdateCombo(Keyboard k,bool input){
+            if(Combo!=0&&!hitPending){
+                if(buffered&&Time.time>=attackHitAt+.145f)BeginStrike(Combo+1);
+                else if(Time.time>=attackUntil){Combo=0;ShowEquipment(true);}
+            }
+            if(!input)return;
+            if(tour.Down(Key.Digit1))Equip(0);
+            if(tour.Down(Key.Digit2))Equip(1);
+            if(tour.Down(Key.Digit3))Equip(2);
+        }
+        void PoseEquipment(){
+            if(!crowbar)return;
+            if(!TorchEquipped){
+                var down=transform.TransformDirection(new Vector3(-.26f,-1,.09f));
+                leftShoulder.rotation=Quaternion.FromToRotation(leftElbow.position-leftShoulder.position,down)*leftShoulder.rotation;
+                var wrist=leftPalm;
+                leftElbow.rotation=Quaternion.FromToRotation(wrist.position-leftElbow.position,down+transform.forward*.27f)*leftElbow.rotation;
+                var along=(wrist.position-leftElbow.position).normalized;
+                var axis=(leftIndex.position+leftLittle.position)*.5f-wrist.position;
+                var fingers=leftIndex.position-leftLittle.position;
+                var across=Vector3.ProjectOnPlane(transform.forward,along).normalized;
+                wrist.rotation=Quaternion.LookRotation(along,across)*Quaternion.Inverse(Quaternion.LookRotation(axis,fingers))*wrist.rotation;
+                for(int i=0;i<8;i++){
+                    var joint=leftFingers[i];
+                    joint.localRotation=Quaternion.Slerp(Quaternion.identity,joint.localRotation,.19f+.044f*(i/2));
+                }
+            }
+            Vector3 grip=(knuckle.position+pinky.position)*.5f;
+            if(Bar){
+                for(int i=0;i<gripJoints.Length;i++)gripJoints[i].localRotation=closedGrip[i];
+                // Keep the wrist in the authored pose. Only the prop follows the finger axis.
+                var axis=(knuckle.position-pinky.position).normalized;
+                var palmDir=(grip-rightPalm.position).normalized;
+                // The shaft sits in the curl, between the proximal and middle joints.
+                Vector3 jointCenter=(gripJoints[3].position+gripJoints[5].position)*.5f;
+                grip=Vector3.Lerp(grip,jointCenter,.65f)-palmDir*.012f;
+                var rot=Quaternion.LookRotation(-palmDir,axis);
+                var item=Tool==1?crowbar:cutters;
+                item.SetPositionAndRotation(grip-rot*new Vector3(Tool==1?.029f:.057f,Tool==1?.113f:.098f,Tool==1?.004f:0),rot);
+            }
+            Vector3 point=Tool==2?cutters.TransformPoint(0,.514f,0):Bar?crowbar.TransformPoint(.014f,.649f,0):Kicking?ankle.position+transform.forward*.105f:grip;
+            streak.transform.position=point;
+            streak.emitting=Combo!=0&&Bar&&Time.time>attackHitAt-.113f&&Time.time<attackHitAt+.115f;
+            if(impactDue){
+                impactDue=false;Impacts++;
+                var origin=transform.position+Vector3.up*(Bar?1.01f:1.11f);
+                int damage=Bar?(Combo==3?55:32):Kicking?38:20;
+                if(Physics.SphereCast(origin,Bar?.45f:.26f,transform.forward,out var hit,Bar?1.53f:Kicking?1.18f:.88f,~(1<<9),QueryTriggerInteraction.Ignore)){
+                    hit.collider.GetComponentInParent<IStrikeTarget>()?.Hit(damage,hit.point);
+                    if(hit.rigidbody&&!hit.rigidbody.isKinematic)hit.rigidbody.AddForceAtPosition(transform.forward*(damage*.06f),hit.point,ForceMode.Impulse);
+                    point=hit.point-transform.forward*.034f;
+                }
+                burstTime=Time.time;
+                flash.transform.SetPositionAndRotation(point,view.transform.rotation*Quaternion.Euler(0,0,Impacts*137.51f));
+                flash.enabled=true;
+            }
+            float u=(Time.time-burstTime)/.175f;
+            if(u>=1)flash.enabled=false;
+            else{
+                float strength=Bar?(Combo==3?1.27f:.84f):heavy?.79f:.52f;
+                flash.transform.localScale=Vector3.one*(strength*(.24f+.88f*Mathf.Sqrt(u)));
+                var tint=Bar?new Color(1,.73f,.38f):new Color(.62f,.89f,1);
+                tint.a=(1-u)*(1-u)*(Bar?1:.74f);
+                flash.color=tint;
+            }
+        }
+        GUIStyle itemText;
+        public void DrawToolbelt(GUIStyle baseStyle){
+            if(!toolbelt)return;
+            itemText??=new GUIStyle(baseStyle){fontSize=13};
+            for(int i=0;i<3;i++){
+                float x=526+i*78;
+                bool current=i==0?TorchEquipped:i==Tool;
+                GUI.color=current?new Color(1,.84f,.75f):new Color(.61f,.69f,.76f,.76f);
+                GUI.DrawTexture(new Rect(x,632,72,76),tour.actionPlate);
+                GUI.color=i==0&&!lightOn?Color.gray:Color.white;
+                GUI.DrawTextureWithTexCoords(new Rect(x+15,634,51,51),toolbelt,new Rect(i/3f,0,1f/3f,1));
+                GUI.color=Color.white;
+                GUI.Label(new Rect(x+1,633,22,19),tour.Binding(Key.Digit1+i),itemText);
+                GUI.Label(new Rect(x,683,72,20),labels[i],itemText);
+            }
+        }
+    }
+}

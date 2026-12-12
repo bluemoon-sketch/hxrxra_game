@@ -1,0 +1,139 @@
+using System;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Ponyeo {
+    public sealed partial class HospitalTour {
+        public Texture2D pauseArt,actionPlate;
+        static readonly Key[] defaults={Key.W,Key.S,Key.A,Key.D,Key.LeftShift,Key.LeftCtrl,Key.Space,Key.E,Key.F,Key.Q,Key.Digit1,Key.Digit2,Key.Digit3};
+        static readonly string[] commands={"앞으로","뒤로","왼쪽","오른쪽","달리기","앉기","점프","문 열기 / 닫기 · 숨기 / 나가기","손전등 전원","깨살 권법","손전등 장착 / 해제","빠루 장착 / 해제","절단기 장착 / 해제"};
+        readonly Key[] keys=(Key[])defaults.Clone();
+        int page,waiting=-1,resumeFrame=-1;
+        const string prefix="Myeongsuk.controls.";
+        void LoadKeys(){
+            for(int i=0;i<keys.Length;i++){
+                var value=(Key)PlayerPrefs.GetInt(prefix+i,(int)defaults[i]);
+                if(value!=Key.None&&value!=Key.Escape&&Enum.IsDefined(typeof(Key),value))keys[i]=value;
+            }
+        }
+        void SaveKeys(){
+            for(int i=0;i<keys.Length;i++)PlayerPrefs.SetInt(prefix+i,(int)keys[i]);
+            PlayerPrefs.Save();
+        }
+        static string KeyLabel(Key k)=>k switch{
+            Key.LeftShift=>"Shift",Key.LeftCtrl=>"Ctrl",Key.RightShift=>"R Shift",Key.RightCtrl=>"R Ctrl",
+            Key.LeftAlt=>"Alt",Key.RightAlt=>"R Alt",_=>k.ToString().Replace("Digit","").Replace("Arrow","")
+        };
+        public string Binding(Key action)=>KeyLabel(keys[Array.IndexOf(defaults,action)]);
+        public bool Held(Key action){
+            var k=Keyboard.current;var bound=keys[Array.IndexOf(defaults,action)];
+            if(k[bound].isPressed)return true;
+            Key alt=action switch{Key.W=>Key.UpArrow,Key.A=>Key.LeftArrow,Key.S=>Key.DownArrow,Key.D=>Key.RightArrow,Key.LeftShift=>Key.RightShift,Key.LeftCtrl=>Key.RightCtrl,_=>Key.None};
+            return alt!=Key.None&&Array.IndexOf(keys,alt)<0&&k[alt].isPressed;
+        }
+        public bool Down(Key action)=>Keyboard.current[keys[Array.IndexOf(defaults,action)]].wasPressedThisFrame;
+        void Back(){
+            if(waiting>=0)waiting=-1;
+            else if(page==2)page=1;
+            else if(page!=0)page=0;
+            else {Resume(false);resumeFrame=Time.frameCount;}
+        }
+        bool HandleMenu(Keyboard k){
+            if(k.escapeKey.wasPressedThisFrame){
+                if(!paused)Resume(true);else Back();
+                return true;
+            }
+            if(!paused)return false;
+            if(waiting>=0){
+                foreach(var key in k.allKeys){
+                    if(!key.wasPressedThisFrame||key.keyCode==Key.None)continue;
+                    var other=Array.IndexOf(keys,key.keyCode);
+                    if(other>=0)keys[other]=keys[waiting];
+                    keys[waiting]=key.keyCode;SaveKeys();waiting=-1;break;
+                }
+            }
+            return true;
+        }
+        GUIStyle title,caption,menuText;
+        static readonly Color rose=new(1,.671f,.657f);
+        void Menu(){
+            title??=new GUIStyle(style){fontSize=37,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft};
+            caption??=new GUIStyle(style){fontSize=16,alignment=TextAnchor.MiddleLeft};
+            menuText??=new GUIStyle(style){fontSize=19,alignment=TextAnchor.MiddleLeft,padding=new RectOffset(21,16,0,0)};
+            GUI.DrawTexture(new Rect(0,0,1280,720),pauseArt);
+            void Label(float x,float y,string text,GUIStyle font,Color color){
+                GUI.color=color;GUI.Label(new Rect(x,y,1120,52),text,font);GUI.color=Color.white;
+            }
+            bool Action(Rect r,string label,string val="",bool selected=false){
+                bool over=r.Contains(Event.current.mousePosition);
+                GUI.color=over||selected?rose:new Color(.84f,.91f,.98f,.90f);
+                GUI.DrawTexture(r,actionPlate);GUI.color=Color.white;
+                GUI.Label(r,label,menuText);
+                if(val!=""){
+                    GUI.color=selected?rose:new Color(.82f,.88f,.91f);
+                    GUI.Label(new Rect(r.xMax-153,r.y,144,r.height),val,style);GUI.color=Color.white;
+                }
+                return GUI.Button(r,GUIContent.none,GUIStyle.none);
+            }
+            Label(86,32,"명숙 종합병원     /     "+(level+1)+"F",caption,new Color(.72f,.79f,.81f));
+            Label(86,109,new[]{"일시정지","조작 방법","키 설정","설정","포녀 실종사건","게임 종료","불러오기"}[page],title,Color.white);
+            if(page==0){
+                string[] entries={"불러오기","설정","조작 방법","타이틀","게임 종료"};
+                for(int i=0;i<5;i++)if(Action(new Rect(87,202+i*69,322,55),entries[i]))page=new[]{6,3,1,4,5}[i];
+                Label(87,590,"ESC     게임으로 돌아가기",caption,rose);
+                return;
+            }
+            if(page==3){
+                for(int i=0;i<5;i++){
+                    float y=199+i*68;
+                    Label(87,y,names[i],menuText,Color.white);
+                    if(Action(new Rect(410,y,66,49),"−"))Change(i,-1);
+                    Label(535,y,Setting(i),caption,rose);
+                    if(Action(new Rect(721,y,66,49),"+"))Change(i,1);
+                }
+                if(Action(new Rect(87,631,243,48),"뒤로","ESC"))Back();
+                return;
+            }
+            if(page>=4){
+                bool saved=PlayerPrefs.HasKey(checkpoint);
+                if(page==4){
+                    if(Action(new Rect(87,218,310,54),"새 게임"))Restart(false);
+                    if(Action(new Rect(87,289,310,54),"불러오기"))page=6;
+                }else if(page==5){
+                    Label(87,215,"게임을 종료하시겠습니까?",menuText,Color.white);
+                    if(Action(new Rect(87,303,310,54),"종료"))Quit();
+                }else if(saved){
+                    Label(87,213,"마지막으로 진입한 층에서 다시 시작합니다.",caption,Color.white);
+                    if(Action(new Rect(87,299,335,54),"자동 저장", (PlayerPrefs.GetInt(checkpoint)/2+1)+"F"))Restart(true);
+                }else Label(87,215,"아직 자동 저장된 기록이 없습니다.",caption,Color.white);
+                if(Action(new Rect(87,631,243,48),"뒤로","ESC"))Back();
+                return;
+            }
+            if(page==1){
+                for(int i=0;i<commands.Length;i++){
+                    int col=i<7?0:1;
+                    int row=i<7?i:i-7;
+                    Label(87+col*467,185+row*44,commands[i],caption,Color.white);
+                    string val=KeyLabel(keys[i]);
+                    if(i==9)val+="   /   좌클릭";
+                    if(i<4){var arrow=new[]{Key.UpArrow,Key.DownArrow,Key.LeftArrow,Key.RightArrow}[i];
+                        if(Array.IndexOf(keys,arrow)<0)val+="   /   "+"↑↓←→"[i];}
+                    Label(340+col*467,185+row*44,val,caption,rose);
+                }
+                Label(87,511,"마우스로 시점 이동     ·     이동 중 점프하면 입력한 방향으로 도약",caption,Color.white);
+                Label(87,547,"연속 입력     맨손  주먹 → 날아차기     /     빠루 · 절단기  최대 3타",caption,rose);
+                if(Action(new Rect(87,631,243,48),"뒤로","ESC"))Back();
+                if(Action(new Rect(346,631,243,48),"키 설정"))page=2;
+            }else{
+                for(int i=0;i<commands.Length;i++){
+                    if(Action(new Rect(87+i/7*467,193+i%7*51,443,44),commands[i],waiting==i?"입력 대기":KeyLabel(keys[i]),waiting==i))waiting=i;
+                }
+                Label(87,559,waiting<0?"바꿀 항목을 선택하세요. 이미 사용 중인 키를 누르면 두 키가 바뀝니다.":"새 키를 누르세요. ESC로 취소합니다.",caption,rose);
+                if(Action(new Rect(87,631,243,48),"뒤로","ESC"))Back();
+                if(Action(new Rect(346,631,243,48),"기본값 복원")){
+                    Array.Copy(defaults,keys,keys.Length);SaveKeys();waiting=-1;
+                }
+            }
+        }
+    }
+}

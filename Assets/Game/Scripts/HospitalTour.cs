@@ -1,0 +1,198 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using System.Collections;
+using System.Linq;
+namespace Ponyeo {
+    public sealed partial class HospitalTour : MonoBehaviour {
+        public HororaPlayer player;
+        public GameObject[] floors;
+        public GameObject grounds, blocker, moon;
+        public Transform[] rain, leaves;
+        public Light canopy;
+        public AudioSource weather, cues;
+        public int level;
+        public bool InSequence {get; private set;}
+        public ArrivalDialogue opening;
+#if UNITY_EDITOR
+        [System.NonSerialized] public bool reviewing;
+        public bool ReadControls=>!reviewing;
+#else
+        public bool ReadControls=>true;
+#endif
+        public bool BlockInput=>Time.frameCount==resumeFrame||InSequence||paused||(opening&&opening.BlocksInput);
+        bool paused,open,inside;
+        float wet=1;
+        public const float ReturnLine=-20.35f;
+        public void TurnNotice(){opening.Begin(player,true);}
+        string hint="";
+        GUIStyle style;
+        public AudioClip wind,creak,thud,swish,blow;
+        void Start(){
+            LoadOptions();LoadKeys();weather.clip=wind;weather.loop=true;weather.volume=.33f;weather.Play();
+            Resume(false);player.pitch=-7;SetAtmosphere(false);
+            var rig=player.visual.GetComponentsInChildren<Transform>();
+            Transform Bone(string n)=>rig.First(x=>x.name==n+".R");
+            arm=Bone("UpperArm");elbow=Bone("Forearm");hand=Bone("Hand");
+            index=Bone("Index1");little=Bone("Little1");
+            StartEntry();
+        }
+        public void Swing(bool heavy){cues.PlayOneShot(heavy?blow:swish,.65f);}
+        void Resume(bool pause){
+            Time.timeScale=pause?0f:1f;
+            paused=pause;Cursor.lockState=pause?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=pause;
+        }
+        void OnDestroy(){
+            ReleaseOptions();
+            if(paused)Time.timeScale=1;
+            Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
+        }
+        public void SetAtmosphere(bool dark){
+            inside=dark;Brightness();
+            RenderSettings.reflectionIntensity=dark?.015f:.14f;
+            RenderSettings.fog=true;RenderSettings.fogMode=FogMode.ExponentialSquared;
+            RenderSettings.fogColor=dark?new Color(.005f,.009f,.014f):new Color(.008f,.013f,.028f);
+            RenderSettings.fogDensity=dark?.043f:.026f;
+            RenderSettings.ambientLight=dark?new Color(.004f,.006f,.009f):new Color(.018f,.023f,.037f);
+            player.view.backgroundColor=RenderSettings.fogColor;
+            player.view.clearFlags=CameraClearFlags.Skybox;
+            moon.SetActive(!dark);
+            var props=new MaterialPropertyBlock();
+            props.SetColor("_BaseColor",dark?new Color(.34f,.39f,.48f):new Color(.45f,.49f,.62f));
+            foreach(var r in player.visual.GetComponentsInChildren<Renderer>())r.SetPropertyBlock(props);
+        }
+        public void SetDoor(float fraction){
+            leaves[1].localRotation=Quaternion.Euler(0,78*fraction,0);
+            blocker.SetActive(fraction<.82f);
+        }
+        public void SetLevel(int dest,bool descending){
+            level=dest;SaveEntry(descending);
+            for(int i=0;i<4;i++)floors[i].SetActive(i==dest);
+            grounds.SetActive(dest==0);
+            player.Teleport(descending?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f));
+            if(descending){player.yaw=180;player.transform.rotation=Quaternion.Euler(0,180,0);}
+            SetAtmosphere(true);Physics.SyncTransforms();
+        }
+        Transform arm,elbow,hand,index,little;
+        float reach;
+        public bool Entered=>open;
+        public float ContactError{get;private set;}
+        public float Reach=>reach;
+        Vector3 Handle=>lockerPivot?lockerPivot.TransformPoint(.70f,1.05f,-.056f):leaves[1].TransformPoint(-1.242f,1.195f,-.088f);
+        IEnumerator Establish(){
+            InSequence=true;player.SetPlayerVisible(false);player.flashlight.enabled=false;
+            for(float t=0;t<2.65f;t+=Time.deltaTime){
+                float k=Mathf.SmoothStep(0,1,t/2.65f);
+                var pt=Vector3.Lerp(new Vector3(-.91f,2.47f,-17),new Vector3(.45f,1.30f,-18.2f),k);
+                player.view.transform.SetPositionAndRotation(pt,Quaternion.Euler(Mathf.Lerp(-22,-7,k),0,0));
+                if(t>2.2f)player.SetPlayerVisible(true);
+                yield return null;
+            }
+            player.SetPlayerVisible(true);player.flashlight.enabled=player.lightOn;InSequence=false;
+        }
+        // Match the animated arm to the rotating bar, using the actual imported finger bases.
+        void LateUpdate(){
+            if(reach<=0)return;
+            var axis=((index.position+little.position)*.5f-hand.position).normalized;
+            var face=Vector3.Cross(axis,index.position-little.position).normalized;
+            var normal=lockerPivot?lockerPivot.forward:leaves[1].forward;
+            var palm=Quaternion.LookRotation(normal,Vector3.up);
+            var final=palm*Quaternion.Inverse(Quaternion.LookRotation(face,axis))*hand.rotation;
+            var turn=Quaternion.Slerp(hand.rotation,final,reach);
+            var origin=arm.position;
+            var goal=Vector3.Lerp(hand.position,Handle-normal*.046f-Vector3.up*.054f,reach);
+            float a=Vector3.Distance(origin,elbow.position),b=Vector3.Distance(elbow.position,hand.position);
+            float d=Mathf.Clamp((goal-origin).magnitude,Mathf.Abs(a-b)+.001f,a+b-.001f);
+            var forward=(goal-origin).normalized;
+            float along=(d*d+a*a-b*b)/(2*d);
+            var bend=Vector3.ProjectOnPlane(new Vector3(.57f,-1,-.22f),forward).normalized;
+            var joint=origin+forward*along+bend*Mathf.Sqrt(Mathf.Max(0,a*a-along*along));
+            arm.rotation=Quaternion.FromToRotation(elbow.position-origin,joint-origin)*arm.rotation;
+            elbow.rotation=Quaternion.FromToRotation(hand.position-elbow.position,goal-elbow.position)*elbow.rotation;
+            hand.rotation=turn;
+            ContactError=Vector3.Distance(hand.position+normal*.046f+Vector3.up*.054f,Handle);
+        }
+        public bool AtEntrance(){
+            var p=player.transform.position;
+            return !open&&level==0&&p.z>-2.72f&&Mathf.Abs(p.x)<1.48f&&!player.Crouched&&!player.Busy&&!InSequence;
+        }
+        public IEnumerator Enter(){
+            if(open||InSequence)yield break;
+            InSequence=true;player.ShowEquipment(false);hint="";player.Animate("Idle");opening.Begin(player);
+            while(opening.Active)yield return null;
+            var cam=player.view.transform;
+            var start=player.transform.position;
+            Vector3 stop=new Vector3(.014f,.013f,-1.199f);
+            var duration=Mathf.Max(.18f,Vector3.Distance(start,stop)/1.12f);
+            player.Animate("Walk",.12f);
+            player.animationPlayer["Walk"].speed=1;
+            for(float time=0;time<duration;time+=Time.deltaTime){
+                float k=time/duration;
+                player.transform.position=Vector3.Lerp(start,stop,k);
+                var walk=Quaternion.LookRotation(Vector3.ProjectOnPlane(stop-start,Vector3.up).normalized+Vector3.forward*.001f);
+                player.transform.rotation=Quaternion.Slerp(walk,Quaternion.identity,Mathf.SmoothStep(0,1,(k-.58f)/.42f));
+                cam.position=Vector3.Lerp(new Vector3(1.41f,1.53f,-4.51f),new Vector3(1.26f,1.43f,-2.17f),k);
+                cam.LookAt(Vector3.Lerp(player.transform.position+Vector3.up*1.18f,Handle,k*.66f));
+                yield return null;
+            }
+            player.transform.SetPositionAndRotation(stop,Quaternion.identity);
+            player.Animate("Interact",.12f);
+            bool click=false,pushing=false;
+            var entry=stop;
+            float Ease(float t)=>Mathf.SmoothStep(0,1,t);
+            for(float t=0;t<2.02f;t+=Time.deltaTime){
+                if(t>.43f&&!click){click=true;cues.PlayOneShot(thud,.54f);}
+                if(t>.66f&&!pushing){pushing=true;cues.PlayOneShot(creak,.59f);player.Animate("Walk",.18f);}
+                float progress=Ease((t-.64f)/1.37f);
+                SetDoor(progress);reach=Ease(t/.42f)*(1-Ease((t-1.23f)/.26f));
+                var follow=Handle-new Vector3(.185f,1.182f,.401f);
+                entry=Vector3.Lerp(follow,new Vector3(.69f,.013f,.31f),Ease((t-1.24f)/.72f));
+                player.transform.position=entry;
+                canopy.enabled=!(t>.83f&&t<1.11f||t>1.33f&&t<1.43f);
+                cam.position=Vector3.Lerp(new Vector3(1.26f,1.43f,-2.17f),new Vector3(1.09f,1.65f,-1.84f),progress);
+                cam.LookAt(Vector3.Lerp(Handle,entry+new Vector3(0,1.29f,1.56f),Ease((t-1.1f)/.88f)));
+                yield return null;
+            }
+            reach=0;SetDoor(1);canopy.enabled=true;
+            for(float t=0;t<1.71f;t+=Time.deltaTime){
+                float k=t/1.71f;
+                var pos=Vector3.Lerp(entry,new Vector3(.50f,.013f,2.23f),k);
+                player.transform.position=pos;
+                cam.position=pos+new Vector3(.4f,1.64f,-2.14f);
+                cam.LookAt(pos+new Vector3(.20f,1.25f,2.6f));
+                if(!inside&&pos.z>.35f)SetAtmosphere(true);
+                if(k>.66f)player.flashlight.enabled=player.lightOn;
+                yield return null;
+            }
+            player.Teleport(new Vector3(.50f,.013f,2.23f));player.flashlight.enabled=player.lightOn;
+            open=true;SaveEntry(false);player.ShowEquipment(true);InSequence=false;
+        }
+        void Update(){
+            var k=Keyboard.current;if(k==null)return;
+            float z=player.transform.position.z,x=player.transform.position.x;
+            wet=Mathf.MoveTowards(wet,inside?(level==0?.075f:0):1,Time.deltaTime*.65f);weather.volume=.34f*wet;
+            for(int i=0;i<rain.Length;i++)rain[i].localPosition=new Vector3(rain[i].localPosition.x,Mathf.Repeat(11-Time.time*9.8f,11)-(i%2)*11,rain[i].localPosition.z);
+            if(opening&&opening.BlocksInput){opening.Frame(ReadControls);return;}
+            if(!ReadControls)return;
+            if((!InSequence||Hidden)&&HandleMenu(k))return;
+            if(InSequence)return;
+            if(level==0&&inside!=(z>.35f))SetAtmosphere(z>.35f);
+            hint="";
+            bool use=Down(Key.E)&&!player.Busy;
+            if(level==0&&!open&&z>-2.72f&&Mathf.Abs(x)<1.48f&&player.Crouched)hint="일어서서 정문으로 접근하기";
+            canOpen=canClose=false;
+            if(TryLocker(use))return;
+            CheckDoors(use);
+        }
+        void OnGUI(){
+            if((InSequence&&!Hidden)||opening&&opening.Active)return;
+            if(style==null)style=new GUIStyle(GUI.skin.label){font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20),fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white}};
+            GUI.matrix=Matrix4x4.Scale(new Vector3(Screen.width/1280f,Screen.height/720f,1));
+            if(Hidden&&!paused){DrawSlit();return;}
+            if(paused){Menu();return;}
+            player.DrawToolbelt(style);
+            if(nearLocker)KeyPrompt("숨기");
+            else if(canOpen)KeyPrompt(canClose?"닫기":"열기");
+            else if(hint.Length>0)GUI.Label(new Rect(437,542,406,48),hint,style);
+        }
+    }
+}

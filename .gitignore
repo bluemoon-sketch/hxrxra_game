@@ -1,0 +1,17 @@
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uilds?/
+/Build/
+/Builds/
+/[Ll]ogs/
+/UserSettings/
+.vs/
+.vscode/
+*.csproj
+*.sln
+*.slnx
+*.blend[0-9]*
+__pycache__/
+*.pyc
+*.wlt

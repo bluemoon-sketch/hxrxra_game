@@ -1,0 +1,116 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.InputSystem;
+namespace Ponyeo {
+    public sealed partial class HospitalTour {
+        public Texture2D hidePrompt;
+        public Transform[] lockers;
+        Transform nearLocker,lockerPivot;
+        public bool Hidden {get;private set;}
+        public bool CanHide=>nearLocker;
+        bool leaveLocker;
+        public bool TryLocker(bool use){
+            nearLocker=null;
+            if(player.Busy||player.Crouched||InSequence)return false;
+            foreach(var unit in lockers){
+                if(!unit.gameObject.activeInHierarchy)continue;
+                var p=unit.InverseTransformPoint(player.transform.position);
+                if(Mathf.Abs(p.x)>.425f||p.z>-.53f||p.z< -1.53f||Mathf.Abs(p.y)>.18f)continue;
+                if(!unit.Find("Hinge")||Vector3.Dot(player.transform.forward,unit.forward)<.73f)continue;
+                var sight=Vector3.ProjectOnPlane(player.view.transform.forward,Vector3.up).normalized;
+                var toward=Vector3.ProjectOnPlane(unit.position-player.transform.position,Vector3.up).normalized;
+                if(Vector3.Dot(sight,toward)<.83f)continue;
+                if(Physics.Linecast(player.transform.position+Vector3.up,unit.TransformPoint(0,1,-.42f),1,QueryTriggerInteraction.Ignore))continue;
+                var from=player.transform.position+Vector3.up;
+                var to=unit.TransformPoint(.21f,1,-.93f);
+                if(Physics.SphereCast(from,.21f,to-from,out _,Vector3.Distance(from,to),1,QueryTriggerInteraction.Ignore))continue;
+                nearLocker=unit;
+                if(use)StartCoroutine(Shelter(unit));
+                return true;
+            }
+            return false;
+        }
+        public void ExitLocker(){if(Hidden)leaveLocker=true;}
+        IEnumerator Shelter(Transform unit){
+            InSequence=true;nearLocker=null;leaveLocker=false;
+            var motor=player.GetComponent<CharacterController>();
+            motor.enabled=false;player.ShowEquipment(false);
+            var body=player.transform;var view=player.view.transform;
+            player.SetPlayerVisible(true);
+            var origin=body.position;var rotation=body.rotation;
+            var initial=view.position;var initialLook=view.rotation;
+            var front=unit.TransformPoint(.21f,.018f,-1.02f);
+            var insidePoint=unit.TransformPoint(0,.018f,.015f);
+            var outward=unit.rotation*Quaternion.Euler(0,180,0);
+            lockerPivot=unit.Find("Hinge");
+            float Ease(float t)=>Mathf.SmoothStep(0,1,t);
+            void Frame(float slide){
+                var eye=unit.TransformPoint(.51f,1.523f,-2.15f);
+                var target=unit.TransformPoint(.05f,1.095f,-.29f);
+                view.SetPositionAndRotation(Vector3.Lerp(initial,eye,slide),Quaternion.Slerp(initialLook,Quaternion.LookRotation(target-eye),slide));
+            }
+            float walk=Mathf.Max(.21f,Vector3.Distance(origin,front)/1.46f);
+            player.Animate("Walk",.08f);
+            for(float t=0;t<walk;t+=Time.deltaTime){
+                float f=Ease(t/walk);
+                body.SetPositionAndRotation(Vector3.Lerp(origin,front,f),Quaternion.Slerp(rotation,unit.rotation,f));
+                Frame(f);yield return null;
+            }
+            body.SetPositionAndRotation(front,unit.rotation);Frame(1);
+            player.Animate("Interact",.07f);
+            cues.PlayOneShot(creak,.45f);
+            void SwingDoor(float u)=>lockerPivot.localRotation=Quaternion.Euler(0,103*Ease(u),0);
+            for(float t=0;t<.86f;t+=Time.deltaTime){
+                reach=Ease(t/.28f)*(1-Ease((t-.39f)/.21f));
+                SwingDoor((t-.32f)/.54f);yield return null;
+            }
+            reach=0;SwingDoor(1);player.flashlight.enabled=false;
+            for(int pass=0;pass<2;pass++){
+                bool enter=pass==0;
+                if(!enter){player.SetPlayerVisible(true);Frame(1);}
+                player.TimedShelter(enter);
+                for(float t=0;t<.91f;t+=Time.deltaTime){
+                    float u=enter?t/.91f:1-t/.91f;
+                    body.SetPositionAndRotation(Vector3.Lerp(front,insidePoint,Ease(u)),enter?Quaternion.Slerp(unit.rotation,outward,Ease((u-.32f)/.65f)):outward);
+                    yield return null;
+                }
+                if(enter)body.SetPositionAndRotation(insidePoint,outward);
+                for(float t=0;t<.43f;t+=Time.deltaTime){SwingDoor(1-t/.43f);yield return null;}
+                SwingDoor(0);cues.PlayOneShot(thud,.37f);
+                if(!enter)break;
+                yield return null;
+                Hidden=true;player.SetPlayerVisible(false);
+                float pan=0,tilt=8;
+                view.SetPositionAndRotation(unit.TransformPoint(0,1.725f,-.433f),outward*Quaternion.Euler(9,0,0));
+                while(!leaveLocker){
+                    if(ReadControls&&!paused&&Mouse.current!=null){
+                        var d=Mouse.current.delta.ReadValue()*Sensitivity;
+                        pan=Mathf.Clamp(pan+d.x*.09f,-32,32);tilt=Mathf.Clamp(tilt-d.y*.08f,-9,23);
+                        view.rotation=outward*Quaternion.Euler(tilt,pan,0);
+                    }
+                    if(!paused&&ReadControls&&Keyboard.current!=null&&Down(Key.E))break;
+                    yield return null;
+                }
+                Hidden=false;player.SetPlayerVisible(true);Frame(1);cues.PlayOneShot(creak,.4f);
+                for(float t=0;t<.43f;t+=Time.deltaTime){SwingDoor(t/.43f);yield return null;}
+                SwingDoor(1);
+            }
+            lockerPivot=null;player.Teleport(front);
+            body.rotation=outward;player.yaw=outward.eulerAngles.y;
+            player.flashlight.enabled=player.lightOn;InSequence=false;player.PlaceCamera(1);
+        }
+        void DrawSlit(){
+            GUI.color=new Color(.006f,.009f,.01f,.997f);
+            GUI.DrawTexture(new Rect(0,0,1280,267),Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(0,453,1280,267),Texture2D.whiteTexture);
+            GUI.color=Color.white;KeyPrompt("나가기");
+        }
+    }
+    public partial class HororaPlayer {
+        public void TimedShelter(bool enter){
+            Timed("Stow",.91f,.11f);
+            var state=animationPlayer["Stow"];
+            if(!enter){state.time=state.length;state.speed=-state.speed;}
+        }
+    }
+}

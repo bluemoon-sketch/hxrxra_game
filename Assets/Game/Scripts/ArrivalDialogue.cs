@@ -1,0 +1,118 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace Ponyeo {
+    public sealed class ArrivalDialogue : MonoBehaviour {
+        public Texture2D sheet;
+        public Canvas canvas;
+        public int Line {get;private set;}
+        public bool Active => canvas&&canvas.gameObject.activeSelf&&Line<lines.Length;
+        public bool BlocksInput => Active||Time.frameCount==finished;
+        static readonly string[] lines={
+            "으음, 명숙 종합병원...\n이 곳이 포녀가 이야기한 그 병원이 맞지?",
+            "분위기는 굿이네.\n촬영 도구라도 사서 챙겨올 걸 그랬나?",
+            "누가 알아? 이 호로라가 폐가 탐험 브이로그에\n재능이 있을지.",
+            "아냐, 안돼. 지금은 그럴 생각할때가 아냐.\n포녀를 구해야만 해.",
+            "준비는 됐고... 그럼 가보자!"
+        };
+        static readonly int[] faces={0,3,1,2,3};
+        static readonly Color Rose=new Color(1,.58f,.68f);
+        static readonly Color Muted=new Color(.71f,.76f,.83f);
+        Font font;
+        RectTransform basePanel;
+        [SerializeField] Text dialogue,prompt;
+        [SerializeField] Image[] marks;
+        [SerializeField] RawImage portrait;
+        [SerializeField] CanvasGroup group;
+        float began;
+        int finished=-1;
+        HororaPlayer hero;
+
+        bool returning;
+        public void Begin(HororaPlayer player,bool turn=false){
+            returning=turn;
+            foreach(var mark in marks)mark.enabled=!turn;
+            hero=player;began=Time.unscaledTime;hero.SetPlayerVisible(false);
+            hero.flashlight.enabled=false;
+            if(!font)font=Font.CreateDynamicFontFromOSFont(new[]{"Malgun Gothic","Noto Sans CJK KR","Apple SD Gothic Neo","Arial"},36);
+            foreach(var caption in canvas.GetComponentsInChildren<Text>(true))caption.font=font;
+            Line=0;canvas.gameObject.SetActive(true);
+            Display();Frame();
+        }
+#if UNITY_EDITOR
+        T Widget<T>(string label,RectTransform parent,float x,float y,float w,float h) where T:Graphic{
+            var o=new GameObject(label,typeof(RectTransform));
+            var rect=(RectTransform)o.transform;
+            rect.SetParent(parent,false);rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.zero;
+            rect.sizeDelta=new Vector2(w,h);rect.anchoredPosition=new Vector2(x,y);
+            var item=o.AddComponent<T>();item.raycastTarget=false;return item;
+        }
+        Image Bar(float x,float y,float w,float h,Color color,float angle=0){
+            var bar=Widget<Image>("Rule",basePanel,x,y,w,h);bar.color=color;
+            bar.rectTransform.localRotation=Quaternion.Euler(0,0,angle);return bar;
+        }
+        Text Label(string value,float x,float y,float w,float h,int size,Color color,bool bold=false){
+            var field=Widget<Text>("Caption",basePanel,x,y,w,h);
+            field.font=font;field.fontSize=size;field.color=color;field.text=value;
+            field.alignment=TextAnchor.MiddleLeft;field.lineSpacing=1.21f;
+            field.fontStyle=bold?FontStyle.Bold:FontStyle.Normal;
+            field.horizontalOverflow=HorizontalWrapMode.Overflow;field.verticalOverflow=VerticalWrapMode.Overflow;
+            return field;
+        }
+        public void BakePanel(Texture2D shade){
+            var root=new GameObject("Arrival",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(CanvasGroup));
+            root.transform.SetParent(transform,false);group=root.GetComponent<CanvasGroup>();
+            canvas=root.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=15;
+            var scaler=root.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution=new Vector2(1600,900);scaler.screenMatchMode=CanvasScaler.ScreenMatchMode.Expand;
+            var scrim=Widget<RawImage>("Night",root.GetComponent<RectTransform>(),0,0,0,540);
+            scrim.rectTransform.anchorMax=Vector2.right;
+            scrim.texture=shade;
+            basePanel=new GameObject("Dialogue",typeof(RectTransform)).GetComponent<RectTransform>();
+            basePanel.SetParent(root.transform,false);
+            basePanel.anchorMin=basePanel.anchorMax=new Vector2(.5f,0);basePanel.pivot=new Vector2(.5f,0);
+            basePanel.sizeDelta=new Vector2(1600,540);basePanel.anchoredPosition=Vector2.zero;
+            portrait=Widget<RawImage>("Horora",basePanel,58,0,478,478);portrait.texture=sheet;
+            Label("호로라",554,224,175,65,36,Rose,true);
+            Bar(556,217,85,2,Rose);
+            Bar(641,217,16,2,Rose,32);Bar(655,225,16,2,Rose,-68);
+            Bar(661,210,28,2,Rose,67);Bar(672,236,22,2,Rose,-63);
+            Bar(682,217,807,1,new Color(.88f,.73f,.82f,.52f));
+            dialogue=Label("",553,81,965,120,34,Color.white);
+            marks=new Image[lines.Length];
+            for(int i=0;i<marks.Length;i++)marks[i]=Bar(557+34*i,52,26,4,Muted);
+            prompt=Label("",1250,35,240,42,19,Muted);prompt.alignment=TextAnchor.MiddleRight;
+            Bar(1504,57,10,2,Rose,-40);Bar(1512,51,10,2,Rose,40);
+            root.SetActive(false);
+        }
+#endif
+        void Display(){
+            int cell=returning?2:faces[Line];
+            portrait.uvRect=new Rect(cell%2*.5f+.002f,cell<2?.506f:.006f,.496f,.492f);
+            for(int i=0;i<marks.Length;i++)marks[i].color=i<=Line?Rose:new Color(.42f,.48f,.54f,.45f);
+            dialogue.text=returning?"지금은 돌아갈 때가 아니야":lines[Line];
+            prompt.text=returning?"SPACE   확인":Line==lines.Length-1?"SPACE   출발":"SPACE   다음";
+        }
+        public void Next(){
+            if(!Active)return;
+            if(!returning&&++Line<lines.Length){Display();return;}
+            finished=Time.frameCount;canvas.gameObject.SetActive(false);
+            hero.SetPlayerVisible(true);
+            if(returning)hero.flashlight.enabled=hero.lightOn;
+        }
+        public void Frame(bool input=true){
+            if(!Active)return;
+            float time=Time.unscaledTime-began;
+            group.alpha=Mathf.SmoothStep(0,1,time/.36f);
+            var eye=new Vector3(.12f,1.54f,Mathf.Lerp(-9.4f,-8.4f,Mathf.SmoothStep(0,1,time/18)));
+            if(!returning)hero.view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(new Vector3(0,2.57f,-3)-eye));
+            var k=Keyboard.current;var m=Mouse.current;
+            if(input&&time>.36f&&(k!=null&&(k.spaceKey.wasPressedThisFrame||k.enterKey.wasPressedThisFrame||hero.tour.Down(Key.E))||m!=null&&m.leftButton.wasPressedThisFrame))Next();
+        }
+        void OnDestroy(){
+            if(font)Destroy(font);
+        }
+    }
+}
