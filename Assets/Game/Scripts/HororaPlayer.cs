@@ -21,11 +21,16 @@ namespace Ponyeo {
         CharacterController motor;
         float gravity, attackUntil, nextAttack, attackHitAt, invulnerableUntil, reloadAt, dodgeUntil;
         bool hitPending,heavy;
+        StrikeAudio strikes;
+        void OnEnable(){
+            strikes??=new StrikeAudio();
+            if(hitPending)strikes.Begin(Tool,heavy);
+        }
         Vector3 dodgeDirection;
         Vector3 movement, movementSmooth;
         string locomotion;
         public bool Guarding => Mouse.current!=null && Mouse.current.rightButton.isPressed;
-        public bool Busy => Time.time<attackUntil || reloadAt>0 || Jumping || Time.time<landingUntil;
+        public bool Busy => Time.time<attackUntil || Time.time<staggerUntil || reloadAt>0 || Jumping || Time.time<landingUntil;
         float standingHeight,crouchBlend;
         Vector3 standingCenter;
         public bool Crouched {get;private set;}
@@ -116,7 +121,15 @@ namespace Ponyeo {
             if(tour)UpdateCombo(k,input);
             if(input&&m.leftButton.wasPressedThisFrame) Attack(false);
             if(input&&(tour?tour.Down(Key.Q):k.qKey.wasPressedThisFrame) && (tour||rage>=100)) Attack(true);
-            if(hitPending && Time.time>=attackHitAt){hitPending=false;if(g)g.Strike(heavy);if(tour){tour.Swing(heavy);impactDue=true;}shakeUntil=Time.time+(heavy?.14f:.06f);}
+            if(hitPending){
+                strikes.Swing(tour?tour.cues:g.audioSource,attackHitAt-Time.time);
+                if(Time.time>=attackHitAt){
+                    hitPending=false;
+                    if(tour)impactDue=true;
+                    else if(g.Strike(heavy))strikes.Impact(g.audioSource,true);
+                    shakeUntil=Time.time+(heavy?.14f:.06f);
+                }
+            }
             float speed=Busy?.35f:Crouched?.70f:(Guarding?.9f:(run?runSpeed:walkSpeed));
             if(Jumping&&loadingJump&&Time.time>=launchAt){
                 loadingJump=false;gravity=5.05f;
@@ -129,6 +142,7 @@ namespace Ponyeo {
             movement=Vector3.SmoothDamp(movement,direction*speed,ref movementSmooth,axes.sqrMagnitude>.01f?.13f:.1f);
             var velocity=Time.time<dodgeUntil?dodgeDirection*6.5f:movement;
             if(Jumping)velocity=loadingJump?takeoff*.45f:takeoff;
+            else if(Time.time<staggerUntil)velocity=recoil*(5.4f*(staggerUntil-Time.time));
             if(Time.time<attackUntil)velocity=transform.forward*Mathf.Max(0,1-Mathf.Abs(Time.time-attackHitAt+.032f)/.105f)*(heavy?3.35f:1.5f);
             var before=transform.position;
             var contact=motor.Move(LimitDrive(LimitTorchApproach((velocity+Vector3.up*vertical)*Time.deltaTime)));
@@ -149,6 +163,7 @@ namespace Ponyeo {
             transform.rotation=Quaternion.Euler(0,yaw,0);
             attackUntil=Time.time+(strong?1.05f:.6f);nextAttack=attackUntil;
             attackHitAt=Time.time+(strong?.42f:.23f);hitPending=true;
+            strikes.Begin(0,strong);
             if(strong)invulnerableUntil=attackUntil;
             Animate(strong?"Heavy":"Punch",.06f);
         }

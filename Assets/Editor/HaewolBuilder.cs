@@ -253,14 +253,30 @@ public static class HaewolBuilder {
         var c=o.AddComponent<Camera>();c.nearClipPlane=.044f;c.farClipPlane=98;c.fieldOfView=63;c.clearFlags=CameraClearFlags.SolidColor;c.backgroundColor=new Color(.08f,.136f,.205f);
         return c;
     }
-    static readonly string[] names={"WardPatient","Crawler","Matron","Warden"};
+    static readonly string[] names=WardRig.Species;
+    static void ReceptionPatient(HospitalTour tour){
+        var go=WardRig.Spawn("WardPatient",tour.floors[0].transform);
+        go.transform.SetPositionAndRotation(new Vector3(2.32f,.012f,7.62f),Quaternion.Euler(0,-90,0));
+        var patient=go.GetComponent<WardMonster>();patient.tour=tour;
+        PrefabUtility.RecordPrefabInstancePropertyModifications(patient);
+        PrefabUtility.RecordPrefabInstancePropertyModifications(go.transform);
+    }
+    static GameObject Study(Transform parent,int i){
+        var go=WardRig.Spawn(names[i],parent);
+        go.transform.localPosition=new Vector3(new[]{-3.08f,-1.18f,.61f,3.05f}[i],0,0);
+        go.transform.localRotation=Quaternion.Euler(0,180,0);
+        var monster=go.GetComponent<WardMonster>();monster.showcase=true;
+        PrefabUtility.RecordPrefabInstancePropertyModifications(monster);
+        PrefabUtility.RecordPrefabInstancePropertyModifications(go.transform);
+        return go;
+    }
     static void Gallery(){
         var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
-        var view=View();view.transform.position=new Vector3(.39f,1.52f,-8.46f);view.fieldOfView=32;view.backgroundColor=new Color(.035f,.048f,.063f);
+        var view=View();view.transform.position=new Vector3(.48f,1.77f,-9.35f);view.fieldOfView=37;view.backgroundColor=new Color(.035f,.048f,.063f);
         RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.ambientLight=new Color(.18f,.22f,.26f);RenderSettings.fog=false;
         var root=Node("Ward studies");
         for(int i=0;i<4;i++){
-            var go=ArtModel(names[i],root.transform);go.transform.localPosition=new Vector3(new[]{-3.08f,-1.18f,.61f,3.05f}[i],0,0);go.transform.localRotation=Quaternion.Euler(0,180,0)*go.transform.localRotation;
+            var go=Study(root.transform,i);
             LightAt(root.transform,go.transform.position+new Vector3(-.42f,2.46f,-1.63f),new Color(.84f,.9f,1),5,4);
             LightAt(root.transform,go.transform.position+new Vector3(.7f,1.36f,1),new Color(.59f,.83f,1),6,3);
         }
@@ -278,7 +294,7 @@ public static class HaewolBuilder {
     [MenuItem("Horora/Hospital/Assemble")]
     public static void Build(){
         if(EditorApplication.isPlaying||EditorSceneManager.GetActiveScene().isDirty)throw new Exception("Save first");
-        Prepare();Gallery();
+        Prepare();WardRig.Generate();Gallery();
         var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
         var tour=Node("명숙 종합병원").AddComponent<HospitalTour>();tour.floors=new GameObject[4];
         tour.opening=tour.gameObject.AddComponent<ArrivalDialogue>();
@@ -313,6 +329,7 @@ public static class HaewolBuilder {
             var floor=Node("0"+(i+1)+"F");tour.floors[i]=floor;ArtModel("Ward"+(i+1),floor.transform);Boxes(floor.transform,Plan(i));Equipment(floor.transform,i,lockers);floor.SetActive(i==0);
         }
         tour.lockers=lockers.ToArray();
+        ReceptionPatient(tour);
         tour.doors=tour.floors.SelectMany(f=>f.GetComponentsInChildren<HospitalDoor>(true)).ToArray();
         tour.pauseArt=AssetDatabase.LoadAssetAtPath<Texture2D>(Art+"Paused.png");
         tour.actionPlate=AssetDatabase.LoadAssetAtPath<Texture2D>(Art+"ActionPlate.png");

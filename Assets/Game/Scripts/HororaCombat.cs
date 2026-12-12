@@ -22,10 +22,22 @@ namespace Ponyeo {
         public int Impacts {get;private set;}
         bool buffered,impactDue;
         float started,burstTime=-10;
+        float staggerUntil;
+        Vector3 recoil;
+
+        public void WardImpact(Vector3 source){
+            if(!tour||tour.BlockInput||Time.time<staggerUntil)return;
+            ResetCombo();
+            hitPending=false;attackUntil=0;
+            recoil=Vector3.ProjectOnPlane(transform.position-source,Vector3.up).normalized;
+            staggerUntil=Time.time+.38f;
+            shakeUntil=Time.time+.21f;
+            if(!Jumping)Timed("Hit",.38f,.035f);
+            tour.cues.PlayOneShot(tour.blow,.68f);
+        }
         bool Bar=>Tool!=0;
         bool Kicking=>!Bar&&Combo==2;
         static readonly string[] arcs={"ArcIn","ArcOut","ArcDown"};
-        static readonly string[] labels={"손전등","빠루","절단기"};
         public void Equip(int slot){
             if(Busy||TurningBack||!tour||tour.BlockInput||slot<0||slot>2)return;
             if(slot==0){
@@ -49,6 +61,7 @@ namespace Ponyeo {
             }
         }
         void ResetCombo(){
+            staggerUntil=0;
             buffered=impactDue=false;Combo=0;
             if(streak){streak.emitting=false;streak.Clear();}
             if(flash)flash.enabled=false;
@@ -69,6 +82,7 @@ namespace Ponyeo {
             float length=Bar?(index==3?.74f:index==2?.55f:.52f):Kicking?.75f:.51f;
             attackUntil=started+length;
             attackHitAt=started+length*(heavy?.49f:Bar?.42f:.3833f);
+            strikes.Begin(Tool,heavy);
             hitPending=true;
             transform.rotation=Quaternion.Euler(0,yaw,0);
             Timed(Bar?arcs[index-1]:Kicking?"FlyKick":"Punch",length,.055f);
@@ -164,8 +178,13 @@ namespace Ponyeo {
                 impactDue=false;Impacts++;
                 var origin=transform.position+Vector3.up*(Bar?1.01f:1.11f);
                 int damage=Bar?(Combo==3?55:32):Kicking?38:20;
-                if(Physics.SphereCast(origin,Bar?.45f:.26f,transform.forward,out var hit,Bar?1.53f:Kicking?1.18f:.88f,~(1<<9),QueryTriggerInteraction.Ignore)){
-                    hit.collider.GetComponentInParent<IStrikeTarget>()?.Hit(damage,hit.point);
+                float radius=Bar?.45f:.26f;
+                // SphereCast skips colliders already inside its initial volume at point-blank range.
+                if(Physics.Raycast(origin,transform.forward,out var hit,radius,~(1<<9),QueryTriggerInteraction.Ignore)||
+                   Physics.SphereCast(origin,radius,transform.forward,out hit,Bar?1.53f:Kicking?1.18f:.88f,~(1<<9),QueryTriggerInteraction.Ignore)){
+                    var target=hit.collider.GetComponentInParent<IStrikeTarget>();
+                    target?.Hit(damage,hit.point);
+                    strikes.Impact(tour.cues,target!=null);
                     if(hit.rigidbody&&!hit.rigidbody.isKinematic)hit.rigidbody.AddForceAtPosition(transform.forward*(damage*.06f),hit.point,ForceMode.Impulse);
                     point=hit.point-transform.forward*.034f;
                 }
@@ -183,21 +202,32 @@ namespace Ponyeo {
                 flash.color=tint;
             }
         }
-        GUIStyle itemText;
+        [System.NonSerialized] GUIStyle slotKey;
         public void DrawToolbelt(GUIStyle baseStyle){
             if(!toolbelt)return;
-            itemText??=new GUIStyle(baseStyle){fontSize=13};
-            for(int i=0;i<3;i++){
-                float x=526+i*78;
+            const int count=3;
+            const float width=72,height=76,gap=6,margin=12,iconSize=51;
+            const float left=1280-margin-count*width-(count-1)*gap,top=720-margin-height;
+            slotKey??=new GUIStyle{
+                font=baseStyle.font,fontSize=13,fontStyle=FontStyle.Bold,
+                alignment=TextAnchor.MiddleLeft,normal={textColor=Color.white},hover={textColor=Color.white}
+            };
+            var previousColor=GUI.color;
+            var previousContentColor=GUI.contentColor;
+            GUI.contentColor=Color.white;
+            for(int i=0;i<count;i++){
+                var slot=new Rect(left+i*(width+gap),top,width,height);
                 bool current=i==0?TorchEquipped:i==Tool;
                 GUI.color=current?new Color(1,.84f,.75f):new Color(.61f,.69f,.76f,.76f);
-                GUI.DrawTexture(new Rect(x,632,72,76),tour.actionPlate);
+                GUI.DrawTexture(slot,tour.actionPlate);
                 GUI.color=i==0&&!lightOn?Color.gray:Color.white;
-                GUI.DrawTextureWithTexCoords(new Rect(x+15,634,51,51),toolbelt,new Rect(i/3f,0,1f/3f,1));
+                var icon=new Rect(0,0,iconSize,iconSize){center=slot.center};
+                GUI.DrawTextureWithTexCoords(icon,toolbelt,new Rect((float)i/count,0,1f/count,1));
                 GUI.color=Color.white;
-                GUI.Label(new Rect(x+1,633,22,19),tour.Binding(Key.Digit1+i),itemText);
-                GUI.Label(new Rect(x,683,72,20),labels[i],itemText);
+                GUI.Label(new Rect(slot.x+5,slot.y+2,width-10,18),tour.Binding(Key.Digit1+i),slotKey);
             }
+            GUI.color=previousColor;
+            GUI.contentColor=previousContentColor;
         }
     }
 }

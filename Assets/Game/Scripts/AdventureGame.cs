@@ -108,7 +108,7 @@ namespace Ponyeo {
         public bool SubmitPower(bool a,bool b,bool c){if(!AdventureRules.PowerSolved(a,b,c)){Toast("로비 + 계단에 공급하고 1000W를 넘지 않아야 한다.");return false;}Solve("P01","계단 잠금이 풀렸다. 2층으로 가자.");return true;}
         public bool SubmitCode(string value){if(value!="1047"){Toast("열리지 않는다. 휴게실의 사진과 표식 안내를 확인하자.");return false;}Solve("P02","열쇠와 휴대폰을 찾았다. 같은 숨소리까지 반복된다…");return true;}
         public bool SubmitTapes(string value){if(!(Has("TAPE_A")&&Has("TAPE_B")&&Has("TAPE_C"))||!AdventureRules.TapeSolved(value)){Toast("녹음을 모으고 정전 → 잠금 → 단절 순서로 재생하자.");return false;}Solve("P03","반복이 끊겼다. 출구를 지키는 당직자를 제압하자.");return true;}
-        public void Strike(bool heavy){
+        public bool Strike(bool heavy){
             bool hit=false;
             foreach(var e in enemies){
                 if(!e||!e.gameObject.activeInHierarchy||e.Dead||e.floor!=Floor)continue;
@@ -117,7 +117,8 @@ namespace Ponyeo {
                     if(e.Receive(heavy?55:20)){hit=true;if(!heavy)player.rage=Mathf.Min(100,player.rage+20);}
                 }
             }
-            Sound(hit?110:240,.12f,hit?.3f:.07f);if(hit)Toast(heavy?"깨 살 권 법 !":"명중",.5f);
+            if(hit)Toast(heavy?"깨 살 권 법 !":"명중",.5f);
+            return hit;
         }
         public void UpdateBoss(AdventureEnemy boss){
             if(!Has("P04")||bossPhase>=3)return;

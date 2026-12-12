@@ -22,11 +22,15 @@ namespace Ponyeo {
         public bool BlockInput=>Time.frameCount==resumeFrame||InSequence||paused||(opening&&opening.BlocksInput);
         bool paused,open,inside;
         float wet=1;
+        float rainGain=1;
+        bool openingDoor;
+        AudioClip entrance;
         public const float ReturnLine=-20.35f;
         public void TurnNotice(){opening.Begin(player,true);}
         string hint="";
         GUIStyle style;
         public AudioClip wind,creak,thud,swish,blow;
+        void OnEnable(){entrance=Resources.Load<AudioClip>("Foley/Entrance");}
         void Start(){
             LoadOptions();LoadKeys();weather.clip=wind;weather.loop=true;weather.volume=.33f;weather.Play();
             Resume(false);player.pitch=-7;SetAtmosphere(false);
@@ -137,11 +141,13 @@ namespace Ponyeo {
             player.transform.SetPositionAndRotation(stop,Quaternion.identity);
             player.Animate("Interact",.12f);
             bool click=false,pushing=false;
+            openingDoor=true;
             var entry=stop;
             float Ease(float t)=>Mathf.SmoothStep(0,1,t);
             for(float t=0;t<2.02f;t+=Time.deltaTime){
-                if(t>.43f&&!click){click=true;cues.PlayOneShot(thud,.54f);}
-                if(t>.66f&&!pushing){pushing=true;cues.PlayOneShot(creak,.59f);player.Animate("Walk",.18f);}
+                // The latch and hinge share one recording, starting at hand contact.
+                if(t>=.42f&&!click){cues.PlayOneShot(entrance,.60f);click=true;}
+                if(t>.66f&&!pushing){pushing=true;player.Animate("Walk",.18f);}
                 float progress=Ease((t-.64f)/1.37f);
                 SetDoor(progress);reach=Ease(t/.42f)*(1-Ease((t-1.23f)/.26f));
                 var follow=Handle-new Vector3(.185f,1.182f,.401f);
@@ -152,7 +158,7 @@ namespace Ponyeo {
                 cam.LookAt(Vector3.Lerp(Handle,entry+new Vector3(0,1.29f,1.56f),Ease((t-1.1f)/.88f)));
                 yield return null;
             }
-            reach=0;SetDoor(1);canopy.enabled=true;
+            openingDoor=false;reach=0;SetDoor(1);canopy.enabled=true;
             for(float t=0;t<1.71f;t+=Time.deltaTime){
                 float k=t/1.71f;
                 var pos=Vector3.Lerp(entry,new Vector3(.50f,.013f,2.23f),k);
@@ -169,7 +175,10 @@ namespace Ponyeo {
         void Update(){
             var k=Keyboard.current;if(k==null)return;
             float z=player.transform.position.z,x=player.transform.position.x;
-            wet=Mathf.MoveTowards(wet,inside?(level==0?.075f:0):1,Time.deltaTime*.65f);weather.volume=.34f*wet;
+            wet=Mathf.MoveTowards(wet,inside?(level==0?.075f:0):1,Time.deltaTime*.65f);
+            float gain=openingDoor?.32f:player.Combo>0?.5f:1f;
+            rainGain=Mathf.MoveTowards(rainGain,gain,Time.deltaTime*(gain<rainGain?3.6f:.48f));
+            weather.volume=.34f*wet*rainGain;
             for(int i=0;i<rain.Length;i++)rain[i].localPosition=new Vector3(rain[i].localPosition.x,Mathf.Repeat(11-Time.time*9.8f,11)-(i%2)*11,rain[i].localPosition.z);
             if(opening&&opening.BlocksInput){opening.Frame(ReadControls);return;}
             if(!ReadControls)return;
