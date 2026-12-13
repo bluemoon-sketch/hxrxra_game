@@ -120,4 +120,13 @@ Create a production-ready transparent decal atlas for a pair of vintage hospital
 |TallUrinal|ef624354-f352-4dbe-9a4a-341bda565551|
 |LabPapers|6cbd621b-6903-4c8f-a7a0-83ef030fc311|
 |LabBasin|3c7c61c4-6f73-40fc-8ca0-536f7d19b543|
-
+|[Keycaps](https://hyper3d.ai/workspace/rodin/9bc6226c-0ebb-4fba-98de-70bf58e39e18)|9bc6226c-0ebb-4fba-98de-70bf58e39e18|
+|[Mouse](https://hyper3d.ai/workspace/rodin/6c1a258c-c58c-4b3c-8993-edbb21be8687)|6c1a258c-c58c-4b3c-8993-edbb21be8687|
+|[StudioMic](https://hyper3d.ai/workspace/rodin/39e9e313-830d-433d-9abf-b9d33f97bb36)|39e9e313-830d-433d-9abf-b9d33f97bb36|
+|[Opal](https://hyper3d.ai/workspace/rodin/e6c47239-9a9a-4984-b8fb-b20f89cdb766)|e6c47239-9a9a-4984-b8fb-b20f89cdb766|
+|[ReceptionDial](https://hyper3d.ai/workspace/rodin/98cc083e-7e68-474b-a018-56049fc25995)|98cc083e-7e68-474b-a018-56049fc25995|
+|[Mackerel](https://hyper3d.ai/workspace/rodin/b84996f5-5a9f-4fdd-86e1-efb63214bd73)|b84996f5-5a9f-4fdd-86e1-efb63214bd73|
+|[CatTree](https://hyper3d.ai/workspace/rodin/989dc102-2f1e-4f77-a9b4-34b82371b75f)|989dc102-2f1e-4f77-a9b4-34b82371b75f|
+|[Litter](https://hyper3d.ai/workspace/rodin/55507561-c20e-407a-98ae-474096d076df)|55507561-c20e-407a-98ae-474096d076df|
+|[Kibble](https://hyper3d.ai/workspace/rodin/bf29f275-1a55-41e6-b352-187107b69ba9)|bf29f275-1a55-41e6-b352-187107b69ba9|
+|[WaterDish](https://hyper3d.ai/workspace/rodin/766ec82f-98f9-4e68-a834-6862e34341cc)|766ec82f-98f9-4e68-a834-6862e34341cc|

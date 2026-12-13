@@ -219,7 +219,7 @@ public static class WardReview {
         Place(matron,3.4f);
         for(int i=0;i<12;i++)yield return null;
         float ratio=(origin.z+3.4f-matron.transform.position.z)/travel;
-        check($"Matron chase speed relative to patient {ratio:F3}",travel>.7f&&Mathf.Abs(ratio-.85f)<.01f);
+        check($"Matron chase speed relative to patient {ratio:F3}",travel>.7f&&Mathf.Abs(ratio-.51f)<.01f);
         Place(matron,1.1f);
         p.hp=100;
         yield return new WaitForSeconds(4.5f);
@@ -245,6 +245,13 @@ public static class WardReview {
         check("Bite releases controls and restores light",!t.BlockInput&&!matron.Biting&&p.Busy&&p.hp==85&&p.flashlight.enabled==p.lightOn);
         yield return new WaitForSeconds(.5f);
         check("No repeated damage on release",p.hp==85&&!p.Busy);
+        Place(matron,1.1f);
+        yield return new WaitForSeconds(4.9f);
+        p.Teleport(origin-Vector3.forward*.5f);
+        for(int i=0;i<12&&!matron.Biting;i++)yield return null;
+        for(int i=0;i<65&&matron.Biting;i++)yield return null;
+        check("Slower matron still completes a bite at 1.60 m",!t.BlockInput&&p.hp==70);
+        yield return new WaitForSeconds(.5f);
         Place(matron,1.1f);
         var body=matron.GetComponent<CharacterController>();
         for(int n=1;n<=10;n++){

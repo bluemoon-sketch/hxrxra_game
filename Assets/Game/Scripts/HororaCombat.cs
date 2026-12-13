@@ -182,7 +182,7 @@ namespace Ponyeo {
                 *Quaternion.Inverse(Quaternion.LookRotation(axis,barrel))*leftPalm.rotation;
             AlignLeftWrist();
         }
-        void AimHospitalTorch(){
+        internal void AimHospitalTorch(){
             // Keep the stable camera beam for free look and backpedalling.
             // On a turn, bring the light to the lens and use the body's yaw.
             float turn=Mathf.SmoothStep(0,1,lensBlend);

@@ -17,30 +17,32 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={0,3,1,2,3};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi }
         public Scene Current {get;private set;}
         const string Hero="호로라";
         // The first four expressions share a sheet. Additional portraits use a full texture.
-        const int Frown=4,Angry=5,Worried=6,Shy=7;
+        // Contempt는 남자 화장실 악취처럼 강한 혐오감이나 경멸을 드러내는 대사에만 사용한다.
+        const int Contempt=4,Angry=5,Worried=6,Shy=7;
+        const int CallerCalm=8,CallerSmile=9,CallerWorried=10,CallerSurprised=11;
         static readonly (string speaker,string text,int face)[] mobileCall={
             (Hero,"여보세요? 포녀야?",0),
-            ("포녀","으...으응, 나야.... 포녀.",0),
+            ("포녀","으...으응, 나야.... 포녀.",CallerWorried),
             (Hero,"무슨 일이야, 목소리가 왜그래? 어디 아파?",2),
-            ("포녀","그런거 같아. 머리가.... 윽.",0),
+            ("포녀","그런거 같아. 머리가.... 윽.",CallerWorried),
             (Hero,"잠깐, 너 괜찮은 거야? 혹시 119 불러줄까?",Worried),
-            ("포녀","놀라지 말고 들어... 지금 이미 난 병원이야.",0),
-            ("포녀","지금 나, 납치됐어.",0),
+            ("포녀","놀라지 말고 들어... 지금 이미 난 병원이야.",CallerCalm),
+            ("포녀","지금 나, 납치됐어.",CallerWorried),
             (Hero,"나, 납치!!? 병원에 납치? 무슨 말이야, 그게!",2),
-            ("포녀","그렇게 된 것 같아. 주변에 수술대가 보이고...\n약품이 든 선반이 보여.",0),
-            ("포녀","그리고 나 갇혀있어. 문이 열리지 않아.",0),
+            ("포녀","그렇게 된 것 같아. 주변에 수술대가 보이고...\n약품이 든 선반이 보여.",CallerCalm),
+            ("포녀","그리고 나 갇혀있어. 문이 열리지 않아.",CallerSurprised),
             (Hero,"어디야, 거기! 당장 갈게.",Angry),
-            ("포녀","\"명숙 종합병원\". 여기서 찾은 서류에\n그렇게 적혀 있어.",0),
-            (Hero,"당장 출발할테니깐 숨어 있어.",Frown),
-            ("포녀","조심해 여기, 폐병원 같아.",0),
-            ("포녀","모든 비품이나 장치가 낡아있고,\n바깥에도 사람의 발길이 닿은 흔적이 없어.",0),
-            ("포녀","창밖에도 나무랑 수풀만 보이고\n자동차 불빛 하나도 안보여.",0),
+            ("포녀","\"명숙 종합병원\". 여기서 찾은 서류에\n그렇게 적혀 있어.",CallerCalm),
+            (Hero,"당장 출발할테니깐 숨어 있어.",Worried),
+            ("포녀","조심해 여기, 폐병원 같아.",CallerWorried),
+            ("포녀","모든 비품이나 장치가 낡아있고,\n바깥에도 사람의 발길이 닿은 흔적이 없어.",CallerCalm),
+            ("포녀","창밖에도 나무랑 수풀만 보이고\n자동차 불빛 하나도 안보여.",CallerWorried),
             (Hero,"폐병원?! 무슨 일이 일어나고 있는거야, 대체...",2),
-            (Hero,"나만 믿고 기다려. 몸 조심하고.",Frown)
+            (Hero,"나만 믿고 기다려. 몸 조심하고.",3)
         };
         static readonly (string speaker,string text,int face)[] getReady={
             (Hero,"내 소중한 친구, 포녀를?! 감히 누가...",Angry),
@@ -62,6 +64,10 @@ namespace Ponyeo {
             (Hero,"자물쇠든 쇠사슬이든 잘라 버리는 용도.",0),
             (Hero,"놀랍게도 공격 용으로 쓸 수도 있어.",1)
         };
+        static readonly (string speaker,string text,int face)[] packTorch={
+            (Hero,"손전등을 안 챙겨가서 벌 받는 자들을\n얼마나 봐온건지 감도 오지않아.",0),
+            (Hero,"물론 공포 게임에서 말이야.",1)
+        };
         static readonly (string speaker,string text,int face)[] ring={
             (Hero,"마치 약속한 듯이 전화가 울리네?",0),
             (Hero,"익숙한 공겜 클리셰잖아... 창의력을 발휘해 줘.",1),
@@ -71,16 +77,16 @@ namespace Ponyeo {
             (Hero,"...여보세요?",0),
             ("???","호로라, 나야, 포녀.",2),
             (Hero,"포녀...? 너 어디야?",2),
-            ("포녀","모르겠어, 좁은 방이고, 갇힌 것 같아.",2),
-            ("포녀","어두워서 아무것도 안보여.\n그리고, 주변에 이상한 소리가 들려...",2),
+            ("포녀","모르겠어, 좁은 방이고, 갇힌 것 같아.",CallerWorried),
+            ("포녀","어두워서 아무것도 안보여.\n그리고, 주변에 이상한 소리가 들려...",CallerSurprised),
             (Hero,"괜찮은 거지?",2),
-            ("포녀","응, 아마도...?",2),
-            ("포녀","저기, 나 구하러 와준거지? 고마워,\n이대로 평생 갇히는 줄 알았어...",2),
+            ("포녀","응, 아마도...?",CallerWorried),
+            ("포녀","저기, 나 구하러 와준거지? 고마워,\n이대로 평생 갇히는 줄 알았어...",CallerSmile),
             (Hero,"조금만 기다려, 내가 곧 갈게!",3)
         };
         static readonly (string speaker,string text,int face)[] barricade={
             (Hero,"쒯... 입구가 막혔잖아?",Angry),
-            (Hero,"이 뭔 공포게임 같은 일이...",Frown),
+            (Hero,"이 뭔 공포게임 같은 일이...",0),
             (Hero,"포녀, 제발 무사해줘!",2)
         };
         static readonly (string speaker,string text,int face)[] mapPickup={
@@ -90,7 +96,7 @@ namespace Ponyeo {
         static readonly (string speaker,string text,int face)[] staffBadge={
             (Hero,"김수진이라... 예쁜 간호사 언니네.",3),
             (Hero,"피가 묻어있어.",2),
-            (Hero,"무슨 일이 있었던 걸까...",Frown)
+            (Hero,"무슨 일이 있었던 걸까...",Worried)
         };
         static readonly (string speaker,string text,int face)[] labNotes={
             (Hero,"오우, 공포게임에서 봤던 내용이야.",3),
@@ -98,13 +104,13 @@ namespace Ponyeo {
             (Hero,"일일이 기억할 수 없을것 같으니깐 챙겨두자...",0)
         };
         static readonly (string speaker,string text,int face)[] labRetry={
-            (Hero,"어음... 잘못된 것 같아",Frown),
+            (Hero,"어음... 잘못된 것 같아",0),
             (Hero,"다시 해볼까?",2)
         };
         static readonly (string speaker,string text,int face)[] rustyExamKey={
             (Hero,"열쇠에 2라고 적혀 있어.",0),
             (Hero,"아마도 이 진료실의 문을 여는 열쇠인가 봐.",1),
-            (Hero,"그런데, 녹이 슬어서 이대로 사용했다간...\n부러지고 말거야.",Frown),
+            (Hero,"그런데, 녹이 슬어서 이대로 사용했다간...\n부러지고 말거야.",2),
             (Hero,"뭔가, 좋은 방법이 없을까?",2)
         };
         static readonly (string speaker,string text,int face)[] sujin={
@@ -123,9 +129,23 @@ namespace Ponyeo {
             (Hero,"쒯... 잠겼어.",2),
             (Hero,"왜 안열리지?",0)
         };
-        int lastLockedLine=-1;
+        static readonly string[] mochiLines={
+            "우리 모찌 넘 귀여웡~",
+            "모찌야, 집 잘지켜야 해. 알겠지?",
+            "후헤헤 모찌 뱃짤 만지고 싶어",
+            "모찌야 야옹 해봐"
+        };
+        int lastLockedLine=-1,lastMochiLine=-1;
+        static int PickLine(int count,int previous){
+            int pick=Random.Range(0,count-(previous>=0?1:0));
+            return previous>=0&&pick>=previous?pick+1:pick;
+        }
         public Text speaker;
         static readonly Color Rose=new Color(1,.58f,.68f);
+        static readonly Color Sky=new Color(.56f,.86f,1);
+        static readonly Color RoseRule=new Color(.88f,.73f,.82f,.52f);
+        static readonly Color SkyRule=new Color(.70f,.83f,.93f,.52f);
+        Image[] rules;
         static readonly Color Muted=new Color(.71f,.76f,.83f);
         Font font;
         RectTransform basePanel;
@@ -140,11 +160,8 @@ namespace Ponyeo {
         public void Begin(HororaPlayer player,Scene scene=Scene.Entrance){
             player.StopLocomotion();
             Current=scene;
-            if(scene==Scene.LockedDoor){
-                // Pick once per attempt, skipping the previous line on retries.
-                int pick=Random.Range(0,lockedDoor.Length-(lastLockedLine>=0?1:0));
-                lastLockedLine=lastLockedLine>=0&&pick>=lastLockedLine?pick+1:pick;
-            }
+            if(scene==Scene.LockedDoor)lastLockedLine=PickLine(lockedDoor.Length,lastLockedLine);
+            if(scene==Scene.PetMochi)lastMochiLine=PickLine(mochiLines.Length,lastMochiLine);
             hero=player;began=Time.unscaledTime;
             // Dialogue freezes the gameplay camera, including any previous wall fade.
             hero.SetPlayerVisible(true);
@@ -193,7 +210,7 @@ namespace Ponyeo {
             Bar(556,217,85,2,Rose);
             Bar(641,217,16,2,Rose,32);Bar(655,225,16,2,Rose,-68);
             Bar(661,210,28,2,Rose,67);Bar(672,236,22,2,Rose,-63);
-            Bar(682,217,807,1,new Color(.88f,.73f,.82f,.52f));
+            Bar(682,217,807,1,RoseRule);
             dialogue=Label("",553,81,965,120,34,Color.white);
             prompt=Label("",1250,35,240,42,19,Muted);prompt.alignment=TextAnchor.MiddleRight;
             Bar(1504,57,10,2,Rose,-40);Bar(1512,51,10,2,Rose,40);
@@ -206,7 +223,8 @@ namespace Ponyeo {
             Scene.PackBar=>packBar.Length,
             Scene.DisplayOnly=>displayOnly.Length,
             Scene.PackCutters=>packCutters.Length,
-            Scene.PackCheese=>1,
+            Scene.PackTorch=>packTorch.Length,
+            Scene.PackCheese or Scene.PetMochi=>1,
             Scene.Sujin=>sujin.Length,
             Scene.StaffBadge=>staffBadge.Length,
             Scene.RustyExamKey=>rustyExamKey.Length,
@@ -218,6 +236,15 @@ namespace Ponyeo {
             Scene.Barricade=>barricade.Length,Scene.MapPickup=>mapPickup.Length,Scene.MensRoomFirst=>mensRoomFirst.Length,
             Scene.MensRoomAfterWomens=>1,_=>lines.Length
         };
+        void SetSpeakerColors(bool horora){
+            var accent=horora?Rose:Sky;
+            speaker.color=accent;
+            // The baked panel uses Rule for the pulse, translucent divider and advance chevron.
+            rules??=System.Array.FindAll(speaker.transform.parent.GetComponentsInChildren<Image>(true),
+                image=>image.name=="Rule");
+            foreach(var rule in rules)
+                rule.color=rule.color.a<1f?(horora?RoseRule:SkyRule):accent;
+        }
         void Display(){
             var (name,text,cell)=Current switch{
                 Scene.MobileCall=>mobileCall[Line],
@@ -225,7 +252,9 @@ namespace Ponyeo {
                 Scene.PackBar=>packBar[Line],
                 Scene.DisplayOnly=>displayOnly[Line],
                 Scene.PackCutters=>packCutters[Line],
+                Scene.PackTorch=>packTorch[Line],
                 Scene.PackCheese=>(Hero,"치즈 없인 살아갈 수 없는 몸이라구. 잔뜩 챙기자!",3),
+                Scene.PetMochi=>(Hero,mochiLines[lastMochiLine],3),
                 Scene.Sujin=>sujin[Line],
                 Scene.Ring=>ring[Line],
                 Scene.Call=>call[Line],
@@ -238,9 +267,9 @@ namespace Ponyeo {
                 Scene.InspectBoards=>(Hero,"드디어 빠루의 위대함을 보여줄 때야.",1),
                 Scene.PryBoards=>(Hero,"빠루로 빠루게!!",3),
                 Scene.MensRoomFirst=>mensRoomFirst[Line],
-                Scene.MensRoomAfterWomens=>(Hero,"으, 냄새... 남자들이란",Frown),
+                Scene.MensRoomAfterWomens=>(Hero,"으, 냄새... 남자들이란",Contempt),
                 Scene.BrokenHandle=>(Hero,"손잡이가 완전히 망가졌나봐, 열리지 않아",2),
-                Scene.ClinicBlocked=>(Hero,"끙... 뭔가 막고있는 것 같아.",Frown),
+                Scene.ClinicBlocked=>(Hero,"끙... 뭔가 막고있는 것 같아.",2),
                 Scene.ClinicRetry=>(Hero,"막혀 있어서 열리지 않아.",2),
                 Scene.PatientReaction=>(Hero,"뭐야, 저 사람... 미쳤나봐...!!",2),
                 Scene.LockedDoor=>lockedDoor[lastLockedLine],
@@ -248,11 +277,14 @@ namespace Ponyeo {
                 _=>(Hero,lines[Line],faces[Line])
             };
             speaker.text=name;
-            speaker.color=name==Hero?Rose:new Color(.56f,.86f,1);
-            bool caller=Current==Scene.MobileCall&&name=="포녀";
-            portrait.enabled=name==Hero||caller;
-            var expression=caller?Resources.Load<Texture2D>("Flashback/PonyeoCall"):cell switch{
-                Frown=>Resources.Load<Texture2D>("HororaFrown"),
+            SetSpeakerColors(name==Hero);
+            portrait.enabled=name==Hero||name=="포녀";
+            var expression=cell switch{
+                CallerCalm=>Resources.Load<Texture2D>("Flashback/PonyeoCall"),
+                CallerSmile=>Resources.Load<Texture2D>("Flashback/PonyeoSmile"),
+                CallerWorried=>Resources.Load<Texture2D>("Flashback/PonyeoWorried"),
+                CallerSurprised=>Resources.Load<Texture2D>("Flashback/PonyeoSurprised"),
+                Contempt=>Resources.Load<Texture2D>("HororaFrown"),
                 Angry=>Resources.Load<Texture2D>("HororaAngry"),
                 Worried=>Resources.Load<Texture2D>("HororaWorried"),
                 Shy=>Resources.Load<Texture2D>("HororaShy"),

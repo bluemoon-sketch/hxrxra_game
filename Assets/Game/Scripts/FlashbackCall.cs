@@ -121,7 +121,9 @@ namespace Ponyeo {
             var center=Vector3.Lerp(new Vector3(-.095f,1.067f,.267f),new Vector3(-.037f,1.257f,.378f),mobileLift);
             center+=new Vector3(handVibration*.002f*Mathf.Sin(92*Time.time),sway,0);
             cell.SetPositionAndRotation(body.TransformPoint(center),body.rotation*Quaternion.Euler(63-40*mobileLift,3,5));
-            head.rotation=Quaternion.AngleAxis(17*mobileLift,body.right)*head.rotation;
+            // Angle the head slightly toward the handset in the left hand.
+            head.rotation=Quaternion.AngleAxis(-2.8f*mobileLift,body.up)
+                         *Quaternion.AngleAxis(13*mobileLift,body.right)*head.rotation;
             // Match the MobileGrip shape in handset space. The lens markers
             // give a stable palm frame even when the torch prop is disabled.
             var basisInHand=Quaternion.LookRotation(player.torchAim.position-player.torchLens.position,

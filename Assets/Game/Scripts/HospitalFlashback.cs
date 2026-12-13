@@ -24,6 +24,7 @@ namespace Ponyeo {
                 }
                 GUI.color=Color.white;
             }else if(exploring){
+                DrawSelectionOutline();
                 player.DrawToolbelt(style,uiBounds);
                 if(roomPrompt.HasValue)KeyPrompt(roomPrompt.Value);
             }
@@ -68,6 +69,7 @@ namespace Ponyeo {
             bedroom=new GameObject("호로라의 방").transform;
             bedroom.position=new Vector3(150,0,0);
             room=new FlashbackRoom(bedroom);
+            room.LightCharacter(player.visual);
             mobileAudio=bedroom.gameObject.AddComponent<AudioSource>();
             mobileAudio.spatialBlend=0;
             mobileAudio.playOnAwake=false;
@@ -86,6 +88,7 @@ namespace Ponyeo {
             yield return PackForHospital();
             yield return LeaveBedroom();
 
+            room.RestoreCharacter();
             bedroom.gameObject.SetActive(false);
             Destroy(bedroom.gameObject);
             room=null;

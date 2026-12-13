@@ -11,7 +11,7 @@ namespace Ponyeo {
         [Min(0)] public float stunSeconds=5;
         public int HP {get;private set;}
         public bool Stunned=>Motion=="Fall"||Motion=="GetUp";
-        const float Reach=1.62f,RunSpeed=2.58f,MatronPace=.85f;
+        const float Reach=1.62f,RunSpeed=2.58f,MatronPace=.51f;
         static readonly string[] Samples={"HitLeft","HitRight","HitHeavy","Attack","Fall"};
         [Tooltip("World-space patrol points. Leave empty to guard the spawn position.")]
         public Vector3[] patrol=System.Array.Empty<Vector3>();

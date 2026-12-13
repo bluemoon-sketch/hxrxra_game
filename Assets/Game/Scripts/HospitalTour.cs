@@ -74,7 +74,7 @@ namespace Ponyeo {
             if(boardTimber)Destroy(boardTimber);
             wreck?.Release();
             patientActor?.Release();
-            ReleaseSafeOutline();
+            ReleaseSelectionOutline();
             ReleaseStaffBadge();
             ReleaseTray();
             if(trayLight)Destroy(trayLight);
@@ -162,11 +162,12 @@ namespace Ponyeo {
             if(inspectingItem)RenderItemView();
             if(InFlashback){
                 if(bedroom&&bedroom.gameObject.activeSelf)PoseInRoom();
+                if(!paused&&(exploring||selectionOutline))UpdateSelectionOutline(rackSelection);
                 return;
             }
             if(tumble!=null){tumble.Pose(tumbleTime);return;}
             if(prying){PosePry();return;}
-            if(InspectingSafe)UpdateSafeOutline();
+            if(InspectingSafe&&!paused)UpdateSelectionOutline(SafeSelection);
             if(flinch>0){PoseFlinch();return;}
             if(mapReach>0){PoseMapPickup();return;}
             if(Ringing||grasp>0)PosePhone();

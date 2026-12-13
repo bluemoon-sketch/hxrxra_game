@@ -429,8 +429,10 @@ def roomset(floor):
  wall('z',0,15,8,[(3.3,2.12)])
  wall('x',8,16,7.5,[(13.86,1.9)])
  wall('x',8,16,15,[(10.2,1.8)])
- wall('z',18.5,30,8,[(21.12,1.86),(27.75,2)])
- wall('x',8,16,18.5,[(13.64,1.74)])
+ # Join the south and west finishes at the exposed corner of exam room 2.
+ corner=1 if floor==0 else 0
+ wall('z',18.5,30,8,[(21.12,1.86),(27.75,2)],mitres=(corner,0))
+ wall('x',8,16,18.5,[(13.64,1.74)],mitres=(corner,0))
  wall('x',8,16,24.45,[(10.43,1.7)])
  wall('x',8,16,30)
  east=[[('약국','med'),('조제실','med'),('제2진료실','exam'),('주사실','ward')],[('재활실','rest'),('물리치료실','ward'),('203호','ward'),('204호','ward')],[('검사실','lab'),('검체 보관실','med'),('내시경실','exam'),('회복실','ward')],[('전실','lab'),('오염물 보관실','med'),('403호','ward'),('404호','ward')]][floor]
@@ -457,7 +459,6 @@ def roomset(floor):
   lamp(12,z)
  sign(13.86,7.5,east[1][0],0)
  # Treatment island and connecting clinical passage over the west corridor.
- corner=1 if floor==0 else 0
  wall('x',-4.7,4.7,20.02,[(-2.45,2.16)],mitres=(corner,-corner))
  wall('z',20.02,30,-4.7,[(22.1,2.28),(27.55,1.7)],mitres=(corner,0))
  wall('z',20.02,30,4.7,[(23.1,1.92)],mitres=(-corner,0))

@@ -29,6 +29,7 @@ namespace Ponyeo {
         }
         Vector3 dodgeDirection;
         Vector3 movement, movementSmooth;
+        const float maxTravelYaw=30f;
         float travelYaw,turnSpeed,lensBlend;
         string locomotion;
         public bool Guarding => Mouse.current!=null && Mouse.current.rightButton.isPressed;
@@ -95,7 +96,8 @@ namespace Ponyeo {
             if(tour&&(turningSideways||travelYaw!=0||lensBlend>0)){
                 // Keep the source at the lens even when a reversal crosses zero yaw.
                 lensBlend=Mathf.MoveTowards(lensBlend,turningSideways?1:0,dt*4);
-                // Signed offsets keep A <-> D turns on the front half of the arc.
+                // Limit the body and beam relative to the camera, keeping full lateral movement.
+                offset=Mathf.Clamp(offset,-maxTravelYaw,maxTravelYaw);
                 travelYaw=Mathf.SmoothDamp(travelYaw,offset,ref turnSpeed,.095f,540f,dt);
                 if(Mathf.Abs(travelYaw-offset)<.05f){
                     travelYaw=Mathf.Abs(offset)<.01f?0:offset;
@@ -125,6 +127,7 @@ namespace Ponyeo {
             // BlockInput skips Update, but the previous loop and SmoothDamp velocity survive it.
             movement=movementSmooth=Vector3.zero;
             turnSpeed=0;
+            if(tour&&tour.InFlashback)travelYaw=lensBlend=0;
             if(locomotion is "Walk" or "Run" or "Sneak")
                 Animate(Crouched?"Crouch":"Idle",Time.timeScale==0?0:.08f);
         }
@@ -137,21 +140,68 @@ namespace Ponyeo {
             state.speed=clip is "Idle" or "Crouch"?1:Mathf.Clamp(actualSpeed/(clip=="Run"?2.75f:clip=="Sneak"?.70f:1.125f),.35f,1.65f);
             if(backwards && (clip is "Walk" or "Run" or "Sneak"))state.speed=-state.speed;
         }
+        const float keyboardYawSpeed=75f;
+        Vector2 ResolveTravel(bool left,bool right,float forward){
+            int side=(right?1:0)-(left?1:0);
+            if(forward!=0)return new Vector2(side,forward);
+            // Feed the same heading as mouse look. Keep the camera boom and pitch intact.
+            if(side!=0&&!Busy&&!TurningBack&&!waitForRelease&&Time.time>=dodgeUntil){
+                yaw+=side*keyboardYawSpeed*Time.deltaTime;
+                transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.Euler(0,yaw,0),180f*Time.deltaTime);
+                movement=movementSmooth=Vector3.zero;
+            }
+            return Vector2.zero;
+        }
+        Vector2 ReadTravelInput(Keyboard k,Mouse m){
+            if(m!=null){
+                var look=m.delta.ReadValue()*(tour?tour.Sensitivity:1);
+                yaw+=look.x*.12f;
+                pitch=Mathf.Clamp(pitch-look.y*.10f,-25,55);
+            }
+            if(tour){
+                int Axis(Key plus,Key minus)=>(tour.Held(plus)?1:0)-(tour.Held(minus)?1:0);
+                return ResolveTravel(tour.Held(Key.A),tour.Held(Key.D),Axis(Key.W,Key.S));
+            }
+            return ResolveTravel(k.aKey.isPressed||k.leftArrowKey.isPressed,k.dKey.isPressed||k.rightArrowKey.isPressed,
+                (k.wKey.isPressed||k.upArrowKey.isPressed?1:0)-(k.sKey.isPressed||k.downArrowKey.isPressed?1:0));
+        }
+        Vector3 TravelDirection(Vector2 axes)=>Quaternion.Euler(0,yaw,0)*new Vector3(axes.x,0,axes.y).normalized;
+        void SmoothTravel(Vector3 direction,float speed){
+            movement=Vector3.SmoothDamp(movement,direction*speed,ref movementSmooth,direction.sqrMagnitude>.01f?.13f:.1f);
+        }
+        float UpdateTravelGait(Vector3 before,Vector2 axes,bool run){
+            var travel=Vector3.ProjectOnPlane(transform.position-before,Vector3.up);
+            float actualSpeed=travel.magnitude/Mathf.Max(.001f,Time.deltaTime);
+            // Match the feet to the smoothed motion, including coasting after S is released.
+            bool backwards=(axes.y<0||axes==Vector2.zero)&&Vector3.Dot(travel,Quaternion.Euler(0,yaw,0)*Vector3.forward)<-.05f*Time.deltaTime;
+            UpdateGait(actualSpeed,run,backwards);
+            return actualSpeed;
+        }
+        // Packing runs inside a sequence, so only free movement is enabled here.
+        internal float MoveInRoom(){
+            var axes=ReadTravelInput(Keyboard.current,Mouse.current);
+            var direction=TravelDirection(axes);
+            bool run=tour.Held(Key.LeftShift);
+            FaceTravel(direction,Time.deltaTime);
+            SmoothTravel(direction,run?runSpeed:walkSpeed);
+            var before=transform.position;
+            motor.Move((movement+Vector3.down*2)*Time.deltaTime);
+            PlaceCamera(Time.deltaTime);
+            return UpdateTravelGait(before,axes,run);
+        }
         void Update(){
             var g=AdventureGame.Instance;if(tour?tour.BlockInput:(!g||g.Paused))return;
             var k=Keyboard.current;var m=Mouse.current;if(k==null||m==null)return;
             bool input=!tour||tour.ReadControls;
             if(TurningBack){FaceEntrance();input=false;}
-            if(input)yaw+=m.delta.ReadValue().x*.12f*(tour?tour.Sensitivity:1);if(input)pitch=Mathf.Clamp(pitch-m.delta.ReadValue().y*.10f*(tour?tour.Sensitivity:1),-25,55);
-            Vector2 axes=!input?Vector2.zero:tour?new Vector2((tour.Held(Key.D)?1:0)-(tour.Held(Key.A)?1:0),(tour.Held(Key.W)?1:0)-(tour.Held(Key.S)?1:0)):new Vector2((k.dKey.isPressed||k.rightArrowKey.isPressed?1:0)-(k.aKey.isPressed||k.leftArrowKey.isPressed?1:0),(k.wKey.isPressed||k.upArrowKey.isPressed?1:0)-(k.sKey.isPressed||k.downArrowKey.isPressed?1:0));
+            var axes=input?ReadTravelInput(k,m):Vector2.zero;
             if(input&&waitForRelease){
                 if(axes.sqrMagnitude==0)waitForRelease=false;
                 else axes=Vector2.zero;
             }
             if(input&&tour)SetCrouch(tour.Held(Key.LeftCtrl));
             crouchBlend=Mathf.MoveTowards(crouchBlend,Crouched?1:0,Time.deltaTime*5);
-            var viewYaw=Quaternion.Euler(0,yaw,0);
-            Vector3 direction=viewYaw*new Vector3(axes.x,0,axes.y).normalized;
+            var direction=TravelDirection(axes);
             bool run=input&&!Crouched&&(tour?tour.Held(Key.LeftShift):k.leftShiftKey.isPressed||k.rightShiftKey.isPressed);
             if(input&&(tour?tour.Down(Key.Space):k.spaceKey.wasPressedThisFrame))Jump(direction,run);
             if(!tour&&input&&k.ctrlKey.wasPressedThisFrame && Time.time>dodgeUntil+.6f && !Busy){dodgeUntil=Time.time+.28f;invulnerableUntil=Time.time+.18f;dodgeDirection=direction.sqrMagnitude>.01f?direction:transform.forward;Animate("Dodge");}
@@ -177,7 +227,7 @@ namespace Ponyeo {
             float accel=Jumping&&!loadingJump?-22.2f:Physics.gravity.y;
             float vertical=gravity+.5f*accel*Time.deltaTime;
             gravity+=accel*Time.deltaTime;
-            movement=Vector3.SmoothDamp(movement,direction*speed,ref movementSmooth,axes.sqrMagnitude>.01f?.13f:.1f);
+            SmoothTravel(direction,speed);
             var velocity=Time.time<dodgeUntil?dodgeDirection*6.5f:movement;
             if(Jumping)velocity=loadingJump?takeoff*.45f:takeoff;
             else if(Time.time<staggerUntil)velocity=recoil*(5.4f*(staggerUntil-Time.time));
@@ -186,12 +236,8 @@ namespace Ponyeo {
             var contact=motor.Move(LimitDrive(LimitTorchApproach((velocity+Vector3.up*vertical)*Time.deltaTime)));
             if((contact&CollisionFlags.Above)!=0)gravity=Mathf.Min(0,gravity);
             if(Jumping&&!loadingJump&&gravity<0&&motor.isGrounded){Jumping=false;landingUntil=Time.time+.10f;Timed("Land",.10f,.021f);}
-            var travel=Vector3.ProjectOnPlane(transform.position-before,Vector3.up);
-            float actualSpeed=travel.magnitude/Mathf.Max(.001f,Time.deltaTime);
-            // Match the feet to the smoothed motion, including coasting after S is released.
-            bool backwards=(axes.y<0 || axes==Vector2.zero) && Vector3.Dot(travel,viewYaw*Vector3.forward)<-.05f*Time.deltaTime;
             // LimitDrive can start a dialogue in the middle of this movement frame.
-            if(!tour||!tour.BlockInput)UpdateGait(actualSpeed,run,backwards);
+            if(!tour||!tour.BlockInput)UpdateTravelGait(before,axes,run);
             if(input&&(!tour||TorchEquipped)&&(tour?tour.Down(Key.F):k.fKey.wasPressedThisFrame))lightOn=!lightOn;
             if(lightOn&&!tour)charge=Mathf.Max(0,charge-Time.deltaTime);
             if(g&&k.rKey.wasPressedThisFrame && !Busy && AdventureRules.CanReplace(charge,batteries)){reloadAt=Time.time+1.2f;Animate("Interact");g.Toast("건전지 교체 중…");}

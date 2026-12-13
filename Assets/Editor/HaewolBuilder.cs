@@ -311,10 +311,13 @@ public static class HaewolBuilder {
             var pivot=Node(part.name,telephone).transform;
             pivot.localPosition=part.transform.localPosition;
             var mesh=Node("Mesh",pivot).transform;
-            mesh.localRotation=part.transform.localRotation;
-            mesh.localScale=part.transform.localScale;
-            mesh.gameObject.AddComponent<MeshFilter>().sharedMesh=part.sharedMesh;
-            mesh.gameObject.AddComponent<MeshRenderer>().sharedMaterial=material;
+            // The receiver keeps its animated pivot. Only the counter phone uses the detailed base.
+            bool cradle=part.name=="Cradle";
+            var source=cradle?AssetDatabase.LoadAssetAtPath<GameObject>(Art+"ReceptionDial.fbx").GetComponentInChildren<MeshFilter>():part;
+            mesh.localRotation=source.transform.localRotation;
+            mesh.localScale=source.transform.localScale;
+            mesh.gameObject.AddComponent<MeshFilter>().sharedMesh=source.sharedMesh;
+            mesh.gameObject.AddComponent<MeshRenderer>().sharedMaterial=cradle?AssetDatabase.LoadAssetAtPath<Material>(Dir+"ReceptionDial.mat"):material;
         }
         tour.receiver=telephone.Find("Receiver");
         if(!tour.receiver||!telephone.Find("Cradle"))throw new Exception("Check ReceptionPhone.fbx");

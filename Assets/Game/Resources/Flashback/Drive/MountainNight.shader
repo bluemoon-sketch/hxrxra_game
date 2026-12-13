@@ -61,7 +61,7 @@ Shader "Horora/MountainNight" {
                     c*=lerp(.09,1,smoothstep(.64,1.1,shadow));
                     float grain=frac(52.982*frac(dot(floor(i.pos.xz*30),float2(.06711,.00584))));
                     c+=float3(.043,.065,.092)*pow(saturate(n.y),8)*rim*(.25+.54*base.r);
-                    c+=band*(float3(.17,.24,.31)*beam*exp2(-forward*.08)+float3(.21,.003,.002)*smoothstep(1.9,2.6,-p.z)*exp2(min(0,p.z+2.6)*.65));
+                    c+=band*(float3(.17,.24,.31)*beam*exp2(-forward*.08)+float3(.085,.0015,.0007)*smoothstep(1.9,2.6,-p.z)*exp2(min(0,p.z+2.6)*.65));
                     c*=lerp(.78,1.12,grain)*lerp(.08,1,smoothstep(.72,1.15,shadow));
                 }
                 float dist=distance(i.pos,_WorldSpaceCameraPos);
@@ -83,8 +83,12 @@ Shader "Horora/MountainNight" {
                 float side=abs(p.x);
                 if(p.z>1.63&&p.y>.49&&p.y<.76&&side>.43&&pink<.42)
                     c+=smoothstep(.026,.11,base.g)*float3(2.6,3.5,4.2);
-                if(p.z< -1.75&&p.y>.57&&p.y<1&&base.r>2.5*base.g)
-                    c+=float3(2.5,.009,.008)*smoothstep(.045,.20,base.r);
+                // Pink paint is red-dominant too. The lenses have very little blue.
+                float lensRed = (base.r-max(base.g,base.b))/max(.025,base.r);
+                float lens = smoothstep(.60,.85,lensRed)*smoothstep(.024,.12,base.r);
+                lens *= smoothstep(.31,.41,side)*smoothstep(1.66,1.84,-p.z);
+                lens *= smoothstep(.56,.65,p.y)*(1-smoothstep(.93,1.03,p.y));
+                c+=float3(1.45,.014,.005)*lens;
             }else{
                 // The original cluster flanks a live digital readout.
                 float3 q=i.pos-GetObjectToWorldMatrix()._m03_m13_m23;

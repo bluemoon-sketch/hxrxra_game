@@ -24,4 +24,27 @@ def refine(data):
             lay[j].uv=((496+x*925)/992,1-(214-(z-1.433)*973)/1586)
     data['chin_arc']=True
     data.update()
-refine(bpy.data.scenes['Rodin_Game'].objects['Twins_Body'].data)
+
+def round_tip(x,y,z):
+    """Blend the underside into a shallow, centered arc below the lip."""
+    def ramp(t):
+        t=max(0.,min(1.,t))
+        return t*t*(3-2*t)
+    if not (1.338<z<1.365 and -.097<y<-.043 and abs(x)<.044):return z
+    w=ramp((.044-abs(x))/.016)*ramp((1.365-z)/.012)
+    # The jaw sweeps back toward the ears. Follow that curve in depth
+    # so the profile retains its slope as the head turns.
+    depth=y+.075-10*x*x
+    w*=ramp((.021-abs(depth))/.012)
+    target=1.3479+6.15*x*x+24*depth*depth
+    return z+.91*w*.005*math.tanh((target-z)/.005)
+
+data=bpy.data.scenes['Rodin_Game'].objects['Twins_Body'].data
+refine(data)
+if not data.get('rounded_tip'):
+    for v in data.vertices:
+        x,y,z=v.co
+        if 1.338<z<1.365:
+            v.co.z=round_tip(x,y,z)
+    data['rounded_tip']=True
+    data.update()

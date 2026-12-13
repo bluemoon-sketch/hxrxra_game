@@ -4,6 +4,7 @@ using UnityEngine;
 namespace Ponyeo {
     public sealed partial class WardMonster {
         const float PushDuration=.42f;
+        const float GripDistance=.64f,ApproachTime=.45f;
         int matronHits;
         float closeTime,pushTime,biteTime,windup;
         Vector3 pushDir;
@@ -24,7 +25,7 @@ namespace Ponyeo {
             body.Move(pushDir*(1.45f*(start*start-end*end))+Vector3.down*(2*dt));
         }
 
-        internal void BeginBite(Transform rightShoulder){
+        internal float BeginBite(Transform rightShoulder){
             BindUpperBody();
             otherShoulder=rightShoulder;
             Biting=true;
@@ -37,6 +38,8 @@ namespace Ponyeo {
                 clips["Run"].speed=MatronPace;
             }else Play("Idle",.07f);
             Vocalize(true);
+            // Give the slower approach enough time to reach the shoulders at maximum range.
+            return Mathf.Max(0,(delta.magnitude-GripDistance)/(RunSpeed*MatronPace)-ApproachTime);
         }
 
         internal bool HoldPlayer(float time){
@@ -44,10 +47,10 @@ namespace Ponyeo {
             var target=tour.player.transform.position;
             var delta=Flat(target-transform.position);
             if(!Clear(target,.73f))return false;
-            if(time<.45f&&delta.magnitude>.65f){
-                body.Move(delta.normalized*Mathf.Min(delta.magnitude-.64f,Time.deltaTime*RunSpeed*MatronPace));
+            if(time<ApproachTime&&delta.magnitude>GripDistance+.01f){
+                body.Move(delta.normalized*Mathf.Min(delta.magnitude-GripDistance,Time.deltaTime*RunSpeed*MatronPace));
             }else Play("Idle",.09f);
-            return time<.45f||delta.magnitude<.89f;
+            return time<ApproachTime||delta.magnitude<.89f;
         }
         internal void BiteContact()=>tour.player.WardDamage(contactSound);
         internal void ReleasePlayer(){
@@ -101,7 +104,7 @@ namespace Ponyeo {
         internal IEnumerator MatronBite(WardMonster hunter){
             InSequence=true;
             player.PrepareForBite();
-            hunter.BeginBite(arm);
+            float approachDelay=hunter.BeginBite(arm);
             var victim=player.transform;
             var from=victim.rotation;
             var face=Quaternion.LookRotation(-hunter.transform.forward);
@@ -120,7 +123,7 @@ namespace Ponyeo {
             float room=Room(offset);
             bool contact=false;
             try{
-                for(float t=0;t<1.5f;t+=Time.deltaTime){
+                for(float t=-approachDelay;t<1.5f;t+=Time.deltaTime){
                     if(!hunter||!hunter.isActiveAndEnabled||!hunter.HoldPlayer(t))break;
                     victim.rotation=Quaternion.Slerp(from,face,Mathf.SmoothStep(0,1,t/.3f));
                     if(!contact&&t>=.65f){

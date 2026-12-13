@@ -2,9 +2,11 @@
 All sampled motion is baked to Blender actions; Unity only blends/plays the clips.
 """
 import bpy,math,json,os
+from runpy import run_path
 from mathutils import Vector,Quaternion,Matrix
 ROOT='C:/Repos/hxrxra_game';scene=bpy.data.scenes['Rodin_Game'];bpy.context.window.scene=scene
 exec(compile(open(ROOT+'/Tools/rodin_jaw.py',encoding='utf8').read(),'rodin_jaw.py','exec'),{})
+run_path(ROOT+'/Tools/rodin_portrait.py')['finish'](scene,ROOT+'/Assets/Game/Art/Rodin/Horora_Color.png')
 rig=next(o for o in scene.objects if o.type=='ARMATURE');rig.data.pose_position='POSE'
 rig.animation_data_create();rig.animation_data.action=None
 for track in list(rig.animation_data.nla_tracks):rig.animation_data.nla_tracks.remove(track)

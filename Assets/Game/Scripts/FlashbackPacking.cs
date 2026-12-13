@@ -4,9 +4,10 @@ using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        enum HomeTarget { None=-1, Cutters, Bar, Torch, Cheese, Display, Fridge, Door }
+        enum HomeTarget { None=-1, Cutters, Bar, Torch, Cheese, Display, Fridge, Door, Mochi }
         readonly Renderer[] supplies=new Renderer[4];
         Renderer wallDisplay;
+        MeshFilter rackSelection;
         GameObject cheeseGlint;
         bool exploring,fridgeOpen;
         float roomStride,grabbing;
@@ -55,11 +56,13 @@ namespace Ponyeo {
         HomeTarget LookForSupplies(){
             var pos=player.transform.position;
             var view=player.view;
+            // Use the camera heading even as Horora turns into a left or right step.
+            var facing=Quaternion.Euler(0,player.yaw,0)*Vector3.forward;
             float best=float.PositiveInfinity;
             HomeTarget result=HomeTarget.None;
             void Candidate(HomeTarget target,Vector3 point,float radius){
                 var flat=Vector3.ProjectOnPlane(point-pos,Vector3.up);
-                if(flat.magnitude>radius||Vector3.Dot(player.transform.forward,flat.normalized)<.20f)return;
+                if(flat.magnitude>radius||Vector3.Dot(facing,flat.normalized)<.20f)return;
                 var v=view.WorldToViewportPoint(point);
                 if(v.z<=0)return;
                 float cost=new Vector2(v.x-.5f,v.y-.5f).magnitude+.065f*flat.magnitude;
@@ -74,32 +77,13 @@ namespace Ponyeo {
                 Candidate((HomeTarget)i,supplies[i].bounds.center,i==3?1.42f:1.17f);
             }
             Candidate(HomeTarget.Display,wallDisplay.bounds.center,1.17f);
+            Candidate(HomeTarget.Mochi,room.Mochi,1.45f);
             if(!fridgeOpen&&supplies[3].gameObject.activeSelf)
                 Candidate(HomeTarget.Fridge,bedroom.TransformPoint(1.25f,.76f,-.94f),1.18f);
             if(ready)Candidate(HomeTarget.Door,bedroom.TransformPoint(.1f,1.12f,-1.96f),1.28f);
             return result;
         }
-        void MoveInRoom(CharacterController motor){
-            var body=player.transform;
-            float dt=Time.deltaTime;
-            if(Mouse.current!=null){
-                var look=Mouse.current.delta.ReadValue()*Sensitivity;
-                player.yaw+=look.x*.12f;
-                player.pitch=Mathf.Clamp(player.pitch-look.y*.10f,-24,54);
-            }
-            body.rotation=Quaternion.Euler(0,player.yaw,0);
-            int Axis(Key plus,Key minus)=>(Held(plus)?1:0)-(Held(minus)?1:0);
-            var input=new Vector3(Axis(Key.D,Key.A),0,Axis(Key.W,Key.S)).normalized;
-            var start=body.position;
-            motor.Move((body.TransformDirection(input)*(Held(Key.LeftShift)?2:1.29f)-Vector3.up*2)*dt);
-            float speed=Vector3.ProjectOnPlane(body.position-start,Vector3.up).magnitude/Mathf.Max(.001f,dt);
-            roomStride=Mathf.Clamp01(speed);
-            player.UpdateGait(speed,false,input.z<0);
-            player.PlaceCamera(dt);
-        }
-
         IEnumerator PackForHospital(){
-            var motor=player.GetComponent<CharacterController>();
             player.yaw=-90;
             player.pitch=10;
             player.transform.rotation=Quaternion.Euler(0,-90,0);
@@ -110,32 +94,50 @@ namespace Ponyeo {
                 exploring=true;
                 yield return null;
                 if(paused||Time.frameCount==resumeFrame||Keyboard.current==null)continue;
-                MoveInRoom(motor);
+                roomStride=Mathf.Clamp01(player.MoveInRoom());
                 for(int slot=0;slot<3;slot++)
                     if(HasSlot(slot)&&Down(Key.Digit1+slot))player.ToggleEquipment(slot);
                 if(player.TorchEquipped&&Down(Key.F))
                     player.flashlight.enabled=player.lightOn=!player.lightOn;
                 var target=LookForSupplies();
+                rackSelection=target switch{
+                    HomeTarget.Bar or HomeTarget.Cutters or HomeTarget.Torch or HomeTarget.Cheese
+                        =>supplies[(int)target].GetComponent<MeshFilter>(),
+                    HomeTarget.Display=>wallDisplay.GetComponent<MeshFilter>(),
+                    _=>null
+                };
                 roomPrompt=target switch{
                     HomeTarget.None=>null,
                     HomeTarget.Display=>PromptAction.Inspect,
+                    HomeTarget.Mochi=>PromptAction.Pet,
                     HomeTarget.Door or HomeTarget.Fridge=>PromptAction.Open,
                     _=>PromptAction.Pickup
                 };
                 if(target==HomeTarget.None||!Down(Key.E))continue;
                 roomPrompt=null;
+                rackSelection=null;
                 exploring=false;
                 roomStride=0;
+                player.StopLocomotion();
+                if(target==HomeTarget.Mochi){
+                    yield return PetMochi();
+                    player.PlaceCamera(1);
+                    continue;
+                }
                 StowRoomEquipment();
-                player.Animate("Idle",.1f);
+                var from=player.transform.rotation;
+                var facing=Quaternion.Euler(0,player.yaw,0);
+                if(Quaternion.Angle(from,facing)>1f)
+                    yield return Shot(.16f,u=>player.transform.rotation=Quaternion.Slerp(from,facing,Mathf.SmoothStep(0,1,u)));
                 if(target==HomeTarget.Door)break;
                 if(target==HomeTarget.Fridge){
                     yield return OpenCooler();
                 }else{
-                    if(target is HomeTarget.Bar or HomeTarget.Display or HomeTarget.Cutters){
+                    if(target is HomeTarget.Bar or HomeTarget.Display or HomeTarget.Cutters or HomeTarget.Torch){
                         opening.Begin(player,target switch{
                             HomeTarget.Bar=>ArrivalDialogue.Scene.PackBar,
                             HomeTarget.Display=>ArrivalDialogue.Scene.DisplayOnly,
+                            HomeTarget.Torch=>ArrivalDialogue.Scene.PackTorch,
                             _=>ArrivalDialogue.Scene.PackCutters
                         });
                         while(opening.BlocksInput)yield return null;
@@ -143,6 +145,52 @@ namespace Ponyeo {
                     if(target!=HomeTarget.Display)yield return StowSupply((int)target);
                 }
                 player.PlaceCamera(1);
+            }
+        }
+        float mochiTime=-1;
+        partial void PoseMochi(float seconds);
+        IEnumerator PetMochi(){
+            var body=player.transform;
+            var start=body.position;
+            var turn=body.rotation;
+            var stand=bedroom.TransformPoint(-.95f,.012f,-1.19f);
+            const float yaw=-134;
+            var facing=Quaternion.Euler(0,yaw,0);
+            int tool=player.Tool;
+            bool torch=player.TorchEquipped,lit=player.lightOn;
+            float lens=player.view.fieldOfView;
+            StowRoomEquipment();
+            player.SetPlayerVisible(true);
+            room.SettleMochi();
+            float distance=Vector3.Distance(start,stand);
+            if(distance>.1f)player.Animate("Walk",.1f);
+            yield return Shot(Mathf.Max(.4f,distance/1.45f),u=>{
+                body.SetPositionAndRotation(Vector3.Lerp(start,stand,Mathf.SmoothStep(0,1,u)),
+                    Quaternion.Slerp(turn,facing,Mathf.SmoothStep(0,1,u*1.5f)));
+                RoomCamera(new Vector3(-1.68f,1.64f,-.18f),new Vector3(-1.21f,1.25f,-1.32f),49);
+            });
+            player.Animate("Idle",.15f);
+            bool purring=false;
+            yield return Shot(6f,u=>{
+                mochiTime=u*6;
+                if(!purring&&mochiTime>=.5f){
+                    RoomSound("Flashback/MochiPurr",.65f);
+                    purring=true;
+                }
+                RoomCamera(new Vector3(-1.43f,1.53f,-.65f),new Vector3(-1.37f,1.25f,-1.37f),43-4*Mathf.SmoothStep(0,1,u));
+            });
+            mochiTime=-1;
+            RoomCamera(new Vector3(-1.68f,1.64f,-.18f),new Vector3(-1.21f,1.16f,-1.32f),46);
+            opening.Begin(player,ArrivalDialogue.Scene.PetMochi);
+            while(opening.BlocksInput)yield return null;
+            player.view.fieldOfView=lens;
+            // Frame Mochi beside the ponytail when the shoulder camera returns.
+            player.yaw=yaw-16;
+            player.pitch=22;
+            if(tool!=0)player.ToggleEquipment(tool);
+            if(torch){
+                player.ToggleEquipment(0);
+                player.flashlight.enabled=player.lightOn=lit;
             }
         }
         IEnumerator StowSupply(int i){
@@ -228,8 +276,12 @@ namespace Ponyeo {
             System.Array.Clear(supplies,0,supplies.Length);
         }
         void PoseInRoom(){
-            if(exploring&&player.TorchEquipped)player.SupportTorch();
+            if(exploring&&player.TorchEquipped){
+                player.SupportTorch();
+                player.AimHospitalTorch();
+            }
             else PoseMobile();
+            if(mochiTime>=0)PoseMochi(mochiTime);
             if(exploring&&player.Tool!=0)player.FitToolToHand();
             if(grabbing<=0)return;
             var body=player.transform;

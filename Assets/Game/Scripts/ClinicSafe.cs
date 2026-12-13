@@ -19,8 +19,8 @@ namespace Ponyeo {
         GameObject emergencyKey,safeGlint;
         MeshFilter keyMesh,noteMesh;
         Material outlineInk;
-        RenderTexture safeOutline;
-        SafeTarget outlinedTarget;
+        RenderTexture selectionOutline;
+        MeshFilter outlinedMesh;
         Matrix4x4 outlinedProjection;
         Texture2D letter;
         readonly Dictionary<string,Material> safeMaterials=new();
@@ -194,7 +194,7 @@ namespace Ponyeo {
             }finally{
                 safeView=SafeView.None;
                 safeTarget=SafeTarget.None;
-                ReleaseSafeOutline();
+                ReleaseSelectionOutline();
                 safeGlint.SetActive(safeState<SafeState.CarryingKey);
                 Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
                 cam.fieldOfView=fov;
@@ -219,45 +219,56 @@ namespace Ponyeo {
                 new Rect(-.019f,-.169f,.196f,.248f).Contains(safeAim)?SafeTarget.Note:SafeTarget.None;
         }
 
-        void ReleaseSafeOutline(){
-            if(safeOutline)RenderTexture.ReleaseTemporary(safeOutline);
-            safeOutline=null;
-            outlinedTarget=SafeTarget.None;
+        void ReleaseSelectionOutline(){
+            if(selectionOutline)RenderTexture.ReleaseTemporary(selectionOutline);
+            selectionOutline=null;
+            outlinedMesh=null;
         }
-        void UpdateSafeOutline(){
-            if(safeView!=SafeView.Contents||safeTarget==SafeTarget.None||paused)return;
-            var target=safeTarget==SafeTarget.Key?keyMesh:noteMesh;
+        MeshFilter SafeSelection=>safeView!=SafeView.Contents?null:safeTarget switch{
+            SafeTarget.Key=>keyMesh,
+            SafeTarget.Note=>noteMesh,
+            _=>null
+        };
+        void DrawSelectionOutline(){
+            if(selectionOutline&&outlinedMesh)GUI.DrawTexture(uiBounds,selectionOutline);
+        }
+        // The safe and bedroom share one silhouette, keyed by the actual selected object.
+        void UpdateSelectionOutline(MeshFilter target){
+            if(!target||!target.gameObject.activeInHierarchy||!target.sharedMesh){
+                ReleaseSelectionOutline();
+                return;
+            }
             var cam=player.view;
             var projection=GL.GetGPUProjectionMatrix(cam.projectionMatrix,true)*
                 cam.worldToCameraMatrix*target.transform.localToWorldMatrix;
             // Bound the cost on high-resolution displays. Reuse the silhouette while the view is still.
             int h=Mathf.Min(1080,Screen.height);
             int w=Mathf.RoundToInt(h*cam.aspect);
-            if(w<1||h<1)return;
-            if(safeOutline&&(safeOutline.width!=w||safeOutline.height!=h||!safeOutline.IsCreated()))ReleaseSafeOutline();
-            if(safeOutline&&outlinedTarget==safeTarget&&outlinedProjection==projection)return;
+            if(w<1||h<1){ReleaseSelectionOutline();return;}
+            if(selectionOutline&&(selectionOutline.width!=w||selectionOutline.height!=h||!selectionOutline.IsCreated()))ReleaseSelectionOutline();
+            if(selectionOutline&&outlinedMesh==target&&outlinedProjection==projection)return;
             if(!outlineInk){
                 outlineInk=new Material(Resources.Load<Shader>("ClinicSafe/SelectionOutline"));
                 safeMaterials.Add("SelectionOutline",outlineInk);
             }
-            if(!safeOutline)safeOutline=RenderTexture.GetTemporary(w,h,0,RenderTextureFormat.ARGB32);
-            safeOutline.filterMode=FilterMode.Bilinear;
+            if(!selectionOutline)selectionOutline=RenderTexture.GetTemporary(w,h,0,RenderTextureFormat.ARGB32);
+            selectionOutline.filterMode=FilterMode.Bilinear;
             var mask=RenderTexture.GetTemporary(w,h,0,RenderTextureFormat.R8,RenderTextureReadWrite.Linear,4);
             mask.wrapMode=TextureWrapMode.Clamp;
             mask.filterMode=FilterMode.Bilinear;
-            using(var cmd=new CommandBuffer{name="Clinic safe selection"}){
+            using(var cmd=new CommandBuffer{name="Item selection outline"}){
                 outlineInk.SetMatrix("_ObjectToClip",projection);
                 cmd.SetRenderTarget(mask);
                 cmd.ClearRenderTarget(false,true,Color.clear);
                 var mesh=target.sharedMesh;
                 for(int i=0;i<mesh.subMeshCount;i++)
                     cmd.DrawMesh(mesh,Matrix4x4.identity,outlineInk,i,0);
-                cmd.Blit(mask,safeOutline,outlineInk,1);
+                cmd.Blit(mask,selectionOutline,outlineInk,1);
                 Graphics.ExecuteCommandBuffer(cmd);
             }
             RenderTexture.ReleaseTemporary(mask);
             outlinedProjection=projection;
-            outlinedTarget=safeTarget;
+            outlinedMesh=target;
         }
 
         const string padKeys="123456789C0←";
@@ -318,8 +329,7 @@ namespace Ponyeo {
             if(safeView==SafeView.Letter){DrawLetter();return;}
             var white=new Color(.96f,.94f,.85f);
             var dark=new Color(.02f,.026f,.027f,.9f);
-            if(safeView==SafeView.Contents&&safeTarget!=SafeTarget.None&&outlinedTarget==safeTarget&&safeOutline)
-                GUI.DrawTexture(uiBounds,safeOutline);
+            if(safeView==SafeView.Contents)DrawSelectionOutline();
             DrawSafeExit();
             if(safeView==SafeView.Keypad){
                 // Cover the worn, unreadable keys on the Rodin front during close inspection.
