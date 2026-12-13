@@ -19,7 +19,7 @@ namespace Ponyeo {
         public Vector3 FridgeHandle=>cooler.localPosition+cooler.localRotation*new Vector3(.041f,.608f,-.59f);
         public Vector3 DoorHandle=>exit.localPosition+exit.localRotation*new Vector3(.799f,1.044f,-.086f);
 
-        public FlashbackRoom(Transform parent){
+        public FlashbackRoom(Transform parent,Camera view=null){
             root=parent;
             Shell();
             CatCorner();
@@ -41,6 +41,12 @@ namespace Ponyeo {
             Solid(bed,new Vector3(0,.425f,.77f),new Vector3(1.5f,.85f,.39f));
             Place("Window",new Vector3(1.91f,.89f,.83f),90);
             Place("Rack",new Vector3(-1.962f,.87f,-.15f),-90);
+            var bag=Place("HororaPack",new Vector3(-1.835f,0,.514f),-84);
+            Solid(bag,new Vector3(0,.19f,0),new Vector3(.285f,.38f,.194f));
+            var mirror=Place("DressingMirror",new Vector3(1.951f,.105f,-1.651f),90);
+            var frame=mirror.GetComponentInChildren<MeshRenderer>();
+            frame.sharedMaterials=new[]{frame.sharedMaterial,Resources.Load<Material>(path+"Mat/DressingGlass")};
+            mirror.gameObject.AddComponent<DressingMirror>().Bind(view,frame);
             var fridge=Place("Chiller",new Vector3(1.63f,0,-.94f),90);
             Solid(fridge,new Vector3(0,.54f,0),new Vector3(.68f,1.08f,.72f));
             cooler=Place("CoolerLeaf",new Vector3(1.291f,0,-1.21f),180,"Chiller");

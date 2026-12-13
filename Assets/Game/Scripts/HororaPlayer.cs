@@ -31,8 +31,9 @@ namespace Ponyeo {
         Vector3 movement, movementSmooth;
         const float maxTravelYaw=30f;
         float travelYaw,turnSpeed,lensBlend;
+        internal float TravelYaw=>travelYaw;
         string locomotion;
-        public bool Guarding => Mouse.current!=null && Mouse.current.rightButton.isPressed;
+        public bool Guarding => !tour && Mouse.current!=null && Mouse.current.rightButton.isPressed;
         public bool Busy => Time.time<attackUntil || Time.time<staggerUntil || reloadAt>0 || Jumping || Time.time<landingUntil;
         float standingHeight,crouchBlend;
         Vector3 standingCenter;
@@ -81,7 +82,7 @@ namespace Ponyeo {
             transform.rotation=Quaternion.Slerp(startRotation,Quaternion.Euler(0,goalYaw,0),u);
             if(u>=1)TurningBack=false;
         }
-        public void Teleport(Vector3 p){ResetCombo();sideStep=0;cameraDistance=-1;SetPlayerVisible(true);motor.enabled=false;Stance(false);TurningBack=waitForRelease=false;crouchBlend=0;transform.position=p;motor.enabled=true;gravity=0;movement=movementSmooth=Vector3.zero;yaw=travelYaw=turnSpeed=lensBlend=0;pitch=5;Jumping=hitPending=false;landingUntil=attackUntil=reloadAt=dodgeUntil=0;transform.rotation=Quaternion.identity;Animate("Idle",.04f);}
+        public void Teleport(Vector3 p){ResetCombo();sideStep=0;SideRun=0;cameraDistance=-1;SetPlayerVisible(true);motor.enabled=false;Stance(false);TurningBack=waitForRelease=false;crouchBlend=0;transform.position=p;motor.enabled=true;gravity=0;movement=movementSmooth=Vector3.zero;yaw=travelYaw=turnSpeed=lensBlend=0;pitch=5;Jumping=hitPending=false;landingUntil=attackUntil=reloadAt=dodgeUntil=0;transform.rotation=Quaternion.identity;Animate("Idle",.04f);}
         Quaternion MovementFacing(Vector3 direction){
             // Backpedal relative to the view, including diagonal steps and takeoff.
             var facing=Quaternion.Euler(0,yaw,0);
@@ -89,6 +90,8 @@ namespace Ponyeo {
         }
         void FaceTravel(Vector3 direction,float dt){
             if(TurningBack){travelYaw=turnSpeed=lensBlend=0;return;}
+            // A lateral sprint turns the legs in FootContact, not the torch or camera.
+            if(sideSprint)direction=Quaternion.Euler(0,yaw,0)*Vector3.forward;
             bool moving=direction.sqrMagnitude>.01f;
             var facing=moving?MovementFacing(direction):Quaternion.Euler(0,yaw,0);
             float offset=Mathf.DeltaAngle(yaw,facing.eulerAngles.y);
@@ -96,7 +99,7 @@ namespace Ponyeo {
             if(tour&&(turningSideways||travelYaw!=0||lensBlend>0)){
                 // Keep the source at the lens even when a reversal crosses zero yaw.
                 lensBlend=Mathf.MoveTowards(lensBlend,turningSideways?1:0,dt*4);
-                // Limit the body and beam relative to the camera, keeping full lateral movement.
+                // Keep full diagonal movement while limiting how far the body turns.
                 offset=Mathf.Clamp(offset,-maxTravelYaw,maxTravelYaw);
                 travelYaw=Mathf.SmoothDamp(travelYaw,offset,ref turnSpeed,.095f,540f,dt);
                 if(Mathf.Abs(travelYaw-offset)<.05f){
@@ -129,6 +132,8 @@ namespace Ponyeo {
             // BlockInput skips Update, but the previous loop and SmoothDamp velocity survive it.
             movement=movementSmooth=Vector3.zero;
             sideStep=0;
+            sideSprint=false;
+            SideRun=0;
             turnSpeed=0;
             if(tour&&tour.InFlashback)travelYaw=lensBlend=0;
             if(locomotion is "Walk" or "Run" or "Sneak")
@@ -146,15 +151,24 @@ namespace Ponyeo {
         // One tap completes a single step. Holding repeats it without changing the view.
         const float sideLength=.27f,heldStepRate=1.2f;
         int sideStep;
-        bool sideHeld,repeatStep;
+        bool sideHeld,repeatStep,sideSprint;
         float sidePhase,sideTravel;
+        internal float SideRun {get;private set;}
         internal float SidePhase=>sidePhase;
         internal float SideStride=>sideStep*sideLength;
-        Vector2 ResolveTravel(bool left,bool right,float forward){
+        internal float SideProgress=>Mathf.SmoothStep(0,1,sidePhase);
+        Vector2 ResolveTravel(bool left,bool right,float forward,bool sprint){
             int side=(right?1:0)-(left?1:0);
+            sideSprint=false;
             if(forward!=0||left&&right||Busy||TurningBack||waitForRelease||Time.time<dodgeUntil){
                 sideStep=0;
                 return new Vector2(forward!=0?side:0,forward);
+            }
+            if(sprint&&side!=0){
+                sideSprint=true;
+                sideStep=0;
+                sideHeld=false;
+                return new Vector2(side,0);
             }
             if(sidePhase>=1||(side!=0&&side!=sideStep)){
                 repeatStep=sideHeld&&side!=0&&side==sideStep;
@@ -164,7 +178,7 @@ namespace Ponyeo {
             sideHeld=side!=0;
             return Vector2.zero;
         }
-        Vector2 ReadTravelInput(Keyboard k,Mouse m){
+        Vector2 ReadTravelInput(Keyboard k,Mouse m,bool sprint){
             if(m!=null){
                 var look=m.delta.ReadValue()*(tour?tour.Sensitivity:1);
                 yaw+=look.x*.12f;
@@ -172,19 +186,18 @@ namespace Ponyeo {
             }
             if(tour){
                 int Axis(Key plus,Key minus)=>(tour.Held(plus)?1:0)-(tour.Held(minus)?1:0);
-                return ResolveTravel(tour.Held(Key.A),tour.Held(Key.D),Axis(Key.W,Key.S));
+                return ResolveTravel(tour.Held(Key.A),tour.Held(Key.D),Axis(Key.W,Key.S),sprint);
             }
             return ResolveTravel(k.aKey.isPressed||k.leftArrowKey.isPressed,k.dKey.isPressed||k.rightArrowKey.isPressed,
-                (k.wKey.isPressed||k.upArrowKey.isPressed?1:0)-(k.sKey.isPressed||k.downArrowKey.isPressed?1:0));
+                (k.wKey.isPressed||k.upArrowKey.isPressed?1:0)-(k.sKey.isPressed||k.downArrowKey.isPressed?1:0),sprint);
         }
         Vector3 TravelDirection(Vector2 axes)=>Quaternion.Euler(0,yaw,0)*new Vector3(axes.x,0,axes.y).normalized;
         void SmoothTravel(Vector3 direction,float speed){
             if(sideStep!=0&&!Busy&&Time.deltaTime>0){
-                // Latch the tempo at footfall so releasing the key doesn't slow the last step.
-                float rate=repeatStep?heldStepRate:1f;
-                sidePhase+=Time.deltaTime*rate/(Crouched?.56f:.42f);
+                float duration=(Crouched?.56f:.36f)/(repeatStep?heldStepRate:1f);
+                sidePhase+=Time.deltaTime/duration;
                 if(sidePhase>=.99999f)sidePhase=1;
-                float distance=SideStride*Mathf.SmoothStep(0,1,sidePhase);
+                float distance=SideStride*SideProgress;
                 var right=Quaternion.Euler(0,yaw,0)*Vector3.right;
                 movement=right*((distance-sideTravel)/Time.deltaTime);
                 movementSmooth=Vector3.zero;
@@ -197,6 +210,8 @@ namespace Ponyeo {
         float UpdateTravelGait(Vector3 before,Vector2 axes,bool run){
             var travel=Vector3.ProjectOnPlane(transform.position-before,Vector3.up);
             float actualSpeed=travel.magnitude/Mathf.Max(.001f,Time.deltaTime);
+            float target=sideSprint&&!Busy&&actualSpeed>.12f?axes.x:0;
+            SideRun=Mathf.MoveTowards(SideRun,target,Time.deltaTime*8);
             if(sideStep!=0){
                 // FootContact drives both legs over the idle pose. Don't coast into the next step.
                 // Tiny increments at either end of a step can fall below the controller threshold.
@@ -212,9 +227,9 @@ namespace Ponyeo {
         }
         // Packing runs inside a sequence, so only free movement is enabled here.
         internal float MoveInRoom(){
-            var axes=ReadTravelInput(Keyboard.current,Mouse.current);
-            var direction=TravelDirection(axes);
             bool run=tour.Held(Key.LeftShift);
+            var axes=ReadTravelInput(Keyboard.current,Mouse.current,run);
+            var direction=TravelDirection(axes);
             FaceTravel(direction,Time.deltaTime);
             SmoothTravel(direction,run?runSpeed:walkSpeed);
             var before=transform.position;
@@ -227,16 +242,16 @@ namespace Ponyeo {
             var k=Keyboard.current;var m=Mouse.current;if(k==null||m==null)return;
             bool input=!tour||tour.ReadControls;
             if(TurningBack){FaceEntrance();input=false;}
-            var axes=input?ReadTravelInput(k,m):Vector2.zero;
-            if(!input)sideStep=0;
+            if(input&&tour)SetCrouch(tour.Held(Key.LeftCtrl));
+            bool run=input&&!Crouched&&(tour?tour.Held(Key.LeftShift):k.leftShiftKey.isPressed||k.rightShiftKey.isPressed);
+            var axes=input?ReadTravelInput(k,m,run&&!Guarding):Vector2.zero;
+            if(!input){sideStep=0;sideSprint=false;}
             if(input&&waitForRelease){
                 if(axes.sqrMagnitude==0)waitForRelease=false;
                 else axes=Vector2.zero;
             }
-            if(input&&tour)SetCrouch(tour.Held(Key.LeftCtrl));
             crouchBlend=Mathf.MoveTowards(crouchBlend,Crouched?1:0,Time.deltaTime*5);
             var direction=TravelDirection(axes);
-            bool run=input&&!Crouched&&(tour?tour.Held(Key.LeftShift):k.leftShiftKey.isPressed||k.rightShiftKey.isPressed);
             if(input&&(tour?tour.Down(Key.Space):k.spaceKey.wasPressedThisFrame))Jump(direction,run);
             if(!tour&&input&&k.ctrlKey.wasPressedThisFrame && Time.time>dodgeUntil+.6f && !Busy){dodgeUntil=Time.time+.28f;invulnerableUntil=Time.time+.18f;dodgeDirection=direction.sqrMagnitude>.01f?direction:transform.forward;Animate("Dodge");}
             if(!Busy||tour&&Jumping)FaceTravel(Jumping?takeoff:direction,Time.deltaTime);

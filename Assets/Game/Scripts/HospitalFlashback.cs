@@ -68,7 +68,7 @@ namespace Ponyeo {
             // Keep the hospital scene and its progress intact while the same rig visits the flat.
             bedroom=new GameObject("호로라의 방").transform;
             bedroom.position=new Vector3(150,0,0);
-            room=new FlashbackRoom(bedroom);
+            room=new FlashbackRoom(bedroom,view);
             room.LightCharacter(player.visual);
             mobileAudio=bedroom.gameObject.AddComponent<AudioSource>();
             mobileAudio.spatialBlend=0;

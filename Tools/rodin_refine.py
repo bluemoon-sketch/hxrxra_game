@@ -168,8 +168,8 @@ def collar(trim):
         trim.f.append(tuple(last))
 
 
-def lock(trim,knots,mirror,light=0,phase=0):
-    # Oval cross section. The dark inner rim stays underneath the tapered tip.
+def lock(trim,knots,mirror,light=0):
+    # A broad pink midtone with one shaded inner edge, like the portrait.
     prev=None
     for x,d,z,width,thick in spline(knots):
         row=[]
@@ -177,14 +177,11 @@ def lock(trim,knots,mirror,light=0,phase=0):
             a=math.tau*j/32
             u,v=math.cos(a),math.sin(a)
             depth=d+v*thick-.38*u*width
-            shade=.624+.104*v+.042*u-.18*u**6
-            shade+=.024*math.sin(8*u+phase)-.128*math.exp(-((u-.54)/.073)**2)
-            shade-=.22*ease((1416-z)/34)+.10*ease((z-1550)/39)
-            highlight=1542+7*math.sin(phase+u*3)+2.8*math.sin(12*u)
-            shade+=.21*ease((17-abs(z-highlight))/7)*ease((v+.3)/.8)
-            root=ease((z-1480)/31)
-            shade=(1-root)*shade+root*(.683+.018*v+.24*ease((17-abs(z-highlight))/9))
-            shade-=.23*ease((.04-u)/.83)*ease((1574-z)/52)
+            shade=.653+.094*v+.03*u-.16*u**6
+            shade-=.155*ease((.04-u)/.85)*ease((1574-z)/52)
+            shade-=.088*ease((1425-z)/32)+.08*ease((z-1550)/39)
+            highlight=1542+6*math.sin(.45+u*3)+2*math.sin(12*u)
+            shade+=.20*ease((17-abs(z-highlight))/8)*ease((v+.3)/.8)
             row.append(trim.point((mirror*(x+u*width),-depth,z),5,shade+light,'Head'))
         trim.join(prev,row)
         if not prev:trim.f.append(tuple(reversed(row)))
@@ -193,20 +190,77 @@ def lock(trim,knots,mirror,light=0,phase=0):
 
 def temple_locks(trim):
     for s in [-1,1]:
-        lock(trim,[(107,33,1495,4,3),(114,39,1450,15,12),(114,40,1418,14,14),
-            (107,46,1392,15,12),(98,47,1370,13,7),(86,49,1347,6,3),(76,51,1337,.21,.15)],s,-.074,2.2)
-        lock(trim,[(58,81,1587,5,3),(77,91,1558,14,7),(91,96,1527,16,9),
-            (102,88,1482,16,10),(104,77,1445,15,10),(103,77,1417,16,11),
-            (94,82,1400,15,8),(83,86,1388,10,5),(68,87,1382,.25,.18)],s,0,.2)
-        lock(trim,[(78,65,1573,4,3),(99,78,1539,11,6),(113,75,1513,10,7),
-            (118,66,1474,12,9),(123,61,1441,10,8),(120,62,1414,6,5),
-            (108,65,1398,.25,.25)],s,-.038,1.4)
+        # Split tendrils behind the cheek. Leave daylight between the ends.
+        lock(trim,[(102,35,1478,5,3),(105,34,1430,15,12),(97,36,1397,17,15),
+            (88,38,1370,14,11),(78,44,1344,8,7),(66,51,1328,4,3),
+            (52,57,1317,.22,.16)],s,.076)
+        lock(trim,[(112,36,1444,4,2),(112,40,1406,9,6),(106,43,1380,6,4),
+            (102,45,1352,3,2),(96,49,1337,1.8,1),(88,53,1329,.2,.14)],s,.064)
+        # Curve under the cheekbone and finish the curl nearly horizontally.
+        lock(trim,[(58,81,1587,5,3),(77,94,1558,14,8),(91,100,1527,16,10),
+            (105,90,1482,17,11),(110,81,1446,18,12),(105,78,1422,17,12),
+            (96,81,1406,14,9),(85,86,1396,9,5),(74,90,1390,5,2.7),
+            (64,94,1388,.25,.18)],s)
+        lock(trim,[(78,65,1573,4,3),(98,81,1539,12,8),(112,79,1513,11,8),
+            (121,71,1474,14,10),(123,63,1441,13,9),(118,62,1417,8,6),
+            (104,66,1400,.24,.2)],s,-.02)
         lock(trim,[(66,93,1576,4,4),(83,94,1530,8,5),(93,90,1495,6,5),(93,89,1465,6,5),
-            (91,91,1455,4,3),(87,92,1441,.28,.2)],s,.017,.85)
-        lock(trim,[(96,49,1490,6,3),(108,59,1450,16,10),(107,64,1419,17,11),
-            (98,65,1396,17,10),(89,69,1382,14,7),(70,75,1365,.24,.22)],s,-.065,2.7)
+            (91,91,1455,4,3),(87,92,1441,.28,.2)],s,.017)
+        lock(trim,[(96,49,1490,6,3),(111,58,1450,18,11),(108,63,1424,18,12),
+            (98,68,1401,15,9),(87,73,1390,10,6),(73,81,1382,.24,.22)],s,-.092)
+        # Thin outer flick, tucked into the temple at the root.
+        lock(trim,[(107,57,1510,3,2),(127,53,1476,7,5),(137,50,1450,5,4),
+            (139,47,1427,3,2),(134,47,1409,1.8,1),(124,50,1399,.25,.15)],s,.01)
 
+def comb_lines(trim,body,portrait):
+    # Trace the visible surface from crown to tips. The contours stay on the
+    # head skin and cross both the original crown and the new temple pieces.
+    points=coords(body).tolist()
+    faces=polys(body)
+    for mesh in (trim,portrait):
+        start=len(points)
+        points.extend(mesh.p)
+        faces.extend(tuple(start+i for i in f) for f in mesh.f)
+    surface=mathutils.bvhtree.BVHTree.FromPolygons(points,faces)
 
+    def line(sign,guide,width,tone):
+        # Height and azimuth measured around the centre of the head.
+        path=[]
+        for z,angle in spline(guide,12):
+            phi=math.radians(angle)
+            axis=Vector((sign*math.sin(phi),-math.cos(phi),0))
+            point=surface.ray_cast(axis*200+Vector((0,0,z)),-axis)[0]
+            if point is not None:path.append(point)
+        if len(path)<3:return
+        pts=np.array(path)
+        # Round over the small ridges between locks, never cutting through them.
+        smooth=pts.copy()
+        axis=pts.copy()
+        axis[:,2]=0
+        axis/=np.linalg.norm(axis,axis=1)[:,None]
+        for _ in range(14):
+            smooth[1:-1]=(smooth[:-2]+2*smooth[1:-1]+smooth[2:])*.25
+            smooth+=axis*np.maximum(0,np.sum((pts-smooth)*axis,axis=1))[:,None]
+        prev=None
+        for i,(p,n,tangent) in enumerate(zip(smooth,axis,np.gradient(smooth,axis=0))):
+            across=np.cross(tangent,n)
+            across/=np.linalg.norm(across)
+            t=i/(len(pts)-1)
+            taper=math.sin(math.pi*t)**.55
+            row=[]
+            for u in [-1,0,1]:
+                v=p+n*.91+across*(u*width*(.04+.96*taper))
+                row.append(trim.point(v,5,tone+.025+.17*abs(u)+.14*(1-taper),'Head'))
+            trim.join(prev,row,False)
+            prev=row
+    for s in (-1,1):
+        line(s,[(1610,46),(1585,60),(1556,71),(1528,76),(1504,78),(1479,79),(1458,81)],.91,.34)
+        line(s,[(1607,42),(1590,50),(1570,56),(1530,61),(1498,67),(1463,70),(1440,68)],.85,.39)
+        line(s,[(1572,44),(1554,48),(1526,53),(1490,58),(1444,62),(1414,58),(1398,50)],.88,.34)
+        line(s,[(1579,35),(1542,42),(1510,45),(1465,53),(1428,56),(1407,52),(1393,43)],1.02,.29)
+        line(s,[(1579,31),(1547,34),(1512,36),(1490,37),(1469,40)],.85,.28)
+        line(s,[(1552,22),(1523,22),(1501,24),(1482,27),(1472,29)],.61,.31)
+        line(s,[(1568,10),(1543,11),(1511,11),(1487,12),(1470,12),(1458,10)],.64,.35)
 
 def layer_uv(part):
     layer=child(part,'LayerElementUV')
@@ -257,6 +311,32 @@ def join_roots(body,trim,swatches):
         mix=ease((p[2]-1498)/52)*(1-.16*ease((depth-2)/9))
         trim.uv[i]=(old+(np.clip(tone,.56,.975)-old)*mix,y)
 
+def nest_wisps(p,faces):
+    # Follow only the two connected hair patches below the ears. The neck
+    # and the cheek border share this height range in the original Rodin mesh.
+    x,y,z=p.T
+    eligible=(np.abs(x)>48)&(z>1319)&(z<1390)
+    links={}
+    for f in faces:
+        if not any(eligible[i] for i in f):continue
+        for i in f:
+            if eligible[i]:links.setdefault(i,set()).update(j for j in f if eligible[j])
+    seeds=np.where(eligible&(np.abs(x)>75)&(np.abs(x)<100)&(z<1350)&(y<0))[0]
+    stack=list(seeds)
+    ids=set(stack)
+    while stack:
+        new=links[stack.pop()]-ids
+        ids.update(new)
+        stack.extend(new)
+    if not ids:raise ValueError("Original side hair missing")
+    idx=list(ids)
+    t=np.clip((1390-z[idx])/40,0,1)
+    t=t*t*(3-2*t)
+    centre=np.interp(z[idx],[1324,1344,1370,1390],[63,77,88,96])
+    x[idx]+=(np.sign(x[idx])*centre-x[idx])*t*.78
+    y[idx]+=(-40-y[idx])*t*.78
+    z[idx]+=t*6
+
 def cut_mask(body):
     # Remove the original fused portrait triangles, including the old painted
     # tips on the cheek. Leave the rig indices in place for the other skins.
@@ -266,7 +346,6 @@ def cut_mask(body):
     vx,vy,vz=p.T
     bump=np.exp(-((np.abs(vx)-43)/8.5)**2-((vy-26)/19)**2-((vz-1330)/13)**2)
     p[:,2]-=7.5*bump
-    write(body,'Vertices',p*.001)
     lengths=np.array([len(q) for q in f])
     ids=np.concatenate(f)
     starts=np.r_[0,np.cumsum(lengths)[:-1]]
@@ -284,6 +363,8 @@ def cut_mask(body):
     rim=cap&np.repeat((z<1375)&(a<65),lengths)
     uv[rim]=[.5+122/992,1-277/1586]
     set_uv(body,uv)
+    nest_wisps(p,f)
+    write(body,'Vertices',p*.001)
     corners=np.repeat(keep,lengths)
     faces=[q for q,k in zip(f,keep) if k]
     write(body,'PolygonVertexIndex',np.asarray(child(body,'PolygonVertexIndex').props[0])[corners])
@@ -326,11 +407,16 @@ def face_shell(mesh):
             d-=15*ease((z-1483)/35)*ease((a-38)/27)*max(0,cs)
             d+=10*math.exp(-((z-1405)/11)**2-(x/9)**2)*max(0,cs)
             py=214-(z-1433)*.973
-            px=.925*a+.18*max(0,a-56)*ease((z-1405)/12)
+            def portrait_u(r):
+                return .925*r+.18*max(0,r-56)*ease((z-1405)/12)+.18*max(0,r-72)
+            px=portrait_u(a)
             # Only the front hemisphere carries features; return to the
             # outer skin margin before the UV folds behind the ear.
-            px+=max(0,a-72)*.18
             px+=(122-px)*ease((.42-cs)/.68)
+            # Pull each complete eye inward by 2 mm, leaving the nose and brows fixed.
+            if d>38 and cs>0:
+                mask=ease((z-1398)/14)*ease((1475-z)/15)*ease((a-7)/15)*ease((101-a)/12)
+                px+=mask*(portrait_u(a+2)-portrait_u(a))
             row.append(mesh.project(x,d,z,math.copysign(px,x) if cs>-.34 else 122,py))
         mesh.join(prev,row)
         if prev is None:mesh.f.append(tuple(reversed(row)))
@@ -346,11 +432,11 @@ def brows(mesh):
             a=25+55*t
             x=sign*a/.925
             z=1488-.0093*(a-40)**2
-            thick=.94*(1-.71*t)*(.12+.88*ease(t*7))*(1-.9*ease((t-.83)/.17))
-            d=fringe_depth(x,z)+1.82
+            thick=1.02*(1-.48*t)*(.18+.82*ease(t*8))*(1-.89*ease((t-.87)/.13))
+            d=fringe_depth(x,z)+4.1+2.2*ease((a-60)/18)
             row=[]
             for k in (-1,1):
-                row.append(mesh.project(x,d,z+k*thick,-478+76*t,380))
+                row.append(mesh.project(x,d,z+k*thick,-483+53*t,380))
             mesh.join(prev,row,False)
             prev=row
 
@@ -434,6 +520,7 @@ def finish(source,dest):
     face_shell(portrait)
     portrait.fringe_start=len(portrait.p)
     fringe(portrait,scalp)
+    comb_lines(trim,body,portrait)
     brows(portrait)
     start=len(child(body,'PolygonVertexIndex').props[0])
     # The skinned face, eyebrow arcs and fringe form disconnected islands.

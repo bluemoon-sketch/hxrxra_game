@@ -231,6 +231,60 @@ public static class RodinSurfaceBake {
         Object.DestroyImmediate(locks);
     }
 
+    // Match the previous portrait projection in texture space. The new cheek
+    // compresses the outer whites and straightens the sweep of the lashes.
+    static void RestoreEyeCorners(Texture2D map,Color32[] tex){
+        map.SetPixels32(tex);
+        for(int v=187;v<240;v++)
+        for(int x=-100;x<100;x++){
+            float a=Abs(x+.5f);
+            if(a<51)continue;
+            float y=v+.5f;
+            float w=Ramp(187,199,y)*Ramp(240,229,y)*Ramp(100,92,a);
+            float u=a-.143f*Max(0,a-52)-.065f*Max(0,a-69);
+            float bend=Pow(Max(0,a-66)/26,1.66f);
+            float dy=bend*Clamp(7.75f+(y-214)*.245f,3,12);
+            Color sample=map.GetPixelBilinear((496+Sign(x)*u)/992,1-(y-dy)/1586);
+            int i=(map.height-1-v)*map.width+496+x;
+            tex[i]=Color.Lerp(tex[i],sample,w);
+        }
+    }
+
+    // Portrait coordinates in texels from the centre line and top of the atlas.
+    static void FinishEyes(Color32[] tex,int width,int height){
+        var ink=new Color(.224f,.098f,.117f);
+        for(int row=185;row<249;row++)
+        for(int x=-94;x<94;x++){
+            var p=new Vector2(Abs(x+.5f),row+.5f);
+            int i=(height-1-row)*width+width/2+x;
+            // One small beauty mark under Horora's left eye (positive rig X).
+            if(x>0 && row>=237){
+                var delta=p-new Vector2(67.5f,245.5f);
+                // A soft subpixel rim keeps the mark round in close shots.
+                float r2=delta.x*delta.x+1.21f*delta.y*delta.y;
+                tex[i]=Color.Lerp(tex[i],new Color(.285f,.115f,.13f),Exp(-.92f*r2));
+            }
+            if(row>221||p.x<33)continue;
+            float cover=0;
+            void Stroke(Vector2 start,Vector2 bend,Vector2 end,float radius,float tip){
+                for(int j=0;j<=48;j++){
+                    float t=j/48f;
+                    Vector2 q=(1-t)*(1-t)*start+2*t*(1-t)*bend+t*t*end;
+                    float d=Vector2.Distance(p,q)-Lerp(radius,tip,t);
+                    cover=Max(cover,Ramp(.65f,-.65f,d));
+                }
+            }
+            // Keep the upper lash band continuous across the old fringe mask.
+            Stroke(new(37,199),new(49,192),new(64,199),1.03f,3.65f);
+            Stroke(new(44,197),new(53,197),new(63,199),.6f,2.35f);
+            Stroke(new(64,199),new(77,204),new(86,220),3.65f,.6f);
+            Stroke(new(55,196),new(60.5f,193.5f),new(64,188),1.93f,0);
+            Stroke(new(64,199),new(71,198),new(75,193),2.3f,0);
+            Stroke(new(72,204),new(77,204),new(81,200.5f),1.88f,0);
+            tex[i]=Color.Lerp(tex[i],ink,cover);
+        }
+    }
+
     // Keep the face in the original UV frame for MirrorGrin. The fringe and
     // crown get their own island 340 texels to the left, with ample padding.
     public static void SkinAndBangs(){
@@ -257,11 +311,12 @@ public static class RodinSurfaceBake {
                 float center=inner*Ramp(width+3,width-1,a)*Ramp(301,286,v);
                 float skin=Max(center,Max(corner,brow*Ramp(223,212,v)));
                 // The new eyebrows are two independent, head-bound curves.
-                float mid=(x<0?160.5f:159.7f)+.0092f*Pow(a-40,2);
-                if(a>21&&a<81&&Abs(v-mid)<3.6f){
+                // The painted brow tails have different centres on each side.
+                float mid=x<0?159.65f+.0095f*Pow(a-44.5f,2):159f+.0098f*Pow(a-41,2);
+                if(a>21&&a<89&&Abs(v-mid)<3.6f){
                     int hi=RoundToInt(mid+3.7f),lo=RoundToInt(mid-3.7f);
                     var over=Color.Lerp(clean[(map.height-1-lo)*map.width+496+x],clean[(map.height-1-hi)*map.width+496+x],(v-lo)/(float)(hi-lo));
-                    float m=Ramp(3.5f,1.8f,Abs(v-mid))*Ramp(21,26,a)*Ramp(81,74,a);
+                    float m=Ramp(3.5f,1.8f,Abs(v-mid))*Ramp(21,26,a)*Ramp(89,83,a);
                     tex[i-340]=Color.Lerp(original,over,m);
                 }
                 tex[i]=Color.Lerp(baseTone,original,skin);
@@ -270,6 +325,8 @@ public static class RodinSurfaceBake {
         for(int row=366;row<394;row++)
             for(int column=10;column<112;column++)
                 tex[(map.height-1-row)*map.width+column]=Color.Lerp(new Color(.28f,.087f,.106f),new Color(.73f,.33f,.39f),column/112f);
+        RestoreEyeCorners(map,tex);
+        FinishEyes(tex,map.width,map.height);
         map.SetPixels32(tex);
         File.WriteAllBytes("Horora_Face.png",map.EncodeToPNG());
         Object.DestroyImmediate(map);

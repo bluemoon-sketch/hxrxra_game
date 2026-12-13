@@ -31,6 +31,7 @@ namespace Ponyeo {
         };
         public string Binding(Key action)=>KeyLabel(keys[Array.IndexOf(defaults,action)]);
         public bool Held(Key action){
+            if(action==Key.LeftShift&&Mouse.current!=null&&Mouse.current.rightButton.isPressed)return true;
             var k=Keyboard.current;var bound=keys[Array.IndexOf(defaults,action)];
             if(k[bound].isPressed)return true;
             Key alt=action switch{Key.W=>Key.UpArrow,Key.A=>Key.LeftArrow,Key.S=>Key.DownArrow,Key.D=>Key.RightArrow,Key.LeftShift=>Key.RightShift,Key.LeftCtrl=>Key.RightCtrl,_=>Key.None};

@@ -182,24 +182,58 @@ namespace Ponyeo {
                 *Quaternion.Inverse(Quaternion.LookRotation(axis,barrel))*leftPalm.rotation;
             AlignLeftWrist();
         }
+        // WardTorch's rear cap sits 181 mm behind the glass (HaewolBuilder).
+        // Check it after aiming, including the backswing of the run.
+        bool ClearTorchFromHair(){
+            var forward=transform.forward;
+            var left=-transform.right;
+            var barrel=(torchAim.position-torchLens.position).normalized;
+            var cap=torchLens.position-.181f*barrel-leftShoulder.position;
+            float depth=Vector3.Dot(cap,forward);
+            float push=Mathf.Max(0,.113f-depth);
+            float outwards=Mathf.Max(0,.04f-Vector3.Dot(cap,left))*Mathf.InverseLerp(.18f,.11f,depth);
+            if(push+outwards<=0)return false;
+
+            // Distribute the horizontal correction and keep the original bone
+            // lengths. Restore each child's world rotation to preserve the aim.
+            var up=transform.up;
+            Vector3 Shift(Transform joint,Transform end,Vector3 offset){
+                var link=end.position-joint.position;
+                float height=Vector3.Dot(link,up);
+                var flat=link-up*height;
+                var target=Vector3.ClampMagnitude(flat+offset,Mathf.Max(flat.magnitude,.91f*link.magnitude));
+                var lift=Mathf.Sqrt(Mathf.Max(0,link.sqrMagnitude-target.sqrMagnitude));
+                var rotation=end.rotation;
+                joint.rotation=Quaternion.FromToRotation(link,target+up*(Mathf.Sign(height)*lift))*joint.rotation;
+                end.rotation=rotation;
+                return target-flat;
+            }
+            var delta=forward*push+left*outwards;
+            var moved=Shift(leftShoulder,leftElbow,delta-Vector3.ClampMagnitude(delta*.37f,.11f));
+            Shift(leftElbow,leftPalm,delta-moved);
+            return true;
+        }
         internal void AimHospitalTorch(){
-            // Keep the stable camera beam for free look and backpedalling.
-            // On a turn, bring the light to the lens and use the body's yaw.
+            // Move the source to the lens on a diagonal, keeping the camera heading.
             float turn=Mathf.SmoothStep(0,1,lensBlend);
             var cam=view.transform;
-            var aim=Quaternion.Euler(pitch,yaw+travelYaw,0);
+            var aim=cam.rotation;
             var direction=aim*Vector3.forward;
-            if(!Busy||Jumping){
-                var pivot=leftElbow.position;
-                var target=Vector3.Lerp(cam.position,pivot,turn)+direction*6f-pivot;
+            var goal=Vector3.Lerp(cam.position,leftElbow.position,turn)+direction*6f;
+            void AimJoint(Transform joint){
+                var pivot=joint.position;
+                var target=goal-pivot;
                 var barrel=(torchAim.position-torchLens.position).normalized;
                 var perpendicular=Vector3.ProjectOnPlane(torchLens.position-pivot,barrel);
                 var point=perpendicular+barrel*Mathf.Sqrt(target.sqrMagnitude-perpendicular.sqrMagnitude);
                 var converge=Quaternion.FromToRotation(point,target);
-                // Rotate forearm, hand and prop together, preserving the wrist.
-                leftElbow.rotation=Quaternion.Slerp(converge,Quaternion.FromToRotation(barrel,direction),turn)*leftElbow.rotation;
+                joint.rotation=Quaternion.Slerp(converge,Quaternion.FromToRotation(barrel,direction),turn)*joint.rotation;
             }
-            if(turn==0&&travelYaw==0)return;
+            bool aiming=!Busy||Jumping;
+            if(aiming)AimJoint(leftElbow);
+            // After moving the grip, recover convergence on the same camera point.
+            if(ClearTorchFromHair()&&aiming&&turn<1)AimJoint(leftPalm);
+            if(turn==0)return;
             var origin=Vector3.Lerp(cam.position,torchLens.position,turn);
             // Keep the emitting point on the player's side of a nearby wall.
             var center=transform.position+Vector3.up*(1.42f-.35f*Mathf.SmoothStep(0,1,crouchBlend));
