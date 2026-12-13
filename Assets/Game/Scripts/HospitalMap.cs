@@ -274,6 +274,9 @@ namespace Ponyeo {
             if((knownLocks&DoorLock.ExamNorth)!=0)DoorMark(examNorth,MapInk.Padlock);
             if((knownLocks&DoorLock.InjectionWest)!=0)DoorMark(injectionWest,MapInk.Padlock);
             if((knownLocks&DoorLock.Dispensary)!=0)DoorMark(dispensaryLink,MapInk.Padlock);
+            if((knownLocks&DoorLock.Generator)!=0)DoorMark(generatorDoor,MapInk.Padlock);
+            if((knownLocks&DoorLock.Electrical)!=0)DoorMark(electricalDoor,MapInk.Padlock);
+            if((knownLocks&DoorLock.StorageLink)!=0)DoorMark(storageLink,MapInk.Padlock);
             for(int i=0;i<hallBlocks.Length;i++){
                 if((knownHallBlocks&(1<<i))==0)continue;
                 var block=hallBlocks[i];

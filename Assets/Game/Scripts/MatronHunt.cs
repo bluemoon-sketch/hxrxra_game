@@ -26,9 +26,6 @@ namespace Ponyeo {
         Vector3 rushDir;
         public bool Charging=>rushLeft>0&&coil<=0;
         public bool WindingUp=>coil>0;
-        const float PoundDuration=2f;
-        readonly System.Collections.Generic.Queue<HospitalDoor> closedDoors=new();
-        float doorTime=-1;
 
         Material veil,stains;
         GraphicsBuffer bindPoints;
@@ -140,64 +137,10 @@ namespace Ponyeo {
             tour.StartCoroutine(tour.MatronBite(this));
         }
 
-        internal void DoorClosed(HospitalDoor door,float playerSide){
-            if(door.transform.InverseTransformPoint(transform.position).z*playerSide>=0||closedDoors.Contains(door))return;
-            closedDoors.Enqueue(door);
-            path.Reset();
-        }
-        void StopPounding(){
-            if(doorTime>=0&&throat.clip==doorKnocks)throat.Stop();
-            doorTime=-1;
-        }
-        void ClearDoors(){
-            StopPounding();
-            closedDoors.Clear();
-        }
-        bool FollowClosedDoors(float dt){
-            while(closedDoors.Count>0){
-                var door=closedDoors.Peek();
-                if(!tour.CanMatronOpen(door)){
-                    closedDoors.Dequeue();
-                    StopPounding();
-                    path.Reset();
-                    continue;
-                }
-                if(door.OpeningByMatron){Play("Idle");return true;}
-                var frame=door.transform;
-                float side=Mathf.Sign(frame.InverseTransformPoint(transform.position).z);
-                var facing=-side*frame.forward;
-                var mark=frame.position-facing*.59f;
-                if(Flat(mark-transform.position).sqrMagnitude>.0144f||!Clear(mark,1f)){
-                    StopPounding();
-                    MoveToward(mark,dt);
-                    return true;
-                }
-                Play("Idle",.06f);
-                Turn(facing,dt);
-                if(Vector3.Dot(transform.forward,facing)<.95f)return true;
-                if(doorTime<0){
-                    QuietRoar();
-                    fading=false;
-                    throat.clip=doorKnocks;
-                    throat.pitch=doorKnocks.length/PoundDuration;
-                    throat.volume=1;
-                    throat.Play();
-                    doorTime=0;
-                }else if((doorTime+=dt)>=PoundDuration){
-                    StopPounding();
-                    throat.pitch=1;
-                    tour.PushDoor(door,side,throat);
-                }
-                return true;
-            }
-            return false;
-        }
-
         bool HuntByEar(float dt){
             if(!tour.Entered||Resting){Play("Idle");return true;}
             if(rushLeft>0){AdvanceRush(dt);return true;}
             if(TouchingPlayer()){CatchPlayer();return true;}
-            if(Pursuing&&FollowClosedDoors(dt))return true;
             if(brake>0){brake=Mathf.Max(0,brake-dt);return true;}
             if(listen>0){
                 listen=Mathf.Max(0,listen-dt);
@@ -292,18 +235,6 @@ namespace Ponyeo {
         void PoseBlindHunt(){
             if(!tour||tour.BlockInput||!tour.Entered||recover>0||Time.deltaTime<=0)return;
             BindUpperBody();
-            if(doorTime>=0){
-                // Two pairs of blows, timed to the four transients in PharmacyKnocks.
-                float Beat(float at)=>Mathf.Clamp01(1-Mathf.Abs(doorTime-at)/.17f);
-                float hit=Beat(.04f)+Beat(.38f)+Beat(1.10f)+Beat(1.43f);
-                chestJoint.localRotation*=Quaternion.Euler(-5+28*hit,0,6);
-                headJoint.localRotation*=Quaternion.Euler(-10-16*hit,0,9);
-                for(int i=0;i<2;i++){
-                    var hand=new Vector3(i==0?.08f:-.08f,.18f-.21f*hit,.22f+.38f*hit);
-                    Grip(i,shoulders[i].position+transform.TransformDirection(hand),1);
-                }
-                return;
-            }
             float t=Time.time;
             float load=coil>0?Mathf.SmoothStep(0,1,1-coil/CoilTime):0;
             float dash=Charging?1:0;

@@ -103,6 +103,10 @@ namespace Ponyeo {
 
         internal bool NoticedLockerEntry(HospitalTour scene){
             if(tour!=scene||!isActiveAndEnabled||showcase||Stunned||!body.enabled)return false;
+            // The second sample is taken after walking up to the locker. Keep the
+            // cover that was present when E was pressed, even if the door now swings.
+            if(!scene.Sheltering)coveredEntry=closedDoors.Count>0&&!closedDoors.Peek().door.OpeningByMonster;
+            if(coveredEntry)return false;
             if(voice==WardVoice.Matron){
                 if(Pursuing)return SeesDuringHunt();
                 if(!HeardRun())return false;
@@ -113,6 +117,7 @@ namespace Ponyeo {
         }
 
         internal void Investigate(Vector3 mark){
+            ClearDoors();
             if(voice==WardVoice.Matron)CancelRush();
             path.Reset();
             attacking=contact=false;

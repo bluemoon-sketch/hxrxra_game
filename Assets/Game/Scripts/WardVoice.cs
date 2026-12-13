@@ -10,7 +10,8 @@ namespace Ponyeo {
         AudioClip contactSound;
         AudioClip rattle,rushCry;
         AudioSource alertVoice;
-        AudioClip roar,answer,doorKnocks;
+        AudioClip roar,answer;
+        AudioSource pounding;
         float nextRoar;
         int lastMoan=-1,nextAttack;
         float nextMoan;
@@ -42,7 +43,6 @@ namespace Ponyeo {
                 if(!alertVoice){
                     roar=Resources.Load<AudioClip>("WardAudio/MatronRoarA");
                     answer=Resources.Load<AudioClip>("WardAudio/MatronRoarB");
-                    doorKnocks=Resources.Load<AudioClip>("Foley/PharmacyKnocks");
                     alertVoice=gameObject.AddComponent<AudioSource>();
                     alertVoice.playOnAwake=false;
                     alertVoice.spatialBlend=.72f;
@@ -77,6 +77,7 @@ namespace Ponyeo {
             nextMoan=Random.Range(4.2f,7.3f);
         }
         void OnDisable(){
+            ClearDoors();
             if(throat)throat.Stop();
             if(alertVoice)alertVoice.Stop();
         }
@@ -112,10 +113,10 @@ namespace Ponyeo {
         }
         void VoiceFrame(float dt){
             if(dt<=0){
-                if(!voicePaused){throat.Pause();if(alertVoice)alertVoice.Pause();voicePaused=true;}
+                if(!voicePaused){throat.Pause();if(alertVoice)alertVoice.Pause();if(pounding)pounding.Pause();voicePaused=true;}
                 return;
             }
-            if(voicePaused){throat.UnPause();if(alertVoice)alertVoice.UnPause();voicePaused=false;}
+            if(voicePaused){throat.UnPause();if(alertVoice)alertVoice.UnPause();if(pounding)pounding.UnPause();voicePaused=false;}
             if(alertVoice&&Pursuing){
                 nextRoar-=dt;
                 if(nextRoar<=0&&!Biting&&!WindingUp&&!Charging&&!Resting&&doorTime<0&&tour&&!tour.BlockInput)

@@ -350,8 +350,8 @@ public static class HaewolBuilder {
         var floor=tour.floors[0].transform;
         var passage=floor.GetComponentsInChildren<HospitalDoor>().Single(d=>
             Vector3.Distance(d.transform.localPosition,new Vector3(10,.026f,39.30f))<.05f);
-        passage.heldOpen=true;
-        passage.Swing(1,1);
+        passage.heldOpen=false;
+        passage.Swing(0,1);
         EditorUtility.SetDirty(passage);
         Vector3 P(float x,float z)=>new(x,.012f,z);
         void PlaceMonster(string kind,Vector3 start,float yaw,params Vector3[] patrol){
@@ -375,12 +375,12 @@ public static class HaewolBuilder {
             west,P(west.x,26.57f),west,east,P(east.x,27.75f),east);
         PlaceMonster("Matron",P(1.22f,27.21f),26);
         PlaceMonster("Crawler",P(8.89f,3.30f),-90);
-        // Straight approach from both sides keeps the Warden centred between the leaves.
+        // The storage link is locked. The Warden stays on the electrical-room side.
         float crossing=passage.transform.position.z;
         var power=P(6.58f,crossing);
-        var stores=P(13.18f,crossing);
+        var link=P(8.52f,crossing);
         var start=P(power.x,36.93f);
-        PlaceMonster("Warden",start,0,power,stores,P(stores.x,36.94f),stores,power,start);
+        PlaceMonster("Warden",start,0,power,link,P(link.x,36.94f),link,power,start);
     }
     static GameObject Study(Transform parent,int i){
         var go=WardRig.Spawn(names[i],parent);

@@ -28,6 +28,15 @@ namespace Ponyeo {
             examWest=Door(8,21.12f);
             examNorth=Door(10.43f,24.45f);
             injectionWest=Door(8,27.75f);
+            generatorDoor=Door(-12.9f,34.35f);
+            electricalDoor=Door(6.6f,34.35f);
+            storageLink=Door(10,39.3f);
+            storageLink.heldOpen=false;
+            storageLink.Swing(0,1);
+            // Start open into the rooms, but allow the player to shut each behind them.
+            Door(-8,26.57f).Swing(1,1);
+            Door(-4.9f,34.35f).Swing(1,-1);
+            Door(13.61f,34.35f).Swing(1,-1);
             loungeSouth=Door(2.92f,25.04f);
             loungeNorth=Door(2.6f,30);
             loungeWest=Door(-4.7f,27.55f);
@@ -281,6 +290,7 @@ namespace Ponyeo {
             shove=close;
         }
         void LateUpdate(){
+            if(doorTime>=0){PosePounding();return;}
             if(voice==WardVoice.Matron){
                 if(inLoungeScene)PoseLounge();
                 else if(Biting)PoseBite();

@@ -1,0 +1,187 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Ponyeo {
+    public sealed partial class WardMonster {
+        const float PoundDuration=4.5f,KnockCycle=PoundDuration/2,SearchDuration=10f;
+        readonly Queue<(HospitalDoor door,float side)> closedDoors=new();
+        float doorTime=-1;
+        bool coveredEntry;
+        enum Sweep { None, Enter, Search, Retrace, Exit, Return }
+        Sweep sweep;
+        Vector3 patrolOrigin,threshold,inward,inside,scanPoint;
+        float sweepTime,scanTime;
+        int scanIndex;
+
+        internal void DoorClosed(HospitalDoor door,float playerSide){
+            if(door.transform.InverseTransformPoint(transform.position).z*playerSide>=0)return;
+            foreach(var entry in closedDoors)if(entry.door==door)return;
+            closedDoors.Enqueue((door,-playerSide));
+            CancelRush();
+            path.Reset();
+        }
+        void StopPounding(){
+            if(doorTime>=0){
+                if(pounding){pounding.Stop();pounding.loop=false;}
+                if(throat)throat.Stop();
+            }
+            doorTime=-1;
+        }
+        void ClearDoors(){
+            StopPounding();
+            closedDoors.Clear();
+            coveredEntry=false;
+            sweep=Sweep.None;
+        }
+        void BeginPounding(){
+            QuietRoar();
+            if(!pounding){
+                pounding=gameObject.AddComponent<AudioSource>();
+                pounding.playOnAwake=false;
+                pounding.spatialBlend=.88f;
+                pounding.rolloffMode=AudioRolloffMode.Linear;
+                pounding.minDistance=7;
+                pounding.maxDistance=21;
+                pounding.dopplerLevel=0;
+                pounding.clip=Resources.Load<AudioClip>("Foley/PharmacyKnocks");
+            }
+            // Play two full cycles so the impacts keep their attack at the longer duration.
+            pounding.pitch=pounding.clip.length/KnockCycle;
+            pounding.loop=true;
+            pounding.Play();
+            doorTime=0;
+            if(attacks[nextAttack])Vocalize(true);
+        }
+        void PosePounding(){
+            BindUpperBody();
+            // Match the two pairs of impacts to the playback rate of the door track.
+            float sourceTime=Mathf.Repeat(doorTime,KnockCycle)*pounding.pitch;
+            float Beat(float at)=>Mathf.Clamp01(1-Mathf.Abs(sourceTime-at)/.14f);
+            float hit=Beat(.033f)+Beat(.31f)+Beat(.90f)+Beat(1.17f);
+            chestJoint.localRotation*=Quaternion.Euler(-5+28*hit,0,6);
+            headJoint.localRotation*=Quaternion.Euler(-10-16*hit,0,9);
+            for(int i=0;i<2;i++){
+                var hand=new Vector3(i==0?.08f:-.08f,.18f-.21f*hit,.22f+.38f*hit);
+                Grip(i,shoulders[i].position+transform.TransformDirection(hand),1);
+            }
+        }
+
+        bool FollowClosedDoors(float dt){
+            var (door,side)=closedDoors.Peek();
+            if(door&&door.OpeningByMonster){
+                StopPounding();Play("Idle");return true;
+            }
+            if(!tour.CanMonsterOpen(door)){
+                closedDoors.Dequeue();
+                StopPounding();
+                path.Reset();
+                if(door&&door.Open&&closedDoors.Count==0){
+                    threshold=door.transform.position;
+                    inward=-side*door.transform.forward;
+                    if(tour.Sheltering){
+                        Pursuing=false;
+                        idle=listen=0;
+                        // Clear both leaves before a wide monster tries to turn sideways.
+                        float depth=ClearLane(inward,3f)-Flat(transform.position-threshold).magnitude;
+                        inside=threshold+inward*Mathf.Clamp(depth-.12f,.65f,1.85f);
+                        sweep=Sweep.Enter;
+                        sweepTime=0;
+                    }else Track(threshold+inward*1.35f);
+                }
+                return closedDoors.Count>0;
+            }
+            var facing=-side*door.transform.forward;
+            var mark=door.transform.position-facing*Mathf.Max(.59f,body.radius+.15f);
+            if(Flat(mark-transform.position).sqrMagnitude>.0144f||!Clear(mark,1f)){
+                StopPounding();
+                MoveToward(mark,dt);
+                return true;
+            }
+            Play("Idle",.06f);
+            Turn(facing,dt);
+            if(Vector3.Dot(transform.forward,facing)<.95f)return true;
+            if(doorTime<0)BeginPounding();
+            else{
+                float previous=doorTime;
+                doorTime+=dt;
+                if(previous<KnockCycle&&doorTime>=KnockCycle&&attacks[nextAttack])Vocalize(true);
+                if(doorTime>=PoundDuration||Mathf.Approximately(doorTime,PoundDuration)){
+                    StopPounding();
+                    pounding.pitch=1;
+                    tour.PushDoor(door,side,pounding);
+                }
+            }
+            return true;
+        }
+
+        // Pick a short, clear walk into the room, never a destination at the player's locker.
+        void ScanDirection(){
+            var side=Vector3.Cross(Vector3.up,inward);
+            float sign=scanIndex++%2==0?1:-1;
+            var pos=transform.position;
+            float best=0;
+            scanPoint=pos;
+            for(int i=0;i<4;i++){
+                var aim=i switch{
+                    0=>threshold+inward*(scanIndex%2==0?1.5f:3.2f)+side*(sign*1.85f),
+                    1=>threshold+inward*3.5f,
+                    2=>inside-side*(sign*1.7f),
+                    _=>inside
+                };
+                var dir=Flat(aim-pos);
+                float room=ClearLane(dir.normalized,Mathf.Min(1.75f,dir.magnitude))-.1f;
+                if(room<=best)continue;
+                best=room;
+                scanPoint=pos+dir.normalized*room;
+                if(best>1.1f)break;
+            }
+            scanTime=2.5f;
+        }
+        bool SweepRoom(float dt){
+            if(!tour.BlockInput){
+                var p=tour.player;
+                bool found=voice==WardVoice.Matron?HeardRun()||TouchingPlayer():
+                    InSight(p.transform.position,p.Crouched?.72f:1.02f,false);
+                if(found){
+                    path.Reset();
+                    if(voice==WardVoice.Matron)AlertMatron(p.transform.position);
+                    else Track(p.transform.position);
+                    return false;
+                }
+            }
+            sweepTime+=dt;
+            if(sweep==Sweep.Search){
+                if(sweepTime<SearchDuration){
+                    if((scanTime-=dt)<=0)ScanDirection();
+                    if(scanTime>.65f&&Flat(scanPoint-transform.position).magnitude>.14f)MoveToward(scanPoint,dt);
+                    else{
+                        Play("Idle");
+                        Turn(Quaternion.AngleAxis(scanIndex%2==0?-68:68,Vector3.up)*inward,dt);
+                    }
+                    return true;
+                }
+                sweep=Sweep.Retrace;sweepTime=0;path.Reset();
+            }
+            Vector3 goal=sweep switch{
+                Sweep.Enter or Sweep.Retrace=>inside,
+                Sweep.Exit=>threshold-inward*1.05f,
+                _=>patrolOrigin
+            };
+            if(Flat(goal-transform.position).magnitude>.17f&&sweepTime<(sweep==Sweep.Return?60:8)){
+                MoveToward(goal,dt);
+                return true;
+            }
+            path.Reset();sweepTime=0;
+            if(sweep==Sweep.Enter){
+                sweep=Sweep.Search;
+                scanIndex=0;scanTime=0;
+            }else if(sweep==Sweep.Retrace)sweep=Sweep.Exit;
+            else if(sweep==Sweep.Exit)sweep=Sweep.Return;
+            else{
+                sweep=Sweep.None;idle=.6f;Play("Idle");
+                rushTimer=RushInterval;
+            }
+            return true;
+        }
+    }
+}

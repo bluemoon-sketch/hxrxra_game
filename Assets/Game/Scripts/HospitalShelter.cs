@@ -7,6 +7,7 @@ namespace Ponyeo {
         public Transform[] lockers;
         Transform nearLocker,lockerPivot;
         public bool Hidden {get;private set;}
+        internal bool Sheltering=>lockerPivot!=null;
         public bool CanHide=>nearLocker;
         bool leaveLocker;
         float shelterFill;

@@ -64,7 +64,9 @@ public static class WardReview {
         var matron=monsters.Single(x=>x.voice==WardVoice.Matron);
         var crawler=monsters.Single(x=>x.voice==WardVoice.Crawler);
         var warden=monsters.Single(x=>x.voice==WardVoice.Warden);
-        var passage=t.doors.Single(d=>d.heldOpen);
+        HospitalDoor Door(float x,float z)=>t.doors.Single(d=>d.transform.parent==t.floors[0].transform&&
+            Vector3.Distance(d.transform.position,new Vector3(x,.026f,z))<.05f);
+        var passage=Door(10,39.3f);
         var p=t.player;
         var motions=new HashSet<string>();
         yield return null;
@@ -81,7 +83,10 @@ public static class WardReview {
             yield return null;
         }
         Check("Patient absent through the reception call",!m.gameObject.activeSelf&&!m.Pursuing&&!m.GetComponent<AudioSource>());
-        Check("Open link cannot be closed",passage.Open&&float.IsInfinity(passage.Distance(new Vector3(8.52f,0,39.3f))));
+        Check("Office, linen and storage start open and can be closed",
+            new[]{Door(-8,26.57f),Door(-4.9f,34.35f),Door(13.61f,34.35f)}.All(d=>d.Open&&!d.heldOpen));
+        Check("Generator, electrical and storage link start closed",
+            new[]{Door(-12.9f,34.35f),Door(6.6f,34.35f),passage}.All(d=>!d.Open&&!d.heldOpen));
         Check("Matron in nurses' lounge",Vector3.Distance(matron.transform.position,new Vector3(1.22f,0,27.21f))<.15f);
         Check("Pharmacy empty after call",!crawler.gameObject.activeSelf&&!crawler.Pursuing);
         var reception=p.transform.position;
@@ -100,7 +105,7 @@ public static class WardReview {
         t.CompletePatientGimmick();
         Check("Gimmick starts exactly one patient patrol",t.PatientGimmickCleared&&m.isActiveAndEnabled&&m.Motion=="Walk"&&
             t.floors[0].GetComponentsInChildren<WardMonster>().Count(x=>x.voice==WardVoice.WardPatient)==1);
-        bool west=false,east=false,low=false,power=false,storage=false,back=false;
+        bool west=false,east=false,inPower=true,nearLink=false,back=false;
         int patrolStops=0;
         bool coiled=false,dashed=false,inside=true;
         float highSpeed=0;
@@ -120,14 +125,13 @@ public static class WardReview {
             if(i%90==0)File.AppendAllText(Log,$"Patrol {i}: {patient} / {guard} {warden.Motion}\n");
             west|=Vector3.Distance(patient,new Vector3(-6.24f,0,26.57f))<.28f;
             east|=Vector3.Distance(patient,new Vector3(6.24f,0,27.75f))<.28f;
-            power|=guard.x<7;
-            storage|=power&&guard.x>12.8f;
-            back|=storage&&guard.x<7;
-            low|=Mathf.Abs(guard.x-10)<.16f&&warden.Motion=="DuckWalk";
+            inPower&=guard.x<10&&guard.z>34.35f;
+            nearLink|=guard.x>8.3f;
+            back|=nearLink&&guard.x<7;
             if(west&&east&&back&&Mathf.Abs(patient.x)<.08f&&patrolStops>=matron.patrol.Length)break;
         }
         Check("Office via staff corridor to injection room",west&&east);
-        Check("Warden passes through the link in both directions",back&&low);
+        Check("Warden patrol stays on the electrical side of the locked link",back&&inPower);
         Check("No pursuit from reception",monsters.All(x=>!x.Pursuing));
         // Start the patient encounter in the straight corridor even if the nurse takes a detour.
         for(int i=0;i<1000&&Mathf.Abs(m.transform.position.x)>.08f;i++)yield return null;
@@ -195,8 +199,9 @@ public static class WardReview {
         t.SetLevel(1,false);yield return null;
         Check("Not on second floor",monsters.All(x=>!x.gameObject.activeInHierarchy));
         t.SetLevel(0,true);yield return null;
-        Check("Only unlocked monsters return",monsters.All(x=>x.gameObject.activeInHierarchy==(x!=crawler)&&!x.Pursuing)&&passage.Open);
+        Check("Only unlocked monsters return",monsters.All(x=>x.gameObject.activeInHierarchy==(x!=crawler)&&!x.Pursuing)&&!passage.Open);
         if(Application.isBatchMode){
+            yield return DoorEscape(t,m,Door(-8,26.57f),Check);
             yield return LockerChecks(t,matron,m,warden,Check);
             yield return MatronChecks(t,matron,m,Check);
         }
@@ -322,15 +327,16 @@ public static class WardReview {
         check("Player closes the lounge door during pursuit",t.InSequence&&matron.Pursuing);
         for(int i=0;i<90&&t.InSequence;i++)yield return null;
         p.Teleport(frame.position-frame.forward*2.22f);
-        var source=matron.GetComponent<AudioSource>();
-        for(int i=0;i<120&&(!source.clip||source.clip.name!="PharmacyKnocks");i++)yield return null;
+        AudioSource Knocks()=>matron.GetComponents<AudioSource>().FirstOrDefault(a=>a.clip&&a.clip.name=="PharmacyKnocks");
+        for(int i=0;i<120&&!Knocks();i++)yield return null;
+        var source=Knocks();
         check("Pounds only at the door without blocking player input",!door.Open&&!t.BlockInput&&
-            door.Distance(matron.transform.position)<.75f&&source.clip&&source.clip.name=="PharmacyKnocks"&&
-            Mathf.Abs(source.clip.length/source.pitch-2)<.01f);
+            door.Distance(matron.transform.position)<.75f&&source&&source.loop&&Mathf.Abs(2*source.clip.length/source.pitch-4.5f)<.01f&&
+            matron.GetComponent<AudioSource>().clip.name.StartsWith("MatronAttack"));
         var shut=door.hinges[0].localRotation;
         int ticks=0;
-        while(ticks<90&&Quaternion.Angle(door.hinges[0].localRotation,shut)<.1f){ticks++;yield return null;}
-        check($"Door stays shut through both pairs of blows ({ticks} frames)",ticks>=60&&ticks<=63);
+        while(ticks<150&&Quaternion.Angle(door.hinges[0].localRotation,shut)<.1f){ticks++;yield return null;}
+        check($"Door stays shut through 4.5 seconds of blows ({ticks} frames)",ticks>=135&&ticks<=138);
         for(int i=0;i<48&&frame.InverseTransformPoint(matron.transform.position).z>-.2f;i++)yield return null;
         check("Matron opens and crosses the threshold in pursuit",door.Open&&matron.Pursuing&&
             frame.InverseTransformPoint(matron.transform.position).z<-.2f);
@@ -346,7 +352,7 @@ public static class WardReview {
         for(int i=0;i<90&&t.InSequence;i++)yield return null;
         yield return new WaitForSeconds(.68f);
         check("Matron pounds from the other side too",!door.Open&&door.Distance(matron.transform.position)<.75f&&
-            source.clip&&source.clip.name=="PharmacyKnocks"&&Mathf.Abs(source.pitch-.82f)<.01f);
+            source&&source.loop&&Mathf.Abs(2*source.clip.length/source.pitch-4.5f)<.01f);
         t.CheckDoors(true);
         for(int i=0;i<90&&t.InSequence;i++)yield return null;
         check("Player can interrupt pounding by reopening the door",door.Open&&door.Side>0&&!source.isPlaying);
@@ -429,6 +435,42 @@ public static class WardReview {
         matron.Hit(20,before);
         yield return new WaitForSeconds(.5f);
         check("Only the next valid hit triggers third-hit push",Vector3.Distance(before,matron.transform.position)>1f);
+    }
+    static IEnumerator DoorEscape(HospitalTour t,WardMonster patient,HospitalDoor door,System.Action<string,bool> check){
+        foreach(var actor in t.floors[0].GetComponentsInChildren<WardMonster>())actor.gameObject.SetActive(false);
+        var p=t.player;
+        p.hp=100;
+        var frame=door.transform;
+        var start=frame.position+frame.forward*2.26f;
+        patient.transform.SetPositionAndRotation(start,Quaternion.LookRotation(-frame.forward));
+        patient.gameObject.SetActive(true);
+        p.Teleport(frame.position-frame.forward*1.28f);
+        p.yaw=frame.eulerAngles.y;p.transform.rotation=frame.rotation;p.PlaceCamera(1);
+        Physics.SyncTransforms();
+        patient.Hit(1,start);
+        t.CheckDoors(true);
+        for(int i=0;i<150&&!patient.GetComponents<AudioSource>().Any(a=>a.loop&&a.clip&&a.clip.name=="PharmacyKnocks");i++)yield return null;
+        yield return new WaitForSeconds(4.3f);
+        check("Office stays closed until the last blow",!door.Open&&patient.Pursuing);
+        var unit=t.lockers.First(l=>l.gameObject.activeInHierarchy&&Mathf.Abs(l.position.x+9.45f)<.02f);
+        p.Teleport(unit.TransformPoint(0,.025f,-1.05f));
+        p.yaw=unit.eulerAngles.y;p.transform.rotation=unit.rotation;p.PlaceCamera(1);
+        Physics.SyncTransforms();
+        bool entered=t.TryLocker(true);
+        check("Locker input accepted before the opening",entered);
+        if(!entered)yield break;
+        float inside=0;
+        bool back=false;
+        for(int i=0;i<810;i++){
+            yield return null;
+            if(frame.InverseTransformPoint(patient.transform.position).z<0)inside+=Time.deltaTime;
+            if(inside>0&&Vector3.Distance(start,patient.transform.position)<.25f){back=true;break;}
+        }
+        check("Patient searches, leaves and returns without finding the locker",
+            door.Open&&inside>=10&&back&&!patient.Pursuing&&t.Hidden&&p.hp==100);
+        patient.gameObject.SetActive(false);
+        t.ExitLocker();
+        for(int i=0;i<120&&t.InSequence;i++)yield return null;
     }
     static IEnumerator LockerChecks(HospitalTour t,WardMonster matron,WardMonster patient,WardMonster warden,System.Action<string,bool> check){
         var p=t.player;

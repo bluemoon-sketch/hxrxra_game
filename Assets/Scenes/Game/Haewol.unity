@@ -137681,7 +137681,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8762568735643020554, guid: 99c7a1073baa23444a623fb7029c5914, type: 3}
       propertyPath: patrol.Array.data[1].x
-      value: 13.18
+      value: 8.52
       objectReference: {fileID: 0}
     - target: {fileID: 8762568735643020554, guid: 99c7a1073baa23444a623fb7029c5914, type: 3}
       propertyPath: patrol.Array.data[1].y
@@ -137693,7 +137693,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8762568735643020554, guid: 99c7a1073baa23444a623fb7029c5914, type: 3}
       propertyPath: patrol.Array.data[2].x
-      value: 13.18
+      value: 8.52
       objectReference: {fileID: 0}
     - target: {fileID: 8762568735643020554, guid: 99c7a1073baa23444a623fb7029c5914, type: 3}
       propertyPath: patrol.Array.data[2].y
@@ -137705,7 +137705,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8762568735643020554, guid: 99c7a1073baa23444a623fb7029c5914, type: 3}
       propertyPath: patrol.Array.data[3].x
-      value: 13.18
+      value: 8.52
       objectReference: {fileID: 0}
     - target: {fileID: 8762568735643020554, guid: 99c7a1073baa23444a623fb7029c5914, type: 3}
       propertyPath: patrol.Array.data[3].y
@@ -179399,7 +179399,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1152138027}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: -0.70090926, z: 0, w: 0.71325046}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0.77599996, y: -0, z: -0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -288464,7 +288464,7 @@ MonoBehaviour:
   span: 1.5519999
   stair: 0
   stall: 0
-  heldOpen: 1
+  heldOpen: 0
 --- !u!1001 &1919203416
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -304846,7 +304846,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1991882231}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0.70090926, z: 0, w: 0.71325046}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -0.77599996, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0

@@ -40,6 +40,7 @@ namespace Ponyeo {
             HP=maxHP;
             matronHits=0;
             if(voice==WardVoice.Matron)ResetHunt();
+            else ClearDoors();
             Biting=false;
             body.enabled=!PharmacyActor;
             transform.Find("Hip").localRotation=Quaternion.identity;
@@ -61,8 +62,8 @@ namespace Ponyeo {
         public void Hit(int damage,Vector3 point){
             if(damage<=0||!isActiveAndEnabled||Stunned||IgnoresStrike||tour&&tour.BlockInput||PharmacyActor)return;
             bool pushed=false;
+            StopPounding();
             if(voice==WardVoice.Matron){
-                StopPounding();
                 CancelRush();
                 if(tour&&!showcase)AlertMatron(tour.player.transform.position);
                 // The flinch already acknowledges a direct hit, so do not add a listening pause.
@@ -87,6 +88,7 @@ namespace Ponyeo {
             if(tour&&voice!=WardVoice.Matron)Track(tour.player.transform.position);
         }
         void KnockDown(){
+            ClearDoors();
             HP=0;
             Pursuing=attacking=contact=false;
             recover=idle=search=0;
@@ -108,6 +110,8 @@ namespace Ponyeo {
             Play("Idle",.08f);
         }
         void Track(Vector3 p){
+            if(!Pursuing&&sweep==Sweep.None)patrolOrigin=transform.position;
+            sweep=Sweep.None;
             lastSeen=p;search=2.1f;Pursuing=true;idle=0;
         }
         static Vector3 Flat(Vector3 p)=>new(p.x,0,p.z);
@@ -159,14 +163,24 @@ namespace Ponyeo {
             DoorClearance();
             if(Biting||tour&&tour.LockerHunter==this)return;
             bool matron=voice==WardVoice.Matron;
+            if(tour&&closedDoors.Count>0){
+                if(tour.PlayerDoor==closedDoors.Peek().door)StopPounding();
+                else if(!tour.BlockInput||tour.Sheltering||tour.PlayerDoor){
+                    if(FollowClosedDoors(dt))return;
+                }else StopPounding();
+            }
+            if(tour&&tour.PlayerDoor){
+                attacking=false;recover=pushTime=0;CancelRush();Play("Idle");return;
+            }
+            if(tour&&sweep!=Sweep.None&&(!tour.BlockInput||tour.Sheltering)&&SweepRoom(dt))return;
             if(matron&&tour&&tour.Hidden){
                 if(Pursuing)EndHunt();
                 if(!Resting)FollowRoute(dt);
                 return;
             }
             if(tour&&(tour.InSequence||tour.Hidden)){
-                if(matron){CancelRush();StopPounding();pushTime=0;}
-                else Pursuing=false;
+                if(matron){CancelRush();pushTime=0;}
+                else if(closedDoors.Count==0)Pursuing=false;
                 attacking=false;recover=0;path.Reset();Play("Idle");return;
             }
             if(tour&&tour.BlockInput)return;

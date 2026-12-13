@@ -348,8 +348,15 @@ def roomset(floor):
   pos=0
   for mid in openings(a):
    wall('z',pos,mid-1.283,a,jambs=(pos>0,True))
-   block(a,.623,mid,.18,1.246,2.566,'Sea',True)
+   # Meet the recessed green panels flush below the sill, keeping the wall collider.
+   block(a,.623,mid,.199,1.246,2.574,'Sea')
+   bounds(a,.623,mid,.18,1.246,2.566)
    block(a,3.155,mid,.18,1.09,2.566,'Chalk',True)
+   # Return the jambs and sill behind the sash so the trim ends stay concealed.
+   reveal=a-math.copysign(.02,a)
+   for edge in (-1,1):
+    block(reveal,1.93,mid+edge*1.28,.30,1.38,.04,'Chalk')
+   block(reveal,1.23,mid,.30,.04,2.61,'Sea')
    bounds(a,1.928,mid,.18,1.364,2.566)
    pos=mid+1.283
   wall('z',pos,42,a,jambs=(True,False))
