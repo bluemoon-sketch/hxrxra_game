@@ -17,7 +17,7 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={0,3,1,2,3};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge }
         public Scene Current {get;private set;}
         const string Hero="호로라";
         // The first four expressions share a sheet. Additional portraits use a full texture.
@@ -102,6 +102,12 @@ namespace Ponyeo {
             (Hero,"피가 묻어있어.",2),
             (Hero,"무슨 일이 있었던 걸까...",Worried)
         };
+        static readonly (string speaker,string text,int face)[] badgeAfterSujin={
+            staffBadge[0],
+            (Hero,"잠깐... 아까 화장실에서 봤던 귀신 이름표가 분명?",0),
+            (Hero,"세상에나. 이 언니 귀신이었던거야?",2),
+            staffBadge[2]
+        };
         static readonly (string speaker,string text,int face)[] labNotes={
             (Hero,"오우, 공포게임에서 봤던 내용이야.",3),
             (Hero,"녹을 제거할 수 있는 용액을 조제할 수 있겠어!",1),
@@ -120,6 +126,18 @@ namespace Ponyeo {
         static readonly (string speaker,string text,int face)[] sujin={
             (Hero,"저기... 누구세요?",2),
             (Hero,"길을 좀 묻고싶은데, 괜찮으신가요...?",0)
+        };
+        static readonly (string speaker,string text,int face)[] pawnPickup={
+            (Hero,"와씨, 간 떨어질 뻔 했네... 귀, 귀신이었지, 방금?",2),
+            (Hero,"으음... 지금이라도 폰으로 촬영해?",0),
+            (Hero,"이 정도면 내 숙명의 라이벌 '비스트 미스트'\n제치는 것도 가능하겠는데...",3),
+            (Hero,"라고 할 뻔. 정신 차리고 포녀부터 구하러 가자.",1)
+        };
+        static readonly (string speaker,string text,int face)[] pawnAfterBadge={
+            pawnPickup[0],
+            (Hero,"귀신 이름표가 김수진이었지, 방금...?",0),
+            (Hero,"혹시 아까 주운 사원증의 간호사 언니?",2),
+            (Hero,"뭔가 있네, 이 병원. 뭔가 있어...",Worried)
         };
         static readonly (string speaker,string text,int face)[] mensRoomFirst={
             (Hero,"아니, 습관처럼 남자 화장실 들어온거 아니냐구요?",2),
@@ -148,8 +166,6 @@ namespace Ponyeo {
         static readonly Color Rose=new Color(1,.58f,.68f);
         static readonly Color Sky=new Color(.56f,.86f,1);
         static readonly Color RoseRule=new Color(.88f,.73f,.82f,.52f);
-        static readonly Color SkyRule=new Color(.70f,.83f,.93f,.52f);
-        Image[] rules;
         static readonly Color Muted=new Color(.71f,.76f,.83f);
         Font font;
         RectTransform basePanel;
@@ -231,6 +247,9 @@ namespace Ponyeo {
             Scene.Broadcast=>broadcast.Length,
             Scene.PackCheese or Scene.PetMochi=>1,
             Scene.Sujin=>sujin.Length,
+            Scene.PawnPickup=>pawnPickup.Length,
+            Scene.PawnAfterBadge=>pawnAfterBadge.Length,
+            Scene.BadgeAfterSujin=>badgeAfterSujin.Length,
             Scene.StaffBadge=>staffBadge.Length,
             Scene.RustyExamKey=>rustyExamKey.Length,
             Scene.LabNotes=>labNotes.Length,
@@ -244,11 +263,14 @@ namespace Ponyeo {
         void SetSpeakerColors(bool horora){
             var accent=horora?Rose:Sky;
             speaker.color=accent;
-            // The baked panel uses Rule for the pulse, translucent divider and advance chevron.
-            rules??=System.Array.FindAll(speaker.transform.parent.GetComponentsInChildren<Image>(true),
-                image=>image.name=="Rule");
-            foreach(var rule in rules)
-                rule.color=rule.color.a<1f?(horora?RoseRule:SkyRule):accent;
+            // Read the live panel on each line. Unity can restore a cached array as empty on reload.
+            var panel=speaker.transform.parent;
+            var divider=horora?RoseRule:new Color(Sky.r,Sky.g,Sky.b,RoseRule.a);
+            for(int i=0;i<panel.childCount;i++){
+                var child=panel.GetChild(i);
+                if(!child.TryGetComponent<Image>(out var rule)||rule.name!="Rule")continue;
+                rule.color=rule.color.a<1f?divider:accent;
+            }
         }
         void Display(){
             var (name,text,cell)=Current switch{
@@ -262,6 +284,9 @@ namespace Ponyeo {
                 Scene.PackCheese=>(Hero,"치즈 없인 살아갈 수 없는 몸이라구. 잔뜩 챙기자!",3),
                 Scene.PetMochi=>(Hero,mochiLines[lastMochiLine],3),
                 Scene.Sujin=>sujin[Line],
+                Scene.PawnPickup=>pawnPickup[Line],
+                Scene.PawnAfterBadge=>pawnAfterBadge[Line],
+                Scene.BadgeAfterSujin=>badgeAfterSujin[Line],
                 Scene.Ring=>ring[Line],
                 Scene.Call=>call[Line],
                 Scene.Barricade=>barricade[Line],

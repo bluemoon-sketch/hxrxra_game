@@ -51,16 +51,16 @@ def write(o,name,arr):
     e=child(o,name)
     e.props[0]=array('d',np.asarray(arr).ravel()) if e.props_type[0]==ord('d') else np.asarray(arr,np.int32).ravel()
 
-def orient(pts,faces,fringe_start):
+def orient(pts,faces,brow_range):
     mesh=bpy.data.meshes.new('Detail')
     mesh.from_pydata((np.array(pts)*.001).tolist(),[],faces,shade_flat=False)
     bm=bmesh.new()
     bm.from_mesh(mesh)
     bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
-    # The open fringe must also face outward with a backface-culling material.
-    if fringe_start is not None:
+    # Only the brows are open. Keep the volume on the back of each bang.
+    if brow_range is not None:
         for f in bm.faces:
-            if f.verts[0].index>=fringe_start and f.normal.y>0:f.normal_flip()
+            if brow_range[0]<=f.verts[0].index<brow_range[1] and f.normal.y>0:f.normal_flip()
     bm.to_mesh(mesh)
     bm.free()
     mesh.update()
@@ -80,7 +80,7 @@ class Trim:
         for j in range(0 if closed else 1,len(a)):
             self.f.append((a[j-1],a[j],b[j],b[j-1]))
     def commit(self,root,part,portrait=False):
-        mesh=orient(self.p,self.f,getattr(self,"fringe_start",None))
+        mesh=orient(self.p,self.f,(self.brow_start,self.brow_end) if portrait else None)
         if portrait:
             write(child(part,'LayerElementMaterial'),'Materials',np.r_[material_ids(part),np.ones(len(mesh.polygons))])
         n=len(coords(part))
@@ -117,6 +117,30 @@ class Trim:
         bpy.data.meshes.remove(mesh)
 
 
+def remove_bib(root,tailor):
+    # The old separate flap and its floating piping follow the hand morph
+    # in the source. Keep all earlier indices (including MobileGrip) intact.
+    start=5424
+    raw=np.array(child(tailor,'PolygonVertexIndex').props[0])
+    ids=np.where(raw<0,~raw,raw)
+    end=np.where(ids>=start)[0][0]
+    assert raw[end-1]<0 and np.all(ids[end:]>=start)
+    write(tailor,'Vertices',child(tailor,'Vertices').props[0][:start*3])
+    write(tailor,'PolygonVertexIndex',raw[:end])
+    edges=np.asarray(child(tailor,'Edges').props[0])
+    write(tailor,'Edges',edges[edges<end])
+    for layer,key in [('UV','UVIndex'),('Normal','NormalsIndex')]:
+        obj=child(tailor,'LayerElement'+layer)
+        write(obj,key,child(obj,key).props[0][:end])
+    links={e.props[1]:e.props[2] for e in child(root,'Connections').elems if e.props[0]==b'OO'}
+    for cl in child(root,'Objects').elems:
+        if cl.props[2]!=b'Cluster' or links.get(links.get(cl.props[0]))!=tailor.props[0]:continue
+        if not any(k.id==b'Indexes' for k in cl.elems):continue
+        ix=np.asarray(child(cl,'Indexes').props[0])
+        if np.any(ix>=start):
+            write(cl,'Weights',np.asarray(child(cl,'Weights').props[0])[ix<start])
+            write(cl,'Indexes',ix[ix<start])
+
 def collar(trim):
     # Both boundaries run from the mitre up over the shoulder into the back bib.
     # Each station holds inside and outside (lateral, depth, height) in mm.
@@ -127,15 +151,23 @@ def collar(trim):
         [30,61,1264, 91,84,1235],
         [37,43,1287,112,68,1254],
         [41,28,1306,127,51,1277],
-        [45, 8,1318,133,27,1296],
-        [40,-12,1317,132, 3,1306],
-        [38,-30,1315,131,-18,1308],
-        [30,-40,1311,130,-38,1305],
-        [33,-52,1312,130,-46,1301],
-        [30,-55,1304,129,-49,1298],
-        [29,-57,1297,127,-50,1293]]
-    # Use actual seams between coloured panels for sub-pixel clean edges.
-    sections=spline(guides)
+        [44, 8,1325,133,27,1297],
+        [38,-14,1333,133, 4,1307],
+        [26,-37,1336,132,-15,1309],
+        [12,-46,1337,131,-30,1306],
+        [ 0,-48,1338,130,-41,1301],
+        [ 0,-63,1328,129,-51,1293],
+        [ 0,-77,1309,127,-61,1281],
+        [ 0,-94,1282,124,-73,1259],
+        [ 0,-106,1250,121,-82,1232],
+        [ 0,-113,1210,118,-87,1210],
+        [ 0,-114,1193,117,-88,1193]]
+    # The piping follows the surface from the front mitre all the way
+    # around the shoulders. Continue both stripes across the bottom hem.
+    sections=list(spline(guides))
+    for d in [22,20,19.8,15.7,15.5,11.3,11.1,7,6.8,2,0]:
+        sections.append(np.array([0,-114+d*.01,1168+d,114.5+.1*d,-88,1168+d]))
+    centre={}
     for sign in (-1,1):
         last=None
         for i,row in enumerate(sections):
@@ -144,45 +176,62 @@ def collar(trim):
             tangent=(sections[min(i+1,len(sections)-1)]-sections[max(0,i-1)]).reshape(2,3).mean(0)
             normal=np.cross(tangent,b-a)
             normal/=np.linalg.norm(normal)
+            rear=ease((i-44)/26)
+            joined=i>=70
+            if joined:a[0]=0
 
             def pt(t,h,ch,tone):
-                # Crosswise camber and a rolled edge over the blouse.
-                arch=math.sin(math.pi*t)
-                q=a+(b-a)*t+normal*(h+arch*4.3*ease((len(sections)-1-i)/14))
+                # Blend the arched shoulder into a shallow curved back.
+                if joined and t==0 and sign==1:return centre[i,h]
+                q=a+(b-a)*t+normal*(h+4.3*math.sin(math.pi*t)*(1-rear))
                 q[0]*=ease(i/1.1)
-                # Tuck the two rear panels inside the original rolled neckline.
-                q[2]-=5*ease((-q[1]+8)/27)*ease((78-q[0])/27)
-                return trim.point((sign*q[0],-q[1],q[2]),ch,tone,'Chest')
-            shade=.59+.16*math.sin(i*.061)-.1*math.cos(i*.14)+.10*ease((i-53)/12)
+                q[1]+=rear*(a[1]-b[1])*t*(1-t)
+                q[2]+=rear*(a[2]-b[2])*t*(1-t)
+                if joined and t==0:q[0]=0
+                k=trim.point((sign*q[0],-q[1],q[2]),ch,tone,'Chest')
+                if joined and t==0:centre[i,h]=k
+                return k
+
+            shade=.59+.16*math.sin(i*.061)-.1*math.cos(i*.14)
+            shade+=ease((i-43)/24)*(.61+.11*ease((i-61)/26)-shade)
             rim=1-min(.72,23/width)
-            steps=[(0,2,.19),(.023,2,.36)]
-            steps+=[(t,2,shade-.13*math.cos(t*6.28)) for t in np.linspace(.055,rim,10)]
+            steps=[(0,2,.19+rear*(shade-.19)),(.023,2,.36+rear*(shade-.36))]
+            steps+=[(t,2,shade-.13*math.cos(t*6.28)*(1-rear)-rear*.057*t*t) for t in np.linspace(.055,rim,13)]
             for offset,col,val in [(20,2,shade),(19.8,3,.82),(15.7,3,.85),(15.5,2,shade),(11.3,2,shade),(11.1,3,.83),(7,3,.86),(6.8,2,shade),(2,2,shade-.13),(0,2,.23)]:
                 steps.append((1-offset/max(29,width),col,val))
+            if a[2]<=1190 and joined:
+                def hem(t):
+                    d=min((1-t)*width,a[2]-1168)
+                    if 6.9<d<11.2 or 15.6<d<19.9:return t,3,.84
+                    return t,2,shade-.052*t*t-.42*ease((2-d)/2)
+                steps=[hem(t) for t,_,_ in steps]
             front=[pt(t,0,c,v) for t,c,v in steps]
             back=[pt(t,-3.3,2,.16) for t,c,v in reversed(steps)]
             ring=front+back
-            trim.join(last,ring)
+            trim.join(last,ring,closed=not joined or i==70)
             if last is None:trim.f.append(tuple(reversed(ring)))
             last=ring
         trim.f.append(tuple(last))
 
 
-def lock(trim,knots,mirror,light=0):
-    # A broad pink midtone with one shaded inner edge, like the portrait.
+def lock(trim,sign,knots,layer=0):
+    # Each cross section turns with the skull. Width runs around the temple,
+    # thickness along its outward normal. Colour follows the same coordinates.
     prev=None
-    for x,d,z,width,thick in spline(knots):
+    for x,d,z,width,thick,angle in spline(knots):
+        sn,cs=math.sin(math.radians(angle)),math.cos(math.radians(angle))
         row=[]
         for j in range(32):
             a=math.tau*j/32
             u,v=math.cos(a),math.sin(a)
-            depth=d+v*thick-.38*u*width
-            shade=.653+.094*v+.03*u-.16*u**6
-            shade-=.155*ease((.04-u)/.85)*ease((1574-z)/52)
-            shade-=.088*ease((1425-z)/32)+.08*ease((z-1550)/39)
-            highlight=1542+6*math.sin(.45+u*3)+2*math.sin(12*u)
-            shade+=.20*ease((17-abs(z-highlight))/8)*ease((v+.3)/.8)
-            row.append(trim.point((mirror*(x+u*width),-depth,z),5,shade+light,'Head'))
+            w=u*width
+            r=thick*v-.003*w*w
+            xx=x+cs*w+sn*r
+            depth=d-sn*w+cs*r
+            i=trim.point((sign*xx,-depth,z),5,.5,'Head')
+            arc=math.asin(u)*2/math.pi
+            trim.uv[i]=((42.5+85*layer+35*arc)/256,(z-680)/1024)
+            row.append(i)
         trim.join(prev,row)
         if not prev:trim.f.append(tuple(reversed(row)))
         prev=row
@@ -190,78 +239,51 @@ def lock(trim,knots,mirror,light=0):
 
 def temple_locks(trim):
     for s in [-1,1]:
-        # Sweep the long underlayer forward from behind the ear.
-        lock(trim,[(103,23,1478,5,3),(110,24,1434,14,11),(105,26,1407,16,13),
-            (94,31,1370,12,10),(83,42,1344,7,6),(70,55,1327,3.6,3),
-            (58,68,1317,.22,.16)],s,.065)
-        lock(trim,[(111,22,1444,4,2),(112,24,1406,8,6),(104,30,1374,6,4),
-            (96,32,1358,3,2),(84,37,1341,.2,.14)],s,.012)
-        # Stagger the cheek tips in depth as well as height. The shorter
-        # curl clears the eye and tapers into the fuller outer lock.
-        lock(trim,[(54,80,1591,5,3),(76,96,1558,13,9),(92,101,1527,16,11),
-            (106,94,1482,18,14),(110,81,1448,18,12),(105,79,1428,17,11),
-            (96,83,1411,12,8),(85,89,1403,7,5),(73,95,1400,.23,.18)],s,.018)
-        lock(trim,[(74,63,1583,4,3),(97,78,1547,13,9),(110,79,1514,16,11),
-            (120,72,1475,17,13),(122,64,1445,15,13),(118,64,1424,14,11),
-            (109,68,1408,10,8),(94,76,1397,7,5),(79,83,1391,4,3),
-            (66,95,1389,.25,.18)],s,-.025)
-        lock(trim,[(66,93,1576,4,4),(83,94,1530,8,5),(93,90,1495,6,5),(93,89,1465,6,5),
-            (91,91,1455,4,3),(87,92,1441,.28,.2)],s,.017)
-        lock(trim,[(96,48,1510,6,3),(118,53,1472,17,11),(122,48,1447,16,12),
-            (115,48,1422,13,10),(104,56,1404,8,6),(92,67,1396,.24,.22)],s,-.084)
-        # A fine wisp tracing the ear rather than a thick clump behind it.
-        lock(trim,[(113,47,1527,3,2),(130,42,1498,6,5),(139,35,1476,5,4),
-            (142,29,1452,3.5,3),(140,29,1432,2,2),(131,34,1414,.25,.15)],s,.025)
+        # Tapered layers between the ear and the neck.
+        lock(trim,s,[(99,24,1475,4,4,61),(107,23,1435,16,12,65),
+            (103,26,1396,15,11,62),(92,33,1360,11,9,52),
+            (78,47,1332,6,5,41),(62,67,1314,.19,.13,35)],1)
+        lock(trim,s,[(104,18,1455,5,3,62),(113,11,1412,9,7,65),
+            (105,13,1379,6,5,68),(90,22,1351,.16,.13,56)],1)
+        # The broad side sweep starts at the part, not halfway down the bang.
+        lock(trim,s,[(5,64,1621,4,5,12),(40,82,1620,16,11,22),
+            (73,96,1597,21,14,32),(96,96,1552,22,15,41),
+            (110,87,1510,22,16,50),(116,70,1464,21,15,60),
+            (113,57,1436,19,14,66),(106,58,1411,16,13,70),
+            (95,67,1397,12,10,74),(82,74,1390,6,5,72),
+            (68,84,1387,.17,.13,70)])
+        lock(trim,s,[(5,56,1620,4,4,15),(44,64,1624,20,13,24),
+            (84,67,1601,28,15,42),(111,68,1565,29,14,56),
+            (126,60,1522,25,14,68),(130,46,1474,23,12,76),
+            (126,38,1441,21,11,78),(117,37,1421,17,10,78),
+            (108,44,1407,10,8,74),(92,59,1396,.17,.12,72)],1)
+        # A shallow layer over the transition to the tied hair.
+        lock(trim,s,[(17,49,1620,7,5,24),(52,48,1618,19,12,42),
+            (91,41,1598,23,15,59),(115,36,1567,22,15,66),
+            (126,29,1532,20,13,73),(130,23,1499,15,10,78),
+            (127,20,1470,6,5,81),(119,19,1450,.18,.12,83)],1)
+        # Short inner curl and the fine flyaway on the far side of the ear.
+        lock(trim,s,[(35,93,1609,4,3,24),(70,111,1578,14,9,31),(88,112,1540,16,11,39),
+            (98,101,1502,15,11,47),(106,82,1465,14,12,52),
+            (106,67,1434,11,9,58),(98,69,1415,7,6,60),
+            (82,81,1402,.17,.13,61)],2)
+        lock(trim,s,[(86,50,1583,4,4,51),(116,44,1549,13,9,72),
+            (128,32,1517,14,10,77),(132,20,1480,11,8,80),
+            (128,18,1450,7,6,84),(116,29,1426,.18,.14,82)],1)
+        lock(trim,s,[(121,46,1532,3,2,75),(134,25,1508,5,4,78),
+            (138,6,1484,4.5,4,82),(137,-12,1457,4,3,89),
+            (130,-16,1434,2.5,2,92),(116,-6,1410,.14,.12,92)],2)
 
-def comb_lines(trim,body,portrait):
-    # Trace the visible surface from crown to tips. The contours stay on the
-    # head skin and cross both the original crown and the new temple pieces.
-    points=coords(body).tolist()
-    faces=polys(body)
-    for mesh in (trim,portrait):
-        start=len(points)
-        points.extend(mesh.p)
-        faces.extend(tuple(start+i for i in f) for f in mesh.f)
-    surface=mathutils.bvhtree.BVHTree.FromPolygons(points,faces)
-
-    def line(sign,guide,width,tone):
-        # Height and azimuth measured around the centre of the head.
-        path=[]
-        for z,angle in spline(guide,12):
-            phi=math.radians(angle)
-            axis=Vector((sign*math.sin(phi),-math.cos(phi),0))
-            point=surface.ray_cast(axis*200+Vector((0,0,z)),-axis)[0]
-            if point is not None:path.append(point)
-        if len(path)<3:return
-        pts=np.array(path)
-        # Round over the small ridges between locks, never cutting through them.
-        smooth=pts.copy()
-        axis=pts.copy()
-        axis[:,2]=0
-        axis/=np.linalg.norm(axis,axis=1)[:,None]
-        for _ in range(14):
-            smooth[1:-1]=(smooth[:-2]+2*smooth[1:-1]+smooth[2:])*.25
-            smooth+=axis*np.maximum(0,np.sum((pts-smooth)*axis,axis=1))[:,None]
-        prev=None
-        for i,(p,n,tangent) in enumerate(zip(smooth,axis,np.gradient(smooth,axis=0))):
-            across=np.cross(tangent,n)
-            across/=np.linalg.norm(across)
-            t=i/(len(pts)-1)
-            taper=math.sin(math.pi*t)**.55
-            row=[]
-            for u in [-1,0,1]:
-                v=p+n*.91+across*(u*width*(.04+.96*taper))
-                row.append(trim.point(v,5,tone+.025+.17*abs(u)+.14*(1-taper),'Head'))
-            trim.join(prev,row,False)
-            prev=row
-    for s in (-1,1):
-        line(s,[(1610,46),(1585,60),(1556,71),(1528,76),(1504,78),(1479,79),(1458,81)],.91,.34)
-        line(s,[(1607,42),(1590,50),(1570,56),(1530,61),(1498,67),(1463,70),(1440,68)],.85,.39)
-        line(s,[(1572,44),(1554,48),(1526,53),(1490,58),(1444,62),(1414,57),(1394,42)],.88,.34)
-        line(s,[(1579,35),(1542,42),(1510,45),(1465,53),(1428,52),(1410,46),(1401,37)],1.02,.29)
-        line(s,[(1579,31),(1547,34),(1512,36),(1490,37),(1469,40)],.85,.28)
-        line(s,[(1552,22),(1523,22),(1501,24),(1482,27),(1472,29)],.61,.31)
-        line(s,[(1568,10),(1543,11),(1511,11),(1487,12),(1470,12),(1458,10)],.64,.35)
+def tuck_temple(p):
+    # Tuck the baked wisps under the new locks, clear the ear and leave
+    # the face island, nape, ties and back of the head alone.
+    x,y,z=p.T
+    a=np.abs(x)
+    u=np.clip((a-77)/28,0,1)*np.clip((z-1364)/33,0,1)*np.clip((1544-z)/60,0,1)
+    u*=np.clip((48-y)/31,0,1)
+    u=u*u*(3-2*u)
+    x-=np.sign(x)*u*np.maximum(0,a-98)*.97
+    y+=u*np.maximum(0,-y-23)*.72
 
 def layer_uv(part):
     layer=child(part,'LayerElementUV')
@@ -290,28 +312,6 @@ class Samples:
         g=self.green[(y*self.h).astype(int)%self.h,(x*self.w).astype(int)%self.w]
         return np.interp(g,np.array([38,69,107,147,205])/255,[0,.25,.50,.75,1])
 
-def join_roots(body,trim,swatches):
-    pts=coords(body)
-    faces=polys(body)
-    surface=mathutils.bvhtree.BVHTree.FromPolygons(pts,faces)
-    tags=material_ids(body)
-    uv=layer_uv(body)
-    starts=np.r_[0,np.cumsum([len(t) for t in faces])[:-1]]
-    for i in trim.groups['Head']:
-        p=trim.p[i]
-        if p[2]<1482:continue
-        loc,normal,k,dist=surface.find_nearest(Vector(p))
-        if k is None:continue
-        depth=(Vector(p)-loc).dot(normal)
-        verts=pts[faces[k][:3]]
-        a,b,c=verts
-        u,v=np.linalg.lstsq(np.stack((b-a,c-a),axis=1),np.array(loc)-a,rcond=None)[0]
-        tex=np.array([1-u-v,u,v])@uv[starts[k]:starts[k]+3]
-        tone=swatches[tags[k]].tone(tex)
-        old,y=trim.uv[i]
-        mix=ease((p[2]-1498)/52)*(1-.16*ease((depth-2)/9))
-        trim.uv[i]=(old+(np.clip(tone,.56,.975)-old)*mix,y)
-
 def nest_wisps(p,faces):
     # Follow only the two connected hair patches below the ears. The neck
     # and the cheek border share this height range in the original Rodin mesh.
@@ -331,12 +331,12 @@ def nest_wisps(p,faces):
         stack.extend(new)
     if not ids:raise ValueError("Original side hair missing")
     idx=list(ids)
-    t=np.clip((1390-z[idx])/40,0,1)
+    t=np.clip((1390-z[idx])/31,0,1)
     t=t*t*(3-2*t)
-    centre=np.interp(z[idx],[1324,1344,1370,1390],[63,77,88,96])
-    x[idx]+=(np.sign(x[idx])*centre-x[idx])*t*.78
-    y[idx]+=(-40-y[idx])*t*.78
-    z[idx]+=t*6
+    centre=np.interp(z[idx],[1324,1344,1370,1390],[79,91,98,96])
+    x[idx]+=(np.sign(x[idx])*centre-x[idx])*t*.91
+    y[idx]+=(-31-y[idx])*t*.88
+    z[idx]+=t*13
 
 def cut_mask(body):
     # Remove the original fused portrait triangles, including the old painted
@@ -347,11 +347,12 @@ def cut_mask(body):
     vx,vy,vz=p.T
     bump=np.exp(-((np.abs(vx)-43)/8.5)**2-((vy-26)/19)**2-((vz-1330)/13)**2)
     p[:,2]-=7.5*bump
-    # Ease the steep break above the fringe without moving the brow
-    # anchors or the facial shell. Round the centre of the crown in profile.
+    # Keep the old crown below the new fringe. Round the centre of the crown in profile.
     blend=np.clip((vz-1510)/28,0,1)*np.clip((1640-vz)/35,0,1)*np.clip((-vy-52)/72,0,1)
     vy+=blend*(4+5*np.exp(-(vx/17)**2))*np.exp(-((vz-1529)/51)**2)
-    scalp=mathutils.bvhtree.BVHTree.FromPolygons(p,f)
+    # Sink the old hairline at the opening into the closed bang volume.
+    vy+=np.clip((-vy-72)/45,0,1)*np.clip((vz-1490)/16,0,1)*np.clip((1550-vz)/20,0,1)*11
+
     lengths=np.array([len(q) for q in f])
     ids=np.concatenate(f)
     starts=np.r_[0,np.cumsum(lengths)[:-1]]
@@ -359,6 +360,8 @@ def cut_mask(body):
     a=np.abs(x)
     keep=~((z>1342)&(z<1513)&(-y>np.interp(z,[1342,1354,1375],[43,48,24]))&
            (a<np.interp(z,[1342,1370,1388,1415,1467,1522],[52,69,98,106,104,97])))
+    # Remove the two loose islands formerly hidden behind the ties.
+    keep&=~((a>141)&(z>1300)&(z<1400))
     uv=layer_uv(body)
     cap=np.repeat(material_ids(body)==1,lengths)
     side=cap&np.repeat((z<1445)&(a>65),lengths)
@@ -370,6 +373,7 @@ def cut_mask(body):
     uv[rim]=[.5+122/992,1-277/1586]
     set_uv(body,uv)
     nest_wisps(p,f)
+    tuck_temple(p)
     write(body,'Vertices',p*.001)
     corners=np.repeat(keep,lengths)
     faces=[q for q,k in zip(f,keep) if k]
@@ -380,7 +384,7 @@ def cut_mask(body):
         o=child(body,'LayerElement'+layer)
         write(o,key,np.asarray(child(o,key).props[0])[corners])
     write(child(body,'LayerElementMaterial'),'Materials',material_ids(body)[keep])
-    return scalp
+
 
 class Portrait(Trim):
     def project(self,x,d,z,u,v):
@@ -456,58 +460,135 @@ def fringe_depth(x,z):
     depth-=.048*a*ease((z-1440)/34)
     return depth
 
-def fringe(mesh,scalp):
-    # Each section of fringe follows its own painted contour. The top of
-    # each strip goes under the cap, the free ends stand off the forehead.
+def fringe(mesh):
+    # Carry the portrait UVs around a rounded fringe, right up to the part.
+    # Avoid projecting the old faceted forehead onto the free ends.
     def strip(sign,sections,steps):
         prev=None
-        for v,left,right in spline(sections,5):
+        for z,left,right,front,thick in spline(sections,6):
             row=[]
-            for k in range(steps+1):
-                t=k/steps
+            v=214-(z-1433)*.973+15*ease((z-1525)/90)
+            for k in range(steps):
+                theta=math.tau*k/steps
+                t=.5-.5*math.cos(theta)
                 u=sign*(left+(right-left)*t)
                 x=u/.925
-                z=1433+(214-v)/.973
-                depth=fringe_depth(x,z)+1.5*math.sin(math.pi*t)**2
-                if z>1489:
-                    hit=scalp.ray_cast(Vector((x,-190,z)),Vector((0,1,0)))[0]
-                    if hit:
-                        w=ease((z-1489)/45)
-                        depth+=(-hit.y+1-5.5*ease((z-1521)/15)-depth)*w
-                        depth-=1.8*math.sin(math.pi*w)*math.exp(-(x/44)**2)
-                # A rounded leading edge blends into the scalp near the part.
-                blend=ease((z-1455)/32)*ease((1548-z)/22)*math.exp(-(x/29)**2)
-                depth+=(148-.006*(z-1513)**2-.011*x*x-depth)*blend
-                row.append(mesh.project(x,depth,z,u-340,v))
-            mesh.join(prev,row,False)
+                depth=front+thick*(math.sin(theta)-1)-.0031*x*x
+                # Keep a curved, uninterrupted brow above every fringe layer.
+                margin=ease((z-1454)/14)*ease((1514-z)/20)
+                depth-=max(0,depth-fringe_depth(x,z)-1)*margin*ease((abs(x)-11)/14)
+                # Roll the painted edge inward on the return, keeping the
+                # flesh pixels outside the sides and underside of each tip.
+                roll=ease((.5-math.sin(theta))/.64)
+                inset=roll*ease((1515-z)/40)
+                tu=u+sign*((left+right)*.5-u*sign)*.12*inset
+                row.append(mesh.project(x,depth,z,tu-340,v-4.5*inset))
+            mesh.join(prev,row)
+            if not prev:mesh.f.append(tuple(reversed(row)))
             prev=row
-    strip(1,[(109,-40,40),(131,-36,36),(151,-36,36),(171,-34,35),
-          (186,-30,32),(197,-24,26),(204,-14,21),(207,1,17),(208,10,12)],48)
+        mesh.f.append(tuple(prev))
+    strip(1,[(1620,-4,5,71,2),(1602,-22,21,105,9),(1571,-35,35,131,12),
+        (1542,-39,39,145,14),(1514,-37,37,148,14),(1489,-36,36,140,12),
+        (1466,-34,35,130,10),(1450,-26,29,117,7),(1442,-13,21,112,4),
+        (1439,12,13,110,.25)],72)
     for s in [-1,1]:
-        strip(s,[(109,33,69),(131,35.5,68),(152,44,67),(167,49,66),
-              (179,54,65),(186,55,63),(193,55,58),(196,54,54.2)],20)
-        strip(s,[(109,63,94),(141,65,94),(167,67,90),
-              (182,71,88),(194,77,86),(202,83,83.2)],16)
+        strip(s,[(1619,3,9,69,2),(1600,14,44,102,8),(1575,26,60,132,13),
+            (1542,32,70,146,13),(1514,35,71,146,12),(1486,43,68,136,10),
+            (1470,49,66,128,8),(1457,54,62,119,5),(1451,55,55.4,113,.3)],36)
+        strip(s,[(1609,26,32,78,2),(1584,45,75,120,10),
+            (1550,57,90,143,12),(1514,63,93,144,11),(1484,66,92,132,10),
+            (1465,71,88,122,8),(1448,81,82,108,.3)],32)
 
-def tail_seams(part,atlas):
-    faces=np.array(polys(part))
-    m=material_ids(part)
-    uv=layer_uv(part).reshape(-1,3,2)
-    known=m==0
-    colour=atlas.tone(uv[known].reshape(-1,2))
-    ids=faces[known].ravel()
-    size=len(coords(part))
-    count=np.bincount(ids,minlength=size)
-    base=np.bincount(ids,weights=colour,minlength=size)/np.maximum(1,count)
-    start=faces.ravel()
-    end=faces[:,[1,2,0]].ravel()
-    tone=np.where(count>0,base,.54)
-    for i in range(32):
-        avg=np.bincount(start,weights=tone[end],minlength=size)/np.maximum(1,np.bincount(start,minlength=size))
-        tone=np.where(count>0,.91*base+.09*avg,avg)
-    uv[~known,:,0]=np.clip(tone[faces[~known]],.01,.99)
-    uv[~known,:,1]=.5
-    set_uv(part,uv.reshape(-1,2))
+def open_loops(part,atlas):
+    # Rodin split each loop between the scalp and the moving tail. Flood
+    # the isolated arcs above the two attachment heights, leaving the tie.
+    p=coords(part)
+    faces=polys(part)
+    sizes=np.array([len(f) for f in faces])
+    ids=np.concatenate(faces)
+    first=np.r_[0,np.cumsum(sizes)[:-1]]
+    next_id=np.arange(len(ids))+1
+    next_id[first+sizes-1]=first
+    x,y,z=p.T
+    top=(np.abs(x)>107)&(z>1619.8)
+    arc=top&(z>1635)
+    a,b=ids,ids[next_id]
+    near=top[a]&top[b]
+    a,b=np.r_[a[near],b[near]],np.r_[b[near],a[near]]
+    while True:
+        count=arc.sum()
+        arc[b[arc[a]]]=True
+        if arc.sum()==count:break
+    cut=np.logical_or.reduceat(arc[ids],first)
+    corners=np.repeat(cut,sizes)
+    edges=np.stack([ids,ids[next_id]],axis=1)
+    removed=edges[corners]
+    _,index,n=np.unique(np.sort(removed,axis=1),axis=0,return_index=True,return_counts=True)
+    rim=removed[index[n==1]]
+    assert len(rim) and not arc[rim].any()
+    material=material_ids(part)
+    uv=layer_uv(part)
+    normals=child(part,'LayerElementNormal')
+    ns=np.array(child(normals,'Normals').props[0]).reshape(-1,3)
+    ix=np.array(child(normals,'NormalsIndex').props[0])
+    # Reuse a skinned point from each root as the cap centre. Keep the
+    # original vertex numbering for all clips, blend shapes and clusters.
+    caps=[];colours=[]
+    for side in (-1,1):
+        boundary=rim[x[rim[:,0]]*side>0]
+        if not len(boundary):continue
+        root=boundary[:,0]
+        # Ease down the raised lip left by the old, fused strand.
+        p[root,2]=1612+.34*(p[root,2]-1612)
+        centre=p[root].mean(axis=0)
+        v=np.argmin(np.where(arc,np.linalg.norm(p-centre,axis=1),np.inf))
+        p[v]=centre+[0,0,.55]
+        samples=uv[corners&np.repeat(material==0,sizes)]
+        colour=samples[np.argmin(np.abs(atlas.tone(samples)-.65))]
+        for i,j in boundary:
+            caps.append((i,j,v))
+            colours.extend([colour]*3)
+    caps=np.array(caps)
+    encoded=caps.copy()
+    encoded[:,2]^=-1
+    keep=np.flatnonzero(~cut)
+    order=np.flatnonzero(~corners)
+    assert material[keep[0]]==0
+    old=child(part,'PolygonVertexIndex').props[0]
+    write(part,'PolygonVertexIndex',np.r_[np.array(old)[order],encoded.ravel()])
+    write(part,'Vertices',p*.001)
+    write(child(part,'LayerElementMaterial'),'Materials',np.r_[material[keep],np.zeros(len(caps))])
+    set_uv(part,np.vstack([uv[order],colours]))
+    edges=np.vstack([edges[order],np.column_stack((caps.ravel(),np.roll(caps,-1,axis=1).ravel()))])
+    write(part,'Edges',np.unique(np.sort(edges,axis=1),axis=0,return_index=True)[1])
+    if child(normals,'MappingInformationType').props[0]==b'ByVertice':
+        ix[caps[:,2]]=len(ns)
+    else:
+        ix=np.r_[ix[order],np.full(caps.size,len(ns))]
+    write(normals,'NormalsIndex',ix)
+    write(normals,'Normals',np.vstack([ns,[0,0,1]]))
+
+def flyaways(trim):
+    # Free tips curve over the tails with a narrowing oval cross section.
+    curve=spline([(120,51,1598,3),(126,51,1619,6.7),(144,52,1636,6.9),
+                  (168,55,1643,5.4),(193,62,1637,3.5),(211,69,1622,1.8),
+                  (218,74,1604,.13)],6)
+    for sign in (-1,1):
+        last=None
+        for i,(x,y,z,r) in enumerate(curve):
+            dx,_,dz,_=curve[min(i+1,len(curve)-1)]-curve[max(0,i-1)]
+            length=math.hypot(dx,dz)
+            ring=[]
+            for j in range(16):
+                a=j*math.tau/16
+                w=r*math.cos(a)
+                pt=(sign*(x-dz*w/length),y+.8*r*math.sin(a),z+dx*w/length)
+                value=.58+.19*math.cos(a)+.245*math.exp(-((i-17)/6)**2)
+                ring.append(trim.point(pt,5,value,'Head'))
+            trim.join(last,ring)
+            if last is None:trim.f.append(tuple(reversed(ring)))
+            last=ring
+        trim.f.append(tuple(last))
 
 
 def close_armholes(root,body):
@@ -634,6 +715,146 @@ def line_sleeves(tailor):
     write(layer,'Normals',np.r_[normals,np.array([mesh.vertices[i].normal[:] for i in verts]).ravel()])
     bpy.data.meshes.remove(mesh)
 
+def edge_colour(part,amount):
+    # A white vertex leaves the character shader untouched. Alpha falls on
+    # hair alone, with weaker edges on the painted bangs and fine flyaways.
+    def node(name,kind='',*values):
+        return parse_fbx.FBXElem(name.encode(),list(values),bytearray(kind.encode()),[])
+    layer=node('LayerElementColor','I',0)
+    values=np.ones((len(amount),4))
+    values[:,3]-=amount
+    layer.elems.extend([node('Version','I',101),node('Name','S',b'HairEdge'),
+        node('MappingInformationType','S',b'ByVertice'),
+        node('ReferenceInformationType','S',b'Direct'),
+        node('Colors','d',array('d',values.ravel()))])
+    part.elems.insert(part.elems.index(child(part,'Layer')),layer)
+    entry=node('LayerElement')
+    entry.elems.extend([node('Type','S',b'LayerElementColor'),node('TypedIndex','I',0)])
+    child(part,'Layer').elems.append(entry)
+
+def tip_lock(trim,sign,knots,base,sides=24,main=False):
+    curve=spline(knots,5)
+    last=None
+    for i,(x,y,z,w,h) in enumerate(curve):
+        v=curve[min(i+1,len(curve)-1),:3]-curve[max(i-1,0),:3]
+        v[:2]*=ease((1150-z)/210)
+        right=np.array([-v[2],0,v[0]])
+        right/=np.linalg.norm(right)
+        back=np.cross(right,v/np.linalg.norm(v))
+        ring=[]
+        for j in range(sides):
+            a=j*math.tau/sides
+            wave=3*(a+.51*math.sin((z-1350)/115))+.19*math.sin(6*a)
+            form=1
+            if main:
+                groove=(.5-.5*math.cos(wave))**9
+                form+=ease((1615-z)/80)*(.04*math.cos(wave)-.052*groove)
+            pt=curve[i,:3]+form*(w*math.cos(a)*right+h*math.sin(a)*back)
+            pt[0]*=sign
+            k=trim.point(pt,0,base,'')
+            if main:
+                trim.uv[k]=((a/math.tau+.5)%1,(max(z,1005)-850)/850)
+            else:
+                tone=base+.08*math.cos(a+.84)+.082*math.cos(wave)-.17*(.5-.5*math.cos(wave))**12
+                tone+=.047*math.exp(-(math.cos(wave-.62)/.31)**2)
+                trim.uv[k]=(tone,.03125)
+            ring.append(k)
+        trim.join(last,ring)
+        if last is None:trim.f.append(tuple(reversed(ring)))
+        last=ring
+    trim.f.append(tuple(last))
+
+def soften_branches(mesh,locks,start,normals):
+    # Blend each emerging lock into the surface of its parent. Use the same
+    # UV and shading normal at contact, then turn towards the strand normal.
+    trunk=[f.vertices[:] for f in mesh.loop_triangles if max(f.vertices)<start]
+    surface=mathutils.bvhtree.BVHTree.FromPolygons(locks.p[:start],trunk,all_triangles=True)
+    for k in range(start,len(locks.p)):
+        p=Vector(locks.p[k])
+        hit,n,index,_=surface.find_nearest(p)
+        ids=trunk[index]
+        q=mathutils.geometry.barycentric_transform(hit,*(Vector(locks.p[j]) for j in ids),
+                Vector((1,0,0)),Vector((0,1,0)),Vector((0,0,1)))
+        u=locks.uv[ids[0]][0]
+        u+=sum(b*((locks.uv[j][0]-u+.5)%1-.5) for j,b in zip(ids,q))
+        v=sum(b*locks.uv[j][1] for j,b in zip(ids,q))
+        parent=sum((Vector(normals[j])*b for j,b in zip(ids,q)),Vector()).normalized()
+        free=ease((p-hit).dot(n)/15)
+        normals[k]=parent.lerp(Vector(normals[k]),free).normalized()[:]
+        # Keep the original highlight high on the tail and deepen the
+        # shade in the lower curls where the texture flattens out.
+        curl=ease((1150-p.z)/200)
+        offset=locks.uv[k][0]-.64
+        locks.uv[k]=((u+free*offset*.22)%1,v+free*curl*.092)
+
+def finish_tips(root,part,side):
+    sign=1 if side=='L' else -1
+    p=coords(part)
+    z=p[:,2].copy()
+    sample=layer_uv(part).reshape(-1,3,2)[material_ids(part)==0][0,0]
+    locks=Trim()
+    tip_lock(locks,sign,[(153,66,1620,1,2),(156,65,1615,20,25),(164,65,1599,36,47),
+                         (176,65,1574,48,58),(188,71,1544,54,63),(204,86,1500,55,65),
+                         (219,101,1460,56,64),(224,108,1420,59,62),
+                         (222,104,1350,62,63),(233,86,1280,62,62),(260,68,1210,62,57),
+                         (286,54,1135,60,51),
+                         (297,54,1054,60,47),(285,53,982,53,41),(249,48,913,43,34),
+                         (231,47,854,30,24),(239,50,808,22,17),(267,54,779,12,9),
+                         (291,57,777,5,4),(310,59,790,.18,.13)],.658,52,True)
+    cap_start=len(locks.p)
+    tip_lock(locks,sign,[(289,60,1166,5,4),(339,62,1080,11,14),(355,62,1002,14,16),
+                         (352,61,947,13,10),(318,63,889,7,5),(296,70,841,.14,.1)],.595)
+    tip_lock(locks,sign,[(237,123,1290,7,5),(251,113,1205,12,4),(270,98,1115,19,8),
+                         (290,96,1008,30,17),
+                         (275,91,938,28,16),(246,78,889,22,12),(246,72,842,14,8),
+                         (265,70,819,7,5),(293,70,810,.15,.1)],.675)
+    tip_lock(locks,sign,[(276,45,1100,8,5),(251,43,1001,16,12),(215,44,934,14,10),
+                         (199,50,880,9,7),(203,51,838,5,4),(221,55,808,.16,.1)],.59,16)
+    tip_lock(locks,sign,[(233,102,1500,2,3),(272,110,1440,3,5),(288,109,1388,4,7),(321,104,1320,6,8),(354,86,1240,6,6),
+                         (368,70,1138,7,5),(383,42,1054,8,5),
+                         (384,43,992,6,4),(354,44,932,.15,.1)],.65,16)
+    tip_lock(locks,sign,[(259,76,1430,2,3),(273,72,1370,4,6),(290,54,1310,6,10),
+                         (329,30,1200,8,10),(350,26,1120,6,6),(349,32,1060,.15,.1)],.67,16)
+    mesh=orient(locks.p,locks.f,None)
+    mesh.calc_loop_triangles()
+    curls=np.array([f.vertices[:] for f in mesh.loop_triangles])
+    normals=[v.normal[:] for v in mesh.vertices]
+    soften_branches(mesh,locks,cap_start,normals)
+    bpy.data.meshes.remove(mesh)
+    vertices=np.array(locks.p)
+    # Keep the first material slot on the buried cap of a small lock.
+    first=next(i for i,f in enumerate(curls) if np.all((f>=cap_start)&(f<cap_start+24)))
+    tri=np.roll(curls,-first,axis=0)
+    curl_uv=np.array(locks.uv)[tri]
+    curl_uv[0]=sample
+    u=curl_uv[:,:,0]
+    u+=((np.ptp(u,axis=1)>.5)&(curl_uv[:,0,1]>.1))[:,None]&(u<.5)
+    set_uv(part,curl_uv.reshape(-1,2))
+    write(child(part,'LayerElementMaterial'),'Materials',np.r_[0,np.ones(len(tri)-1)])
+    write(part,'Vertices',vertices*.001)
+    edges=np.stack([tri.ravel(),np.roll(tri,-1,axis=1).ravel()],axis=1)
+    write(part,'Edges',np.unique(np.sort(edges,axis=1),axis=0,return_index=True)[1])
+    norm=child(part,'LayerElementNormal')
+    write(norm,'Normals',normals)
+    write(norm,'NormalsIndex',np.arange(len(vertices)))
+    tri[:,2]^=-1
+    write(part,'PolygonVertexIndex',tri)
+    # The original five links are blended along height. Sample the same
+    # profile for every new strand, including the blend into the head.
+    parents={c.props[1]:c.props[2] for c in child(root,'Connections').elems if c.props[0]==b'OO'}
+    order=np.argsort(z)
+    for q in child(root,'Objects').elems:
+        if q.id!=b'Deformer' or q.props[2]!=b'Cluster':continue
+        if parents.get(parents.get(q.props[0]))!=part.props[0]:continue
+        if not any(e.id==b'Indexes' for e in q.elems):continue
+        w=np.zeros(len(p))
+        w[np.asarray(child(q,'Indexes').props[0])]=np.asarray(child(q,'Weights').props[0])
+        weights=np.interp(vertices[:,2],z[order],w[order])
+        ids=np.flatnonzero(weights>0)
+        write(q,'Indexes',ids)
+        write(q,'Weights',weights[ids])
+    return cap_start
+
 def finish(source,dest):
     assert os.path.abspath(source)!=os.path.abspath(dest)
     root,ver=parse_fbx.parse(source)
@@ -646,19 +867,28 @@ def finish(source,dest):
     trim=Trim()
     collar(trim)
     temple_locks(trim)
+    flyaways(trim)
 
-    swatches=[Samples(os.path.join(os.path.dirname(source),'Horora_'+n+'.png')) for n in ['Color','Face']]
-    join_roots(body,trim,swatches)
-    scalp=cut_mask(body)
+    atlas=Samples(os.path.join(os.path.dirname(source),'Horora_Color.png'))
+    cut_mask(body)
+    open_loops(body,atlas)
+    # Tuck the old stub of each tail just behind the tie.
+    p=coords(body)
+    x,y,z=p.T
+    t=np.clip((np.abs(x)-125)/25,0,1)*np.clip((z-1490)/55,0,1)
+    t*=np.clip((1628-z)/12,0,1)
+    y+=(64-y)*t*.34
+    z+=(1563-z)*t*.29
+    write(body,'Vertices',p*.001)
     portrait=Portrait()
     face_shell(portrait)
-    portrait.fringe_start=len(portrait.p)
-    fringe(portrait,scalp)
-    comb_lines(trim,body,portrait)
+    portrait.brow_start=len(portrait.p)
     brows(portrait)
+    portrait.brow_end=len(portrait.p)
+    fringe(portrait)
     start=len(child(body,'PolygonVertexIndex').props[0])
-    # The skinned face, eyebrow arcs and fringe form disconnected islands.
-    assert all(max(face)<portrait.fringe_start or min(face)>=portrait.fringe_start
+    # Keep the face and the eyebrow strips independent of the closed bangs.
+    assert all(max(face)<portrait.brow_start or min(face)>=portrait.brow_start
                for face in portrait.f)
     portrait.commit(root,body,True)
     # Split UVs at the hidden rear meridian. A wrap across the centre of
@@ -670,10 +900,27 @@ def finish(source,dest):
     seam=np.repeat((offsets>=start)&(span>.19)&(np.minimum.reduceat(uv[:,0],offsets)>.33),ends-offsets)
     uv[seam,0]=.5+122/992
     set_uv(body,uv)
-    for side in ['L','R']:tail_seams(part('Tail_'+side),swatches[0])
+    for side in ['L','R']:
+        tail=part('Tail_'+side)
+        branches=finish_tips(root,tail,side)
+        # Soften the edge shading at the tie and narrow tips.
+        x,_,z=coords(tail).T
+        tie=np.clip((z-1510)/58,0,1)*np.clip((198-np.abs(x))/36,0,1)
+        edge=(.44+.29*np.clip((z-1030)/110,0,1))*(1-.98*tie)*np.clip((1647-z)/42,.35,1)
+        edge[branches:]*=.42+.4*np.clip((1110-z[branches:])/170,0,1)
+        edge_colour(tail,edge)
     close_armholes(root,body)
+    remove_bib(root,tailor)
     line_sleeves(tailor)
     trim.commit(root,tailor)
+    cloth=np.zeros(len(coords(tailor)))
+    hair=len(cloth)-len(trim.p)+np.array(trim.groups['Head'])
+    cloth[hair]=1-.62*np.clip((coords(tailor)[hair,2]-1584)/32,0,1)
+    edge_colour(tailor,cloth)
+    head=np.zeros(len(coords(body)))
+    bangs=slice(len(head)-2-len(portrait.p)+portrait.brow_end,-2)
+    head[bangs]=.60-.46*np.clip((coords(body)[bangs,2]-1560)/45,0,1)
+    edge_colour(body,head)
     encode_bin.write(dest,serialize(root),ver)
 
 if __name__=='__main__':

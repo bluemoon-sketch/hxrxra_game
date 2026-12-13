@@ -5,6 +5,8 @@ using UnityEngine.Rendering;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         const string badgeKey=checkpoint+".staffBadge221";
+        const string badgeFirstKey=checkpoint+".badgeBeforeSujin";
+        bool badgeBeforeSujin;
         public bool HasStaffBadge {get;private set;}
         bool nearBadge,inspectingItem;
         ItemView rotatingItem;
@@ -103,10 +105,13 @@ namespace Ponyeo {
                 resumeFrame=Time.frameCount;
                 if(InventoryOpen)return;
                 Resume(false);
-                if(rotatingItem==ItemView.Pawn){
+                if(rotatingItem==ItemView.Chip){
+                    FinishBloodChipPickup();
+                }else if(rotatingItem==ItemView.Pawn){
                     SavePawn(pawnInBag);
                     pickedPawn=true;
                     chipNoticeUntil=Time.time+2.2f;
+                    opening.Begin(player,badgeBeforeSujin?ArrivalDialogue.Scene.PawnAfterBadge:ArrivalDialogue.Scene.PawnPickup);
                 }else if(rotatingItem==ItemView.RustyExamKey){
                     SetRustyExamKey(true);
                     if(ReadControls){PlayerPrefs.SetInt(examKeySave,1);PlayerPrefs.Save();}
@@ -114,7 +119,7 @@ namespace Ponyeo {
                 }else if(rotatingItem==ItemView.Badge){
                     SetStaffBadge(true);
                     if(ReadControls){PlayerPrefs.SetInt(badgeKey,1);PlayerPrefs.Save();}
-                    opening.Begin(player,ArrivalDialogue.Scene.StaffBadge);
+                    opening.Begin(player,pawnLocation!=0?ArrivalDialogue.Scene.BadgeAfterSujin:ArrivalDialogue.Scene.StaffBadge);
                 }
                 return;
             }

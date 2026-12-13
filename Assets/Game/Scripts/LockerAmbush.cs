@@ -102,10 +102,14 @@ namespace Ponyeo {
         float lockerReach;
 
         internal bool NoticedLockerEntry(HospitalTour scene){
-            if(tour!=scene||!isActiveAndEnabled||showcase||Stunned||recover>0||!body.enabled)return false;
-            if(voice==WardVoice.Matron)return HeardRun()||Time.time-lastFootfall<.42f
-                &&Flat(scene.player.transform.position-lastSeen).sqrMagnitude<.81f&&Clear(scene.player.transform.position,1);
-            return voice==WardVoice.WardPatient&&scene.PatientGimmickCleared&&InSight(scene.player.transform.position,1.02f,true);
+            if(tour!=scene||!isActiveAndEnabled||showcase||Stunned||!body.enabled)return false;
+            if(voice==WardVoice.Matron){
+                if(Pursuing)return SeesDuringHunt();
+                if(!HeardRun())return false;
+                AlertMatron(scene.player.transform.position);
+                return true;
+            }
+            return recover<=0&&voice==WardVoice.WardPatient&&scene.PatientGimmickCleared&&InSight(scene.player.transform.position,1.02f,true);
         }
 
         internal void Investigate(Vector3 mark){
@@ -115,11 +119,13 @@ namespace Ponyeo {
             Track(mark);
         }
         internal void AbandonLocker(){
+            if(voice==WardVoice.Matron)EndHunt();
             Pursuing=attacking=false;
             lockerReach=0;
             path.Reset();
         }
         internal bool AtLocker(Vector3 mark,Vector3 forward){
+            if(voice==WardVoice.Matron&&Resting)return false;
             // Aim for the clear space in front of the cabinet, stopping earlier
             // for the patient's forward-leaning head when a chair narrows the aisle.
             float reach=voice==WardVoice.WardPatient?.30f:.09f;

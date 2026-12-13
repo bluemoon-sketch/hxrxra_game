@@ -4,6 +4,7 @@ Shader "Horora/Sujin Apparition" {
         [Normal] _BumpMap ("Surface", 2D) = "bump" {}
         _Visibility ("Visibility", Range(0,1)) = 1
         _Glow ("Cold rim", Range(0,2)) = .37
+        _FloorY ("Floor elevation", Float) = 0
     }
     SubShader {
         Tags { "RenderType"="TransparentCutout" "Queue"="AlphaTest" "RenderPipeline"="UniversalPipeline" }
@@ -18,7 +19,7 @@ Shader "Horora/Sujin Apparition" {
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
             CBUFFER_START(UnityPerMaterial)
-              float _Visibility, _Glow;
+              float _Visibility, _Glow, _FloorY;
             CBUFFER_END
             struct Varyings {
                 float4 pos : SV_POSITION;
@@ -37,13 +38,14 @@ Shader "Horora/Sujin Apparition" {
                 o.uv=uv;
                 o.tangent=float4(TransformObjectToWorldDir(tangent.xyz),tangent.w*GetOddNegativeScale());
                 o.fog=ComputeFogFactor(o.pos.z);
-                o.height=o.world.y-GetObjectToWorldMatrix()._m13;
+                // The skinned renderer follows the hips. Fade relative to the floor.
+                o.height=o.world.y-_FloorY;
                 return o;
             }
             half4 Frag(Varyings i) : SV_Target {
                 float hash=frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711056,.00583715))));
-                float w=smoothstep(.04,.67,i.height);
-                clip(_Visibility*lerp(.22,1.01,w)-hash-.0001);
+                float w=smoothstep(.03,.30,i.height);
+                clip(_Visibility*lerp(.12,1.01,w)-hash-.0001);
                 float3 n=normalize(i.normal);
                 float3 t=normalize(i.tangent.xyz);
                 half3 detail=UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,i.uv),.65);
@@ -56,7 +58,7 @@ Shader "Horora/Sujin Apparition" {
                 float luminous=smoothstep(.84,.98,c.g);
                 float grain=1+.011*sin(dot(i.world,float3(525,1300,80)))+.008*sin(i.world.y*1133);
                 half3 tint=c*half3(.77,.94,1.06)*(.28+.84*key)*grain;
-                tint+=half3(.32,.79,.88)*rim*_Glow*(.14+sqrt(c.g));
+                tint+=half3(.32,.79,.88)*rim*_Glow*(.14+sqrt(c.g))*(1-w);
                 tint+=half3(.28,.78,1)*luminous*.3;
                 tint+=half3(.01,.043,.056)*(1-w);
                 return half4(MixFog(tint,i.fog),1);

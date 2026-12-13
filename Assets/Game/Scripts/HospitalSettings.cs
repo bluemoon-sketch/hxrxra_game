@@ -100,6 +100,7 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(hallKey,knownHallBlocks);
             PlayerPrefs.SetInt(washroomKey,(int)washroomVisit);
             PlayerPrefs.SetInt(sujinKey,pawnLocation);
+            PlayerPrefs.SetInt(badgeFirstKey,badgeBeforeSujin?1:0);
             PlayerPrefs.SetInt(mirrorKey,markedPane);
             PlayerPrefs.SetInt(safeSave,(int)safeState);
             PlayerPrefs.SetInt(bowlSave,BowlFilled?1:0);
@@ -151,6 +152,7 @@ namespace Ponyeo {
             knownHallBlocks=Progress(hallKey,0b111);
             washroomVisit=(WashroomVisit)Progress(washroomKey,(int)WashroomVisit.MenVisited);
             RestorePawn(examSkip?pawnInBag:Progress(sujinKey));
+            badgeBeforeSujin=HasStaffBadge&&pawnLocation!=0&&Progress(badgeFirstKey)==1;
             SetMarkedPane(Progress(mirrorKey,1));
             RestoreSafe((SafeState)Progress(safeSave,(int)SafeState.DoorUnlocked));
             chipState=(ChipState)Progress(chipKey,(int)ChipState.Identified);

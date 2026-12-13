@@ -18,13 +18,51 @@ namespace Ponyeo {
 
     public sealed partial class WardMonster {
         const float RushSpeed=7.2f,CoilTime=.68f,RushInterval=8f;
-        float rushTimer,coil,rushLeft,brake,listen,quietTime,restUntil;
+        const float AlertRange=9f;
+        float rushTimer,coil,rushLeft,brake,listen,outsideTime,restUntil;
         float MatronRunSpeed=>tour.player.runSpeed*.7f;
         internal bool IgnoresStrike=>voice==WardVoice.Matron&&(WindingUp||Charging||Biting);
         bool Resting=>Time.time<restUntil;
         Vector3 rushDir;
         public bool Charging=>rushLeft>0&&coil<=0;
         public bool WindingUp=>coil>0;
+        const float PoundDuration=2f;
+        readonly System.Collections.Generic.Queue<HospitalDoor> closedDoors=new();
+        float doorTime=-1;
+
+        Material veil,stains;
+        GraphicsBuffer bindPoints;
+        void PrepareVeil(){
+            if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)return;
+            var skin=GetComponent<SkinnedMeshRenderer>();
+            if(!skin)return;
+            // Capture the unposed scan once. Both overlays follow the same vertex IDs
+            // through skinning, even across the skirt's mixed hip, thigh and shin weights.
+            var bind=new Mesh();
+            skin.BakeMesh(bind);
+            bindPoints=new GraphicsBuffer(GraphicsBuffer.Target.Structured,bind.vertexCount,12);
+            bindPoints.SetData(bind.vertices);
+            Destroy(bind);
+            veil=new Material(Resources.Load<Shader>("MatronVeil"));
+            veil.SetBuffer("_BindPoints",bindPoints);
+            // Only the eyes emit light. Stains tint the lit uniform, retaining its folds and shadows.
+            stains=new Material(veil);
+            stains.SetBuffer("_BindPoints",bindPoints);
+            stains.SetInt("_SrcBlend",(int)UnityEngine.Rendering.BlendMode.DstColor);
+            stains.SetInt("_DstBlend",(int)UnityEngine.Rendering.BlendMode.Zero);
+            stains.SetFloat("_Uniform",1);
+            skin.sharedMaterials=new[]{skin.sharedMaterial,stains,veil};
+        }
+        void UpdateMatronVeil(){
+            if(!veil)return;
+            float intensity=WindingUp||Charging||Biting?2.6f:Pursuing?1.65f:.73f;
+            veil.SetFloat("_Glow",intensity*(1+.09f*Mathf.Sin(Time.time*5.3f)));
+        }
+        void OnDestroy(){
+            bindPoints?.Dispose();
+            if(veil)Destroy(veil);
+            if(stains)Destroy(stains);
+        }
 
         void SetLoungePatrol(){
             // Clockwise around the desk and chair, leaving the locker aisle and doors clear.
@@ -33,8 +71,9 @@ namespace Ponyeo {
                 At(-3.29f,28.4f),At(-3.24f,25.94f),At(.76f,25.94f),home};
         }
         void ResetHunt(){
+            ClearDoors();
             waypoint=0;
-            pushTime=listen=quietTime=restUntil=0;
+            pushTime=listen=outsideTime=restUntil=0;
             CancelRush();
             rushTimer=RushInterval;
         }
@@ -42,7 +81,7 @@ namespace Ponyeo {
             coil=rushLeft=brake=0;
         }
         internal void HearImpact(Vector3 point){
-            if(!tour||Biting||(point-transform.position).sqrMagnitude>81)return;
+            if(!tour||Biting||(point-transform.position).sqrMagnitude>AlertRange*AlertRange)return;
             // A hit against the near face of a cabinet should be heard, including at its surface.
             var ear=transform.position+Vector3.up*1.4f;
             var end=Vector3.MoveTowards(point,ear,.06f);
@@ -54,17 +93,19 @@ namespace Ponyeo {
                 listen=rushLeft>0||Resting?0:.42f;
                 rushTimer=RushInterval;
                 path.Reset();
-                LaughOnDetection();
+                Roar(true);
             }
-            quietTime=0;
+            outsideTime=0;
             Track(source);
         }
-        bool SeesDuringHunt()=>Pursuing&&InSight(tour.player.transform.position,tour.player.Crouched?.72f:1.02f,true);
+        bool SeesDuringHunt()=>Pursuing&&InAlertRange(tour.player.transform.position)
+            &&InSight(tour.player.transform.position,tour.player.Crouched?.72f:1.02f,true);
 
-        void EndHunt(){
+        void EndHunt(bool finishRush=false){
+            ClearDoors();
             Pursuing=false;
-            listen=quietTime=idle=0;
-            CancelRush();
+            listen=outsideTime=idle=0;
+            if(!finishRush)CancelRush();
             rushTimer=RushInterval;
             path.Reset();
             for(int i=0;i<patrol.Length;i++)
@@ -73,12 +114,17 @@ namespace Ponyeo {
         }
         void UpdateAlert(float dt){
             rushTimer-=dt;
-            if(HeardRun()||SeesDuringHunt())AlertMatron(tour.player.transform.position);
-            else if(Pursuing&&(quietTime+=dt)>=5f)EndHunt();
+            var target=tour.player.transform.position;
+            // Only initial detection needs sound. Occlusion, facing and gait cannot break a lock.
+            if(Pursuing){
+                if(InAlertRange(target))AlertMatron(target);
+                else if((outsideTime+=dt)>=5f)EndHunt(finishRush:true);
+            }else if(HeardRun())AlertMatron(target);
         }
+        bool InAlertRange(Vector3 p)=>Flat(p-transform.position).sqrMagnitude<=AlertRange*AlertRange;
         bool HeardRun(){
             var p=tour.player;
-            return tour.Entered&&p.RunningAudibly&&Flat(p.transform.position-transform.position).sqrMagnitude<=81
+            return tour.Entered&&p.RunningAudibly&&InAlertRange(p.transform.position)
                 &&Clear(p.transform.position,1f);
         }
         bool TouchingPlayer(){
@@ -94,10 +140,64 @@ namespace Ponyeo {
             tour.StartCoroutine(tour.MatronBite(this));
         }
 
+        internal void DoorClosed(HospitalDoor door,float playerSide){
+            if(door.transform.InverseTransformPoint(transform.position).z*playerSide>=0||closedDoors.Contains(door))return;
+            closedDoors.Enqueue(door);
+            path.Reset();
+        }
+        void StopPounding(){
+            if(doorTime>=0&&throat.clip==doorKnocks)throat.Stop();
+            doorTime=-1;
+        }
+        void ClearDoors(){
+            StopPounding();
+            closedDoors.Clear();
+        }
+        bool FollowClosedDoors(float dt){
+            while(closedDoors.Count>0){
+                var door=closedDoors.Peek();
+                if(!tour.CanMatronOpen(door)){
+                    closedDoors.Dequeue();
+                    StopPounding();
+                    path.Reset();
+                    continue;
+                }
+                if(door.OpeningByMatron){Play("Idle");return true;}
+                var frame=door.transform;
+                float side=Mathf.Sign(frame.InverseTransformPoint(transform.position).z);
+                var facing=-side*frame.forward;
+                var mark=frame.position-facing*.59f;
+                if(Flat(mark-transform.position).sqrMagnitude>.0144f||!Clear(mark,1f)){
+                    StopPounding();
+                    MoveToward(mark,dt);
+                    return true;
+                }
+                Play("Idle",.06f);
+                Turn(facing,dt);
+                if(Vector3.Dot(transform.forward,facing)<.95f)return true;
+                if(doorTime<0){
+                    QuietRoar();
+                    fading=false;
+                    throat.clip=doorKnocks;
+                    throat.pitch=doorKnocks.length/PoundDuration;
+                    throat.volume=1;
+                    throat.Play();
+                    doorTime=0;
+                }else if((doorTime+=dt)>=PoundDuration){
+                    StopPounding();
+                    throat.pitch=1;
+                    tour.PushDoor(door,side,throat);
+                }
+                return true;
+            }
+            return false;
+        }
+
         bool HuntByEar(float dt){
             if(!tour.Entered||Resting){Play("Idle");return true;}
             if(rushLeft>0){AdvanceRush(dt);return true;}
             if(TouchingPlayer()){CatchPlayer();return true;}
+            if(Pursuing&&FollowClosedDoors(dt))return true;
             if(brake>0){brake=Mathf.Max(0,brake-dt);return true;}
             if(listen>0){
                 listen=Mathf.Max(0,listen-dt);
@@ -192,6 +292,18 @@ namespace Ponyeo {
         void PoseBlindHunt(){
             if(!tour||tour.BlockInput||!tour.Entered||recover>0||Time.deltaTime<=0)return;
             BindUpperBody();
+            if(doorTime>=0){
+                // Two pairs of blows, timed to the four transients in PharmacyKnocks.
+                float Beat(float at)=>Mathf.Clamp01(1-Mathf.Abs(doorTime-at)/.17f);
+                float hit=Beat(.04f)+Beat(.38f)+Beat(1.10f)+Beat(1.43f);
+                chestJoint.localRotation*=Quaternion.Euler(-5+28*hit,0,6);
+                headJoint.localRotation*=Quaternion.Euler(-10-16*hit,0,9);
+                for(int i=0;i<2;i++){
+                    var hand=new Vector3(i==0?.08f:-.08f,.18f-.21f*hit,.22f+.38f*hit);
+                    Grip(i,shoulders[i].position+transform.TransformDirection(hand),1);
+                }
+                return;
+            }
             float t=Time.time;
             float load=coil>0?Mathf.SmoothStep(0,1,1-coil/CoilTime):0;
             float dash=Charging?1:0;

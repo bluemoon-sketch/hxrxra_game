@@ -214,10 +214,6 @@ public static class WardReview {
             actor.gameObject.SetActive(true);
             Physics.SyncTransforms();
         }
-        Place(patient,3.4f);
-        for(int i=0;i<12;i++)yield return null;
-        float travel=origin.z+3.4f-patient.transform.position.z;
-        patient.gameObject.SetActive(false);
         var motor=p.GetComponent<CharacterController>();
         Place(matron,3.4f);
         motor.Move(Vector3.down*.08f);
@@ -233,13 +229,93 @@ public static class WardReview {
         check("Running behind matron turns her toward the sound",matron.Pursuing&&matron.Motion=="Run");
         float startZ=matron.transform.position.z;
         for(int i=0;i<12;i++)yield return null;
-        float ratio=(startZ-matron.transform.position.z)/travel;
-        check($"Matron chase speed relative to patient {ratio:F3}",travel>.7f&&Mathf.Abs(ratio-.51f)<.01f);
-        p.Teleport(origin+Vector3.right*2);
+        float ratio=(startZ-matron.transform.position.z)/(.4f*p.runSpeed);
+        check($"Matron speed relative to Horora {ratio:F3}",Mathf.Abs(ratio-.7f)<.01f);
+        var roar=matron.GetComponents<AudioSource>().FirstOrDefault(a=>a.clip&&a.clip.name=="MatronRoarA");
+        check("Strong recognition roar",roar&&roar.volume>.95f&&!roar.loop);
+        p.Teleport(origin+Vector3.right*1.3f);
         p.UpdateGait(1.25f,false);
-        for(int i=0;i<80&&matron.Pursuing;i++)yield return null;
-        check("Investigates last noise without tracking walking player",!matron.Pursuing&&Mathf.Abs(matron.transform.position.x)<.24f);
+        yield return new WaitForSeconds(.45f);
+        check("Tracks walking target while alerted and in sight",matron.Pursuing&&matron.transform.position.x>.2f);
+        p.Teleport(new Vector3(-13,.02f,3));
+        for(int i=0;i<145;i++)yield return null;
+        check("Keeps alert until five seconds outside range",matron.Pursuing);
+        for(int i=0;i<8;i++)yield return null;
+        check("Loses alert after five seconds outside range",!matron.Pursuing);
         p.enabled=true;
+        Place(matron,2f);
+        matron.transform.SetPositionAndRotation(new Vector3(2.25f,.02f,27.3f),Quaternion.LookRotation(Vector3.right));
+        p.Teleport(new Vector3(.3f,.02f,25.89f));
+        p.transform.rotation=Quaternion.LookRotation(Vector3.back);
+        p.yaw=180;
+        motor.Move(Vector3.down*.1f);
+        Physics.SyncTransforms();
+        yield return null;
+        p.Attack(false);
+        yield return new WaitForSeconds(.45f);
+        check("Real strike on the lounge wall alerts blind matron",matron.Pursuing);
+        yield return new WaitForSeconds(.24f);
+        p.Teleport(new Vector3(.3f,.02f,23.52f));
+        bool answered=false;
+        for(int i=0;i<228;i++){
+            yield return null;
+            answered|=i>85&&roar&&roar.clip.name=="MatronRoarB";
+        }
+        check("Nearby quiet player behind wall remains targeted past five seconds",matron.Pursuing&&!matron.Biting);
+        check("Pursuit uses the shorter answering roar",answered);
+        p.Teleport(new Vector3(-13,.02f,3));
+        yield return new WaitForSeconds(3.8f);
+        p.Teleport(new Vector3(.3f,.02f,23.52f));
+        yield return null;
+        p.Teleport(new Vector3(-13,.02f,3));
+        yield return new WaitForSeconds(2f);
+        check("Brief return to range resets the five-second escape timer",matron.Pursuing);
+        yield return new WaitForSeconds(3.3f);
+        check("Five uninterrupted seconds outside ends the hunt",!matron.Pursuing&&roar&&!roar.isPlaying);
+        var door=t.doors.Single(d=>d.gameObject.activeInHierarchy&&
+            Vector3.Distance(d.transform.position,new Vector3(2.92f,.026f,25.04f))<.05f);
+        Place(matron,2f);
+        var frame=door.transform;
+        door.Swing(1,-1);
+        matron.transform.SetPositionAndRotation(frame.position+frame.forward*1.96f,Quaternion.LookRotation(-frame.forward));
+        p.Teleport(frame.position-frame.forward*1.16f);
+        p.yaw=frame.eulerAngles.y;
+        p.PlaceCamera(1);
+        Physics.SyncTransforms();
+        matron.Hit(1,matron.transform.position);
+        t.CheckDoors(true);
+        check("Player closes the lounge door during pursuit",t.InSequence&&matron.Pursuing);
+        for(int i=0;i<90&&t.InSequence;i++)yield return null;
+        p.Teleport(frame.position-frame.forward*2.22f);
+        var source=matron.GetComponent<AudioSource>();
+        for(int i=0;i<120&&(!source.clip||source.clip.name!="PharmacyKnocks");i++)yield return null;
+        check("Pounds only at the door without blocking player input",!door.Open&&!t.BlockInput&&
+            door.Distance(matron.transform.position)<.75f&&source.clip&&source.clip.name=="PharmacyKnocks"&&
+            Mathf.Abs(source.clip.length/source.pitch-2)<.01f);
+        var shut=door.hinges[0].localRotation;
+        int ticks=0;
+        while(ticks<90&&Quaternion.Angle(door.hinges[0].localRotation,shut)<.1f){ticks++;yield return null;}
+        check($"Door stays shut through both pairs of blows ({ticks} frames)",ticks>=60&&ticks<=63);
+        for(int i=0;i<48&&frame.InverseTransformPoint(matron.transform.position).z>-.2f;i++)yield return null;
+        check("Matron opens and crosses the threshold in pursuit",door.Open&&matron.Pursuing&&
+            frame.InverseTransformPoint(matron.transform.position).z<-.2f);
+        // Close from the opposite side and let Horora reopen it during the first pair.
+        Place(matron,2f);
+        matron.transform.SetPositionAndRotation(frame.position-frame.forward*1.31f,Quaternion.LookRotation(frame.forward));
+        p.Teleport(frame.position+frame.forward*1.15f);
+        p.yaw=frame.eulerAngles.y+180;
+        p.PlaceCamera(1);
+        Physics.SyncTransforms();
+        matron.Hit(1,matron.transform.position);
+        t.CheckDoors(true);
+        for(int i=0;i<90&&t.InSequence;i++)yield return null;
+        yield return new WaitForSeconds(.68f);
+        check("Matron pounds from the other side too",!door.Open&&door.Distance(matron.transform.position)<.75f&&
+            source.clip&&source.clip.name=="PharmacyKnocks"&&Mathf.Abs(source.pitch-.82f)<.01f);
+        t.CheckDoors(true);
+        for(int i=0;i<90&&t.InSequence;i++)yield return null;
+        check("Player can interrupt pounding by reopening the door",door.Open&&door.Side>0&&!source.isPlaying);
+        door.Swing(0,1);
         Place(matron,1.28f);
         matron.patrol=new[]{origin};
         p.hp=100;
@@ -269,19 +345,55 @@ public static class WardReview {
         float thrown=Vector3.Distance(p.transform.position,origin);
         check($"Throw, landing and recovery ({thrown:F2}m, hips {low:F2}-{high:F2})",thrown>1.5f&&low<.35f&&high>1f&&hips.position.y>.7f);
         check("Bite releases controls and restores light",!t.BlockInput&&!matron.Biting&&motor.enabled&&p.hp==85&&p.flashlight.enabled==p.lightOn);
+        var still=matron.transform.position;
+        p.Teleport(still+matron.transform.forward*2f);
         yield return new WaitForSeconds(.72f);
         check("Blood clears and no repeated damage",!t.BloodOnScreen&&p.hp==85&&!p.Busy);
-        Place(matron,1.1f);
+        for(int i=0;i<122;i++)yield return null;
+        check("No movement for five seconds after throwing",matron.Pursuing&&Vector3.Distance(still,matron.transform.position)<.03f);
+        for(int i=0;i<11;i++)yield return null;
+        check("Resumes pursuit after throw",matron.Pursuing&&Vector3.Distance(still,matron.transform.position)>.12f);
+        Place(matron,2f);
         var body=matron.GetComponent<CharacterController>();
-        for(int n=1;n<=10;n++){
+        for(int n=1;n<=6;n++){
             var start=matron.transform.position;
             matron.Hit(n%2==0?1:matron.maxHP+1,start);
-            bool fifth=n%5==0;
-            yield return new WaitForSeconds(fifth?.48f:.09f);
+            bool third=n%3==0;
+            yield return new WaitForSeconds(third?.48f:.09f);
             float move=matron.transform.position.z-start.z;
-            check($"Matron hit {n} displacement {move:F2}",!matron.Stunned&&body.enabled&&matron.HP==matron.maxHP
-                &&(fifth?move>1f:Mathf.Abs(move)<.02f));
+            check($"Matron hit {n} displacement {move:F2}",matron.Pursuing&&!matron.Stunned&&body.enabled&&matron.HP==matron.maxHP
+                &&(third?move>1f:Mathf.Abs(move)<.02f));
+            if(third){
+                var pushed=matron.transform.position;
+                for(int i=0;i<54;i++)yield return null;
+                check($"Two-second stop after hit {n}",Vector3.Distance(pushed,matron.transform.position)<.02f);
+                for(int i=0;i<10;i++)yield return null;
+                check($"Walks again after hit {n}",Vector3.Distance(pushed,matron.transform.position)>.08f);
+            }
         }
+        Place(matron,3.4f);
+        matron.Hit(20,matron.transform.position);
+        matron.Hit(20,matron.transform.position);
+        int frames=0;
+        // Keep separation constant until the charge starts.
+        for(;frames<258&&!matron.WindingUp;frames++){
+            yield return null;
+            body.Move(Vector3.forward*(origin.z+3.4f-matron.transform.position.z));
+        }
+        check($"Eight second wind-up cadence ({frames} frames)",matron.WindingUp&&frames>=239&&frames<=242);
+        matron.Hit(20,matron.transform.position);
+        check("Invulnerable from first wind-up frame",matron.WindingUp&&!matron.Motion.StartsWith("Hit"));
+        for(int i=0;i<30&&!matron.Charging;i++)yield return null;
+        matron.Hit(20,matron.transform.position);
+        check("Charge ignores knockback hit",matron.Charging&&matron.Motion=="Run");
+        for(int i=0;i<28&&!matron.Biting;i++)yield return null;
+        matron.Hit(20,matron.transform.position);
+        check("Charge contact enters invulnerable bite",matron.Biting&&!matron.Motion.StartsWith("Hit"));
+        for(int i=0;i<132&&matron.Biting;i++)yield return null;
+        var before=matron.transform.position;
+        matron.Hit(20,before);
+        yield return new WaitForSeconds(.5f);
+        check("Only the next valid hit triggers third-hit push",Vector3.Distance(before,matron.transform.position)>1f);
     }
     static IEnumerator LockerChecks(HospitalTour t,WardMonster matron,WardMonster patient,WardMonster warden,System.Action<string,bool> check){
         var p=t.player;
@@ -297,7 +409,7 @@ public static class WardReview {
             actor.transform.SetPositionAndRotation(at,Quaternion.LookRotation(watching?face:-face));
             actor.gameObject.SetActive(true);
         }
-        IEnumerator Case(string label,WardMonster actor,bool watching,bool caught,float x,float z,bool both=false){
+        IEnumerator Case(string label,WardMonster actor,bool watching,bool caught,float x,float z,bool both=false,bool alerted=false){
             foreach(var a in new[]{matron,patient,warden})a.gameObject.SetActive(false);
             p.Teleport(unit.TransformPoint(0,.02f,-1.25f));
             p.transform.rotation=unit.rotation;
@@ -306,7 +418,8 @@ public static class WardReview {
             if(both)Place(patient,1.72f,-3.37f,true);
             Physics.SyncTransforms();
             p.hp=100;
-            if(actor==matron&&caught){
+            if(alerted)actor.Hit(1,actor.transform.position);
+            else if(actor==matron&&caught){
                 motor.Move(Vector3.down*.08f);
                 p.UpdateGait(2.75f,true);
             }
@@ -327,6 +440,7 @@ public static class WardReview {
             }
             bool hit=p.hp==85;
             check(label+" detection and contact",hid&&(caught?sawRun&&sawAttack&&hit:!sawAttack&&!hit&&hiddenFrames>=60));
+            if(alerted&&!caught)check("Out-of-sight hiding breaks established alert",!actor.Pursuing);
             check(label+" control, light and door restored",!t.Hidden&&!t.BlockInput&&motor.enabled&&p.flashlight.enabled==p.lightOn
                 &&Quaternion.Angle(hinge.localRotation,Quaternion.identity)<.01f);
             if(caught)check(label+" clear of attacker",Vector3.Distance(actor.transform.position,p.transform.position)>.62f);
@@ -339,6 +453,8 @@ public static class WardReview {
             check(label+" no repeated impact",!p.Busy);
         }
         yield return Case("SilentMatron",matron,true,false,.15f,-3.14f);
+        yield return Case("AlertBehind",matron,false,false,.15f,-3.14f,alerted:true);
+        yield return Case("AlertInFront",matron,true,true,.15f,-3.14f,alerted:true);
         yield return Case("RunningMatron",matron,false,true,.15f,-3.14f);
         yield return Case("Patient",patient,true,true,.15f,-3.14f);
         yield return Case("Behind",matron,false,false,.15f,-2.6f);

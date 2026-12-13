@@ -47,30 +47,44 @@ namespace Ponyeo {
                 return item.transform;
             }
             var road=Source("Road",0);
-            var pine=Source("Pine",1);
+            var bank=Source("Bank",1);
             var ridge=Source("Ridge",2);
             var rng=new System.Random(718);
             float Range(float a,float b)=>Mathf.Lerp(a,b,(float)rng.NextDouble());
+            // The tree roots, rocks and undergrowth belong to the same Rodin hillside.
+            // Align its low edge with the guardrail, then overlap the banks along the bend.
+            void Fit(Transform item,Vector3 size){
+                var axes=item.InverseTransformDirection(size);
+                item.localScale=Vector3.Scale(item.localScale,new Vector3(Mathf.Abs(axes.x),Mathf.Abs(axes.y),Mathf.Abs(axes.z)));
+            }
             for(int i=-3;i<18;i++){
                 float z=i*30;
                 Place(road,0,new Vector3(0,0,z));
-                // Sink a low copy of the same forested ridge under the roadway.
                 var slope=Place(ridge,2,new Vector3(0,-3,z));
-                var axes=slope.InverseTransformDirection(new Vector3(29,2.9f,36));
-                slope.localScale=Vector3.Scale(slope.localScale,new Vector3(Mathf.Abs(axes.x),Mathf.Abs(axes.y),Mathf.Abs(axes.z)));
+                Fit(slope,new Vector3(29,2.9f,36));
                 for(int sign=-1;sign<=1;sign+=2){
-                    for(int j=0;j<6;j++){
-                        float distance=Range(7.5f,14.5f);
-                        Place(pine,1,new Vector3(sign*distance,-3,z+j*5+Range(-1,1)),Range(10,17),Range(0,360));
-                    }
                     if(i%2==0){
-                        float size=Range(45,72);
-                        Place(ridge,2,new Vector3(sign*(size+7),-5,z),size,Range(-30,30));
+                        float size=Range(41,65);
+                        Place(ridge,2,new Vector3(sign*(size+16),-7,z),size,Range(-30,30));
                     }
+                }
+            }
+            for(int sign=-1;sign<=1;sign+=2){
+                float z=-92+Range(0,12);
+                while(z<490){
+                    float span=Range(13,20);
+                    float depth=Range(7.4f,11.6f);
+                    float height=Range(8,16);
+                    float setback=5.45f+depth*.954f+Range(.1f,1.25f);
+                    var trees=Place(bank,1,new Vector3(sign*setback,Range(-2.2f,-.75f),z),1,-sign*90);
+                    Fit(trees,new Vector3(depth,height,span));
+                    trees.Rotate(Vector3.up,Range(-6,6),Space.World);
+                    z+=span*Range(1.12f,1.38f);
                 }
             }
             coupe=Place(Source("Coupe",3),3,Vector3.zero);
             dash=Place(Source("Dash",4),4,Vector3.zero);
+            finishes[4].SetTexture("_DialPrint",Resources.Load<Texture2D>(dir+"DialPrint"));
             Instruments();
             motor=gameObject.AddComponent<AudioSource>();
             motor.playOnAwake=false;
@@ -101,8 +115,8 @@ namespace Ponyeo {
                 text.raycastTarget=false;text.text=value;
                 return text;
             }
-            speed=Label("",122,19,new Color(.87f,1,1));
-            Label("km/h",35,-54,new Color(.94f,.54f,.64f));
+            speed=Label("",110,10,new Color(.93f,.97f,1));
+            Label("km/h",28,-57,new Color(.67f,.78f,.91f)).fontStyle=FontStyle.Bold;
         }
 
         public void Frame(float seconds){
@@ -138,12 +152,14 @@ namespace Ponyeo {
                 var dial=new Vector3(-.35f,.89f,.36f);
                 dash.position=center+dial;
                 speed.transform.parent.position=dash.position+new Vector3(0,0,-.018f);
-                int kmh=Mathf.RoundToInt(124+76*ramp/redline);
+                float velocity=124+76*ramp/redline;
+                finishes[4].SetFloat("_Kmh",velocity);
+                int kmh=Mathf.RoundToInt(velocity);
                 if(lastSpeed!=kmh){speed.text=kmh.ToString();lastSpeed=kmh;}
                 float pan=Mathf.SmoothStep(0,1,(t-5.15f)/1.33f);
                 float zoom=Mathf.SmoothStep(0,1,(t-5.65f)/2.05f);
-                eye=dial+new Vector3(.024f*(1-zoom),.28f+vibration*.22f,-.795f);
-                aim=dial+new Vector3(.095f,.224f,0)*(1-pan);
+                eye=dial+new Vector3(Mathf.Lerp(.024f,-.058f,pan),.28f-.102f*pan+vibration*.22f,-.795f);
+                aim=dial+Vector3.Lerp(new Vector3(.095f,.224f,0),new Vector3(0,-.006f,0),pan);
                 view.fieldOfView=Mathf.Lerp(43,13.5f,zoom);
             }
             view.transform.SetPositionAndRotation(center+eye,Quaternion.LookRotation(aim-eye));

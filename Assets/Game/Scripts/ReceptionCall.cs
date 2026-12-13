@@ -83,25 +83,29 @@ namespace Ponyeo {
         public void UpdatePhoneCord(){
             if(!receiver||!phoneCord)return;
             var phone=receiver.parent;
-            var socket=phone.TransformPoint(-.043f,.022f,-.061f);
+            // Keep a straight lead out of the housing even while the coils sag over the counter.
+            var socket=phone.TransformPoint(-.059f,.022f,-.061f);
+            var lead=socket-phone.right*.014f;
             var jack=receiver.TransformPoint(-.077f,-.023f,.001f);
             var slack=Vector3.down*(.24f*lift);
-            var a=phone.TransformPoint(-.151f,.004f,-.105f)+slack;
+            var a=phone.TransformPoint(-.151f,.004f,-.105f)+slack*.45f;
             var b=Vector3.Lerp(phone.TransformPoint(-.127f,.006f,.074f),jack-phone.right*.08f+slack,lift);
             phoneCord.enabled=true;
-            phoneCord.positionCount=241;
+            const int turns=24,samples=turns*14;
+            phoneCord.positionCount=samples+2;
+            phoneCord.SetPosition(0,socket);
             phoneCord.widthMultiplier=.0032f;
             var normal=phone.up;
-            for(int i=0;i<phoneCord.positionCount;i++){
-                float u=i/(phoneCord.positionCount-1f),v=1-u;
-                var pos=v*v*v*socket+3*v*v*u*a+3*v*u*u*b+u*u*u*jack;
-                var tangent=(v*v*(a-socket)+2*v*u*(b-a)+u*u*(jack-b)).normalized;
+            for(int i=0;i<=samples;i++){
+                float u=i/(float)samples,v=1-u;
+                var pos=v*v*v*lead+3*v*v*u*a+3*v*u*u*b+u*u*u*jack;
+                var tangent=(v*v*(a-lead)+2*v*u*(b-a)+u*u*(jack-b)).normalized;
                 normal=Vector3.ProjectOnPlane(normal,tangent).normalized;
-                float phase=u*48*Mathf.PI;
+                float phase=u*turns*2*Mathf.PI;
                 float radius=.0051f*Mathf.SmoothStep(0,1,Mathf.Min(u,v)*12);
                 pos+=radius*(normal*Mathf.Cos(phase)+Vector3.Cross(tangent,normal)*Mathf.Sin(phase));
-                if(pos.z>8.59f)pos.y=Mathf.Max(pos.y,phone.position.y+.003f);
-                phoneCord.SetPosition(i,pos);
+                if(i<samples && pos.z>8.59f)pos.y=Mathf.Max(pos.y,phone.position.y+.003f);
+                phoneCord.SetPosition(i+1,pos);
             }
         }
 
@@ -184,6 +188,7 @@ namespace Ponyeo {
             }
             grasp=lift=0;
             receiver.SetLocalPositionAndRotation(cradle,Quaternion.identity);
+            UpdatePhoneCord();
             phoneLamp.enabled=false;
             yield return EntranceSlam();
             view.fieldOfView=wide;

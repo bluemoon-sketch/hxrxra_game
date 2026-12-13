@@ -276,9 +276,14 @@ namespace Ponyeo {
             shove=close;
         }
         void LateUpdate(){
-            if(Biting){PoseBite();return;}
+            if(voice==WardVoice.Matron){
+                if(Biting)PoseBite();
+                else if(lockerReach>0)PoseLockerGrab();
+                else if(!showcase)PoseBlindHunt();
+                UpdateMatronVeil();
+                return;
+            }
             if(lockerReach>0){PoseLockerGrab();return;}
-            if(voice==WardVoice.Matron&&!showcase){PoseBlindHunt();return;}
             if(!pushedDoor)return;
             chestJoint.localRotation*=Quaternion.Euler(-24*snarl,0,0);
             headJoint.localRotation*=Quaternion.Euler(-23*snarl,6*snarl*Mathf.Sin(Time.time*37),0);

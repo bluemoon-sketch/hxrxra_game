@@ -82,9 +82,10 @@ namespace Ponyeo {
                 if(opening.Line<7){
                     RoomCamera(new Vector3(.84f+.06f*drift,1.49f,.60f),new Vector3(-.04f,1.29f,-.13f),44);
                 }else if(opening.Line<10){
-                    RoomCamera(new Vector3(.49f,1.46f,.39f+.045f*drift),new Vector3(.035f,1.42f,-.18f),39);
+                    // Horora's reaction to the kidnapping. Keep the phone clear of the portrait.
+                    RoomCamera(new Vector3(-.95f,1.55f,.64f),new Vector3(.17f,1.29f,-.07f),43);
                 }else{
-                    RoomCamera(new Vector3(-.78f+.08f*drift,1.52f,.70f),new Vector3(.19f,1.20f,-.14f),38);
+                    RoomCamera(new Vector3(.88f,1.83f,1.04f),new Vector3(.185f,1.16f,-.275f),46);
                 }
                 yield return null;
             }

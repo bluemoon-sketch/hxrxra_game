@@ -30,6 +30,7 @@ namespace Ponyeo {
             body=GetComponent<CharacterController>();clips=GetComponent<Animation>();
             home=transform.position;homeFacing=transform.rotation;
             if(voice==WardVoice.Matron&&!showcase&&patrol.Length==0)SetLoungePatrol();
+            if(voice==WardVoice.Matron)PrepareVeil();
             standingHeight=body.height;
             path=new WardPath(body.radius,voice==WardVoice.Warden?2.26f:body.height);
             clips.cullingType=AnimationCullingType.AlwaysAnimate;
@@ -61,8 +62,11 @@ namespace Ponyeo {
             if(damage<=0||!isActiveAndEnabled||Stunned||IgnoresStrike||tour&&tour.BlockInput||PharmacyActor)return;
             bool pushed=false;
             if(voice==WardVoice.Matron){
+                StopPounding();
                 CancelRush();
                 if(tour&&!showcase)AlertMatron(tour.player.transform.position);
+                // The flinch already acknowledges a direct hit, so do not add a listening pause.
+                listen=0;
                 if(++matronHits==3){
                     matronHits=0;
                     StartPush(tour?tour.player.transform.position:point);
@@ -160,7 +164,7 @@ namespace Ponyeo {
                 return;
             }
             if(tour&&(tour.InSequence||tour.Hidden)){
-                if(matron){CancelRush();pushTime=0;}
+                if(matron){CancelRush();StopPounding();pushTime=0;}
                 else Pursuing=false;
                 attacking=false;recover=0;path.Reset();Play("Idle");return;
             }

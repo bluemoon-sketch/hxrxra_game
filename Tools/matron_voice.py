@@ -1,4 +1,4 @@
-"""Render the matron's breath, charge cue and bite from the ward's mono recordings."""
+"""Render the matron's rattle, charge, bite and roars from the ward's mono recordings."""
 from array import array
 from math import sin, exp, pi, tanh
 from pathlib import Path
@@ -66,3 +66,29 @@ for i in range(rate):
     body = .4*sin(2*pi*(109*t-115*t*t))*exp(-16*t)
     out.append((.76*sample(impact,t)+body+wet*crack*.55)*min(1,t/.002,(1-t)/.1))
 write('Bite',out)
+
+# Reinforce the charge cry with a lower, slightly delayed attack. Keep a
+# sharp leading edge on the first call and a shorter answer during pursuit.
+def roar(first):
+    rush = load('Rush')
+    attack = load('AttackA' if first else 'AttackB')
+    duration = 2.06 if first else 1.63
+    low = presence = bass = 0
+    out = []
+    for i in range(round(rate*duration)):
+        t = i/rate
+        pos = (.158+.81*t if first else .21+.97*t) + .0013*sin(23*t)
+        lead = sample(rush, pos)
+        growl = sample(attack, .18+(.691 if first else .842)*t)
+        double = sample(rush, .084+.65*t+.002*sin(15*t))
+        low += .035*(growl-low)
+        presence += .21*(lead-presence)
+        bass += .012*(double-bass)
+        core = lead+.64*growl+.39*double+.69*low+.57*bass
+        rasp = .72*(lead-presence)
+        drive = tanh(1.73*core)*.63+.43*core+rasp
+        out.append(drive*min(1,t/.023,(duration-t)/.39))
+    write('RoarA' if first else 'RoarB', out)
+
+roar(True)
+roar(False)

@@ -107,6 +107,89 @@ public static class RodinSurfaceBake {
         Bake("BakedCat.png",Load("ArtSource/Rodin/Mackerel_Base.png"),mesh,data,Coat);
     }
 
+    // Carry the bangs' rose shadows and highlights around the hair ties.
+    static Color Rose(float t){
+        var shade=new Color(.75f,.269f,.361f);
+        var pink=new Color(.987f,.581f,.637f);
+        var shine=new Color(1,.824f,.825f);
+        return t<.75f ? Color.Lerp(shade,pink,(t-.23f)/.52f) : Color.Lerp(pink,shine,(t-.75f)*4);
+    }
+
+    // Alternating, overlapping sweeps. The stops are the heights of the
+    // roots in radians around the head, each side pulling into its own tie.
+    static readonly float[] Roots={1.17f,.925f,.73f,.545f,.341f,.137f,-.078f,-.306f,-.556f,-.82f,-1.12f,-1.34f,-1.51f,-1.69f,-1.87f};
+    static readonly float[] Reach={4,9,13,15,17,17,16,15,12,9,5,4,4,4,4};
+    static Color BackHair(Vector3 p,Color original){
+        float x=Abs(p.x),z=p.z;
+        float mask=Ramp(24,58,p.y)*Ramp(1366,1393,z)*Ramp(141,111,x)*Ramp(.24f,.66f,original.r);
+        if(mask<=0)return original;
+        float angle=Atan2(z-1490,p.y-17);
+        float baseTone=.466f+.266f*Ramp(-1.05f,.6f,angle)-.112f*Pow(x/135,2);
+        float shade=0,gloss=0,grain=0;
+        for(int j=0;j<Roots.Length;j++){
+            float side=(j%2==0?1:-1)*p.x;
+            float d=side+Reach[j];
+            if(d<0)continue;
+            float u=Clamp01(d/(140+Reach[j]));
+            float r=Roots[j];
+            float span=Reach[j]+(j==0 ? 4 : Reach[j-1]);
+            // Round the bend where each parting line fans out to the tie.
+            float v=Min(d,span)-Pow(Max(0,12-Abs(d-span)),2)/48;
+            float rise=(j==0 ? .078f : Roots[j-1]-r)*v/span+.012f*Sin(PI*v/span);
+            float f=Clamp01((d-v)/120);
+            float arc=Lerp(r+rise,1.04f-j*.044f,f*(1.18f-.18f*f));
+            arc+=Sin(f*PI)*(.162f-.035f*j);
+            arc-=.065f*Ramp(7,10,j)*Sin(f*PI);
+            float a=(angle-arc)*130;
+            float soft=Ramp(0,4,d)*Ramp(1,.82f,u);
+            // The bottom layers fade into short, softer wisps at the nape.
+            float nape=Ramp(10,12,j);
+            soft*=1-.81f*nape;
+            float line=.24f*Exp(-a*a/1.05f)+.093f*Exp(-a*a/31);
+            float reflected=.064f*Exp(-Pow((a+10)/8,2));
+            // Sweep tapered streaks along each lock. Offset their tips
+            // so adjacent sections do not read as a row of parallel ribs.
+            float phase=j*2.39f;
+            float g=a/(1-.48f*f)+3.3f*Sin(3.5f*u+phase);
+            float brush=Ramp(0,23,d)*Ramp(.98f,.64f,u);
+            float strength=.76f+.24f*Sin(7*u+phase);
+            float stroke=.113f*Exp(-Pow((g-9)/3.3f,2))-.060f*Exp(-Pow((g-5)/1.65f,2));
+            stroke+=.079f*Exp(-Pow((g-19+4*Sin(u*5+phase))/2.5f,2));
+            stroke-=.059f*Exp(-Pow((g-25+3*Cos(6*u+phase))/1.6f,2));
+            stroke+=.066f*Exp(-Pow((g-33+4*Cos(4*u+phase))/4,2))*Ramp(5,8,j);
+            stroke+=.07f*Exp(-Pow((g+11+5*Sin(4*u+phase))/2.5f,2))*Ramp(6,9,j);
+            grain+=stroke*brush*strength*(1-.43f*nape);
+            shade=Max(shade,line*soft);
+            gloss=Max(gloss,reflected*soft);
+        }
+        float shine=Ramp(14,5,Abs(x-56+7*Sin(4*angle)+4*Sin(26*angle)+2*Cos(51*angle)+1.3f*Sin(p.x*.16f+61*angle)));
+        shine*=Ramp(-.18f,.6f,angle)*Ramp(1.56f,1.14f,angle);
+        return Color.Lerp(original,Rose(baseTone-shade+gloss+grain+.192f*shine),mask);
+    }
+
+    static Color TailShade(Vector3 p,Vector3 data,Color c){
+        float z=p.z,x=Abs(p.x);
+        float axisX=175+53*Ramp(1610,1440,z)+41*Ramp(1400,1160,z)+33*Ramp(1190,985,z);
+        float axisY=63+32*Ramp(1570,1410,z)-17*Ramp(1340,1190,z)+9*Sin((z-1300)/88)-32*Ramp(1190,985,z);
+        float a=Atan2(p.y-axisY,x-axisX);
+        float mix=Ramp(870,951,z);
+        return Color.Lerp(c,TailColour(z,a),mix);
+    }
+    static Color TailColour(float z,float a){
+        float twist=.51f*Sin((z-1350)/115);
+        float wave=3*(a+twist)+.19f*Sin(6*a);
+        float band=1545+14*Sin(a+.5f)+5*Sin(6*a);
+        float glint=Ramp(18,12,Abs(z-band)+5*Cos(7*a)+3*Sin(13*a));
+        float flow=.089f*Cos(wave)-.205f*Pow(.5f-.5f*Cos(wave),24);
+        float value=.678f+.092f*Cos(a+.84f)+flow+.225f*glint;
+        value+=.062f*Exp(-Pow(Cos(wave-.62f)/.27f,2));
+        float fall=Ramp(1555,1480,z)*Ramp(1200,1320,z);
+        value-=.11f*fall*Pow(.5f+.5f*Cos(2*wave+.78f),22);
+        float knot=Ramp(1560,1626,z);
+        value=Lerp(value,.58f+.086f*Cos(a+.91f),knot*.91f);
+        return Rose(Lerp(.647f,value,.38f+.62f*Ramp(938,1160,z)));
+    }
+
     public static void Hair(){
         var mesh=AssetDatabase.LoadAssetAtPath<GameObject>(Hero+"Horora_Twins.fbx")
             .GetComponentsInChildren<SkinnedMeshRenderer>().Single(s=>s.name=="Twins_Body").sharedMesh;
@@ -155,7 +238,10 @@ public static class RodinSurfaceBake {
                 if(h > -115 &&side < 59)data[j]=Vector3.forward;
                 continue;
             }
-            if(dist>=42)continue;
+            if(dist>=42){
+                if(v.z>1390 && side>72 && v.y > -83)data[j]=Vector3.forward;
+                continue;
+            }
             float px=Clamp(side*.925f*(1-.09f*Ramp(110,180,h)*Ramp(28,83,side)),0,109);
             float py=Clamp(214-(h-33)*.973f+15*Ramp(125,215,h),35+.0056f*px*px,207);
             if(!faceUV.TryGetValue(p[j],out var u)){
@@ -168,11 +254,10 @@ public static class RodinSurfaceBake {
                 u=new Vector2((496-Sign(v.x)*px)/992,1-py/1586);
             }
             float weight=Ramp(32,0,dist)*Ramp(-1,16,-v.y)*Ramp(143,119,side)*Max(Ramp(100,138,h),Ramp(68,91,side)*Ramp(-37,6,h));
-            data[j]=new Vector3(u.x,u.y,weight);
+            data[j]=new Vector3(u.x,u.y,Max(weight,v.z>1390 && side>72 && v.y > -83 ? .0001f : 0));
         }
         var face=Load("ArtSource/Rodin/BeforeTrim/Horora_Face.png");
         var source=Load("ArtSource/Rodin/BeforeTrim/Horora_Color.png");
-        float step=4f/source.width;
         Bake("Horora_Color.png",source,mesh,data,
             (pos,d,c)=>{
                 float z=pos.z;
@@ -192,20 +277,31 @@ public static class RodinSurfaceBake {
                     float panel=Ramp(1034,1064,z)*Ramp(1260,1244,z)*Ramp(105,78,side)*Ramp(33,54,depth);
                     float bleed=Max(Ramp(.1f,.26f,c.r-c.g),Ramp(.87f,.59f,c.g));
                     float shadow=Ramp(1095,1160,z)*Ramp(1238,1190,z);
-                    return Color.Lerp(c,Color.Lerp(new Color(.975f,.927f,.93f),new Color(.893f,.814f,.822f),shadow),panel*Max(bleed,Ramp(1215,1230,z)*Ramp(1247,1238,z)*Ramp(43,24,side)));
+                    c=Color.Lerp(c,Color.Lerp(new Color(.975f,.927f,.93f),new Color(.893f,.814f,.822f),shadow),panel*Max(bleed,Ramp(1215,1230,z)*Ramp(1247,1238,z)*Ramp(43,24,side)));
+                    // Replace the old painted shadow with a soft one that
+                    // follows the outer shoulder instead of the old UV edge.
+                    float front=Ramp(4,29,depth)*Ramp(37,60,side)*Ramp(148,123,side)
+                        *Ramp(1167,1210,z)*Ramp(1286,1268,z);
+                    float shadeUnder=Ramp(1205,1251,z-.29f*(side-80))*Ramp(23,55,depth);
+                    var cotton=Color.Lerp(new Color(.97f,.92f,.93f),new Color(.87f,.81f,.84f),shadeUnder);
+                    c=Color.Lerp(c,cotton,front*Ramp(-.29f,-.12f,c.b-c.r));
+                    return c;
                 }
-                // Restrict the contrast lift to the combed hair behind the head.
-                if(pos.y>8 && z>1355){
-                    float u=d.x,v=d.y;
-                    float blur=(source.GetPixelBilinear(u+step,v).g+source.GetPixelBilinear(u-step,v).g
-                        +source.GetPixelBilinear(u,v+step).g+source.GetPixelBilinear(u,v-step).g)*.25f;
-                    float avg=(source.GetPixelBilinear(u+step*.36f,v).g+source.GetPixelBilinear(u-step*.36f,v).g
-                        +source.GetPixelBilinear(u,v+step*.36f).g+source.GetPixelBilinear(u,v-step*.36f).g)*.25f;
-                    float contrast=Clamp(((c.g+avg)*.5f-blur)*1.3f+(avg-c.g)*.64f,-.105f,.018f);
-                    float mask=Ramp(22,70,pos.y)*Ramp(125,90,Abs(pos.x))*Ramp(1374,1401,z)*Ramp(.16f,.34f,c.g)*Ramp(.18f,.31f,c.r-c.g);
-                    return c+new Color(.9f*contrast,contrast,.92f*contrast,0)*mask;
+                // The exposed strip under the flyaway used to sample the
+                // white garment. Continue the shadow underneath the curl.
+                if(z>1400 && z<1480 && Abs(pos.x)>90 && pos.y<6 && pos.y>-22){
+                    float cover=Ramp(1400,1417,z)*Ramp(1480,1464,z)*Ramp(6,1,pos.y)*Ramp(-22,-12,pos.y);
+                    return Color.Lerp(c,Rose(.48f+.12f*Ramp(1410,1460,z)),cover);
                 }
-                if(pos.y>=0&&z>=1355)return c;
+                float temple=Ramp(72,94,Abs(pos.x))*Ramp(-79,-47,pos.y)*Ramp(70,48,pos.y)
+                    *Ramp(1455,1494,z)*Ramp(1630,1596,z)*Ramp(.29f,.60f,c.r);
+                if(temple>0 && c.r>.29f){
+                    float sweep=(z-1510-.55f*pos.y+.003f*pos.y*pos.y)*.145f;
+                    float value=.54f+.17f*Ramp(1480,1580,z)+.06f*Cos(sweep)
+                        -.165f*Pow(.5f-.5f*Cos(sweep),23)-.21f*Ramp(0,46,pos.y);
+                    return Color.Lerp(c,Rose(value),temple);
+                }
+                if(pos.y>=0&&z>=1355)return BackHair(pos,c);
                 if(pos.y>-14&&z>=1355 && z<1410)return c;
                 if(z<1400){
                     // Remove the baked-in navy smear on the side of the neck.
@@ -227,6 +323,12 @@ public static class RodinSurfaceBake {
                 return Color.Lerp(c,Color.Lerp(shade,rose,fringe),d.z);
             });
         Object.DestroyImmediate(face);
+        foreach(var skin in AssetDatabase.LoadAssetAtPath<GameObject>(Hero+"Horora_Twins.fbx")
+                .GetComponentsInChildren<SkinnedMeshRenderer>().Where(s=>s.name.StartsWith("Tail_"))){
+            var tail=skin.sharedMesh;
+            Bake("Horora_Color.png",Load("Horora_Color.png"),tail,
+                tail.vertices.Select(v=>v.z>.0085f?Vector3.forward:Vector3.zero).ToArray(),TailShade);
+        }
     }
 
     // Preserve the original lower atlas and add the UV ramps used by rodin_refine.py.
@@ -235,7 +337,7 @@ public static class RodinSurfaceBake {
         source.LoadImage(File.ReadAllBytes("ArtSource/Rodin/BeforeTrim/Horora_Tailor.png"));
         var cloth=new Texture2D(256,1024,TextureFormat.RGB24,false,true);
         cloth.SetPixels(0,0,256,512,source.GetPixels());
-        void Ramp(int y0,params Color32[] keys){
+        void Palette(int y0,params Color32[] keys){
             for(int x=0;x<256;x++){
                 float u=x*(keys.Length-1)/255f;
                 int i=Mathf.Min(keys.Length-2,(int)u);
@@ -243,9 +345,45 @@ public static class RodinSurfaceBake {
                 for(int y=y0;y<y0+100;y++)cloth.SetPixel(x,y,c);
             }
         }
-        Ramp(512,new Color32(125,38,57,255),new Color32(190,69,93,255),new Color32(224,107,128,255),new Color32(250,147,160,255),new Color32(255,205,206,255));
-        var locks=new Texture2D(256,64,TextureFormat.RGB24,false,true);
-        for(int i=0;i<64;i++)locks.SetPixels(0,i,256,1,cloth.GetPixels(0,540,256,1));
+        Palette(512,new Color32(125,38,57,255),new Color32(190,69,93,255),new Color32(224,107,128,255),new Color32(250,147,160,255),new Color32(255,205,206,255));
+        // Three hair islands above the garment palette. Their edges turn
+        // with the lock so the terminator stays attached in profile.
+        for(int y=616;y<1024;y++)
+        for(int x=0;x<256;x++){
+            int layer=Min(x/85,2);
+            float s=(x+.5f-42.5f-85*layer)/35f;
+            float u=Sin(Clamp(s,-1,1)*1.57079633f);
+            float z=y+.5f+680;
+            float t=Ramp(1390,1625,z);
+            float edge=Abs(s);
+            float value=.78f-.075f*u-.077f*t-.051f*Ramp(1447,1394,z);
+            value-=.176f*Ramp(.36f,.9f,edge)+.22f*Ramp(.76f,.99f,edge);
+            value-=.074f*Ramp(.19f,.68f,s)*Ramp(1558,1455,z);
+            value+=layer==2?.028f:layer==1?-.041f:0;
+            // Stagger the tips of the shine and let the narrow reflections
+            // continue a little farther along the growth direction.
+            float a=u+.17f*layer;
+            float band=1540+layer*4+2*Cos(a*4)+1.3f*Sin(8*a);
+            float half=14+3*Cos(a*6.5f)+1.8f*Sin(15*a);
+            float streak=Exp(-Pow((s+.37f-.05f*Cos(t*4))/.082f,2));
+            float gleam=Ramp(half+3,half-2,Abs(z-band)-6*streak)*Ramp(.88f,.56f,edge);
+            value+=.21f*gleam+.061f*streak*Ramp(1420,1520,z);
+            float ridge=.36f-.13f*Cos(t*3+layer);
+            value-=.14f*Exp(-Pow((s-ridge)/.043f,2))*Ramp(1405,1440,z)*Ramp(1590,1543,z);
+            value-=.12f*Ramp(.43f,.76f,s)*Ramp(1610,1560,z);
+            value-=.18f*Exp(-Pow((s-.70f)/.048f,2))*Ramp(1400,1460,z);
+            value+=.04f*Exp(-Pow((s-ridge+.08f)/.065f,2));
+            cloth.SetPixel(x,y,cloth.GetPixel(RoundToInt(255*Clamp01(value)),540));
+        }
+        // The first 64 rows retain the ramp used on the fine lower ends.
+        var locks=new Texture2D(512,1024,TextureFormat.RGB24,false,true);
+        for(int j=0;j<1024;j++)
+        for(int i=0;i<512;i++){
+            float u=(i+.5f)/512;
+            float z=850+(j+.5f)*850/1024;
+            var c=j<64?cloth.GetPixel(i/2,540):TailColour(z,(u-.5f)*2*PI);
+            locks.SetPixel(i,j,c);
+        }
         locks.Apply();File.WriteAllBytes("Horora_Locks.png",locks.EncodeToPNG());
         cloth.Apply();File.WriteAllBytes("Horora_Tailor.png",cloth.EncodeToPNG());
         Object.DestroyImmediate(source);

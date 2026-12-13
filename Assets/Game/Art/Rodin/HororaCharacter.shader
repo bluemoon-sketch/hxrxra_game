@@ -14,6 +14,15 @@ Shader "Horora/Character" {
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/Shaders/UnlitInput.hlsl"
         #include "HororaFade.hlsl"
+        // Tint only the grazing side of the actual hair volumes. Signed
+        // facing is interpolated before abs so the transition follows curls.
+        half3 HairTint(float2 edge) {
+            float facing = abs(edge.x);
+            float aa = clamp(fwidth(edge.x)*.68, .05, .37);
+            float ink = 1 - smoothstep(.22-aa, .22+aa, facing);
+            float shade = 1 - smoothstep(.18, .49, facing);
+            return lerp(half3(1,1,1), half3(.52,.20,.26), edge.y*(.72*ink+.28*shade));
+        }
         ENDHLSL
 
         Pass {
@@ -21,15 +30,22 @@ Shader "Horora/Character" {
             Tags { "LightMode"="UniversalForward" }
             HLSLPROGRAM
             #pragma target 3.0
-            #pragma vertex UnlitPassVertex
+            #pragma vertex CharacterVertex
             #pragma fragment CharacterForward
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/UnlitForwardPass.hlsl"
-            half4 CharacterForward(Varyings input) : SV_Target {
+            Varyings CharacterVertex(Attributes input, float3 normalOS : NORMAL, half4 paint : COLOR, out float2 edge : TEXCOORD6) {
+                Varyings output = UnlitPassVertex(input);
+                float3 view = GetWorldSpaceNormalizeViewDir(TransformObjectToWorld(input.positionOS.xyz));
+                edge = float2(dot(TransformObjectToWorldNormal(normalOS),view), 1-paint.a);
+                return output;
+            }
+            half4 CharacterForward(Varyings input, float2 edge : TEXCOORD6) : SV_Target {
                 ClipHorora(input.positionCS);
                 half4 color;
                 UnlitPassFragment(input, color);
+                color.rgb *= HairTint(edge);
                 return color;
             }
             ENDHLSL
@@ -40,7 +56,7 @@ Shader "Horora/Character" {
             HLSLPROGRAM
             #pragma target 4.5
             #pragma exclude_renderers gles3 glcore
-            #pragma vertex UnlitPassVertex
+            #pragma vertex CharacterVertex
             #pragma fragment CharacterGBuffer
             #pragma multi_compile_fragment _ _RENDER_PASS_ENABLED
             #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
@@ -49,9 +65,17 @@ Shader "Horora/Character" {
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/UnlitGBufferPass.hlsl"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferOutputFormat.hlsl"
-            GBufferFragOutput CharacterGBuffer(Varyings input) {
+            Varyings CharacterVertex(Attributes input, half4 paint : COLOR, out float2 edge : TEXCOORD6) {
+                Varyings output = UnlitPassVertex(input);
+                float3 view = GetWorldSpaceNormalizeViewDir(TransformObjectToWorld(input.positionOS.xyz));
+                edge = float2(dot(output.normalWS,view), 1-paint.a);
+                return output;
+            }
+            GBufferFragOutput CharacterGBuffer(Varyings input, float2 edge : TEXCOORD6) {
                 ClipHorora(input.positionCS);
-                return UnlitPassFragment(input);
+                GBufferFragOutput output = UnlitPassFragment(input);
+                output.gBuffer0.rgb *= HairTint(edge);
+                return output;
             }
             ENDHLSL
         }

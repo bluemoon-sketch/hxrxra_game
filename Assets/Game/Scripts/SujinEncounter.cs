@@ -1,6 +1,11 @@
 using System.Collections;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.RenderGraphModule;
+using UnityEngine.Rendering.RenderGraphModule.Util;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.UI;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
@@ -9,8 +14,88 @@ namespace Ponyeo {
         HororaTumble tumble;
         float tumbleTime;
 
+        // Only the player's camera gets interference. Mirrors and inventory cameras
+        // must never pick up the pass, even while the scream is on screen.
+        sealed class SujinDistortion : ScriptableRenderPass {
+            readonly Camera view;
+            readonly Material fx;
+            bool active;
+
+            public SujinDistortion(Camera camera){
+                view=camera;
+                var shader=Resources.Load<Shader>("SujinDistortion");
+                if(!shader||!shader.isSupported)return;
+                fx=new Material(shader);
+                renderPassEvent=RenderPassEvent.BeforeRenderingPostProcessing;
+                requiresIntermediateTexture=true;
+                RenderPipelineManager.beginCameraRendering+=Enqueue;
+            }
+            public void Set(float noise,float rush,float time,Vector3 eyes){
+                active=noise>0||rush>0;
+                if(!active||!fx)return;
+                var center=view.WorldToViewportPoint(eyes);
+                fx.SetVector("_Focus",new Vector4(center.x,center.y,noise,rush));
+                fx.SetFloat("_Tick",Mathf.Floor(time*32));
+            }
+            void Enqueue(ScriptableRenderContext context,Camera camera){
+                if(active&&camera==view&&fx)camera.GetUniversalAdditionalCameraData().scriptableRenderer.EnqueuePass(this);
+            }
+            public override void RecordRenderGraph(RenderGraph graph,ContextContainer frame){
+                var buffers=frame.Get<UniversalResourceData>();
+                if(buffers.isActiveTargetBackBuffer)return;
+                var src=buffers.activeColorTexture;
+                var desc=graph.GetTextureDesc(src);
+                desc.name="Sujin distortion";
+                desc.clearBuffer=false;
+                var dst=graph.CreateTexture(desc);
+                graph.AddBlitPass(new RenderGraphUtils.BlitMaterialParameters(src,dst,fx,0),passName:desc.name);
+                buffers.cameraColor=dst;
+            }
+            public void Release(){
+                RenderPipelineManager.beginCameraRendering-=Enqueue;
+                if(fx)Object.Destroy(fx);
+            }
+        }
+        SujinDistortion sujinFx;
+        void ReleaseSujinFx(){
+            sujinFx?.Release();
+            sujinFx=null;
+        }
+
         static readonly Vector3 sujinSpot=new(-13.72f,.02f,6.53f);
         static readonly Vector3 sujinStand=new(-11.07f,.013f,7.72f);
+        void LabelSujin(Transform actor,Transform chest){
+            // Align the print with the raised badge on the uniform in the first hover pose.
+            var canvas=new GameObject("김수진",typeof(RectTransform),typeof(Canvas)).GetComponent<Canvas>();
+            canvas.renderMode=RenderMode.WorldSpace;
+            canvas.worldCamera=player.view;
+            var plate=(RectTransform)canvas.transform;
+            plate.sizeDelta=new Vector2(264,94);
+            plate.SetPositionAndRotation(actor.TransformPoint(-.094f,1.449f,.180f),
+                actor.rotation*Quaternion.LookRotation(new Vector3(.43f,-.12f,-.90f)));
+            plate.localScale=Vector3.one*.00045f;
+            plate.SetParent(chest,true);
+            T Print<T>(string label,float x,float width,float height,Color color) where T:Graphic{
+                var graphic=new GameObject(label,typeof(RectTransform)).AddComponent<T>();
+                graphic.rectTransform.SetParent(plate,false);
+                graphic.rectTransform.anchoredPosition=new Vector2(x,0);
+                graphic.rectTransform.sizeDelta=new Vector2(width,height);
+                graphic.color=color;
+                graphic.raycastTarget=false;
+                return graphic;
+            }
+            var teal=new Color32(28,73,76,255);
+            Print<Image>("Rim",0,264,94,teal);
+            Print<Image>("Enamel",0,256,86,new Color32(204,215,207,255));
+            Print<Image>("Cross",-100,40,13,teal);
+            Print<Image>("Cross",-100,13,40,teal);
+            var name=Print<Text>("Name",23,206,86,new Color32(12,24,29,255));
+            name.font=opening.speaker.font;
+            name.fontSize=64;
+            name.fontStyle=FontStyle.Bold;
+            name.alignment=TextAnchor.MiddleCenter;
+            name.text="김수진";
+        }
         bool CheckSujin(bool use){
             nearPawn=false;
             if(!Entered||BlockInput)return false;
@@ -25,6 +110,11 @@ namespace Ponyeo {
                 var ghost=Instantiate(Resources.Load<GameObject>("WashroomSujin"),floor,false);
                 ghost.transform.localPosition=sujinSpot;
                 ghost.transform.localRotation=Quaternion.LookRotation(Vector3.ProjectOnPlane(sujinSpot-sujinStand,Vector3.up));
+                var surface=ghost.GetComponentInChildren<SkinnedMeshRenderer>();
+                var props=new MaterialPropertyBlock();
+                surface.GetPropertyBlock(props);
+                props.SetFloat("_FloorY",floor.position.y);
+                surface.SetPropertyBlock(props);
                 sobs=ghost.AddComponent<AudioSource>();
                 sobs.playOnAwake=false;
                 sobs.clip=Resources.Load<AudioClip>("Foley/SujinSobs");
@@ -102,6 +192,7 @@ namespace Ponyeo {
                 Transform Bone(string name)=>bones.First(b=>b.name==name);
                 var neck=Bone("Neck");
                 var skull=Bone("Head");
+                LabelSujin(actor,Bone("UpperChest"));
                 var neckRest=neck.localRotation;
                 var headRest=skull.localRotation;
                 var left=Bone("LeftEye");
@@ -117,6 +208,7 @@ namespace Ponyeo {
                     skull.rotation=Quaternion.AngleAxis(tilt,toPlayer)*Quaternion.AngleAxis(angle*.74f,Vector3.up)*skull.rotation;
                 }
                 player.SetPlayerVisible(false);
+                sujinFx=new SujinDistortion(view);
                 bool snapped=false;
                 for(float t=0;t<2.07f;t+=Time.deltaTime){
                     float push=Ease(t,0,1.89f);
@@ -126,8 +218,13 @@ namespace Ponyeo {
                     Twist(turn,14*Ease(t,1.36f,1.93f));
                     Shot(spot+toPlayer*(1.7f-.54f*push)+Vector3.up*1.58f,
                         skull.position+Vector3.up*Mathf.Lerp(-.11f,.055f,push),39-9*push,-3*push);
+                    float crackle=.36f*Ease(t,.67f,.72f)*(1-Ease(t,.73f,.81f))
+                        +Ease(t,1.02f,1.08f)*(1-Ease(t,1.24f,1.39f))
+                        +.48f*Ease(t,1.42f,1.45f)*(1-Ease(t,1.46f,1.54f));
+                    sujinFx.Set(crackle,0,t,Eyes());
                     yield return null;
                 }
+                sujinFx.Set(0,0,0,default);
                 sobs.Stop();
                 sujinYelp=Resources.Load<Texture2D>("HororaArarak");
                 player.SetPlayerVisible(true);
@@ -140,35 +237,114 @@ namespace Ponyeo {
 
                 yelpScale=flinch=0;
                 player.SetPlayerVisible(false);
-                var lens=spot+toPlayer*1.94f+Vector3.up*1.54f;
+                var lens=spot+toPlayer*2.53f+Vector3.up*1.43f;
+                var fullBody=spot+Vector3.up*1.03f;
                 // Let the torso catch up to the head, keeping her gaze on Horora.
                 for(float t=0;t<.93f;t+=Time.deltaTime){
                     float turn=45*Ease(t,.04f,.35f)+135*Ease(t,.33f,.70f);
                     actor.rotation=Quaternion.AngleAxis(turn,Vector3.up)*facing;
                     Twist(185-turn,14-11*Ease(t,.43f,.83f));
-                    Shot(lens,spot+Vector3.up*1.36f,46+5*Ease(t,.16f,.77f));
+                    Shot(lens,fullBody,48+5*Ease(t,.16f,.77f));
                     yield return null;
                 }
                 actor.rotation=Quaternion.LookRotation(toPlayer);
-                Sound("SujinScream");
-                for(float t=0;t<.67f;t+=Time.deltaTime){
-                    float rush=Ease(t,0,.34f),hit=Ease(t,.20f,.35f);
-                    Twist(5,-6+9*(1-rush));
-                    actor.position=spot+toPlayer*(1.51f*rush)+Vector3.up*(.086f*Mathf.Sin(rush*Mathf.PI)-.185f*rush);
-                    for(int i=0;i<2;i++){
-                        var upper=shoulders[i];
-                        upper.localRotation=rest[i];
-                        var reach=toPlayer+Vector3.up*.23f+actor.right*(i==0?-.28f:.28f);
-                        var lift=Quaternion.FromToRotation(wrists[i].position-upper.position,reach);
-                        upper.rotation=Quaternion.Slerp(Quaternion.identity,lift,Ease(t,0,.28f))*upper.rotation;
-                    }
-                    float shake=(.15f+.85f*hit)*Mathf.Exp(-6*Mathf.Max(0,t-.43f));
-                    var offset=new Vector3(Mathf.Sin(78*t),Mathf.Sin(101*t),Mathf.Cos(51*t))*(.021f*shake);
-                    Shot(lens+offset,Vector3.Lerp(spot+Vector3.up*1.36f,Eyes()-Vector3.up*.026f,rush),
-                        51+10*rush,shake*6*Mathf.Sin(73*t));
+
+                // Lift the right hand from the elbow, with the wrist trailing behind.
+                var elbow=Bone("RightLowerArm");
+                var fingers=Bone("RightMiddleProximal");
+                var elbowRest=elbow.localRotation;
+                var wristRest=wrists[1].localRotation;
+                var side=actor.right;
+                void Aim(Transform joint,Transform end,Vector3 direction,float weight){
+                    var swing=Quaternion.FromToRotation(end.position-joint.position,direction);
+                    joint.rotation=Quaternion.Slerp(Quaternion.identity,swing,weight)*joint.rotation;
+                }
+                var thighs=new[]{Bone("LeftUpperLeg"),Bone("RightUpperLeg")};
+                var knees=new[]{Bone("LeftLowerLeg"),Bone("RightLowerLeg")};
+                var feet=new[]{Bone("LeftFoot"),Bone("RightFoot")};
+                var anchors=feet.Select(b=>b.position).ToArray();
+                var footRest=feet.Select(b=>b.rotation).ToArray();
+                // Pin the supporting ankle in world space as the hips travel forward.
+                void Plant(int i,Vector3 target,float roll){
+                    var hip=thighs[i];
+                    var knee=knees[i];
+                    var foot=feet[i];
+                    float a=Vector3.Distance(hip.position,knee.position);
+                    float b=Vector3.Distance(knee.position,foot.position);
+                    var line=target-hip.position;
+                    float length=Mathf.Min(line.magnitude,a+b-.0001f);
+                    var axis=line.normalized;
+                    float along=(a*a-b*b+length*length)/(2*length);
+                    var pole=Vector3.ProjectOnPlane(toPlayer+side*(i==0?-.13f:.13f),axis).normalized;
+                    var bend=axis*along+pole*Mathf.Sqrt(Mathf.Max(0,a*a-along*along));
+                    Aim(hip,knee,bend,1);
+                    Aim(knee,foot,target-knee.position,1);
+                    foot.rotation=Quaternion.AngleAxis(roll,side)*footRest[i];
+                }
+                // Keep the hips travelling through the second stride. The lunge
+                // takes over before the trailing foot can come to rest.
+                const float attackAt=5.48f;
+                Vector3 Walk(float t){
+                    float start=Mathf.Clamp01((t-2.86f)/.64f);
+                    float travel=.24f*(.32f*start*start+Mathf.Max(0,t-3.5f));
+                    float lean=Ease(t,2.68f,3.22f)-2*Ease(t,3.45f,4.21f)+Ease(t,4.8f,attackAt);
+                    return spot+toPlayer*travel+side*(.034f*lean)
+                        -Vector3.up*(.044f*Ease(t,3.43f,4.18f)+.029f*Ease(t,4.98f,attackAt));
+                }
+                var launch=Walk(attackAt);
+                var closeLens=launch+toPlayer*1.5f+Vector3.up*1.54f;
+                var stare=launch+Vector3.up*1.48f;
+                float elapsed=0;
+                for(;elapsed<attackAt;elapsed+=Time.deltaTime){
+                    float t=elapsed;
+                    float cant=3+24*Ease(t,.23f,1.43f)-36*Ease(t,1.84f,2.94f)+22*Ease(t,4.15f,attackAt);
+                    float step=Ease(t,3.05f,4.04f),lift=Mathf.Sin(Mathf.PI*step);
+                    actor.position=Walk(t);
+                    // Unroll the toe-down hover pose into a flat step without driving
+                    // the knee through the hem of the uniform.
+                    float heel=Ease(t,3.18f,4.04f);
+                    Plant(0,anchors[0]+toPlayer*(.49f*step)+Vector3.up*(.023f*lift-.081f*heel),-12*lift-28*heel);
+                    float next=Ease(t,4.07f,5.59f),swing=Mathf.Sin(Mathf.PI*next);
+                    Plant(1,anchors[1]+toPlayer*(.64f*next)+Vector3.up*(.046f*swing-.052f*next),-16*next-8*swing);
+                    shoulders[1].localRotation=rest[1];
+                    elbow.localRotation=elbowRest;
+                    wrists[1].localRotation=wristRest;
+                    Aim(shoulders[1],elbow,toPlayer+side*.4f-Vector3.up*.56f,Ease(t,1.36f,3.02f));
+                    Aim(elbow,wrists[1],toPlayer-side*.28f+Vector3.up*.63f,Ease(t,1.04f,2.71f));
+                    Aim(wrists[1],fingers,toPlayer-side*.19f-Vector3.up*.34f,Ease(t,1.44f,2.89f));
+                    Twist(5,cant);
+                    float push=Ease(t,4.15f,attackAt);
+                    Shot(Vector3.Lerp(lens,closeLens,push),Vector3.Lerp(fullBody,stare,push),53-10*push);
                     yield return null;
                 }
-                actor.gameObject.SetActive(false);
+                var raised=shoulders[1].localRotation;
+                var bent=elbow.localRotation;
+                var hanging=wrists[1].localRotation;
+                Sound("SujinScream");
+                // Cut her out at peak shake, before the face settles into focus.
+                const float vanish=.214f;
+                for(float t=elapsed-attackAt;t<.52f;t+=Time.deltaTime){
+                    float rush=Ease(t,0,.245f),hit=Ease(t,.095f,.19f);
+                    if(t>=vanish&&actor.gameObject.activeSelf)actor.gameObject.SetActive(false);
+                    Twist(5,13-19*rush);
+                    actor.position=launch+toPlayer*(1.07f*rush+.24f*t*(1-rush))+Vector3.up*(.086f*Mathf.Sin(rush*Mathf.PI)-.185f*rush);
+                    elbow.localRotation=Quaternion.Slerp(bent,elbowRest,rush);
+                    wrists[1].localRotation=Quaternion.Slerp(hanging,wristRest,rush);
+                    for(int i=0;i<2;i++){
+                        var upper=shoulders[i];
+                        upper.localRotation=i==1?raised:rest[i];
+                        var reach=toPlayer+Vector3.up*.23f+actor.right*(i==0?-.28f:.28f);
+                        Aim(upper,wrists[i],reach,Ease(t,0,.21f));
+                    }
+                    float shake=(.18f*rush+.82f*hit)*Mathf.Exp(-10*Mathf.Max(0,t-.25f));
+                    var offset=new Vector3(Mathf.Sin(78*t),Mathf.Sin(101*t),Mathf.Cos(51*t))*(.036f*shake);
+                    Shot(closeLens+offset,Vector3.Lerp(stare,Eyes()-Vector3.up*.026f,Ease(t,0,.155f)),
+                        43+18*rush,shake*9*Mathf.Sin(73*t));
+                    cam.rotation*=Quaternion.Euler(3.3f*Mathf.Sin(54*t)*shake,2.6f*Mathf.Cos(67*t)*shake,0);
+                    sujinFx.Set(0,Ease(t,0,.14f)*(1-Ease(t,.24f,.46f)),t,Eyes());
+                    yield return null;
+                }
+                ReleaseSujinFx();
                 player.SetPlayerVisible(true);
                 tumble=new HororaTumble(player);
                 bool landed=false;
@@ -194,6 +370,7 @@ namespace Ponyeo {
                     yield return null;
                 }
             }finally{
+                ReleaseSujinFx();
                 tumble=null;
                 sujinYelp=null;
                 yelpScale=flinch=0;

@@ -12,6 +12,21 @@ namespace Ponyeo {
         void OnEnable(){if(heldOpen)Swing(1,1);}
         public float Side{get;private set;}
         public bool Open {get;private set;}
+        internal bool OpeningByMatron {get;private set;}
+        internal IEnumerator PushOpen(float side){
+            OpeningByMatron=true;
+            for(float t=0;t<.46f;t+=Time.deltaTime){
+                Swing(t/.46f,side);
+                yield return null;
+            }
+            Swing(1,side);
+            OpeningByMatron=false;
+        }
+        void OnDisable(){
+            if(!OpeningByMatron)return;
+            Swing(1,Side);
+            OpeningByMatron=false;
+        }
         public void Swing(float t,float side){
             if(heldOpen){t=1;side=1;}
             Side=side;
@@ -148,7 +163,7 @@ namespace Ponyeo {
             HospitalDoor choice=null;
             var view=Vector3.ProjectOnPlane(player.view.transform.forward,Vector3.up).normalized;
             foreach(var door in doors){
-                if((door==pharmacy&&!PharmacyBroken)||!door.gameObject.activeInHierarchy)continue;
+                if(door.OpeningByMatron||(door==pharmacy&&!PharmacyBroken)||!door.gameObject.activeInHierarchy)continue;
                 float d=door.Distance(pos);
                 // A small release margin avoids flicker at the edge of reach.
                 if(d>DoorReach+(door==previous ? .12f : 0))continue;
@@ -214,6 +229,16 @@ namespace Ponyeo {
             player.ShowEquipment(true);
             InSequence=false;
         }
+        internal bool CanMatronOpen(HospitalDoor door)=>door&&door.isActiveAndEnabled&&!door.Open
+            &&door.stair==0&&!door.heldOpen&&door!=pharmacy&&!Boarded(door)
+            &&(door==emergencyLink?safeState==SafeState.DoorUnlocked&&PatientGimmickCleared:
+                (LockFor(door)&~releasedDoors)==DoorLock.None)
+            &&(door!=clinicEntrance||PharmacyBroken)
+            &&(door!=secondStall||BowlFilled);
+        internal void PushDoor(HospitalDoor door,float side,AudioSource source){
+            doorAudio.Interior(source,door,false);
+            door.StartCoroutine(door.PushOpen(side));
+        }
         IEnumerator OpenDoor(HospitalDoor door){
             InSequence=true;canOpen=false;
             var body=player.transform;
@@ -243,6 +268,11 @@ namespace Ponyeo {
                 yield return null;
             }
             door.Swing(closing?0:1,swingSide);
+            // Only a completed player close can put a door on the pursuit route.
+            if(closing&&level==0&&CanMatronOpen(door)){
+                foreach(var actor in floors[0].GetComponentsInChildren<WardMonster>())
+                    if(actor.voice==WardVoice.Matron&&actor.Pursuing)actor.DoorClosed(door,side);
+            }
             if(!closing&&door==emergencyLink&&!PatientGimmickCleared&&patientActor!=null)
                 yield return PatientEscape();
             if(!closing&&door==secondStall&&!BowlFilled)yield return FillSecondStall();

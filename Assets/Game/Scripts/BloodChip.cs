@@ -14,7 +14,7 @@ namespace Ponyeo {
         Mesh chipMesh;
         Texture2D chipArt;
         Material chipPrint;
-        bool nearChip;
+        bool nearChip,sawRookOnPickup;
         float chipNoticeUntil;
 
         // The two prints share a single atlas. Carry the edge inserts around the bevel.
@@ -85,13 +85,21 @@ namespace Ponyeo {
             nearChip=!use;
             if(use){
                 floatingChip.SetActive(false);
-                SaveChip(ChipState.Collected);
-                pickedPawn=false;
-                chipNoticeUntil=Time.time+2.2f;
+                sawRookOnPickup=false;
+                Resume(true);
+                BeginItemView(ItemView.Chip);
             }
             return true;
         }
+        void FinishBloodChipPickup(){
+            if(chipState!=ChipState.Missing)return;
+            SaveChip(sawRookOnPickup?ChipState.Identified:ChipState.Collected);
+            pickedPawn=false;
+            chipNoticeUntil=Time.time+2.2f;
+        }
         void IdentifyChip(){
+            // During pickup the chip has no inventory slot yet. Commit both states on ESC.
+            if(!InventoryOpen){sawRookOnPickup=true;return;}
             if(chipState!=ChipState.Collected)return;
             SaveChip(ChipState.Identified);
             var item=inventory[selectedItem];
@@ -122,8 +130,14 @@ namespace Ponyeo {
             pawnDrop.SetActive(true);
         }
         void SavePawn(int location){
+            // Remember the encounter order even if the player leaves the chip on the floor.
+            if(location>0)badgeBeforeSujin=HasStaffBadge;
             RestorePawn(location);
-            if(ReadControls){PlayerPrefs.SetInt(sujinKey,pawnLocation);PlayerPrefs.Save();}
+            if(ReadControls){
+                PlayerPrefs.SetInt(sujinKey,pawnLocation);
+                PlayerPrefs.SetInt(badgeFirstKey,badgeBeforeSujin?1:0);
+                PlayerPrefs.Save();
+            }
         }
         bool TryPawn(Vector3 pos,bool use){
             if(pawnLocation!=level+1||player.Busy||pos.z>=7.56f&&pos.x< -11.74f)return false;

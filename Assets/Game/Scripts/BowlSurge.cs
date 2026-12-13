@@ -67,7 +67,7 @@ namespace Ponyeo {
             var bounce=new GameObject("Porcelain bounce").AddComponent<Light>();
             bounce.transform.position=basin.TransformPoint(-.07f,.80f,.261f);
             bounce.range=.62f*scale;bounce.color=new Color(1,.83f,.68f);
-            // Two drain gurgles and a short silence before the first jet breaks the surface.
+            // Two drain gurgles and a short silence before the first upwelling.
             const float lead=1.39f,duration=4.43f;
             pool.Pose(0);
             bowlSound=pool.gameObject.AddComponent<AudioSource>();
@@ -108,15 +108,13 @@ namespace Ponyeo {
 
     // One continuous surface. The porcelain hides its perimeter as the level rises.
     public sealed class BowlSurge : MonoBehaviour {
-        const int Rings=34,Sides=64;
+        const int Rings=42,Sides=88;
         Mesh surface;
         Material liquid;
         Vector3[] vertices;
-        readonly Transform[] drops=new Transform[24];
+        readonly Transform[] drops=new Transform[14];
         public void Build(){
-            liquid=new Material(Shader.Find("Universal Render Pipeline/Lit")){name="Oxblood"};
-            liquid.SetColor("_BaseColor",new Color(.415f,.014f,.039f));
-            liquid.SetFloat("_Smoothness",.78f);
+            liquid=new Material(Resources.Load<Shader>("BowlBlood")){name="Oxblood"};
             gameObject.AddComponent<MeshRenderer>().sharedMaterial=liquid;
             surface=new Mesh{name="Bowl surface"};
             surface.MarkDynamic();
@@ -135,33 +133,39 @@ namespace Ponyeo {
             surface.vertices=vertices;surface.triangles=indices;
         }
         public void Pose(float t){
-            bool settled=t>=2.65f;
-            float level=Mathf.SmoothStep(.287f,.548f,t/1.76f);
+            float Pulse(float center,float spread){
+                float x=(t-center)/spread;
+                return Mathf.Exp(-x*x);
+            }
+            float level=.287f+Mathf.SmoothStep(0,.123f,t/.58f)+Mathf.SmoothStep(0,.138f,t/1.76f);
             // Follow the narrow drain below the lip; a fixed disc protrudes through the pedestal.
             float widen=Mathf.InverseLerp(.287f,.411f,level);
             float lip=Mathf.InverseLerp(.411f,.49f,level);
             float width=.117f+.12f*widen+.025f*lip;
             float depth=.142f+.139f*widen+.036f*lip;
             float shift=.075f-.056f*widen-.019f*lip;
-            float jet=.401f*Mathf.Exp(-47*(t-.49f)*(t-.49f))+.155f*Mathf.Exp(-32*(t-1.04f)*(t-1.04f));
-            float crest=.135f*Mathf.Exp(-33*(t-.76f)*(t-.76f));
-            float swell=Mathf.Clamp01(t*2)*Mathf.Clamp01((2.65f-t)/1.3f);
-            float origin=.102f*Mathf.Clamp01(1-t*1.6f);
+            // Broad, overlapping boils. The centre subsides before the ring reaches the wall.
+            float first=.112f*Pulse(.49f,.186f),second=.074f*Pulse(1.02f,.20f);
+            float ring1=.038f*Pulse(.74f,.20f),ring2=.021f*Pulse(1.26f,.22f);
+            float swell=Mathf.SmoothStep(0,1,t/.38f)*Mathf.SmoothStep(0,1,(2.65f-t)/1.55f);
+            liquid.SetFloat("_Surge",swell);
             for(int i=0;i<vertices.Length;i++){
                 float r=i==0?0:((i-1)/Sides+1f)/Rings;
                 float theta=(i%Sides)*(Mathf.PI*2/Sides);
                 float x=width*r*Mathf.Cos(theta),z=shift+depth*r*Mathf.Sin(theta);
-                float d=Mathf.Sqrt(x*x+(z-origin)*(z-origin));
-                float h=level+.0014f*Mathf.Sin(55*x+21*z)*Mathf.Sin(39*z);
-                if(!settled){
-                    float drift=Mathf.Sin(x*51+z*43+t*15)+Mathf.Cos(z*89-x*21-t*22);
-                    float wave=Mathf.Sin(d*77-t*21+Mathf.Sin(x*29+2*t)+.6f*drift);
-                    float lobes=Mathf.Sin(7*theta+t*6)+.42f*Mathf.Cos(11*theta);
-                    float rim=d-.112f-.26f*(t-.67f)+.017f*drift;
-                    h+=jet*Mathf.Exp(-218*d*d)*(1+.17f*wave+.19f*drift);
-                    h+=crest*Mathf.Exp(-1400*rim*rim)*(1+.54f*lobes);
-                    h+=.013f*swell*(wave+.49f*drift)*(1-r*r);
-                    x+=.04f*(h-level)*Mathf.Sin(87*z+17*t);
+                float h=level;
+                if(swell>0){
+                    float y=z-shift;
+                    float d=Mathf.Sqrt(x*x+y*y+.00025f);
+                    float a=(x+.028f)*(x+.028f)+.78f*(y-.015f)*(y-.015f);
+                    float b=(x-.052f)*(x-.052f)+(y+.023f)*(y+.023f);
+                    float front=d-.41f*(t-.41f)+.014f*Mathf.Sin(24*x+13*y+5*t);
+                    float echo=front+.41f*.52f;
+                    float ripple=Mathf.Sin(62*d-16*t+.55f*Mathf.Sin(28*x+4*t));
+                    float cross=Mathf.Sin(36*x-21*y-9*t)*Mathf.Cos(33*y+7*t);
+                    h+=first*Mathf.Exp(-4150*a*a)+second*Mathf.Exp(-6200*b*b)
+                        +ring1*Mathf.Exp(-485*front*front)+ring2*Mathf.Exp(-485*echo*echo)
+                        +swell*(.010f*ripple+.008f*cross)*(1-r*r);
                 }
                 vertices[i]=new Vector3(x,h,z);
             }
@@ -169,8 +173,8 @@ namespace Ponyeo {
             surface.RecalculateBounds();surface.RecalculateNormals();
             for(int i=0;i<drops.Length;i++){
                 float age=t-.33f-.013f*i;
-                float speed=2.05f+.19f*(i%7);
-                float height=.49f+speed*age-4.905f*age*age;
+                float speed=1.55f+.14f*(i%6);
+                float height=.466f+speed*age-4.905f*age*age;
                 if(age<0||height<level){
                     if(drops[i])drops[i].gameObject.SetActive(false);
                     continue;
@@ -182,9 +186,9 @@ namespace Ponyeo {
                     drops[i]=bead.transform;drops[i].SetParent(transform,false);
                 }
                 var drop=drops[i];drop.gameObject.SetActive(true);
-                float angle=i*2.4f,radius=.027f+age*(.14f+.03f*(i%5));
+                float angle=i*2.4f,radius=.032f+age*(.19f+.039f*(i%5));
                 drop.localPosition=new Vector3(radius*Mathf.Cos(angle),height,radius*Mathf.Sin(angle));
-                drop.localScale=new Vector3(1,1+.76f*Mathf.Abs(speed-9.81f*age),1)*(.006f+.0025f*(i%4));
+                drop.localScale=new Vector3(1,1+.18f*Mathf.Abs(speed-9.81f*age),1)*(.008f+.003f*(i%4));
             }
         }
         void OnDestroy(){

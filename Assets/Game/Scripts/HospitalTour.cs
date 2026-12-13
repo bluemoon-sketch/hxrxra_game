@@ -69,6 +69,7 @@ namespace Ponyeo {
             paused=pause;Cursor.lockState=pause?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=pause;
         }
         void OnDestroy(){
+            ReleaseSujinFx();
             if(titleFont)Destroy(titleFont);
             if(pulseInk)Destroy(pulseInk);
             if(biteInk)Destroy(biteInk);
@@ -350,8 +351,8 @@ namespace Ponyeo {
             else if(Time.time<chipNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{(pickedPawn?pawnName:ChipName)} 획득    [{Binding(Key.I)}] 인벤토리",style);
             else if(Time.time<mapNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{firstFloorMapName} 획득    [{Binding(Key.M)}] 지도 열기",style);
             else if(Time.time<quickSaveUntil)GUI.Label(new Rect(440,58,400,36),"퀵 세이브 완료",style);
-            if(nearChip||nearPawn)KeyPrompt(PromptAction.Pickup);
-            else if(nearMap||nearSafe||nearBadge||nearExamKey||nearLab)KeyPrompt(PromptAction.Inspect);
+            if(nearPawn)KeyPrompt(PromptAction.Pickup);
+            else if(nearChip||nearMap||nearSafe||nearBadge||nearExamKey||nearLab)KeyPrompt(PromptAction.Inspect);
             else if(nearLocker)KeyPrompt(PromptAction.Hide);
             else if(canOpen&&Boarded(lastDoor))KeyPrompt(CanPry?PromptAction.Pry:PromptAction.Inspect);
             else if(canOpen)KeyPrompt(knownLock?PromptAction.Locked:canClose?PromptAction.Close:
