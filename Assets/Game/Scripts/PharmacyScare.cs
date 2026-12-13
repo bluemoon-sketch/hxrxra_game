@@ -122,11 +122,15 @@ namespace Ponyeo {
             pharmacySound.playOnAwake=false;
             pharmacySound.spatialBlend=.42f;
             pharmacySound.minDistance=4;
-            pharmacySound.PlayOneShot(pharmacyKnocks,.92f);
-            // Hold on the empty doorway for both pairs of knocks. Follow one full walk cycle.
+            // Two pairs at the doorway, then another pair while Horora walks up.
+            pharmacySound.clip=pharmacyKnocks;
+            pharmacySound.pitch=.92f;
+            pharmacySound.loop=true;
+            pharmacySound.Play();
             const float pause=1.4f,steps=1.02f;
             bool moving=false;
             for(float t=0;t<pause+steps;t+=Time.deltaTime){
+                pharmacySound.volume=Mathf.SmoothStep(0,1,(pause+steps-t)/.1f);
                 if(!moving&&t>=pause){
                     moving=true;
                     player.Animate("Walk",.07f);
@@ -167,6 +171,12 @@ namespace Ponyeo {
             // A brief sideways spring from behind the right jamb, entirely inside the pharmacy.
             var hidden=start+new Vector3(1.12f,0,-1.22f);
             monster.SetPositionAndRotation(hidden,Quaternion.LookRotation(start-hidden));
+            // The rush and the shriek reuse this source at their original speed and level.
+            pharmacySound.Stop();
+            pharmacySound.loop=false;
+            pharmacySound.clip=null;
+            pharmacySound.pitch=1;
+            pharmacySound.volume=1;
             crawler.BeginScare();
             pharmacySound.spatialBlend=0;
             pharmacySound.PlayOneShot(pharmacyShock,.86f);
@@ -292,6 +302,7 @@ namespace Ponyeo {
             shove=close;
         }
         void LateUpdate(){
+            if(pattern!=Pattern.None){PosePattern();return;}
             if(doorTime>=0){PosePounding();return;}
             if(voice==WardVoice.Matron){
                 if(inLoungeScene)PoseLounge();

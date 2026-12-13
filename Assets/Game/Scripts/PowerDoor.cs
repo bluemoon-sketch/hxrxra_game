@@ -92,15 +92,15 @@ namespace Ponyeo {
             new(-11,-25,22,4),new(10,-22,4,21),new(10,1,4,21),
             new(-11,21,22,4),new(-14,1,4,21),new(-14,-22,4,21),new(-11,-2,22,4)
         };
-        void DrawPowerDisplay(){
+        void DrawNumberDisplay(string digits,bool error){
             var lcd=TerminalRect(108,157,808,260);
-            if(Time.unscaledTime<powerErrorUntil){
+            if(error){
                 SafeText(lcd,"비밀번호 오류",22,new Color(1,.43f,.32f));
                 return;
             }
             for(int i=0;i<4;i++){
-                bool entered=i<powerDigits.Length;
-                int mask=entered?powerGlyphs[powerDigits[i]-'0']:0x40;
+                bool entered=i<digits.Length;
+                int mask=entered?powerGlyphs[digits[i]-'0']:0x40;
                 var center=lcd.center+Vector2.right*((i-1.5f)*62);
                 for(int j=0;j<powerSegments.Length;j++){
                     var r=powerSegments[j];
@@ -119,23 +119,30 @@ namespace Ponyeo {
         void DrawPowerPad(){
             SafeRect(uiBounds,new Color(.006f,.01f,.014f,.77f));
             DrawSafeExit();
+            DrawNumberPad(powerDigits,Time.unscaledTime<powerErrorUntil,powerPressed,powerPressUntil);
+        }
+        void DrawNumberPad(string digits,bool error,int pressed,float pressUntil){
             var panel=TerminalRect(0,0,1024,1536);
             GUI.DrawTexture(panel,powerTerminal);
-            DrawPowerDisplay();
+            DrawNumberDisplay(digits,error);
+            DrawTerminalKeys(panel,powerTerminal,padKeys.Length,PowerButton,pressed,pressUntil);
+        }
+        static void DrawTerminalKeys(Rect panel,Texture2D art,int count,System.Func<int,Rect> keyRect,int pressed,float pressUntil){
             var pointer=PadPointer();
-            for(int i=0;i<padKeys.Length;i++){
-                var b=PowerButton(i);
-                if(i==powerPressed&&Time.unscaledTime<powerPressUntil){
+            for(int i=0;i<count;i++){
+                var b=keyRect(i);
+                float radius=b.height*.18f;
+                if(i==pressed&&Time.unscaledTime<pressUntil){
                     var uv=new Rect((b.x-panel.x)/panel.width,(panel.yMax-b.yMax)/panel.height,
                                     b.width/panel.width,b.height/panel.height);
-                    GUI.DrawTexture(b,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.06f,.05f,.04f),0,14);
+                    GUI.DrawTexture(b,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.06f,.05f,.04f),0,radius);
                     b.yMin+=4;
                     GUI.color=new Color(.82f,.82f,.82f);
-                    GUI.DrawTextureWithTexCoords(b,powerTerminal,uv);
+                    GUI.DrawTextureWithTexCoords(b,art,uv);
                     GUI.color=Color.white;
                 }else if(b.Contains(pointer)){
-                    GUI.DrawTexture(b,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(1,.9f,.68f,.14f),0,14);
-                    GUI.DrawTexture(b,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(1,.94f,.76f,.94f),2,14);
+                    GUI.DrawTexture(b,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(1,.9f,.68f,.14f),0,radius);
+                    GUI.DrawTexture(b,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(1,.94f,.76f,.94f),2,radius);
                 }
             }
         }

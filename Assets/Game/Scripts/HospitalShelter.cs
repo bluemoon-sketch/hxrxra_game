@@ -13,6 +13,7 @@ namespace Ponyeo {
         float shelterFill;
         public bool TryLocker(bool use){
             nearLocker=null;
+            if(WardenBattle)return false;
             if(player.Busy||player.Crouched||InSequence)return false;
             foreach(var unit in lockers){
                 if(!unit.gameObject.activeInHierarchy)continue;

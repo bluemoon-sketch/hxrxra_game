@@ -12,7 +12,7 @@ namespace Ponyeo {
         public BreachedDoor(HospitalDoor target){
             door=target;
             half=door.span*.5f;
-            wreck=new GameObject("Emergency exit debris").transform;
+            wreck=new GameObject("Door debris").transform;
             wreck.SetParent(door.transform,false);
             var shader=Shader.Find("Universal Render Pipeline/Lit");
             paint=new Material(shader);
@@ -55,6 +55,29 @@ namespace Ponyeo {
             foreach(var hinge in door.hinges)hinge.gameObject.SetActive(!broken);
             wreck.gameObject.SetActive(broken);
             if(broken)Pose(3);
+        }
+        // The first impact tears out one hinge but leaves the entrance physically closed.
+        public void Jam(){
+            door.Swing(0,1);
+            foreach(var hinge in door.hinges)
+                foreach(var mesh in hinge.GetComponentsInChildren<Renderer>())mesh.enabled=false;
+            wreck.gameObject.SetActive(true);
+            PoseStorage(0,false);
+        }
+        public void PoseStorage(float time,bool through){
+            Pose(time);
+            float t=Max(0,time);
+            float jolt=Sin(22*t)*Exp(-4*t);
+            float bent=through?1:SmoothStep(0,1,t/.21f);
+            float fling=through?1-Pow(1-Clamp01(t/.43f),3):0;
+            float fall=through?Pow(Clamp01(t/.61f),1.6f):0;
+            float bounce=through?Max(0,t-.61f):0;
+            float kick=Abs(Sin(19*bounce))*Exp(-7*bounce);
+            left.localPosition=new Vector3(-half,.015f+.15f*fling,-.09f*bent);
+            left.localRotation=Quaternion.Euler(-6*bent+5*jolt+5*fling,12*bent+9*jolt+93*fling,-4*bent+4*fling);
+            right.localPosition=new Vector3(half-.12f*bent+fling*.43f,.015f+.08f*kick,-.14f*bent-.53f*fling);
+            right.localRotation=Quaternion.Euler(-22*bent-13*jolt-68*fall+9*kick,-24*bent-9*jolt-9*fling,
+                13*bent*(1-fall));
         }
         public void Pose(float time){
             float t=Max(0,time);

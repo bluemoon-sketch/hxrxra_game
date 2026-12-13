@@ -134,6 +134,35 @@ namespace Ponyeo {
         bool inTrialSafe;
         bool VaultLocked=>inTrialSafe?trialState==TrialState.Locked:safeState==SafeState.Locked;
         string safeNotice;
+        Texture2D alphaTerminal;
+        Transform numberPanel,letterPanel;
+        int safePressed=-1;
+        float safePressUntil;
+
+        // Fit the existing rounded, bevelled print mesh over the old keypad. Both
+        // doors use their own hinge, so a restored open safe keeps its panel.
+        Transform MountSafePanel(Transform hinge,Texture2D art,float x,float width){
+            var panel=PlaceSheet(hinge,"Safe keypad",art,0);
+            panel.localRotation=Quaternion.identity;
+            panel.localPosition=new Vector3(x-.256f,-.011f,-.040f);
+            float height=width*art.height/art.width;
+            panel.localScale=new Vector3(width/.084f,height/.126f,10);
+            return panel;
+        }
+        void FocusSafePanel(float u){
+            var cam=player.view;
+            var panel=inTrialSafe?letterPanel:numberPanel;
+            var target=inTrialSafe?trialVault:vault;
+            var screen=inTrialSafe?TrialPanel:TerminalRect(0,0,1024,1536);
+            // Match the physical face to the 1280x720 input coordinates, including letterboxing.
+            float visibleHeight=panel.localScale.y*.126f*Mathf.Max(720,1280/cam.aspect)/screen.height;
+            float distance=visibleHeight/(2*Mathf.Tan(39*.5f*Mathf.Deg2Rad));
+            var eye=panel.position-panel.forward*(distance+.012f);
+            var pos=Vector3.Lerp(target.TransformPoint(0,.215f,-.84f),eye,u);
+            cam.transform.SetPositionAndRotation(pos,target.rotation);
+            player.flashlight.transform.SetPositionAndRotation(pos,target.rotation);
+            player.flashlight.intensity=Mathf.Lerp(.84f*.84f,distance*distance,u)*1.7f;
+        }
         IEnumerator InspectVault(Transform target){
             inTrialSafe=target==trialVault;
             var glint=inTrialSafe?trialGlint:safeGlint;
@@ -154,17 +183,29 @@ namespace Ponyeo {
                 }
                 VaultCamera(.84f,39,Vector2.zero);
                 if(VaultLocked){
+                    for(float t=0;t<.26f;t+=Time.deltaTime){
+                        FocusSafePanel(Mathf.SmoothStep(0,1,t/.26f));
+                        yield return null;
+                    }
+                    FocusSafePanel(1);
+                    safePressed=-1;
                     safeView=SafeView.Keypad;
                     while(VaultLocked){
                         yield return null;
                         if(paused||Time.frameCount==resumeFrame||Keyboard.current==null)continue;
                         Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
                         if(Keyboard.current.escapeKey.wasPressedThisFrame)yield break;
-                        if(inTrialSafe)ReadTrialCode(Keyboard.current);
-                        else ReadPin(Keyboard.current);
+                        var keyboard=Keyboard.current;
+                        PressSafeKey(inTrialSafe?ReadTrialKey(keyboard):ReadPadKey(keyboard,PowerButton));
                     }
                     Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
+                    yield return new WaitForSeconds(.22f);
                     safeView=SafeView.Moving;
+                    for(float t=0;t<.24f;t+=Time.deltaTime){
+                        FocusSafePanel(Mathf.SmoothStep(1,0,t/.24f));
+                        yield return null;
+                    }
+                    VaultCamera(.84f,39,Vector2.zero);
                     cues.PlayOneShot(Resources.Load<AudioClip>("Doors/LockerOpen"),.68f);
                     for(float t=0;t<.78f;t+=Time.deltaTime){
                         hinge.localRotation=Quaternion.Euler(0,-106*Mathf.SmoothStep(0,1,t/.78f),0);
@@ -298,7 +339,6 @@ namespace Ponyeo {
 
         const string padKeys="123456789C0←";
         static readonly Key[] numberKeys={Key.Digit0,Key.Digit1,Key.Digit2,Key.Digit3,Key.Digit4,Key.Digit5,Key.Digit6,Key.Digit7,Key.Digit8,Key.Digit9};
-        static Rect PadButton(int i)=>new(726+74*(i%3),272+68*(i/3),68,60);
         static Vector2 PadPointer(){
             if(Mouse.current==null)return Vector2.zero;
             var p=Mouse.current.position.ReadValue();
@@ -315,17 +355,22 @@ namespace Ponyeo {
                 for(int i=0;i<padKeys.Length;i++)if(rect(i).Contains(PadPointer()))button=padKeys[i];
             return button;
         }
-        void ReadPin(Keyboard k){
-            char button=ReadPadKey(k,PadButton);
+        void PressSafeKey(char button){
             if(button==' ')return;
+            safePressed=(inTrialSafe?trialKeys:padKeys).IndexOf(button);
+            safePressUntil=Time.unscaledTime+.115f;
             cues.PlayOneShot(padClick,.20f);
             wrongUntil=0;
-            if(button=='C'){pin="";return;}
+            if(button=='\u007f'||(!inTrialSafe&&button=='C')){pin="";return;}
             if(button=='←'){if(pin.Length>0)pin=pin[..^1];return;}
             pin+=button;
-            if(pin.Length!=4)return;
-            if(pin=="7131")AdvanceSafe(SafeState.Open);
-            else{pin="";wrongUntil=Time.time+1.2f;}
+            string code=inTrialSafe?trialCode:"7131";
+            if(pin.Length!=code.Length)return;
+            if(pin!=code){
+                pin="";wrongUntil=Time.time+1.2f;
+                cues.PlayOneShot(Resources.Load<AudioClip>("Doors/PowerReject"),.18f);
+            }else if(inTrialSafe)AdvanceTrialSafe(TrialState.Open);
+            else AdvanceSafe(SafeState.Open);
         }
         static void SafeRect(Rect rect,Color tint){
             GUI.color=tint;GUI.DrawTexture(rect,Texture2D.whiteTexture);GUI.color=Color.white;
@@ -358,30 +403,15 @@ namespace Ponyeo {
             if(safeView==SafeView.Letter){DrawLetter();return;}
             var white=new Color(.96f,.94f,.85f);
             var dark=new Color(.02f,.026f,.027f,.9f);
-            if(safeView==SafeView.Contents)DrawSelectionOutline();
-            DrawSafeExit();
             if(safeView==SafeView.Keypad){
-                if(inTrialSafe){DrawTrialPad();return;}
-                // Cover the worn, unreadable keys on the Rodin front during close inspection.
-                SafeRect(new Rect(702,154,264,412),dark);
-                SafeRect(new Rect(704,151,256,405),new Color(.35f,.36f,.32f));
-                SafeRect(new Rect(706,153,252,401),new Color(.103f,.124f,.121f));
-                var display=new Rect(726,177,216,73);
-                SafeRect(display,new Color(.02f,.045f,.041f));
-                bool wrong=Time.time<wrongUntil;
-                string digits=string.Join("  ",pin.PadRight(4,'_').ToCharArray());
-                SafeText(display,wrong?"비밀번호 오류":digits,wrong?20:31,
-                    wrong?new Color(1,.37f,.24f):new Color(.56f,1,.75f));
-                var pointer=PadPointer();
-                for(int i=0;i<padKeys.Length;i++){
-                    var b=PadButton(i);
-                    SafeRect(b,Color.black);
-                    b.height-=4;
-                    SafeRect(b,b.Contains(pointer)?new Color(.42f,.46f,.41f):new Color(.21f,.23f,.22f));
-                    SafeText(b,padKeys[i].ToString(),25,i==9||i==11?new Color(1,.64f,.35f):white);
-                }
+                SafeRect(uiBounds,new Color(.006f,.01f,.014f,.64f));
+                DrawSafeExit();
+                if(inTrialSafe)DrawTrialPad();
+                else DrawNumberPad(pin,Time.time<wrongUntil,safePressed,safePressUntil);
                 return;
             }
+            DrawSelectionOutline();
+            DrawSafeExit();
             bool focus=safeTarget!=SafeTarget.None;
             SafeRect(new Rect(636,356,8,8),dark);
             SafeRect(new Rect(638,358,4,4),white);

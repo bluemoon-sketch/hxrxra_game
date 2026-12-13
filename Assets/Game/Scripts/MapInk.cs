@@ -4,11 +4,21 @@ namespace Ponyeo {
     // Pen paths in plan pixels, with rounded joins and a lighter touch at either end.
     // Rasterize once, so the ink stays still as the map repaints at different resolutions.
     static class MapInk {
-        public static readonly Texture2D Cross,Padlock,Hatching,Check;
+        public static readonly Texture2D Cross,Padlock,Hatching,Check,Destination;
         static readonly Color32 ink=new(171,36,39,255);
         static readonly Color32 paper=new(255,244,213,255);
 
         static MapInk(){
+            var pin=new Pen(56,72);
+            // A solid ink drop with a paper centre, distinct from the player's arrow.
+            pin.Line(ink,46, 27,25, 28,25, 29,25);
+            for(int y=34;y<=68;y++){
+                int span=Mathf.RoundToInt((68-y)*.56f);
+                pin.Line(ink,5, 27-span,y, 29+span,y);
+            }
+            pin.Line(paper,19, 27,25, 28,25, 29,25);
+            Destination=pin.Finish("Map - destination");
+
             var x=new Pen(52,54);
             x.Line(ink,6, 6,7, 14,14, 30,32, 46,46);
             x.Line(ink,2, 6,11, 26,31, 41,47);

@@ -10,6 +10,16 @@ namespace Ponyeo {
         readonly Key[] keys=(Key[])defaults.Clone();
         int page,waiting=-1,resumeFrame=-1;
         bool cheatsOpen;
+        float cheatScroll;
+        static readonly (EntryMode mode,string title)[] cheatEntries={
+            (EntryMode.AfterCall,"원무과  ·  통화 직후"),
+            (EntryMode.AfterEmergency,"응급실  ·  연출 직후"),
+            (EntryMode.AfterExamKey,"제2 진료실 열쇠 획득 직후"),
+            (EntryMode.AfterGuardKeys,"관리실 열쇠 3개 획득 직후"),
+            (EntryMode.AfterPharmacyNote,"약국 쪽지 획득 직후"),
+            (EntryMode.EnterStorage,"창고 진입 직후"),
+            (EntryMode.AfterWarden,"워든 처치 후")
+        };
         const string prefix="Myeongsuk.controls.";
         void LoadKeys(){
             for(int i=0;i<keys.Length;i++){
@@ -146,13 +156,22 @@ namespace Ponyeo {
                 return GUI.Button(r,GUIContent.none,GUIStyle.none);
             }
             if(cheatsOpen){
-                if(Action(new Rect(87,202,440,55),"01     원무과  ·  통화 직후","1F"))Restart(EntryMode.AfterCall);
-                if(Action(new Rect(87,271,440,55),"02     응급실  ·  연출 직후","1F"))Restart(EntryMode.AfterEmergency);
-                if(Action(new Rect(87,340,440,55),"03     제2 진료실 열쇠 획득 직후","1F"))Restart(EntryMode.AfterExamKey);
-                if(Action(new Rect(87,409,440,55),"04     관리실 열쇠 3개 획득 직후","1F"))Restart(EntryMode.AfterGuardKeys);
-                if(Action(new Rect(87,478,440,55),"05     약국 쪽지 획득 직후","1F"))Restart(EntryMode.AfterPharmacyNote);
-                Label(87,546,"선택한 지점으로 이동하고 기존 저장 기록을 덮어씁니다.",caption,Color.white);
-                Label(87,590,"TAB  /  ESC     게임으로 돌아가기",caption,rose);
+                const float step=69,row=55;
+                var list=new Rect(87,202,440,5*step+row);
+                var e=Event.current;
+                if(e.type==EventType.ScrollWheel){
+                    cheatScroll+=e.delta.y*step/3;
+                    e.Use();
+                }
+                cheatScroll=DrawPageScroll(new Rect(list.xMax+6,list.y,30,list.height),cheatScroll,(cheatEntries.Length-1)*step+row);
+                GUI.BeginGroup(list);
+                for(int i=0;i<cheatEntries.Length;i++){
+                    var entry=cheatEntries[i];
+                    if(Action(new Rect(0,i*step-cheatScroll,list.width,row),$"{i+1:00}     {entry.title}","1F"))Restart(entry.mode);
+                }
+                GUI.EndGroup();
+                Label(87,608,"선택한 지점으로 이동하고 기존 저장 기록을 덮어씁니다.",caption,Color.white);
+                Label(87,648,"TAB  /  ESC     게임으로 돌아가기",caption,rose);
                 return;
             }
             if(page==0){DrawPause();return;}

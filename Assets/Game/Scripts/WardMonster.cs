@@ -23,7 +23,8 @@ namespace Ponyeo {
         CharacterController body;
         WardPath path;
         Vector3 lastSeen;
-        const int PatientKnockdownHits=6,WardenEscapeHits=12;
+        const int PatientKnockdownHits=6;
+        internal const int WardenEscapeHits=40;
         int waypoint,sample,receivedHits;
         bool left,attacking,contact;
         float recover,cooldown,idle,preview,attackTime,downTime;
@@ -41,6 +42,8 @@ namespace Ponyeo {
             PrepareVoice();
             HP=maxHP;
             matronHits=receivedHits=0;
+            lastPattern=Pattern.None;
+            wardenEscaping=false;
             if(voice==WardVoice.Matron)ResetHunt();
             else ClearDoors();
             Biting=false;
@@ -64,7 +67,7 @@ namespace Ponyeo {
         public void Hit(int damage,Vector3 point){
             if(damage<=0||!isActiveAndEnabled||Stunned||IgnoresStrike||tour&&tour.BlockInput||PharmacyActor)return;
             bool pushed=false;
-            StopPounding();
+            if(voice!=WardVoice.Warden)StopPounding();
             if(voice==WardVoice.Matron){
                 CancelRush();
                 if(tour&&!showcase)AlertMatron(tour.player.transform.position);
@@ -75,14 +78,18 @@ namespace Ponyeo {
                     StartPush(tour?tour.player.transform.position:point);
                     pushed=true;
                 }
-            }else if(voice==WardVoice.WardPatient||voice==WardVoice.Warden&&tour&&!showcase){
-                // Count accepted contacts, preserving attack strength for the reaction clip only.
+            }else if(voice==WardVoice.WardPatient||(voice==WardVoice.Warden&&tour&&!showcase)){
                 int limit=voice==WardVoice.Warden?WardenEscapeHits:PatientKnockdownHits;
                 receivedHits++;
                 HP=Mathf.CeilToInt(maxHP*(limit-receivedHits)/(float)limit);
+                if(voice==WardVoice.Warden){
+                    // The fortieth blow is the sole interruption, including during a charge.
+                    if(receivedHits>=limit)tour.StartCoroutine(tour.WardenThrow(this,false));
+                    else if(!Pursuing)Track(tour.player.transform.position);
+                    return;
+                }
                 if(receivedHits>=limit){
-                    if(voice==WardVoice.Warden)tour.StartCoroutine(tour.WardenEscape(this));
-                    else KnockDown();
+                    KnockDown();
                     return;
                 }
             }else{
@@ -134,7 +141,7 @@ namespace Ponyeo {
             if(voice!=WardVoice.Warden||!tour)return;
             bool lower=false;
             foreach(var door in tour.doors){
-                if(!door.Open||!door.gameObject.activeInHierarchy)continue;
+                if((!door.Open&&tour.PlayerDoor!=door)||!door.gameObject.activeInHierarchy)continue;
                 var p=door.transform.InverseTransformPoint(transform.position);
                 if(Mathf.Abs(p.x)<door.span*.5f+.42f&&Mathf.Abs(p.z)<(ducking?2.28f:2.12f)){
                     lower=true;break;
@@ -176,6 +183,19 @@ namespace Ponyeo {
                 return;
             }
             DoorClearance();
+            // Knockback locks Horora's controls, but the Warden is already catching his breath.
+            if(pattern==Pattern.Exhausted){
+                attackTime+=dt;
+                if(attackTime+.00001f<Exhaustion)return;
+                StopPattern();
+            }
+            if(pattern!=Pattern.None){
+                if(tour.InSequence||tour.Hidden||tour.PlayerDoor)StopPattern();
+                else{
+                    if(!tour.BlockInput)AdvancePattern(dt);
+                    return;
+                }
+            }
             if(Biting||tour&&tour.LockerHunter==this)return;
             bool matron=voice==WardVoice.Matron;
             if(tour&&closedDoors.Count>0){
@@ -227,6 +247,10 @@ namespace Ponyeo {
             bool inReach=visible&&distance<=Reach&&Clear(target,.73f);
             // Sight starts a pursuit and gates contact. Losing sight never ends a pursuit.
             if(visible||Pursuing)Track(target);
+            if(voice==WardVoice.Warden){
+                if(!TryPattern(visible,delta,distance,dt))FollowRoute(dt);
+                return;
+            }
             if(attacking){
                 attackTime+=dt;
                 if(!contact&&attackTime>=StrikeTime){

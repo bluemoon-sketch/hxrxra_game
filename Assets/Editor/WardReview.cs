@@ -83,6 +83,11 @@ public static class WardReview {
             yield return null;
         }
         Check("Patient absent through the reception call",!m.gameObject.activeSelf&&!m.Pursuing&&!m.GetComponent<AudioSource>());
+        if(Application.isBatchMode&&System.Environment.GetCommandLineArgs().Contains("-recordWarden")){
+            yield return WardenChecks(t,warden,passage,Check);
+            File.AppendAllText(Log,"Completed\n");
+            yield break;
+        }
         Check("Office and linen start open and can be closed",
             new[]{Door(-8,26.57f),Door(-4.9f,34.35f)}.All(d=>d.Open&&!d.heldOpen));
         Check("Generator, electrical, storage entrance and storage link start closed",
@@ -215,8 +220,136 @@ public static class WardReview {
                     yield return DoorEscape(t,pursuer,Door(-8,26.57f),exit,Check);
             yield return LockerChecks(t,matron,m,warden,Check);
             yield return MatronChecks(t,matron,m,Check);
+            yield return WardenChecks(t,warden,passage,Check);
         }
         File.AppendAllText(Log,"Completed\n");
+    }
+    static IEnumerator WardenChecks(HospitalTour t,WardMonster guard,HospitalDoor link,System.Action<string,bool> check){
+        bool record=System.Environment.GetCommandLineArgs().Contains("-recordWarden");
+        foreach(var m in t.floors[0].GetComponentsInChildren<WardMonster>())m.gameObject.SetActive(false);
+        var p=t.player;
+        var frame=link.transform;
+        guard.gameObject.SetActive(true);
+        p.Teleport(frame.position+frame.forward*1.04f);
+        p.yaw=frame.eulerAngles.y+180;p.transform.rotation=Quaternion.Euler(0,p.yaw,0);p.PlaceCamera(1);
+        Physics.SyncTransforms();
+        yield return null;
+        t.CheckDoors(true);
+        check("Storage side opens the keypad",Time.timeScale==0&&!link.Open);
+        if(Time.timeScale!=0)yield break;
+        var press=typeof(HospitalTour).GetMethod("PressPowerKey",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+        foreach(char c in "4351")press.Invoke(t,new object[]{c});
+        var mark=guard.transform.position;
+        var local=frame.InverseTransformPoint(mark);
+        check($"Warden already at the threshold before the panels slide ({local})",!link.Open&&t.InSequence&&
+            local.z<-.6f&&local.z> -1.3f&&Mathf.Abs(local.x)<.08f&&Vector3.Dot(guard.transform.forward,frame.forward)>.95f);
+        var exit=t.doors.First(d=>d.transform.parent==t.floors[0].transform&&Vector3.Distance(d.transform.position,new Vector3(13.61f,.026f,34.35f))<.05f);
+        bool held=false;
+        var hp=p.hp=100;
+        for(int i=0;i<230&&t.InSequence;i++){
+            yield return null;
+            if(record&&i==32)HaewolBuilder.Capture(p.view,"WardenDoor");
+            if(link.Open&&Vector3.Distance(guard.transform.position,mark)<.12f)held=true;
+            if(record&&i is 75 or 96 or 108 or 120 or 145)HaewolBuilder.Capture(p.view,"Ambush"+i);
+        }
+        check("Warden holds position throughout first opening",held);
+        var at=exit.transform.InverseTransformPoint(p.transform.position);
+        bool Blocked()=>Physics.Linecast(exit.transform.TransformPoint(0,1,-.64f),exit.transform.TransformPoint(0,1,.64f),1);
+        check($"Warden jams storage, seals power door (player {at}, guard {guard.transform.position})",
+            Mathf.Abs(at.x)<.65f&&at.z>.33f&&at.z<1.48f&&!link.Open&&!exit.Open&&Blocked()&&t.WardenBattle&&hp==p.hp);
+        for(int i=0;i<20&&!guard.Pursuing;i++)yield return null;
+        check("Warden sees Horora across the open threshold",guard.Pursuing);
+        guard.Hit(0,mark);
+        int hits=0;
+        for(int attempt=0;attempt<4;attempt++){
+            bool circle=attempt%2==1;
+            bool dodge=attempt<2;
+            // Start beyond the 4 m slam for a charge, just inside it for a slam.
+            var aim=exit.transform.TransformPoint(0,0,1.25f);
+            var origin=exit.transform.TransformPoint(0,0,circle?5f:5.65f);
+            var body=guard.GetComponent<CharacterController>();
+            body.enabled=false;
+            guard.transform.SetPositionAndRotation(origin,Quaternion.LookRotation(-exit.transform.forward));
+            body.enabled=true;
+            p.Teleport(aim);
+            p.yaw=exit.transform.eulerAngles.y;p.pitch=23;p.transform.rotation=exit.transform.rotation;p.PlaceCamera(1);
+            Physics.SyncTransforms();
+            bool Warning()=>circle?guard.WindingSweep:guard.WindingCharge;
+            for(int i=0;i<80&&!Warning();i++)yield return null;
+            check($"Warden attack {attempt} correct shape",Warning());
+            float before=p.hp;
+            int count=0;
+            for(;count<102&&Warning();count++){
+                if(count==20){
+                    guard.Hit(200,guard.transform.position);hits++;
+                    check("Warden armor keeps active pattern "+attempt,Warning()&&!guard.Motion.StartsWith("Hit"));
+                }
+                if(count==66&&dodge)p.Teleport(exit.transform.TransformPoint(-2.11f,0,1.12f));
+                if(record&&count==53)HaewolBuilder.Capture(p.view,"Warning"+attempt);
+                yield return null;
+            }
+            check($"Warden strike {attempt} after three seconds ({count} ticks)",count>=89&&count<=91);
+            check($"Warden strike {attempt} damage {before-p.hp:F2}",Mathf.Abs((before-p.hp)-(dodge?0:100f/3))<.01f&&t.InSequence!=dodge);
+            var stop=guard.transform.position;
+            bool resting=true;
+            for(int i=0;i<89;i++){
+                yield return null;
+                resting&=!guard.WindingSweep&&!guard.WindingCharge&&Vector3.Distance(stop,guard.transform.position)<.01f;
+            }
+            check($"Warden rests after strike {attempt}",resting);
+            check($"Warden strike {attempt} recovery",!t.InSequence&&p.flashlight.enabled==p.lightOn);
+        }
+        var duel=exit.transform.TransformPoint(0,0,3.45f);
+        var guardBody=guard.GetComponent<CharacterController>();
+        guardBody.enabled=false;
+        guard.transform.SetPositionAndRotation(duel,Quaternion.LookRotation(-exit.transform.forward));
+        guardBody.enabled=true;
+        p.Teleport(duel-exit.transform.forward*1.55f);
+        p.yaw=exit.transform.eulerAngles.y;p.transform.rotation=exit.transform.rotation;p.PlaceCamera(1);
+        Physics.SyncTransforms();
+        yield return null;
+        mark=guard.transform.position;
+        for(int i=hits+1;i<=39;i++){
+            guard.Hit(i%2==0?1:guard.maxHP+1,mark);
+            check($"Warden withstands hit {i}/40",Mathf.Abs(guard.WardenHealth-(1-i/40f))<.001f&&!guard.Stunned&&!t.InSequence&&!guard.Motion.StartsWith("Hit"));
+        }
+        var start=p.transform.position;
+        var hips=p.visual.GetComponentsInChildren<Transform>().First(b=>b.name=="Hips");
+        float peak=0,low=10,retreat=0;
+        bool ran=false,fell=false;
+        if(p.Tool!=1)p.Equip(1);
+        p.Attack(false);
+        for(int i=0;i<35&&!t.InSequence;i++)yield return null;
+        check("Fortieth hit starts the counter throw",t.InSequence&&guard.HP==0&&!guard.Pursuing);
+        guard.Hit(20,mark);
+        for(int i=0;i<310&&t.InSequence;i++){
+            yield return null;
+            peak=Mathf.Max(peak,hips.position.y);
+            if(record&&i is 33 or 50 or 119 or 133 or 146 or 155 or 165 or 184)
+                HaewolBuilder.Capture(p.view,"Warden"+i);
+            low=Mathf.Min(low,hips.position.y);
+            fell|=guard.Stunned;
+            ran|=guard.Motion is "Run" or "DuckWalk";
+            retreat=Mathf.Max(retreat,Vector3.Distance(mark,guard.transform.position));
+        }
+        var distance=Vector3.Distance(start,p.transform.position);
+        check($"Warden lifts, throws and lands Horora ({peak:F2}/{low:F2} m, travel {distance:F2} m)",peak>1.33f&&low<.38f&&distance>1);
+        float outside=exit.transform.InverseTransformPoint(guard.transform.position).z;
+        check($"Warden retreats through storage ({retreat:F2} m, exit {outside:F2} m)",!fell&&ran&&outside<-.9f&&!guard.gameObject.activeSelf);
+        check("Both doors open after breakthrough",link.Open&&exit.Open&&!Blocked()&&!t.WardenBattle);
+        var expected=new[]{"와나 깜짝이야... 무섭습니다.","문 앞에서 기다리고 있는 건 반칙이라구.",
+            "일단 괴물이 튀었으니깐 전원 스위치를 가동해볼까..."};
+        for(int i=0;i<expected.Length;i++){
+            var text=t.opening.canvas.GetComponentsInChildren<UnityEngine.UI.Text>();
+            check($"Warden dialogue line {i+1} after disappearance",t.opening.Active&&t.opening.Current==ArrivalDialogue.Scene.WardenEscape&&
+                t.opening.Line==i&&!guard.isActiveAndEnabled&&t.BlockInput&&text.Any(x=>x.text.Replace('\n',' ')==expected[i]));
+            t.opening.Next();
+        }
+        yield return null;
+        check("Warden scene releases player and light",!t.BlockInput&&p.flashlight.enabled==p.lightOn&&p.GetComponent<CharacterController>().enabled);
+        t.SetLevel(1,false);yield return null;
+        t.SetLevel(0,true);yield return null;
+        check("Escaped Warden stays gone across floor changes",!guard.gameObject.activeInHierarchy);
     }
     static IEnumerator MatronChecks(HospitalTour t,WardMonster matron,WardMonster patient,System.Action<string,bool> check){
         var p=t.player;

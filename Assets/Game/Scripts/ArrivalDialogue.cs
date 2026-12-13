@@ -112,7 +112,8 @@ namespace Ponyeo {
         };
         static readonly (string speaker,string text,int face)[] mapPickup={
             (Hero,"와 갓겜, 지도가 있어!",3),
-            (Hero,"길치에게 지도 없는 탐험을 시키는 개발자가 있다?\n바하로 깨살이지.",1)
+            (Hero,"길치에게 지도 없는 탐험을 시키는 개발자가 있다?\n바하로 깨살이지.",1),
+            (Hero,"포녀는 3층이니깐, 일단 2층 입구가 목적지겠네.",0)
         };
         static readonly (string speaker,string text,int face)[] windowFall={
             (Hero,"난나나... 머리야!",Worried),

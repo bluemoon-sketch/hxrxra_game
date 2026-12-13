@@ -19,6 +19,11 @@ namespace Ponyeo {
             trialVault.name="Electrical safe";
             trialVault.localPosition=new Vector3(4.82f,1.112f,36.18f);
             trialHinge=trialVault.Find("Hinge");
+            // Mount after cloning: each door gets exactly one matching face.
+            powerTerminal=Resources.Load<Texture2D>("Doors/PowerTerminal");
+            alphaTerminal=Resources.Load<Texture2D>("ClinicSafe/AlphaTerminal");
+            numberPanel=MountSafePanel(safeHinge,powerTerminal,.125f,.136f);
+            letterPanel=MountSafePanel(trialHinge,alphaTerminal,.077f,.252f);
             trialGlint=trialVault.Find(safeGlint.name).gameObject;
             generatorKeyMesh=trialVault.Find("Key").GetComponent<MeshFilter>();
             trialPaper=trialVault.Find("Note").GetComponent<MeshFilter>();
@@ -69,57 +74,47 @@ namespace Ponyeo {
             keyNoticeUntil=safeView==SafeView.Letter?0:Time.time+2;
         }
 
-        const string trialCode="TRIAL",trialKeys="QWERTYUIOPASDFGHJKLZXCVBNM";
+        const string trialCode="TRIAL",trialKeys="QWERTYUIOPASDFGHJKLZXCVBNM←";
+        // Keycap bounds measured on the 1683 x 935 plate. The last row has wider keys.
+        static readonly Rect TrialPanel=new(640-1683*.25f,360-935*.25f,1683*.5f,935*.5f);
         static Rect TrialButton(int i){
-            int row=i<10?0:i<19?1:2;
-            int col=i-(row==0?0:row==1?10:19);
-            return new Rect(520+col*57+(row==1?28:0),347+row*61,i==26?165:52,54);
+            var panel=TrialPanel;
+            Rect Keycap(float x,float y,float w,float h)=>new(panel.x+x*.5f,panel.y+y*.5f,w*.5f,h*.5f);
+            if(i<10)return Keycap(79+i*154.5f,370,141,137);
+            if(i<19)return Keycap(147+(i-10)*156.5f,525,143,135);
+            if(i<26)return Keycap(111+(i-19)*170,678,156,140);
+            return Keycap(1306,678,264,140);
         }
-        void ReadTrialCode(Keyboard k){
-            char button=' ';
-            if(k.backspaceKey.wasPressedThisFrame)button='←';
-            if(k.deleteKey.wasPressedThisFrame){pin="";wrongUntil=0;return;}
-            for(int i=0;i<26;i++)if(k[Key.A+i].wasPressedThisFrame)button=(char)('A'+i);
+        static char ReadTrialKey(Keyboard k){
+            if(k.deleteKey.wasPressedThisFrame)return '\u007f';
+            if(k.backspaceKey.wasPressedThisFrame)return '←';
+            for(int i=0;i<26;i++)if(k[Key.A+i].wasPressedThisFrame)return (char)('A'+i);
             if(Mouse.current!=null&&Mouse.current.leftButton.wasPressedThisFrame){
                 var cursor=PadPointer();
-                for(int i=0;i<=26;i++)if(TrialButton(i).Contains(cursor))button=i==26?'←':trialKeys[i];
+                for(int i=0;i<trialKeys.Length;i++)if(TrialButton(i).Contains(cursor))return trialKeys[i];
             }
-            if(button==' ')return;
-            cues.PlayOneShot(padClick,.2f);
-            wrongUntil=0;
-            if(button=='←'){if(pin.Length>0)pin=pin[..^1];return;}
-            pin+=button;
-            if(pin.Length<trialCode.Length)return;
-            if(pin==trialCode)AdvanceTrialSafe(TrialState.Open);
-            else{
-                pin="";wrongUntil=Time.time+1.2f;
-                cues.PlayOneShot(Resources.Load<AudioClip>("Doors/PowerReject"),.18f);
-            }
+            return ' ';
         }
+        [System.NonSerialized] GUIStyle trialDisplay;
         void DrawTrialPad(){
-            var ink=new Color(.065f,.092f,.096f);
-            var metal=new Color(.43f,.46f,.42f);
-            var light=new Color(.76f,.91f,.84f);
-            SafeRect(new Rect(491,194,624,362),metal);
-            SafeRect(new Rect(494,197,618,356),ink);
-            SafeRect(new Rect(520,221,565,97),new Color(.018f,.04f,.037f));
-            if(Time.time<wrongUntil)SafeText(new Rect(520,221,565,97),"비밀번호 오류",24,new Color(1,.46f,.3f));
+            var panel=TrialPanel;
+            GUI.DrawTexture(panel,alphaTerminal);
+            var lcd=new Rect(panel.x+43,panel.y+51,panel.width-86,102);
+            if(Time.time<wrongUntil)SafeText(lcd,"비밀번호 오류",24,new Color(1,.43f,.32f));
             else{
-                SafeText(new Rect(572,230,110,76),"M_",38,new Color(.45f,.66f,.59f));
+                trialDisplay??=new GUIStyle(style){font=Resources.Load<Font>("Pretendard-Medium"),
+                    fontSize=46,fontStyle=FontStyle.Bold,padding=new RectOffset(),wordWrap=false};
+                var green=new Color(.56f,1,.76f);
+                var prefix=new Rect(lcd.center.x-236,lcd.y+4,108,86);
+                OptionText(prefix,"M-",trialDisplay,new Color(.43f,.78f,.6f));
                 for(int i=0;i<trialCode.Length;i++){
-                    var cell=new Rect(692+66*i,230,55,76);
-                    if(i<pin.Length)SafeText(cell,pin[i].ToString(),40,light);
-                    SafeRect(new Rect(cell.x,cell.yMax-7,55,3),i==pin.Length?light:metal);
+                    var cell=new Rect(lcd.center.x-126+i*72,prefix.y,54,prefix.height);
+                    if(i<pin.Length)OptionText(cell,pin[i].ToString(),trialDisplay,green);
+                    var line=new Rect(cell.x,cell.yMax-7,cell.width,3);
+                    SafeRect(line,i==pin.Length?green:new Color(.31f,.62f,.47f,.65f));
                 }
             }
-            var cursor=PadPointer();
-            for(int i=0;i<=26;i++){
-                var key=TrialButton(i);
-                SafeRect(key,Color.black);
-                key.height-=4;
-                SafeRect(key,key.Contains(cursor)?metal:new Color(.19f,.24f,.24f));
-                SafeText(key,i==26?"←":trialKeys[i].ToString(),24,i==26?new Color(1,.74f,.47f):Color.white);
-            }
+            DrawTerminalKeys(panel,alphaTerminal,trialKeys.Length,TrialButton,safePressed,safePressUntil);
         }
     }
 }

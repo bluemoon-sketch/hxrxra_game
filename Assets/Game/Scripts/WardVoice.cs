@@ -102,6 +102,7 @@ namespace Ponyeo {
             nextMoan=Random.Range(4.2f,7.3f);
         }
         void OnDisable(){
+            StopPattern();
             ClearDoors();
             if(throat)throat.Stop();
             if(alertVoice)alertVoice.Stop();

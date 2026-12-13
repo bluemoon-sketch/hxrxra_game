@@ -81,6 +81,7 @@ namespace Ponyeo {
             if(biteInk)Destroy(biteInk);
             if(boardTimber)Destroy(boardTimber);
             wreck?.Release();
+            storageWreck?.Release();
             patientActor?.Release();
             ReleaseSelectionOutline();
             ReleaseStaffBadge();
@@ -332,6 +333,7 @@ namespace Ponyeo {
             if(InSequence)return;
             if(level==0&&inside!=(z>.35f))SetAtmosphere(z>.35f);
             CheckHallBlocks();
+            CheckStorageEntry();
             bool use=Down(Key.E)&&!player.Busy;
             canOpen=canClose=false;
             nearReader=nearPowerSwitch=nearSafe=nearGuardKey=nearBadge=nearExamKey=nearLab=nearMedicine=nearSheet=false;
@@ -386,7 +388,7 @@ namespace Ponyeo {
             if(!paused&&!onTitle)DrawBiteBlood();
             if(!cheatsOpen&&whisper>0){DrawWhisper();return;}
             if(!cheatsOpen&&yelpScale>0){DrawYelp();return;}
-            if(!InFlashback&&!onTitle&&!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe)||opening&&opening.Active))return;
+            if(!InFlashback&&!onTitle&&!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe&&!wardenKnockback)||opening&&opening.Active))return;
             if(style==null)style=new GUIStyle(GUI.skin.label){font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20),fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};
             // Keep the 1280 x 720 layout centered without stretching text on wider screens.
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
@@ -415,6 +417,8 @@ namespace Ponyeo {
             if(paused){Menu();return;}
             if(InspectingSafe){DrawSafe();return;}
             DrawPulse();
+            DrawWardenHealth();
+            if(wardenKnockback)return;
             player.DrawToolbelt(style,uiBounds);
             DrawQuickSave();
             if(Time.time<readerNoticeUntil)GUI.Label(new Rect(390,58,500,36),"아무 효과가 없었다.",style);

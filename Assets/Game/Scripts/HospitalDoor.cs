@@ -193,6 +193,7 @@ namespace Ponyeo {
             HospitalDoor choice=null;
             var view=Vector3.ProjectOnPlane(player.view.transform.forward,Vector3.up).normalized;
             foreach(var door in doors){
+                if(SealedForWarden(door))continue;
                 if(door.OpeningByMonster||(door==pharmacy&&!PharmacyBroken)||!door.gameObject.activeInHierarchy)continue;
                 float d=door.Distance(pos);
                 // A small release margin avoids flicker at the edge of reach.
@@ -263,7 +264,7 @@ namespace Ponyeo {
             player.ShowEquipment(true);
             InSequence=false;
         }
-        internal bool CanMonsterOpen(HospitalDoor door)=>door&&door.isActiveAndEnabled&&!door.Open
+        internal bool CanMonsterOpen(HospitalDoor door)=>door&&door.isActiveAndEnabled&&!door.Open&&!SealedForWarden(door)
             &&door.stair==0&&!door.heldOpen&&door!=pharmacy&&!Boarded(door)
             &&(door==emergencyLink?safeState==SafeState.DoorUnlocked&&PatientGimmickCleared:
                 (LockFor(door)&~releasedDoors)==DoorLock.None)
@@ -278,7 +279,6 @@ namespace Ponyeo {
             var body=player.transform;
             float z=door.transform.InverseTransformPoint(body.position).z;
             bool closing=door.Open;
-            if(!closing&&door==storageLink&&z>0)StageWarden();
             float side=closing&&z==0?door.Side:Mathf.Sign(z);
             if(closing){
                 float needed=.40f+(door.Sliding||side==door.Side?0:door.span/door.hinges.Length);
@@ -306,6 +306,8 @@ namespace Ponyeo {
             }
             door.Swing(closing?0:1,swingSide);
             PlayerDoor=null;
+            if(!closing&&door==storageLink&&z>0&&StageWarden())
+                yield return WardenThrow(electricalWarden,true);
             if(firstVisit)yield return LoungeEncounter();
             // Only a completed player close can put a door on the pursuit route.
             if(closing&&CanMonsterOpen(door)){

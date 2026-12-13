@@ -323,7 +323,10 @@ namespace Ponyeo {
             if((knownLocks&DoorLock.Generator)!=0)DoorMark(generatorDoor,MapInk.Padlock);
             if((knownLocks&DoorLock.Electrical)!=0)DoorMark(electricalDoor,MapInk.Padlock);
             if((knownLocks&DoorLock.Storage)!=0)DoorMark(storageDoor,MapInk.Padlock);
-            if((knownLocks&DoorLock.Upstairs)!=0)Stamp(MapInk.Padlock,PlanPoint(1,42),52,54);
+            // Map ownership is restored by both checkpoints and chapter skips.
+            var upstairs=PlanPoint(1,42);
+            if(HasMap)Stamp(MapInk.Destination,upstairs+new Vector2(0,-35),56,72);
+            if((knownLocks&DoorLock.Upstairs)!=0)Stamp(MapInk.Padlock,upstairs+new Vector2(49,-24),52,54);
             if((knownLocks&DoorLock.StorageLink)!=0)DoorMark(storageLink,MapInk.Padlock);
             for(int i=0;i<hallBlocks.Length;i++){
                 if((knownHallBlocks&(1<<i))==0)continue;

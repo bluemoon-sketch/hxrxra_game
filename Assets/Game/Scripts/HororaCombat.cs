@@ -355,6 +355,8 @@ namespace Ponyeo {
                     if(target is not WardMonster monster||monster.voice!=WardVoice.Matron)
                         tour.ReportImpact(hit.point);
                     strikes.Impact(tour.cues,target!=null);
+                    // A scripted counter takes over the camera and stops PoseEquipment until release.
+                    if(tour.InSequence)return;
                     if(hit.rigidbody&&!hit.rigidbody.isKinematic)hit.rigidbody.AddForceAtPosition(transform.forward*(damage*.06f),hit.point,ForceMode.Impulse);
                     point=hit.point-transform.forward*.034f;
                 }
