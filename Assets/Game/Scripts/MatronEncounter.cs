@@ -12,7 +12,7 @@ namespace Ponyeo {
         public readonly Vector3 origin,forward,side,start,stop,wall;
         public readonly float mirror,depth;
         public readonly Quaternion facing;
-        public Transform bottle,toy,foot,shin,thigh;
+        public Transform bottle,toy,foot,shin,thigh,kickingFoot;
         public Light key;
         public LoungeStage(Transform door,Vector3 inward,bool west,bool north){
             origin=door.position;
@@ -41,7 +41,7 @@ namespace Ponyeo {
             float t=Max(0,time-Tap);
             float u=Clamp01(t/1.61f);
             float roll=1-(1-u)*(1-u);
-            var a=stop+Offset(.265f,0,-.17f);
+            var a=stop+Offset(.329f,0,-.17f);
             var b=wall+Offset(.245f,0,-.26f);
             // Successively shorter free flights, with each landing voiced in BottleRoll.
             float Hop(float from,float to)=>4.905f*Max(0,(t-from)*(to-t));
@@ -70,6 +70,8 @@ namespace Ponyeo {
             recover=idle=0;
             body.enabled=false;
             BindUpperBody();
+            string leg=scene.mirror>0?"L":"R";
+            scene.kickingFoot=transform.Find($"Hip/Thigh{leg}/Knee{leg}/Foot{leg}");
             throat.Stop();
             QuietRoar();
             transform.SetPositionAndRotation(scene.start,scene.facing);
@@ -81,7 +83,7 @@ namespace Ponyeo {
             var walk=Vector3.Lerp(s.start,s.stop,s.Ease(6.19f,10.17f));
             float drive=s.Ease(12.95f,LoungeStage.Crash);
             float slam=s.Pulse(13.4f,13.46f,13.52f,14.18f);
-            var at=Vector3.Lerp(walk,s.wall,drive)+s.side*(.098f*slam-.17f*s.Ease(13.51f,14.2f));
+            var at=Vector3.Lerp(walk,s.wall,drive)+s.side*(.035f*slam-.17f*s.Ease(13.51f,14.2f));
             float yaw=180*s.Ease(4.97f,6.39f)-90*s.Ease(11.74f,12.68f);
             var turn=Quaternion.AngleAxis(yaw*s.mirror,Vector3.up)*s.facing;
             var target=tour.player.transform.position-at;
@@ -100,15 +102,26 @@ namespace Ponyeo {
             var s=stage;
             float t=s.time;
             float turn=s.Pulse(4.27f,5.04f,5.11f,6.26f);
-            float hear=s.Pulse(10.28f,10.55f,11.82f,12.57f);
+            float hear=s.Pulse(11.48f,11.76f,11.91f,12.57f);
             float wind=s.Pulse(12.09f,12.91f,12.95f,13.22f);
             float dash=s.Pulse(12.91f,13.16f,13.46f,13.62f);
             float stun=s.Pulse(13.43f,13.55f,21.97f,23.57f);
+            float brace=s.Pulse(13.19f,13.34f,22.04f,23.65f);
             float snap=s.Pulse(23.23f,23.66f,23.73f,24.41f);
             float cry=s.Pulse(5.5f,6.11f,6.23f,7.36f)+s.Pulse(23.66f,24.22f,24.61f,25.42f);
             float flinch=s.Jolt(LoungeStage.Crash);
+            // Catch the side of the bottle with the shoe, then plant the foot for the turn.
+            float tap=s.Pulse(9.84f,10.23f,10.33f,10.82f);
+            if(tap>0&&s.kickingFoot){
+                var foot=s.kickingFoot;
+                var knee=foot.parent;
+                var hip=knee.parent;
+                var aim=foot.position-hip.position;
+                var target=aim+s.side*(tap*.085f)+Vector3.up*(.043f*Sin(PI*tap));
+                hip.rotation=Quaternion.FromToRotation(aim,target)*hip.rotation;
+            }
             float lean=Sin(t*2.85f);
-            chestJoint.localRotation*=Quaternion.Euler(9+3*lean+29*wind+14*dash+24*stun-17*cry+26*flinch,
+            chestJoint.localRotation*=Quaternion.Euler(9+3*lean+29*wind+8*dash+11*stun-17*cry-12*flinch,
                 s.mirror*(26*turn-14*hear+19*snap),7-12*stun);
             headJoint.localRotation*=Quaternion.Euler(-4+20*wind+6*cry+21*stun-28*flinch,
                 s.mirror*(74*turn-60*hear+71*snap),13+19*turn-17*hear+6*lean);
@@ -117,8 +130,20 @@ namespace Ponyeo {
                 var hand=transform.TransformPoint(sign*.26f,1.19f+sign*.23f+.09f*lean,.54f+.14f*sign);
                 hand=Vector3.Lerp(hand,transform.TransformPoint(sign*.41f,1.16f,-.21f),wind);
                 hand=Vector3.Lerp(hand,transform.TransformPoint(sign*.21f,1.39f,.72f),dash);
-                hand=Vector3.Lerp(hand,s.wall+s.Offset(.35f,i==0?1.56f:1.27f,.27f*sign),stun);
-                Grip(i,hand,.92f);
+                hand=Vector3.Lerp(hand,s.wall+s.Offset(.31f,i==0?1.59f:1.35f,-.37f*sign*s.mirror),brace);
+                Grip(i,hand,.92f+.08f*brace);
+                if(brace>0){
+                    // Roll the elbow out of the wall while keeping the palm planted.
+                    var shoulder=shoulders[i];
+                    var wrist=wrists[i];
+                    var axis=(wrist.position-shoulder.position).normalized;
+                    var elbow=Vector3.ProjectOnPlane(elbows[i].position-shoulder.position,axis);
+                    var pole=transform.right*(.48f*sign)-s.side-Vector3.up*.81f;
+                    float roll=Vector3.SignedAngle(elbow,Vector3.ProjectOnPlane(pole,axis),axis);
+                    shoulder.rotation=Quaternion.AngleAxis(roll*brace,axis)*shoulder.rotation;
+                    var fingers=Quaternion.FromToRotation(-wrist.up,Vector3.up+s.side*.27f);
+                    wrist.rotation=Quaternion.Slerp(Quaternion.identity,fingers,brace)*wrist.rotation;
+                }
             }
             if(veil)veil.SetFloat("_Glow",.68f+2.24f*Max(cry,dash)+.6f*(hear+snap));
         }
@@ -209,6 +234,15 @@ namespace Ponyeo {
             s.key=new GameObject("Lounge spill").AddComponent<Light>();
             s.key.color=new Color(1,.91f,.79f);
             s.key.range=5.4f;
+            // The unlit player materials use a separate tint from the room's physical lights.
+            var skins=player.visual.GetComponentsInChildren<SkinnedMeshRenderer>();
+            var previous=skins.Select(r=>{var block=new MaterialPropertyBlock();r.GetPropertyBlock(block);return block;}).ToArray();
+            var lit=new MaterialPropertyBlock();
+            foreach(var skin in skins){
+                skin.GetPropertyBlock(lit);
+                lit.SetColor("_BaseColor",new Color(.55f,.56f,.63f));
+                skin.SetPropertyBlock(lit);
+            }
             var caption=opening.CreateExclamation();
             player.SetPlayerVisible(true);
             player.flashlight.enabled=false;
@@ -254,6 +288,7 @@ namespace Ponyeo {
                     while(opening.Active)opening.Next();
                 Destroy(caption.canvas.gameObject);
                 Destroy(s.key.gameObject);
+                for(int i=0;i<skins.Length;i++)if(skins[i])skins[i].SetPropertyBlock(previous[i]);
                 if(!LoungeSeen){Destroy(s.toy.gameObject);Destroy(s.bottle.gameObject);}
                 matron.ResumeLounge(LoungeSeen);
                 lounge=null;
@@ -298,18 +333,22 @@ namespace Ponyeo {
                 at=s.At(1.41f,1.4f-.27f*away,1.81f-.31f*away);
                 aim=Vector3.Lerp(hero,monster,.48f)+Vector3.up*1.27f;
                 lens=57;
-            }else if(t<12.07f){
+            }else if(t<11.46f){
                 var jar=s.bottle.position+s.bottle.up*.095f;
                 float pan=s.Ease(10.08f,11.98f);
                 at=jar+s.Offset(.23f-.48f*pan,.19f+.12f*pan,-.65f-.26f*pan);
                 aim=jar+s.Offset(-.07f,.044f,0);
                 lens=35+8*pan;
+            }else if(t<12.47f){
+                at=eyes+s.Offset(.84f,-.08f,-.95f);
+                aim=eyes+s.Offset(.095f,-.12f,0);
+                lens=43-10*s.Ease(11.47f,11.87f);
             }else if(t<14.65f){
-                float follow=s.Ease(12.81f,13.59f);
+                float follow=s.Ease(13.04f,13.6f);
                 float kick=s.Jolt(LoungeStage.Crash);
-                at=s.At(-.55f+.43f*follow,1.17f+.1f*kick,1.04f-.14f*follow);
-                aim=monster+s.Offset(.18f*follow,1.27f+.04f*kick,0);
-                lens=72+6*s.Pulse(12.58f,13.1f,13.62f,14.54f);
+                at=s.At(.16f+.58f*follow,1.24f+.1f*kick,.53f+.51f*follow);
+                aim=Vector3.Lerp(monster,s.wall,.29f*(1-follow))+Vector3.up*(1.32f+.04f*kick);
+                lens=61+6*s.Pulse(12.58f,13.1f,13.62f,14.54f)-6*follow;
             }else if(t<21.21f){
                 float creep=s.Ease(14.65f,21.2f);
                 at=face+s.Offset(.85f-.22f*creep,.068f,1.12f-.21f*creep);

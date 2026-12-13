@@ -164,6 +164,7 @@ namespace Ponyeo {
                 SaveLab();
                 ReleaseDoor(examKeyDoors);
                 labNoticeUntil=Time.time+2.7f;
+                PlayItemPickup();
             }finally{
                 Destroy(key);
                 Destroy(lightRig);

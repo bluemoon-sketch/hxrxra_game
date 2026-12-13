@@ -145,7 +145,7 @@ def export(name,objects):
  bpy.ops.object.select_all(action='DESELECT')
  for o in objects:o.select_set(True)
  bpy.ops.export_scene.fbx(filepath=OUT+name+'.fbx',use_selection=True,object_types={'MESH'},bake_anim=False,axis_forward='-Z',axis_up='Y',path_mode='AUTO')
-def wall(axis,a,b,t,doors=(),*,mitres=(0,0)):
+def wall(axis,a,b,t,doors=(),*,mitres=(0,0),jambs=(False,False)):
  def slab(mid,y,w,h,l,m,solid=False):
   # A return wall meets each finish at 45 degrees. Match its inner and outer
   # edges exactly, leaving out the shared end caps. Keep collision axis-aligned.
@@ -168,6 +168,12 @@ def wall(axis,a,b,t,doors=(),*,mitres=(0,0)):
    return
   if axis=='x':block(mid,y,t,w,h,l,m,solid)
   else:
+   # Leave the plaster as the only exposed face inside a window opening.
+   # Stop successive finish layers a few mm short under the sash flange.
+   if any(jambs) and not solid:
+    inset={'Sea':.004,'Skirt':.008,'Plinth':.008,'Nickel':.012,'Trim':.008,'Jade':.012}[m]
+    lo,hi=(inset if jamb else 0 for jamb in jambs)
+    mid+=(lo-hi)/2;w-=lo+hi
    # Return the plaster around the exposed end of each reception wall.
    if abs(t)==4.7 and abs(mid-w/2-9)<.00001:
     reveal={'Chalk':.032,'Sea':.024,'Skirt':.020,'Plinth':.016,'Nickel':.012,'Trim':.008,'Jade':.004}[m]
@@ -341,12 +347,12 @@ def roomset(floor):
  for a in [-16,16]:
   pos=0
   for mid in openings(a):
-   wall('z',pos,mid-1.283,a)
+   wall('z',pos,mid-1.283,a,jambs=(pos>0,True))
    block(a,.623,mid,.18,1.246,2.566,'Sea',True)
    block(a,3.155,mid,.18,1.09,2.566,'Chalk',True)
    bounds(a,1.928,mid,.18,1.364,2.566)
    pos=mid+1.283
-  wall('z',pos,42,a)
+  wall('z',pos,42,a,jambs=(True,False))
  wall('x',-16,16,0,[(0,3.12)])
  wall('x',-16,16,42,[(1,2.48)])
  # One row per X, one three-digit code per tile (atlas index + quarter turns).

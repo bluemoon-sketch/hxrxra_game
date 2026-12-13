@@ -109,15 +109,18 @@ namespace Ponyeo {
                     FinishBloodChipPickup();
                 }else if(rotatingItem==ItemView.Pawn){
                     SavePawn(pawnInBag);
+                    PlayItemPickup();
                     pickedPawn=true;
                     chipNoticeUntil=Time.time+2.2f;
                     opening.Begin(player,badgeBeforeSujin?ArrivalDialogue.Scene.PawnAfterBadge:ArrivalDialogue.Scene.PawnPickup);
                 }else if(rotatingItem==ItemView.RustyExamKey){
                     SetRustyExamKey(true);
+                    PlayItemPickup();
                     if(ReadControls){PlayerPrefs.SetInt(examKeySave,1);PlayerPrefs.Save();}
                     opening.Begin(player,ArrivalDialogue.Scene.RustyExamKey);
                 }else if(rotatingItem==ItemView.Badge){
                     SetStaffBadge(true);
+                    PlayItemPickup();
                     if(ReadControls){PlayerPrefs.SetInt(badgeKey,1);PlayerPrefs.Save();}
                     opening.Begin(player,pawnLocation!=0?ArrivalDialogue.Scene.BadgeAfterSujin:ArrivalDialogue.Scene.StaffBadge);
                 }

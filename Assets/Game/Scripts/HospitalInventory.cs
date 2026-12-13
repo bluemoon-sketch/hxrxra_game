@@ -18,6 +18,12 @@ namespace Ponyeo {
         Vector2 inventoryPointer;
         [System.NonSerialized] GUIStyle itemTitle,itemBody;
 
+        AudioClip itemPickup;
+        void PlayItemPickup(){
+            if(!itemPickup)itemPickup=Resources.Load<AudioClip>("Foley/ItemPickup");
+            if(cues&&itemPickup)cues.PlayOneShot(itemPickup,.53f);
+        }
+
         void CollectInventory(){
             inventory.Clear();
             var full=new Rect(0,0,1,1);

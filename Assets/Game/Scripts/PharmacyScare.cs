@@ -8,7 +8,7 @@ namespace Ponyeo {
         public bool PharmacyBroken {get;private set;}
         HospitalDoor pharmacy,dispensaryLink,clinicEntrance,emergencyLink,receptionExit;
         WardMonster crawler;
-        AudioClip pharmacySlam,pharmacyImpact,pharmacyKnocks,pharmacyShock,pharmacyRoar;
+        AudioClip pharmacySlam,pharmacyImpact,pharmacyKnocks,pharmacyShock,pharmacyRoar,pharmacyShriek;
         AudioSource pharmacySound;
 
         void PrepareFirstFloor(){
@@ -42,6 +42,7 @@ namespace Ponyeo {
             pharmacyKnocks=Resources.Load<AudioClip>("Foley/PharmacyKnocks");
             pharmacyShock=Resources.Load<AudioClip>("Foley/PharmacyShock");
             pharmacyRoar=Resources.Load<AudioClip>("Foley/PharmacyRoar");
+            pharmacyShriek=Resources.Load<AudioClip>("Foley/PharmacyShriek");
         }
 
         void SetPharmacyBroken(bool broken){
@@ -175,7 +176,7 @@ namespace Ponyeo {
             const float reaction=.51f,impact=1.85f;
             bool slam=false,struck=false,flinched=false;
             crawler.RoarAtDoor();
-            pharmacySound.PlayOneShot(pharmacyRoar);
+            pharmacySound.PlayOneShot(pharmacyShriek);
             for(float t=0;t<impact+.62f;t+=Time.deltaTime){
                 float close=Mathf.InverseLerp(impact-.25f,impact,t);
                 float shock=Mathf.Max(0,t-impact);

@@ -130,6 +130,7 @@ namespace Ponyeo {
                 yield return null;
             }
             HasMap=true;
+            PlayItemPickup();
             RefreshMapPickup();
             paper.SetPositionAndRotation(paperRest,paperRotation);
             if(ReadControls){PlayerPrefs.SetInt(mapKey,1);PlayerPrefs.Save();}

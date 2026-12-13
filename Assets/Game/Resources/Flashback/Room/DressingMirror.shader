@@ -1,6 +1,7 @@
 Shader "Horora/DressingMirror" {
     Properties {
         [PerRendererData] _Reflection("Room",2D)="black"{}
+        [PerRendererData] _VerticalUV("Mirror height",Vector)=(1,0,0,0)
     }
     SubShader {
         Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" }
@@ -12,6 +13,7 @@ Shader "Horora/DressingMirror" {
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_Reflection);
             SAMPLER(sampler_Reflection);
+            float4 _VerticalUV;
             struct Output {
                 float4 position : SV_POSITION;
                 float2 uv : TEXCOORD0;
@@ -20,6 +22,7 @@ Shader "Horora/DressingMirror" {
                 Output o;
                 o.position=TransformObjectToHClip(pos.xyz);
                 o.uv=uv;
+                o.uv.y=uv.y*_VerticalUV.x+_VerticalUV.y;
                 return o;
             }
             half4 frag(Output i):SV_Target {

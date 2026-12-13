@@ -186,6 +186,7 @@ namespace Ponyeo {
                     }
                     else if(safeTarget==SafeTarget.Key){
                         AdvanceSafe(SafeState.CarryingKey);
+                        PlayItemPickup();
                         emergencyKey.SetActive(false);
                         safeTarget=SafeTarget.None;
                         keyNoticeUntil=Time.time+2f;

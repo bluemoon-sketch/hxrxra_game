@@ -12,6 +12,7 @@ namespace Ponyeo {
         Camera source, reflected;
         Renderer panel;
         RenderTexture image;
+        public bool CloseUp {get;set;}
 
         public void Bind(Camera view,Renderer surface){
             source=view;
@@ -35,13 +36,20 @@ namespace Ponyeo {
                 reflected.clearFlags=CameraClearFlags.SolidColor;
                 reflected.GetUniversalAdditionalCameraData().renderPostProcessing=false;
             }
-            if(!image){
-                image=new RenderTexture(384,1216,24,RenderTextureFormat.ARGB32){
+            // In the portrait shot only the upper part of the glass is on screen.
+            // Spend the texture resolution on that portion instead of the whole mirror.
+            float bottom=CloseUp?.97f:0;
+            float span=CloseUp?.55f:Height;
+            int width=CloseUp?1024:384;
+            if(!image||image.width!=width){
+                if(image){image.Release();Destroy(image);}
+                image=new RenderTexture(width,CloseUp?1024:1216,24,RenderTextureFormat.ARGB32){
                     name="Bedroom reflection",wrapMode=TextureWrapMode.Clamp
                 };
                 request.destination=image;
                 var block=new MaterialPropertyBlock();
                 block.SetTexture("_Reflection",image);
+                block.SetVector("_VerticalUV",new Vector4(Height/span,-bottom/span,0,0));
                 panel.SetPropertyBlock(block,1);
             }
             // Look outward from behind the glass. Clipping at the pane excludes the wall behind it.
@@ -55,7 +63,7 @@ namespace Ponyeo {
             reflected.farClipPlane=distance+8;
             reflected.projectionMatrix=Matrix4x4.Frustum(
                 (local.x-Width*.5f)*k,(local.x+Width*.5f)*k,
-                -local.y*k,(Height-local.y)*k,near,reflected.farClipPlane);
+                (bottom-local.y)*k,(bottom+span-local.y)*k,near,reflected.farClipPlane);
             RenderPipeline.SubmitRenderRequest(reflected,request);
         }
 

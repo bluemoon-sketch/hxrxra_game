@@ -275,6 +275,8 @@ public static class WardReview {
         var door=t.doors.Single(d=>d.gameObject.activeInHierarchy&&
             Vector3.Distance(d.transform.position,new Vector3(2.92f,.026f,25.04f))<.05f);
         var entrance=door.transform.position-Vector3.forward*.94f;
+        check("Lounge foley imported",new[]{"LoungeGasp","BottleRoll","TeddySqueak","LoungeYelp"}
+            .All(name=>Resources.Load<AudioClip>("Foley/"+name)));
         p.Teleport(entrance);
         p.PlaceCamera(1);
         door.Swing(0,-1);
@@ -300,6 +302,13 @@ public static class WardReview {
             matron.GetComponent<CharacterController>().enabled&&p.lightOn==p.flashlight.enabled);
         for(int i=0;i<8;i++)yield return null;
         check("Pursuit survives scripted handoff",matron.Pursuing&&matron.Motion=="Run");
+        p.Teleport(entrance);
+        p.PlaceCamera(1);
+        door.Swing(0,-1);
+        Physics.SyncTransforms();
+        t.CheckDoors(true);
+        for(int i=0;i<40&&t.InSequence;i++)yield return null;
+        check("Opening the lounge again skips the encounter",door.Open&&!t.InSequence&&t.LoungeSeen);
         Place(matron,2f);
         var frame=door.transform;
         door.Swing(1,-1);

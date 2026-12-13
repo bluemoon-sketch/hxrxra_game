@@ -196,12 +196,15 @@ namespace Ponyeo {
             player.Animate("Idle",.12f);
             // Look into the real glass from just ahead of the character.
             var view=player.view;
+            var reflection=mirror.GetComponent<DressingMirror>();
+            reflection.CloseUp=true;
             view.transform.SetPositionAndRotation(mirror.position+Vector3.up*1.25f-mirror.forward*.41f,mirror.rotation);
             yield return Shot(2.45f,u=>{
                 mirrorPoseTime=u;
                 view.fieldOfView=Mathf.Lerp(49,43,Mathf.SmoothStep(0,1,u*2));
             });
             mirrorPoseTime=-1;
+            reflection.CloseUp=false;
             mirrorPose=mirrorPose==MirrorPose.Wave?MirrorPose.Peace:mirrorPose+1;
             player.yaw=mirror.eulerAngles.y;
         }
@@ -217,8 +220,8 @@ namespace Ponyeo {
             chest.rotation=Quaternion.AngleAxis(weight*(flower?0:waving?10:-9),body.up)*chest.rotation;
             head.rotation=Quaternion.AngleAxis(weight*tilt,body.forward)*head.rotation;
             var localHead=body.InverseTransformPoint(head.position);
-            var wrist=localHead+(flower?new Vector3(.055f,-.174f,.145f):
-                waving?new Vector3(.25f,-.074f+.014f*wave,.21f):new Vector3(.16f,-.14f,.166f));
+            var wrist=localHead+(flower?new Vector3(.046f,-.068f,.145f):
+                waving?new Vector3(.25f,-.035f+.014f*wave,.21f):new Vector3(.143f,-.076f,.166f));
             var along=body.TransformDirection(flower?.63f:waving?.14f+wave:.18f,1,flower?-.17f:.04f).normalized;
             var basis=Quaternion.LookRotation((index.position+little.position)*.5f-hand.position,index.position-little.position);
             var palm=Quaternion.LookRotation(along,flower?body.forward:-body.right);
@@ -245,7 +248,7 @@ namespace Ponyeo {
             var thumb=body.forward;
             var grip=Quaternion.LookRotation(player.torchAim.position-player.torchLens.position,player.torchLens.position-left.position);
             var cup=Quaternion.LookRotation(thumb,.060f*fingers+.027f*Vector3.Cross(fingers,thumb));
-            var leftGoal=body.TransformPoint(localHead+new Vector3(-.055f,-.174f,.145f));
+            var leftGoal=body.TransformPoint(localHead+new Vector3(-.046f,-.068f,.145f));
             SolveArm(player.leftShoulder,player.leftElbow,left,
                 Vector3.Lerp(left.position,leftGoal,weight)+body.forward*(.19f*arc),
                 Quaternion.Slerp(left.rotation,cup*Quaternion.Inverse(grip)*left.rotation,weight),body.TransformDirection(-.38f,-1,.14f));
@@ -311,6 +314,7 @@ namespace Ponyeo {
                 grabbing=1-k;
             });
             item.gameObject.SetActive(false);
+            PlayItemPickup();
             player.Animate("Idle",.17f);
             if(i==3){
                 cheeseCount=startingCheese;

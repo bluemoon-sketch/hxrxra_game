@@ -94,6 +94,7 @@ namespace Ponyeo {
         void FinishBloodChipPickup(){
             if(chipState!=ChipState.Missing)return;
             SaveChip(sawRookOnPickup?ChipState.Identified:ChipState.Collected);
+            PlayItemPickup();
             pickedPawn=false;
             chipNoticeUntil=Time.time+2.2f;
         }

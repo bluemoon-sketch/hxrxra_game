@@ -105,7 +105,7 @@ namespace Ponyeo {
             (Hero,"그... 편지에 있었던 박정호 맞지?",2),
             (Hero,"자금난 운운했던?",0),
             (Hero,"뭔가 밖의 그 괴물이랑 얼굴이 좀 닮았잖아...",Worried),
-            (Hero,"찝찝하지만 일단 챙겨둬.",1)
+            (Hero,"찝찝하지만 일단 챙겨둬.",Worried)
         };
         static readonly (string speaker,string text,int face)[] staffBadge={
             (Hero,"김수진이라... 예쁜 간호사 언니네.",3),
@@ -375,7 +375,7 @@ namespace Ponyeo {
         public void Frame(bool input=true){
             if(!Active)return;
             float time=Time.unscaledTime-began;
-            group.alpha=Mathf.SmoothStep(0,1,time/.36f);
+            group.alpha=Current==Scene.Matron?1:Mathf.SmoothStep(0,1,time/.36f);
             if(Current==Scene.Entrance){
                 var stand=hero.transform.position;
                 var eye=stand+new Vector3(.44f,1.44f,Mathf.Lerp(-3.05f,-2.7f,Mathf.SmoothStep(0,1,time/18)));

@@ -227,6 +227,12 @@ namespace Ponyeo {
                 }
                 sujinFx.Set(0,0,0,default);
                 sobs.Stop();
+                // Reuse the paused-with-menu source for Horora's non-spatial heartbeat.
+                sobs.loop=false;
+                sobs.spatialBlend=0;
+                sobs.volume=1;
+                sobs.clip=Resources.Load<AudioClip>("Foley/SujinPulse");
+                var lunge=Resources.Load<AudioClip>("Foley/SujinLunge");
                 sujinYelp=Resources.Load<Texture2D>("HororaArarak");
                 player.SetPlayerVisible(true);
                 for(float t=0;t<.84f;t+=Time.deltaTime){
@@ -295,6 +301,8 @@ namespace Ponyeo {
                 var launch=Walk(attackAt);
                 var closeLens=launch+toPlayer*1.5f+Vector3.up*1.54f;
                 var stare=launch+Vector3.up*1.48f;
+                // The first beat is at 0.23 s, on the first tilt. The score falls silent before attackAt.
+                if(sobs.clip)sobs.Play();
                 float elapsed=0;
                 for(;elapsed<attackAt;elapsed+=Time.deltaTime){
                     float t=elapsed;
@@ -328,7 +336,10 @@ namespace Ponyeo {
                 var raised=shoulders[1].localRotation;
                 var bent=elbow.localRotation;
                 var hanging=wrists[1].localRotation;
-                Sound("SujinScream");
+                sobs.Stop();
+                // The ghost vanishes mid-scream, so keep the orchestral hit and voice on the player.
+                if(lunge)cues.PlayOneShot(lunge);
+                else Sound("SujinScream");
                 // Cut her out at peak shake, before the face settles into focus.
                 const float vanish=.214f;
                 for(float t=elapsed-attackAt;t<.52f;t+=Time.deltaTime){

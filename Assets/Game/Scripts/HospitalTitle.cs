@@ -15,7 +15,7 @@ namespace Ponyeo {
 
         // All changes are local to the title wait. The opening pan uses the original night lighting.
         Light titleMoon;
-        const float windowOn=30,windowDuration=3;
+        const float firstWindow=10,secondWindow=firstWindow+25,windowDuration=3;
         float moonRest,nextStrike,flashAge,thunderAt;
         Color fogRest;
         Renderer titleFacade;
@@ -37,9 +37,10 @@ namespace Ponyeo {
                 flashAge=0;
                 thunderAt=now+Random.Range(.65f,1.45f);
                 nextStrike=now+Random.Range(11f,20f);
-                // Keep the one window reveal clear of lightning.
-                if(nextStrike>windowOn-2&&nextStrike<windowOn+windowDuration+1)
-                    nextStrike=windowOn+windowDuration+1.5f;
+                // Leave both glimpses clear of lightning and its delayed thunder.
+                float reveal=nextStrike<firstWindow+windowDuration+1?firstWindow:secondWindow;
+                if(nextStrike>reveal-2&&nextStrike<reveal+windowDuration+1)
+                    nextStrike=reveal+windowDuration+1.5f;
             }
             if(flashAge<.7f){
                 // One quick rise and a longer, soft decay in the clouds.
@@ -59,11 +60,14 @@ namespace Ponyeo {
                     detail.Play();
                 }
             }
-            float time=now-windowOn;
+            float time=now-(now<secondWindow?firstWindow:secondWindow);
             if(time>=0&&time<windowDuration){
                 if(!windowGlow)LightTitleWindow();
-                float power=Mathf.SmoothStep(0,1,time/.09f)*Mathf.SmoothStep(0,1,(windowDuration-time)/.12f);
-                windowGlow.SetFloat("_Light",power);
+                float fade=Mathf.SmoothStep(0,1,time/.15f)*Mathf.SmoothStep(0,1,(windowDuration-time)/.18f);
+                // Brief, uneven dips in the fluorescent tube, never a full blackout.
+                float Dip(float center,float width)=>Mathf.SmoothStep(1,0,Mathf.Abs(time-center)/width);
+                float power=.46f-.11f*Dip(.36f,.11f)-.06f*Dip(.62f,.08f)-.09f*Dip(2.15f,.16f);
+                windowGlow.SetFloat("_Light",fade*power);
             }else if(windowGlow)ClearTitleWindow();
         }
 
