@@ -135,8 +135,7 @@ namespace Ponyeo {
             lastDoor=null;
             if(BlockInput)return;
             if(AtEntrance()){
-                canOpen=true;
-                if(use)StartCoroutine(Enter());
+                StartCoroutine(Enter());
                 return;
             }
             var pos=player.transform.position;

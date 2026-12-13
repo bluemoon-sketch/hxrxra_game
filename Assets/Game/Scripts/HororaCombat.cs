@@ -48,6 +48,9 @@ namespace Ponyeo {
         static readonly string[] arcs={"ArcIn","ArcOut","ArcDown"};
         public void Equip(int slot){
             if(Busy||TurningBack||!tour||tour.BlockInput||slot<0||slot>2)return;
+            ToggleEquipment(slot);
+        }
+        internal void ToggleEquipment(int slot){
             if(slot==0){
                 TorchEquipped=!TorchEquipped;
                 foreach(var part in torchParts)part.enabled=TorchEquipped;
@@ -129,7 +132,7 @@ namespace Ponyeo {
         }
         Quaternion leftWristRest,leftElbowRest;
         bool readLeftBindPose;
-        void AlignLeftWrist(){
+        internal void AlignLeftWrist(){
             if(!readLeftBindPose){
                 readLeftBindPose=true;
                 if(!visual)return;
@@ -156,7 +159,7 @@ namespace Ponyeo {
             leftElbow.rotation=fore;
             leftPalm.rotation=hand;
         }
-        void SupportTorch(){
+        internal void SupportTorch(){
             if(!TorchEquipped||!leftPalm)return;
             // Bend at the elbow first. Keep the barrel across the curled fingers.
             Vector3 up=transform.up;
@@ -288,9 +291,11 @@ namespace Ponyeo {
                 bool current=i==0?TorchEquipped:i==Tool;
                 GUI.color=current?new Color(1,.84f,.75f):new Color(.61f,.69f,.76f,.76f);
                 GUI.DrawTexture(slot,tour.actionPlate);
-                GUI.color=i==0&&!lightOn?Color.gray:Color.white;
-                var icon=new Rect(0,0,iconSize,iconSize){center=slot.center};
-                GUI.DrawTextureWithTexCoords(icon,toolbelt,new Rect((float)i/count,0,1f/count,1));
+                if(tour.HasSlot(i)){
+                    GUI.color=i==0&&!lightOn?Color.gray:Color.white;
+                    var icon=new Rect(0,0,iconSize,iconSize){center=slot.center};
+                    GUI.DrawTextureWithTexCoords(icon,toolbelt,new Rect((float)i/count,0,1f/count,1));
+                }
                 GUI.color=Color.white;
                 GUI.Label(new Rect(slot.x+5,slot.y+2,width-10,18),tour.Binding(Key.Digit1+i),slotKey);
             }

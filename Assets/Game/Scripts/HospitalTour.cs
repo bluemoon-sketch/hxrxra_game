@@ -159,9 +159,13 @@ namespace Ponyeo {
         // Match the animated arm to the rotating bar, using the actual imported finger bases.
         void LateUpdate(){
             if(onTitle){PoseTitleIdle();return;}
+            if(inspectingItem)RenderItemView();
+            if(InFlashback){
+                if(bedroom&&bedroom.gameObject.activeSelf)PoseInRoom();
+                return;
+            }
             if(tumble!=null){tumble.Pose(tumbleTime);return;}
             if(prying){PosePry();return;}
-            if(inspectingItem)RenderItemView();
             if(InspectingSafe)UpdateSafeOutline();
             if(flinch>0){PoseFlinch();return;}
             if(mapReach>0){PoseMapPickup();return;}
@@ -177,7 +181,8 @@ namespace Ponyeo {
             PoseRightArm(goal,turn,new Vector3(.57f,-1,-.22f));
             ContactError=Vector3.Distance(hand.position+normal*.046f+Vector3.up*.054f,Handle);
         }
-        void PoseRightArm(Vector3 goal,Quaternion turn,Vector3 pole){
+        void PoseRightArm(Vector3 goal,Quaternion turn,Vector3 pole)=>SolveArm(arm,elbow,hand,goal,turn,pole);
+        static void SolveArm(Transform arm,Transform elbow,Transform hand,Vector3 goal,Quaternion turn,Vector3 pole){
             var origin=arm.position;
             float a=Vector3.Distance(origin,elbow.position),b=Vector3.Distance(elbow.position,hand.position);
             float d=Mathf.Clamp((goal-origin).magnitude,Mathf.Abs(a-b)+.001f,a+b-.001f);
@@ -196,7 +201,10 @@ namespace Ponyeo {
         public bool AtEntrance()=>NearEntrance()&&!player.Crouched&&!player.Busy&&!InSequence;
         public IEnumerator Enter(){
             if(open||InSequence)yield break;
-            InSequence=true;player.ShowEquipment(false);player.Animate("Idle");opening.Begin(player);
+            InSequence=true;player.ShowEquipment(false);player.Animate("Idle");
+            // Editor checks that exercise just the hospital entrance have no movement input.
+            if(ReadControls)yield return Flashback();
+            opening.Begin(player);
             while(opening.Active)yield return null;
             var cam=player.view.transform;
             var start=player.transform.position;
@@ -272,11 +280,19 @@ namespace Ponyeo {
         void Update(){
             var k=Keyboard.current;
             float z=player.transform.position.z,x=player.transform.position.x;
-            AmbienceFrame(Time.deltaTime);
+            if(!InFlashback)AmbienceFrame(Time.deltaTime);
             for(int i=0;i<rain.Length;i++)rain[i].localPosition=new Vector3(rain[i].localPosition.x,Mathf.Repeat(11-Time.time*9.8f,11)-(i%2)*11,rain[i].localPosition.z);
             if(k==null)return;
             if(onTitle){TitleInput(k);return;}
             if(inspectingItem){UpdateItemView(k);return;}
+            if(InFlashback){
+                if(opening.BlocksInput)opening.Frame(ReadControls);
+                else if(exploring&&ReadControls){
+                    if((InventoryOpen||!paused)&&HandleInventory(k))return;
+                    HandleMenu(k);
+                }
+                return;
+            }
             if(labView!=LabView.None){UpdateLabView(k);return;}
             if(ReadControls&&HandleCheats(k))return;
             if(opening&&opening.BlocksInput){opening.Frame(ReadControls);return;}
@@ -303,7 +319,7 @@ namespace Ponyeo {
         void OnGUI(){
             if(!cheatsOpen&&whisper>0){DrawWhisper();return;}
             if(!cheatsOpen&&yelpScale>0){DrawYelp();return;}
-            if(!onTitle&&!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe)||opening&&opening.Active))return;
+            if(!InFlashback&&!onTitle&&!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe)||opening&&opening.Active))return;
             if(style==null)style=new GUIStyle(GUI.skin.label){font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20),fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};
             // Keep the 1280 x 720 layout centered without stretching text on wider screens.
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
@@ -312,6 +328,7 @@ namespace Ponyeo {
             uiBounds=new Rect(-offset.x/scale,-offset.y/scale,Screen.width/scale,Screen.height/scale);
             GUI.matrix=Matrix4x4.TRS(offset,Quaternion.identity,new Vector3(scale,scale,1));
             GUI.color=GUI.contentColor=Color.white;
+            if(InFlashback&&!paused){DrawFlashback();return;}
             if(onTitle){
                 if(page==0)DrawTitle();else Menu();
                 return;

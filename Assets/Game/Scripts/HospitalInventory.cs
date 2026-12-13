@@ -36,9 +36,9 @@ namespace Ponyeo {
             if(safeState>=SafeState.CarryingKey)
                 inventory.Add(("응급실 열쇠",Resources.Load<Texture2D>("ClinicSafe/InventoryKey"),full,ItemView.EmergencyKey));
             var belt=player.toolbelt;
-            inventory.Add(("손전등",belt,new Rect(0,0,1f/3,1),ItemView.Torch));
-            inventory.Add(("크로우바",belt,new Rect(1f/3,0,1f/3,1),ItemView.Crowbar));
-            inventory.Add(("절단기",belt,new Rect(2f/3,0,1f/3,1),ItemView.Cutters));
+            if(HasSlot(0))inventory.Add(("손전등",belt,new Rect(0,0,1f/3,1),ItemView.Torch));
+            if(HasSlot(1))inventory.Add(("크로우바",belt,new Rect(1f/3,0,1f/3,1),ItemView.Crowbar));
+            if(HasSlot(2))inventory.Add(("절단기",belt,new Rect(2f/3,0,1f/3,1),ItemView.Cutters));
             if(cheeseCount>0)inventory.Add(("치즈",Resources.Load<Texture2D>("Cheese/Icon"),full,ItemView.Cheese));
             selectedItem=0;
             inventoryMapOpen=false;
@@ -76,7 +76,7 @@ namespace Ponyeo {
 
         bool HandleInventory(Keyboard k){
             if(!InventoryOpen){
-                if(BlockInput||!Down(Key.I))return false;
+                if((BlockInput&&!exploring)||!Down(Key.I))return false;
                 CollectInventory();
                 InventoryOpen=true;
                 Resume(true);
@@ -106,6 +106,7 @@ namespace Ponyeo {
             }
             if(inventoryMapOpen)return true;
             if(recordsTab){HandleRecords(k);return true;}
+            if(inventory.Count==0)return true;
             if(k.rightArrowKey.wasPressedThisFrame&&selectedItem==inventory.Count-1){
                 recordsTab=true;
                 return true;
@@ -218,6 +219,7 @@ namespace Ponyeo {
                 DrawItemIcon(index,slot.center,selected);
                 if(GUI.Button(slot,GUIContent.none,GUIStyle.none)){OpenItem(index);return;}
             }
+            if(inventory.Count==0)return;
             DrawInventoryInfo();
             if(DrawActionButton("상세보기"))OpenItem(selectedItem);
         }

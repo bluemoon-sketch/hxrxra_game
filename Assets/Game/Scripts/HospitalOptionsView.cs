@@ -52,7 +52,7 @@ namespace Ponyeo {
             GUI.Label(area,text,type);
             GUI.color=Color.white;
         }
-        void DrawSettings(){
+        void PrepareMenuArt(){
             if(!optionIcons)optionIcons=Resources.Load<Texture2D>("SettingsGlyphs");
             if(!optionFocus)optionFocus=Resources.Load<Texture2D>("SettingsFocus");
             if(optionLabel==null){
@@ -62,6 +62,19 @@ namespace Ponyeo {
                 optionValue=new GUIStyle(optionChoice){fontSize=20,fontStyle=FontStyle.Bold};
                 optionThumb=new GUIStyle{fixedWidth=20,fixedHeight=38};
             }
+        }
+        void DrawMenuFocus(Rect row){
+            GUI.DrawTextureWithTexCoords(row,optionFocus,new Rect(30f/1315,563f/1196,1255f/1315,70f/1196));
+        }
+        void DrawMenuBack(string label="뒤로"){
+            var back=new Rect(optionsX,628,88+optionLabel.CalcSize(new GUIContent(label)).x,52);
+            DrawEscapeKey(new Rect(back.x,back.y+8,60,36));
+            OptionText(new Rect(back.x+75,back.y,back.width-75,back.height),label,optionLabel,
+                back.Contains(Event.current.mousePosition)?rose:Color.white);
+            if(page!=6&&GUI.Button(back,GUIContent.none,GUIStyle.none))Back();
+        }
+        void DrawSettings(){
+            PrepareMenuArt();
             var e=Event.current;
             var mouse=e.mousePosition;
             int hover=Mathf.FloorToInt((mouse.y-optionsY)/rowStep);
@@ -77,10 +90,8 @@ namespace Ponyeo {
             for(int i=0;i<names.Length;i++){
                 float cy=optionsY+(i+.5f)*rowStep;
                 bool focus=optionRow==i,locked=i==2&&VSync;
-                if(focus){
-                    GUI.DrawTextureWithTexCoords(new Rect(optionsX,cy-32,rowWidth,64),optionFocus,
-                        new Rect(30f/1315,563f/1196,1255f/1315,70f/1196));
-                }else if(i!=0&&optionRow!=i-1)SafeRect(new Rect(optionsX,cy-rowStep/2,rowWidth,1),silverRule);
+                if(focus)DrawMenuFocus(new Rect(optionsX,cy-32,rowWidth,64));
+                else if(i!=0&&optionRow!=i-1)SafeRect(new Rect(optionsX,cy-rowStep/2,rowWidth,1),silverRule);
                 OptionIcon(i,125,cy,30,locked?Color.gray:focus?Color.white:quietText);
                 OptionText(new Rect(160,cy-27,224,54),names[i],optionLabel,locked?Color.gray:Color.white);
                 if(locked)OptionText(new Rect(controlX,cy-24,controlWidth,48),"화면 주사율",optionChoice,quietText);
@@ -88,10 +99,7 @@ namespace Ponyeo {
                 else if(i is 3 or 4)OptionSlider(i,cy);
                 else OptionSegments(i,cy,i==1?qualityChoices:i==2?frameChoices:syncChoices);
             }
-            var back=new Rect(optionsX,628,139,52);
-            DrawEscapeKey(new Rect(back.x,back.y+8,60,36));
-            OptionText(new Rect(back.x+75,back.y,75,back.height),"뒤로",optionLabel,back.Contains(mouse)?rose:Color.white);
-            if(GUI.Button(back,GUIContent.none,GUIStyle.none))Back();
+            DrawMenuBack();
         }
         void ResolutionPicker(float y){
             var size=sizes[values[0]];

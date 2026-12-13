@@ -343,7 +343,7 @@ namespace Ponyeo {
             beam.shadowBias=.1f;beam.shadowNormalBias=0;
         }
         void LateUpdate(){
-            if(tour)SupportTorch();
+            if(tour&&!tour.InFlashback)SupportTorch();
             if(!view||tour&&(tour.InSequence||tour.opening&&tour.opening.Active))return;
             if(tour)PoseEquipment();
             PlaceCamera(Time.deltaTime);

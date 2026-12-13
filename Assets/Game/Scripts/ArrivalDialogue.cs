@@ -17,11 +17,51 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={0,3,1,2,3};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese }
         public Scene Current {get;private set;}
         const string Hero="호로라";
         // The first four expressions share a sheet. Additional portraits use a full texture.
-        const int Frown=4,Angry=5;
+        const int Frown=4,Angry=5,Worried=6,Shy=7;
+        static readonly (string speaker,string text,int face)[] mobileCall={
+            (Hero,"여보세요? 포녀야?",0),
+            ("포녀","으...으응, 나야.... 포녀.",0),
+            (Hero,"무슨 일이야, 목소리가 왜그래? 어디 아파?",2),
+            ("포녀","그런거 같아. 머리가.... 윽.",0),
+            (Hero,"잠깐, 너 괜찮은 거야? 혹시 119 불러줄까?",Worried),
+            ("포녀","놀라지 말고 들어... 지금 이미 난 병원이야.",0),
+            ("포녀","지금 나, 납치됐어.",0),
+            (Hero,"나, 납치!!? 병원에 납치? 무슨 말이야, 그게!",2),
+            ("포녀","그렇게 된 것 같아. 주변에 수술대가 보이고...\n약품이 든 선반이 보여.",0),
+            ("포녀","그리고 나 갇혀있어. 문이 열리지 않아.",0),
+            (Hero,"어디야, 거기! 당장 갈게.",Angry),
+            ("포녀","\"명숙 종합병원\". 여기서 찾은 서류에\n그렇게 적혀 있어.",0),
+            (Hero,"당장 출발할테니깐 숨어 있어.",Frown),
+            ("포녀","조심해 여기, 폐병원 같아.",0),
+            ("포녀","모든 비품이나 장치가 낡아있고,\n바깥에도 사람의 발길이 닿은 흔적이 없어.",0),
+            ("포녀","창밖에도 나무랑 수풀만 보이고\n자동차 불빛 하나도 안보여.",0),
+            (Hero,"폐병원?! 무슨 일이 일어나고 있는거야, 대체...",2),
+            (Hero,"나만 믿고 기다려. 몸 조심하고.",Frown)
+        };
+        static readonly (string speaker,string text,int face)[] getReady={
+            (Hero,"내 소중한 친구, 포녀를?! 감히 누가...",Angry),
+            (Hero,"딱 기다려, 내가 구해줄테니깐.",Angry),
+            (Hero,"위험할 지도 모르니 준비물부터 챙겨볼까...",0)
+        };
+        static readonly (string speaker,string text,int face)[] packBar={
+            (Hero,"이건 깨살 1호, 빠루야.",3),
+            (Hero,"뜯거나 휘두르거나 박살내는 용도야.",0),
+            (Hero,"빠루 다루는 능력은 공포겜 스트리머의\n기본 소양이거든.",1)
+        };
+        static readonly (string speaker,string text,int face)[] displayOnly={
+            (Hero,"이건 깨살 2호, 정글도야.",3),
+            (Hero,"폐가 탐험이랑은 어울리지 않아.",0),
+            (Hero,"언젠가 필요한 날이 올지도?",1)
+        };
+        static readonly (string speaker,string text,int face)[] packCutters={
+            (Hero,"이건 깨살 3호, 절단기야.",3),
+            (Hero,"자물쇠든 쇠사슬이든 잘라 버리는 용도.",0),
+            (Hero,"놀랍게도 공격 용으로 쓸 수도 있어.",1)
+        };
         static readonly (string speaker,string text,int face)[] ring={
             (Hero,"마치 약속한 듯이 전화가 울리네?",0),
             (Hero,"익숙한 공겜 클리셰잖아... 창의력을 발휘해 줘.",1),
@@ -161,6 +201,12 @@ namespace Ponyeo {
         }
 #endif
         int Count=>Current switch{
+            Scene.MobileCall=>mobileCall.Length,
+            Scene.GetReady=>getReady.Length,
+            Scene.PackBar=>packBar.Length,
+            Scene.DisplayOnly=>displayOnly.Length,
+            Scene.PackCutters=>packCutters.Length,
+            Scene.PackCheese=>1,
             Scene.Sujin=>sujin.Length,
             Scene.StaffBadge=>staffBadge.Length,
             Scene.RustyExamKey=>rustyExamKey.Length,
@@ -174,6 +220,12 @@ namespace Ponyeo {
         };
         void Display(){
             var (name,text,cell)=Current switch{
+                Scene.MobileCall=>mobileCall[Line],
+                Scene.GetReady=>getReady[Line],
+                Scene.PackBar=>packBar[Line],
+                Scene.DisplayOnly=>displayOnly[Line],
+                Scene.PackCutters=>packCutters[Line],
+                Scene.PackCheese=>(Hero,"치즈 없인 살아갈 수 없는 몸이라구. 잔뜩 챙기자!",3),
                 Scene.Sujin=>sujin[Line],
                 Scene.Ring=>ring[Line],
                 Scene.Call=>call[Line],
@@ -197,10 +249,13 @@ namespace Ponyeo {
             };
             speaker.text=name;
             speaker.color=name==Hero?Rose:new Color(.56f,.86f,1);
-            portrait.enabled=name==Hero;
-            var expression=cell switch{
+            bool caller=Current==Scene.MobileCall&&name=="포녀";
+            portrait.enabled=name==Hero||caller;
+            var expression=caller?Resources.Load<Texture2D>("Flashback/PonyeoCall"):cell switch{
                 Frown=>Resources.Load<Texture2D>("HororaFrown"),
                 Angry=>Resources.Load<Texture2D>("HororaAngry"),
+                Worried=>Resources.Load<Texture2D>("HororaWorried"),
+                Shy=>Resources.Load<Texture2D>("HororaShy"),
                 _=>null
             };
             // The portrait shader samples four cells. Standalone portraits use the regular UI shader.

@@ -40,6 +40,7 @@ namespace Ponyeo {
             if(startRequested)return;
             if(page!=0){
                 if(k.escapeKey.wasPressedThisFrame)Back();
+                else if(page==6)LoadPromptKeys(k);
                 else if(page==3)SettingKeys(k);
                 return;
             }
@@ -52,7 +53,7 @@ namespace Ponyeo {
             titleChoice=choice;
             switch(choice){
                 case 0:startRequested=true;break;
-                case 1:page=6;break;
+                case 1:OpenLoadPrompt();break;
                 case 2:page=3;break;
                 case 3:page=5;break;
             }
@@ -80,7 +81,7 @@ namespace Ponyeo {
             if(Event.current.type==EventType.Repaint)lastTitleMouse=mouse;
             for(int i=0;i<titleEntries.Length;i++){
                 var button=new Rect(524,uiBounds.y+uiBounds.height*.33f-24+i*49,232,48);
-                if(moved&&button.Contains(mouse))titleChoice=i;
+                if(page==0&&moved&&button.Contains(mouse))titleChoice=i;
                 bool selected=i==titleChoice;
                 Lettering(button,titleEntries[i],titleOption,selected?ivory:new Color(.8f,.84f,.87f));
                 if(selected){
@@ -88,7 +89,7 @@ namespace Ponyeo {
                     GUI.DrawTexture(new Rect(543,button.center.y,31,1),Texture2D.whiteTexture);
                     GUI.DrawTexture(new Rect(706,button.center.y,31,1),Texture2D.whiteTexture);
                 }
-                if(!startRequested&&GUI.Button(button,GUIContent.none,GUIStyle.none))ChooseTitle(i);
+                if(page==0&&!startRequested&&GUI.Button(button,GUIContent.none,GUIStyle.none))ChooseTitle(i);
             }
             GUI.color=Color.white;
         }

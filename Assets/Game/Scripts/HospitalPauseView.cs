@@ -1,0 +1,182 @@
+using System;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Ponyeo {
+    public sealed partial class HospitalTour {
+        static readonly (string label,int page)[] pauseEntries={
+            ("불러오기",6),("설정",3),("조작 방법",1),("타이틀",4),("게임 종료",5)
+        };
+        // Source bounds in PauseGlyphs, measured from the upper left.
+        static readonly Rect[] pauseGlyphs={
+            new(95,113,382,354),new(583,106,370,361),new(1049,180,397,273),
+            new(93,585,386,346),new(602,567,330,377),new(1084,590,341,348)
+        };
+        Texture2D pauseIcons;
+        [NonSerialized] GUIStyle pauseLabel,controlLabel,controlHeading,controlKey;
+        int pauseChoice;
+        Vector2? pausePointer;
+        bool confirmLoad;
+        Vector2? loadPointer;
+
+        void PreparePauseArt(){
+            PrepareMenuArt();
+            if(!pauseIcons)pauseIcons=Resources.Load<Texture2D>("PauseGlyphs");
+            pauseLabel??=new GUIStyle(optionLabel){fontSize=24};
+            controlLabel??=new GUIStyle(optionLabel){fontSize=19};
+            controlHeading??=new GUIStyle(optionLabel){fontSize=17,fontStyle=FontStyle.Bold};
+            controlKey??=new GUIStyle(optionChoice){fontSize=17};
+        }
+        void PauseIcon(int index,float x,float y,float size,Color tint){
+            var r=pauseGlyphs[index];
+            float s=size/Mathf.Max(r.width,r.height);
+            var dest=new Rect(0,0,r.width*s,r.height*s){center=new Vector2(x,y)};
+            GUI.color=tint;
+            GUI.DrawTextureWithTexCoords(dest,pauseIcons,new Rect(r.x/1536,1-r.yMax/1024,r.width/1536,r.height/1024));
+            GUI.color=Color.white;
+        }
+        void PauseKeys(Keyboard k){
+            int n=pauseEntries.Length;
+            if(k.upArrowKey.wasPressedThisFrame)pauseChoice=(pauseChoice+n-1)%n;
+            if(k.downArrowKey.wasPressedThisFrame)pauseChoice=(pauseChoice+1)%n;
+            if(k.enterKey.wasPressedThisFrame||k.numpadEnterKey.wasPressedThisFrame)ChoosePause(pauseChoice);
+        }
+        void ChoosePause(int i){
+            pauseChoice=i;
+            if(pauseEntries[i].page==6)OpenLoadPrompt();
+            else page=pauseEntries[i].page;
+        }
+        void DrawPause(){
+            PreparePauseArt();
+            const float width=450;
+            var mouse=Event.current.mousePosition;
+            var list=new Rect(optionsX,optionsY,width,pauseEntries.Length*rowStep);
+            if(page==0&&list.Contains(mouse)&&(Event.current.type==EventType.MouseDown||pausePointer.HasValue&&pausePointer.Value!=mouse))
+                pauseChoice=Mathf.FloorToInt((mouse.y-list.y)/rowStep);
+            pausePointer=mouse;
+            for(int i=0;i<pauseEntries.Length;i++){
+                var row=new Rect(list.x,list.y+i*rowStep+3,width,rowStep-6);
+                bool active=pauseChoice==i;
+                if(active)DrawMenuFocus(row);
+                else if(i>0&&pauseChoice!=i-1)SafeRect(new Rect(row.x,row.y-3,width,1),silverRule);
+                PauseIcon(i,row.x+38,row.center.y,31,active?Color.white:quietText);
+                OptionText(new Rect(row.x+76,row.y,270,row.height),pauseEntries[i].label,pauseLabel,
+                    active?Color.white:new Color(.84f,.89f,.92f));
+                if(active)OptionIcon(7,row.xMax-31,row.center.y,17,rose);
+                if(page==0&&GUI.Button(row,GUIContent.none,GUIStyle.none))ChoosePause(i);
+            }
+            DrawMenuBack("게임으로 돌아가기");
+        }
+
+        void OpenLoadPrompt(){
+            page=6;
+            confirmLoad=false;
+            loadPointer=null;
+        }
+        void LoadPromptKeys(Keyboard k){
+            if(k.leftArrowKey.wasPressedThisFrame)confirmLoad=false;
+            if(k.rightArrowKey.wasPressedThisFrame)confirmLoad=true;
+            if(k.enterKey.wasPressedThisFrame||k.numpadEnterKey.wasPressedThisFrame)
+                FinishLoadPrompt(confirmLoad);
+        }
+        void FinishLoadPrompt(bool confirm){
+            if(confirm&&PlayerPrefs.HasKey(checkpoint))Restart(EntryMode.Load);
+            else Back();
+        }
+        void DrawLoadPrompt(){
+            PreparePauseArt();
+            bool saved=PlayerPrefs.HasKey(checkpoint);
+            bool warning=saved&&!onTitle;
+            var mouse=Event.current.mousePosition;
+            SafeRect(uiBounds,new Color(.002f,.006f,.012f,.71f));
+            var panel=new Rect(396,0,488,warning?244:212){center=new Vector2(640,360)};
+            SafeRect(panel,new Color(.047f,.071f,.09f,.99f));
+            SafeRect(new Rect(panel.x,panel.y,panel.width,1),silverRule);
+            SafeRect(new Rect(panel.x,panel.yMax-1,panel.width,1),silverRule);
+            SafeRect(new Rect(608,panel.y-1,64,3),rose);
+            PauseIcon(0,640,panel.y+47,36,Color.white);
+            if(warning)OptionText(new Rect(panel.x,panel.y+79,panel.width,32),
+                "저장하지 않은 진행 내용이 사라집니다.",optionChoice,rose);
+            OptionText(new Rect(panel.x,panel.yMax-135,panel.width,40),
+                saved?"저장된 데이터를 불러올까요?":"저장된 데이터가 없습니다.",optionValue,Color.white);
+
+            var cancel=new Rect(446,panel.yMax-74,186,44);
+            var ok=new Rect(saved?648:547,panel.yMax-74,186,44);
+            if(loadPointer.HasValue&&loadPointer.Value!=mouse){
+                if(cancel.Contains(mouse))confirmLoad=false;
+                if(ok.Contains(mouse))confirmLoad=true;
+            }
+            loadPointer=mouse;
+            bool Choice(Rect r,string text,bool selected){
+                if(selected)DrawMenuFocus(r);
+                else SafeRect(r,new Color(.65f,.75f,.8f,.07f));
+                OptionText(r,text,optionChoice,selected?Color.white:quietText);
+                return GUI.Button(r,GUIContent.none,GUIStyle.none);
+            }
+            if(saved&&Choice(cancel,"취소",!confirmLoad))FinishLoadPrompt(false);
+            else if(Choice(ok,"확인",!saved||confirmLoad))FinishLoadPrompt(saved);
+        }
+
+        static readonly Key[] moveArrows={Key.UpArrow,Key.DownArrow,Key.LeftArrow,Key.RightArrow};
+        float DrawControlKey(float right,float y,string label){
+            float width=label.Length==1?34:controlKey.CalcSize(new GUIContent(label)).x+20;
+            var rect=new Rect(right-width,y-16,width,32);
+            if(label=="E")DrawInteractionKey(new Rect(rect.center.x-16,y-16,32,32),false);
+            else{
+                GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.68f,.74f,.78f),0,5);
+                GUI.DrawTexture(new Rect(rect.x+1.5f,rect.y+1.5f,width-3,29),Texture2D.whiteTexture,
+                    ScaleMode.StretchToFill,true,0,new Color(.075f,.09f,.106f),0,4);
+                OptionText(rect,label,controlKey,Color.white);
+            }
+            return rect.xMin;
+        }
+        void DrawControls(bool edit){
+            PreparePauseArt();
+            const int rows=8;
+            const float width=463,stride=528,step=47;
+            var mouse=Event.current.mousePosition;
+            for(int col=0;col<2;col++){
+                float x=optionsX+col*stride;
+                OptionText(new Rect(x,174,width,32),col==0?"이동 및 상호작용":"전투 및 장비",controlHeading,rose);
+                SafeRect(new Rect(x,212,width,1),silverRule);
+                SafeRect(new Rect(x,211,42,3),rose);
+            }
+            for(int i=0;i<commands.Length;i++){
+                var row=new Rect(optionsX+i/rows*stride,214+i%rows*step,width,step);
+                float y=row.center.y;
+                bool active=edit&&(waiting==i||waiting<0&&row.Contains(mouse));
+                if(active)DrawMenuFocus(new Rect(row.x,row.y+1,width,step-2));
+                else if(i%rows!=0)SafeRect(new Rect(row.x,row.y,width,1),new Color(.66f,.75f,.8f,.14f));
+                OptionText(new Rect(row.x+13,row.y,245,step),commands[i],controlLabel,active?rose:Color.white);
+                float right=row.xMax-12;
+                if(waiting==i)OptionText(new Rect(right-100,row.y,110,step),"입력 대기",optionChoice,rose);
+                else{
+                    string other=null;
+                    if(!edit&&i==9)other="좌클릭";
+                    if(!edit&&i<4&&Array.IndexOf(keys,moveArrows[i])<0)other="↑↓←→"[i].ToString();
+                    if(other!=null){
+                        right=DrawControlKey(right,y,other);
+                        OptionText(new Rect(right-25,row.y,25,step),"/",controlKey,quietText);
+                        right-=25;
+                    }
+                    DrawControlKey(right,y,KeyLabel(keys[i]));
+                }
+                if(edit&&GUI.Button(row,GUIContent.none,GUIStyle.none))waiting=i;
+            }
+            DrawMenuBack(waiting>=0?"취소":"뒤로");
+            var action=new Rect(316,628,191,52);
+            var tint=action.Contains(mouse)?rose:Color.white;
+            PauseIcon(edit?5:2,action.x+18,action.center.y,29,tint);
+            OptionText(new Rect(action.x+46,action.y,140,action.height),edit?"기본값 복원":"키 설정",optionLabel,tint);
+            if(!edit)OptionIcon(7,action.x+130,action.center.y,15,tint);
+            if(GUI.Button(action,GUIContent.none,GUIStyle.none)){
+                if(!edit)page=2;
+                else{
+                    Array.Copy(defaults,keys,keys.Length);
+                    SaveKeys();
+                    waiting=-1;
+                }
+            }
+        }
+    }
+}

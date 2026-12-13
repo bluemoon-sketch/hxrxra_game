@@ -1,0 +1,244 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Ponyeo {
+    public sealed partial class HospitalTour {
+        enum HomeTarget { None=-1, Cutters, Bar, Torch, Cheese, Display, Fridge, Door }
+        readonly Renderer[] supplies=new Renderer[4];
+        Renderer wallDisplay;
+        GameObject cheeseGlint;
+        bool exploring,fridgeOpen;
+        float roomStride,grabbing;
+        Vector3 grabAt;
+        // On the rack, the left-to-right order differs from the quick slots.
+        internal bool HasSlot(int slot)=>!InFlashback||!supplies[2-slot].gameObject.activeSelf;
+        void StowRoomEquipment(){
+            if(player.Tool!=0)player.ToggleEquipment(player.Tool);
+            if(player.TorchEquipped)player.ToggleEquipment(0);
+        }
+
+        void PlaceSupplies(){
+            // Reuse the actual Rodin inventory meshes and their authored metre scale.
+            Renderer Display(Renderer source,Vector3 point,Quaternion pose){
+                var copy=Instantiate(source.gameObject,bedroom,false);
+                copy.SetActive(true);
+                copy.layer=0;
+                var model=copy.GetComponent<Renderer>();
+                model.enabled=true;
+                copy.transform.localPosition=point;
+                copy.transform.localRotation=pose*source.transform.localRotation;
+                copy.transform.localScale=source.transform.lossyScale;
+                model.SetPropertyBlock(null);
+                return model;
+            }
+            var front=Quaternion.Euler(0,-90,0);
+            supplies[0]=Display(player.cutters.GetComponentInChildren<MeshRenderer>(true),new Vector3(-1.912f,1.08f,.12f),front);
+            supplies[1]=Display(player.crowbar.GetComponentInChildren<MeshRenderer>(true),new Vector3(-1.912f,.95f,-.42f),front);
+            supplies[2]=Display(player.torchParts[0],room.Torch+new Vector3(-.08f,.026f,0),Quaternion.Euler(0,12,-90));
+            var wedge=Resources.Load<GameObject>("Cheese/Wedge").GetComponentInChildren<MeshRenderer>();
+            supplies[3]=Display(wedge,room.Cheese,Quaternion.Euler(0,-22,0));
+            var cheese=new Material(supplies[2].sharedMaterial);
+            cheese.SetTexture("_BaseMap",Resources.Load<Texture2D>("Cheese/Gold"));
+            supplies[3].sharedMaterial=cheese;
+            var prop=Instantiate(Resources.Load<GameObject>("Flashback/DisplayMachete"),bedroom,false);
+            prop.transform.localPosition=new Vector3(-1.913f,1.302f,-.15f);
+            wallDisplay=prop.GetComponentInChildren<MeshRenderer>();
+            var finish=new Material(supplies[1].sharedMaterial);
+            finish.SetTexture("_BaseMap",Resources.Load<Texture2D>("Flashback/DisplayFinish"));
+            wallDisplay.sharedMaterial=finish;
+            foreach(var model in new[]{supplies[0],supplies[1],wallDisplay})
+                PickupSparkle(model.transform,model.bounds.center+Vector3.right*.05f);
+            PickupSparkle(supplies[2].transform,supplies[2].bounds.center);
+            cheeseGlint=PickupSparkle(supplies[3].transform,supplies[3].bounds.center,false);
+        }
+        HomeTarget LookForSupplies(){
+            var pos=player.transform.position;
+            var view=player.view;
+            float best=float.PositiveInfinity;
+            HomeTarget result=HomeTarget.None;
+            void Candidate(HomeTarget target,Vector3 point,float radius){
+                var flat=Vector3.ProjectOnPlane(point-pos,Vector3.up);
+                if(flat.magnitude>radius||Vector3.Dot(player.transform.forward,flat.normalized)<.20f)return;
+                var v=view.WorldToViewportPoint(point);
+                if(v.z<=0)return;
+                float cost=new Vector2(v.x-.5f,v.y-.5f).magnitude+.065f*flat.magnitude;
+                if(cost>=best)return;
+                best=cost;result=target;
+            }
+            bool ready=true;
+            for(int i=0;i<supplies.Length;i++){
+                if(!supplies[i].gameObject.activeSelf)continue;
+                ready=false;
+                if(i==3&&!fridgeOpen)continue;
+                Candidate((HomeTarget)i,supplies[i].bounds.center,i==3?1.42f:1.17f);
+            }
+            Candidate(HomeTarget.Display,wallDisplay.bounds.center,1.17f);
+            if(!fridgeOpen&&supplies[3].gameObject.activeSelf)
+                Candidate(HomeTarget.Fridge,bedroom.TransformPoint(1.25f,.76f,-.94f),1.18f);
+            if(ready)Candidate(HomeTarget.Door,bedroom.TransformPoint(.1f,1.12f,-1.96f),1.28f);
+            return result;
+        }
+        void MoveInRoom(CharacterController motor){
+            var body=player.transform;
+            float dt=Time.deltaTime;
+            if(Mouse.current!=null){
+                var look=Mouse.current.delta.ReadValue()*Sensitivity;
+                player.yaw+=look.x*.12f;
+                player.pitch=Mathf.Clamp(player.pitch-look.y*.10f,-24,54);
+            }
+            body.rotation=Quaternion.Euler(0,player.yaw,0);
+            int Axis(Key plus,Key minus)=>(Held(plus)?1:0)-(Held(minus)?1:0);
+            var input=new Vector3(Axis(Key.D,Key.A),0,Axis(Key.W,Key.S)).normalized;
+            var start=body.position;
+            motor.Move((body.TransformDirection(input)*(Held(Key.LeftShift)?2:1.29f)-Vector3.up*2)*dt);
+            float speed=Vector3.ProjectOnPlane(body.position-start,Vector3.up).magnitude/Mathf.Max(.001f,dt);
+            roomStride=Mathf.Clamp01(speed);
+            player.UpdateGait(speed,false,input.z<0);
+            player.PlaceCamera(dt);
+        }
+
+        IEnumerator PackForHospital(){
+            var motor=player.GetComponent<CharacterController>();
+            player.yaw=-90;
+            player.pitch=10;
+            player.transform.rotation=Quaternion.Euler(0,-90,0);
+            player.view.fieldOfView=66;
+            player.PlaceCamera(1);
+            yield return Shot(.38f,u=>blackout=1-Mathf.SmoothStep(0,1,u));
+            while(true){
+                exploring=true;
+                yield return null;
+                if(paused||Time.frameCount==resumeFrame||Keyboard.current==null)continue;
+                MoveInRoom(motor);
+                for(int slot=0;slot<3;slot++)
+                    if(HasSlot(slot)&&Down(Key.Digit1+slot))player.ToggleEquipment(slot);
+                if(player.TorchEquipped&&Down(Key.F))
+                    player.flashlight.enabled=player.lightOn=!player.lightOn;
+                var target=LookForSupplies();
+                roomPrompt=target switch{
+                    HomeTarget.None=>null,
+                    HomeTarget.Display=>PromptAction.Inspect,
+                    HomeTarget.Door or HomeTarget.Fridge=>PromptAction.Open,
+                    _=>PromptAction.Pickup
+                };
+                if(target==HomeTarget.None||!Down(Key.E))continue;
+                roomPrompt=null;
+                exploring=false;
+                roomStride=0;
+                StowRoomEquipment();
+                player.Animate("Idle",.1f);
+                if(target==HomeTarget.Door)break;
+                if(target==HomeTarget.Fridge){
+                    yield return OpenCooler();
+                }else{
+                    if(target is HomeTarget.Bar or HomeTarget.Display or HomeTarget.Cutters){
+                        opening.Begin(player,target switch{
+                            HomeTarget.Bar=>ArrivalDialogue.Scene.PackBar,
+                            HomeTarget.Display=>ArrivalDialogue.Scene.DisplayOnly,
+                            _=>ArrivalDialogue.Scene.PackCutters
+                        });
+                        while(opening.BlocksInput)yield return null;
+                    }
+                    if(target!=HomeTarget.Display)yield return StowSupply((int)target);
+                }
+                player.PlaceCamera(1);
+            }
+        }
+        IEnumerator StowSupply(int i){
+            var item=supplies[i];
+            var target=item.bounds.center;
+            var start=item.transform.position;
+            var wrist=player.transform.TransformPoint(.22f,.96f,.26f);
+            bool low=i>=2;
+            player.Animate(i==3?"Crouch":"Interact",.13f);
+            yield return Shot(.33f,u=>{
+                grabbing=Mathf.SmoothStep(0,1,u);
+                grabAt=target;
+            });
+            RoomSound(i<2?"Flashback/Unhook":"Doors/LockerCloseB",low?.16f:.35f);
+            yield return Shot(.32f,u=>{
+                float k=Mathf.SmoothStep(0,1,u);
+                grabAt=Vector3.Lerp(target,wrist,k)+Vector3.up*(.065f*Mathf.Sin(Mathf.PI*u));
+                item.transform.position=start+grabAt-target;
+                grabbing=1-k;
+            });
+            item.gameObject.SetActive(false);
+            player.Animate("Idle",.17f);
+            if(i==3){
+                cheeseCount=startingCheese;
+                opening.Begin(player,ArrivalDialogue.Scene.PackCheese);
+                while(opening.BlocksInput)yield return null;
+                RoomSound("Doors/LockerCloseA",.23f);
+                yield return Shot(.46f,u=>room.SetFridge(1-Mathf.SmoothStep(0,1,u)));
+                fridgeOpen=false;
+            }
+        }
+        IEnumerator OpenCooler(){
+            // Give the hinged leaf space before pulling it towards the camera.
+            var body=player.transform;
+            var from=body.position;
+            var stop=bedroom.TransformPoint(.59f,.012f,-.51f);
+            var turn=body.rotation;
+            player.Animate("Walk",.1f);
+            yield return Shot(.48f,u=>{
+                float k=Mathf.SmoothStep(0,1,u);
+                body.position=Vector3.Lerp(from,stop,k);
+                body.rotation=Quaternion.Slerp(turn,Quaternion.Euler(0,112,0),k);
+                RoomCamera(new Vector3(.26f,1.28f,-.18f),new Vector3(1.32f,.54f,-.94f),54);
+            });
+            player.Animate("Crouch",.14f);
+            RoomSound("Doors/LockerOpen",.28f);
+            yield return Shot(.94f,u=>{
+                room.SetFridge(Mathf.SmoothStep(0,1,(u-.26f)/.74f));
+                grabAt=bedroom.TransformPoint(room.FridgeHandle);
+                grabbing=Mathf.SmoothStep(0,1,u*4)*Mathf.SmoothStep(0,1,(1-u)*3);
+            });
+            player.Animate("Idle",.2f);
+            player.yaw=112;player.pitch=29;
+            fridgeOpen=true;
+            cheeseGlint.SetActive(true);
+        }
+        IEnumerator LeaveBedroom(){
+            var body=player.transform;
+            player.SetPlayerVisible(true);
+            var from=body.position;
+            var turn=body.rotation;
+            var stand=bedroom.TransformPoint(.02f,.014f,-1.52f);
+            RoomCamera(new Vector3(-.92f,1.52f,-.34f),new Vector3(.05f,1.13f,-1.95f),54);
+            player.Animate("Walk",.08f);
+            yield return Shot(Mathf.Max(.28f,Vector3.Distance(from,stand)/1.36f),u=>{
+                body.position=Vector3.Lerp(from,stand,u);
+                body.rotation=Quaternion.Slerp(turn,Quaternion.Euler(0,180,0),Mathf.SmoothStep(0,1,u*2));
+            });
+            player.Animate("Interact",.1f);
+            RoomSound("Doors/ClinicOpenB",.48f);
+            yield return Shot(1.02f,u=>{
+                room.SetDoor(Mathf.SmoothStep(0,1,(u-.31f)/.69f));
+                grabAt=bedroom.TransformPoint(room.DoorHandle);
+                grabbing=Mathf.SmoothStep(0,1,u*3.3f)*Mathf.SmoothStep(0,1,(.78f-u)*3);
+            });
+            player.Animate("Walk",.12f);
+            yield return Shot(1.42f,u=>{
+                body.position=Vector3.Lerp(stand,bedroom.TransformPoint(.1f,.013f,-3.19f),u);
+                blackout=Mathf.SmoothStep(0,1,(u-.46f)/.54f);
+            });
+            Destroy(supplies[3].sharedMaterial);
+            Destroy(wallDisplay.sharedMaterial);
+            System.Array.Clear(supplies,0,supplies.Length);
+        }
+        void PoseInRoom(){
+            if(exploring&&player.TorchEquipped)player.SupportTorch();
+            else PoseMobile();
+            if(exploring&&player.Tool!=0)player.FitToolToHand();
+            if(grabbing<=0)return;
+            var body=player.transform;
+            var fingerAxis=(index.position+little.position)*.5f-hand.position;
+            var aim=(grabAt-arm.position).normalized;
+            var rotation=Quaternion.FromToRotation(fingerAxis,aim)*hand.rotation;
+            PoseRightArm(Vector3.Lerp(hand.position,grabAt-aim*.076f,grabbing),
+                         Quaternion.Slerp(hand.rotation,rotation,grabbing),body.TransformDirection(.6f,-1,-.3f));
+            AlignRightWrist(0,grabbing);
+        }
+    }
+}

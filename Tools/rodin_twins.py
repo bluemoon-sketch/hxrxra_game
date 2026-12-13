@@ -1,5 +1,6 @@
 """Rebuild a playable Horora from the shaded Rodin export. Run after rodin_review.py."""
 import bpy,bmesh,math,os,numpy as np
+from runpy import run_path
 from mathutils import Vector,Matrix,Quaternion
 ROOT='C:/Repos/hxrxra_game'
 ART=ROOT+'/Assets/Game/Art/Rodin/'
@@ -346,6 +347,7 @@ for side,sg in [('L',1),('R',-1)]:
     rows.append((elbow.lerp(wrist,t),r+.002,r-.002,weights))
  axis=Vector((sg*.65,0,-.76)).normalized();normal=v.cross(axis)
  hand={'Hand.'+side:1}
+ if side=='L':phone_palm=len(vv)+28*len(rows)
  for t,width,depth,dz in [(.007,.025,.020,.0),(.016,.027,.019,.001),(.028,.031,.018,.002),(.039,.034,.016,.001),(.055,.034,.012,0),(.061,.032,.010,0),(.065,.028,.009,0),(.069,.018,.006,0)]:
     q=wrist+axis*t+normal*dz
     if side=='L':
@@ -354,6 +356,7 @@ for side,sg in [('L',1),('R',-1)]:
     rows.append((q,width,depth,pair(fore.name,'Hand.'+side,smooth(.56+t/.05))))
  loft(rows,across,count=28,torch_palm=side=='L')
 def held(i):return {'Hand.L':1.}
+phone_starts=[]
 for j,lab in enumerate(['Index','Middle','Ring','Little']):
  first=lab+'1.R';second=lab+'2.R';bone=rig.data.bones[first]
  direction=(bone.tail_local-bone.head_local).normalized()
@@ -366,12 +369,14 @@ for j,lab in enumerate(['Index','Middle','Ring','Little']):
  # v points towards the lens. In this raised left grip the index is at the rear.
  offset=[-.024,-.0078,.008,.0225][j]
  pts=[grip+v*(offset*(.73+.27*smooth(t/3))+(j-1.5)*.0007*t/10)+u*(du+[0,.001,-.001,-.004][j])+n*dn for t,(du,dn) in enumerate([(-.023,-.024),(-.008,-.026),(.004,-.025),(.014,-.019),(.020,-.012),(.022,0),(.019,.011),(.013,.0175),(.003,.020),(-.006,.0195),(-.010,.018)])]
+ phone_starts.append(len(vv))
  digit(pts,[.005,.0084,.0082,.008,.0079,.0078,.0074,.0072,.007,.0063,.0038],v,held,[1,1,.95,.845][j])
 rw=rig.data.bones['Hand.R'].head_local
 pts=[rw+axis*a+v*b+normal*c for a,b,c in [(.014,.011,.003),(.026,.019,.005),(.036,.028,.008),(.047,.036,.013),(.057,.042,.018),(.067,.045,.024),(.074,.045,.027),(.078,.044,.029)]]
 digit(pts,[.012,.014,.012,.0098,.009,.0087,.007,.003],normal,lambda i:pair('Hand.R','Thumb1.R',smooth((i-2)/4)))
 # Start inside the heel of the palm, pass beneath the barrel and oppose the index.
 pts=[grip+u*a+v*b+n*c for a,b,c in [(-.047,-.013,-.025),(-.040,-.021,-.018),(-.033,-.026,-.009),(-.026,-.028,.002),(-.021,-.027,.013),(-.016,-.022,.022),(-.011,-.014,.027),(-.007,-.006,.028),(-.005,-.002,.028)]]
+phone_thumb=len(vv)
 digit(pts,[.008,.012,.012,.010,.009,.0083,.008,.007,.004],u,held,thumb=True)
 # Faced sailor collar. Dedicated mesh loops carry the white piping through both corners.
 def collar(x,z,lift=0):
@@ -412,6 +417,11 @@ for l in geo.loops:lay.data[l.index].uv=coords[l.vertex_index]
 bm=bmesh.new();bm.from_mesh(geo);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(geo);bm.free();geo.update()
 piece=bpy.data.objects.new('Skin_L',geo);skin(piece);geo.materials.append(skinmat)
 for i,wwt in enumerate(ww):assign(piece,i,wwt)
+# The rigid left grip needs a separate pose for the smartphone cutscene.
+mobile_coords=np.array(vv,dtype=np.float32)
+run_path(ROOT+'/Tools/rodin_mobile_grip.py')['mobile_shape'](mobile_coords,phone_starts,phone_thumb,phone_palm)
+piece.shape_key_add(name='Basis')
+piece.shape_key_add(name='MobileGrip').data.foreach_set('co',mobile_coords.ravel())
 for tag,offset,depth,radius in [('Grip',-.008,.122,.015),('Head',.073,.052,.025),('Lens',.101,.005,.022)]:
  bpy.ops.mesh.primitive_cylinder_add(vertices=32,radius=radius,depth=depth,location=grip+v*offset,rotation=(math.pi/2,0,0))
  o=bpy.context.object;o.name='Torch_'+tag;bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
