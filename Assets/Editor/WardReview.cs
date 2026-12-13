@@ -72,7 +72,7 @@ public static class WardReview {
         yield return null;
         while(t.InSequence)yield return null;
         yield return new WaitForSeconds(.12f);
-        Check("Patient and crawler start inactive",m.tour==t&&!m.gameObject.activeSelf&&!crawler.gameObject.activeSelf&&monsters.Count(x=>x.isActiveAndEnabled)==2);
+        Check("Patient and crawler start inactive",m.tour==t&&!m.gameObject.activeSelf&&!crawler.gameObject.activeSelf&&matron.isActiveAndEnabled);
         p.Teleport(new Vector3(0,.026f,-2.28f));
         yield return new WaitForSeconds(.4f);
         t.StartCoroutine(t.Enter());
@@ -113,7 +113,9 @@ public static class WardReview {
         t.CompletePatientGimmick();
         Check("Gimmick starts exactly one patient patrol",t.PatientGimmickCleared&&m.isActiveAndEnabled&&m.Motion=="Walk"&&
             t.floors[0].GetComponentsInChildren<WardMonster>().Count(x=>x.voice==WardVoice.WardPatient)==1);
-        bool west=false,east=false,inPower=true,nearLink=false,back=false;
+        bool west=false,east=false,waiting=true;
+        var guardMark=warden.transform.position;
+        var guardFacing=warden.transform.rotation;
         int patrolStops=0;
         bool coiled=false,dashed=false,inside=true;
         float highSpeed=0;
@@ -133,13 +135,11 @@ public static class WardReview {
             if(i%90==0)File.AppendAllText(Log,$"Patrol {i}: {patient} / {guard} {warden.Motion}\n");
             west|=Vector3.Distance(patient,new Vector3(-6.24f,0,26.57f))<.28f;
             east|=Vector3.Distance(patient,new Vector3(2.72f,0,32.16f))<.28f;
-            inPower&=guard.x<10&&guard.z>34.35f;
-            nearLink|=guard.x>8.3f;
-            back|=nearLink&&guard.x<7;
-            if(west&&east&&back&&Mathf.Abs(patient.x)<.08f&&patrolStops>=matron.patrol.Length)break;
+            waiting&=!warden.enabled&&Vector3.Distance(guard,guardMark)<.01f;
+            if(west&&east&&Mathf.Abs(patient.x)<.08f&&patrolStops>=matron.patrol.Length)break;
         }
         Check("Office to the west side of the staff barricade",west&&east);
-        Check("Warden patrol stays on the electrical side of the locked link",back&&inPower);
+        Check("Warden waits behind the locked link",waiting&&passage.transform.InverseTransformPoint(guardMark).z<0);
         Check("No pursuit from reception",monsters.All(x=>!x.Pursuing));
         // The eastbound line crosses the staff barricade. Use the clear westbound stretch.
         for(int i=0;i<1000&&(Mathf.Abs(m.transform.position.x)>.08f||m.transform.forward.x>-.98f);i++)yield return null;
@@ -215,10 +215,17 @@ public static class WardReview {
         t.SetLevel(0,true);yield return null;
         Check("Only unlocked monsters return",monsters.All(x=>x.gameObject.activeInHierarchy==(x!=crawler)&&!x.Pursuing)&&!passage.Open);
         if(Application.isBatchMode){
+            // The boss now starts with its AI disabled. Enable it for the isolated
+            // shared pursuit checks only, then restore its actual entrance mark.
+            warden.enabled=true;
             foreach(var pursuer in new[]{m,matron,warden})
                 foreach(var exit in new[]{LockerExit.DuringSearch,LockerExit.Returning,LockerExit.AfterReturn})
                     yield return DoorEscape(t,pursuer,Door(-8,26.57f),exit,Check);
             yield return LockerChecks(t,matron,m,warden,Check);
+            warden.enabled=false;
+            warden.GetComponent<CharacterController>().enabled=false;
+            warden.transform.SetPositionAndRotation(guardMark,guardFacing);
+            yield return RoarChecks(t,matron,Door(-8,26.57f),Check);
             yield return MatronChecks(t,matron,m,Check);
             yield return WardenChecks(t,warden,passage,Check);
         }
@@ -307,6 +314,7 @@ public static class WardReview {
         p.Teleport(duel-exit.transform.forward*1.55f);
         p.yaw=exit.transform.eulerAngles.y;p.transform.rotation=exit.transform.rotation;p.PlaceCamera(1);
         Physics.SyncTransforms();
+        p.GetComponent<CharacterController>().Move(Vector3.down*.1f);
         yield return null;
         mark=guard.transform.position;
         for(int i=hits+1;i<=39;i++){
@@ -320,7 +328,7 @@ public static class WardReview {
         if(p.Tool!=1)p.Equip(1);
         p.Attack(false);
         for(int i=0;i<35&&!t.InSequence;i++)yield return null;
-        check("Fortieth hit starts the counter throw",t.InSequence&&guard.HP==0&&!guard.Pursuing);
+        check($"Fortieth hit starts the counter throw (HP {guard.HP}, player {p.transform.position}, guard {guard.transform.position})",t.InSequence&&guard.HP==0&&!guard.Pursuing);
         guard.Hit(20,mark);
         for(int i=0;i<310&&t.InSequence;i++){
             yield return null;
@@ -350,6 +358,43 @@ public static class WardReview {
         t.SetLevel(1,false);yield return null;
         t.SetLevel(0,true);yield return null;
         check("Escaped Warden stays gone across floor changes",!guard.gameObject.activeInHierarchy);
+    }
+    static IEnumerator RoarChecks(HospitalTour t,WardMonster matron,HospitalDoor office,System.Action<string,bool> check){
+        var p=t.player;
+        bool wasOpen=office.Open;
+        float side=office.Side;
+        foreach(var actor in t.floors[0].GetComponentsInChildren<WardMonster>())actor.gameObject.SetActive(false);
+        void Place(float x,float z=26.57f){
+            p.Teleport(new Vector3(x,.026f,z));
+            Physics.SyncTransforms();
+        }
+        office.Swing(0,1);
+        Place(-9.2f);
+        matron.transform.SetPositionAndRotation(new Vector3(-6.8f,.026f,26.57f),Quaternion.LookRotation(Vector3.left));
+        matron.gameObject.SetActive(true);
+        Physics.SyncTransforms();
+        matron.Hit(1,matron.transform.position);
+        var voice=matron.GetComponents<AudioSource>().FirstOrDefault(a=>a.clip&&a.clip.name=="MatronRoarA");
+        check("Closed unlocked office door blocks first roar",voice&&voice.mute);
+        if(voice){
+            office.Swing(1,1);Physics.SyncTransforms();yield return null;
+            float near=voice.volume;
+            check($"Opening door restores nearby roar ({near:F3})",!voice.mute&&near>.54f&&near<.65f);
+            Place(-11.8f);yield return null;
+            float middle=voice.volume;
+            check($"Open door attenuates roar at 5m ({middle:F3})",!voice.mute&&middle<near&&middle>.10f);
+            Place(-13.8f);yield return null;
+            check($"Open door faint roar at 7m ({voice.volume:F3})",!voice.mute&&voice.volume>0&&voice.volume<near*.055f);
+            Place(-9.2f);office.Swing(0,1);Physics.SyncTransforms();yield return null;
+            check("Closing the door silences a playing roar",voice.mute);
+            Place(-9.2f,28.98f);yield return null;
+            check("Closed office also blocks roar off axis",voice.mute);
+            office.Swing(1,1);Physics.SyncTransforms();yield return null;
+            check("Reopening office restores off-axis roar",!voice.mute&&voice.volume>0);
+        }
+        matron.gameObject.SetActive(false);
+        office.Swing(wasOpen?1:0,side);
+        Physics.SyncTransforms();
     }
     static IEnumerator MatronChecks(HospitalTour t,WardMonster matron,WardMonster patient,System.Action<string,bool> check){
         var p=t.player;
@@ -381,7 +426,7 @@ public static class WardReview {
         float ratio=(startZ-matron.transform.position.z)/(.4f*p.runSpeed);
         check($"Matron speed relative to Horora {ratio:F3}",Mathf.Abs(ratio-.7f)<.01f);
         var roar=matron.GetComponents<AudioSource>().FirstOrDefault(a=>a.clip&&a.clip.name=="MatronRoarA");
-        check("Strong recognition roar",roar&&roar.volume>.95f&&!roar.loop);
+        check("Nearby recognition roar below full volume",roar&&!roar.mute&&roar.volume>.4f&&roar.volume<=.61f&&!roar.loop);
         p.Teleport(origin+Vector3.right*1.3f);
         p.UpdateGait(1.25f,false);
         yield return new WaitForSeconds(.45f);

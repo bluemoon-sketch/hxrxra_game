@@ -12,7 +12,7 @@ namespace Ponyeo {
         AudioSource alertVoice;
         AudioClip roar,answer;
         AudioSource pounding;
-        float nextRoar;
+        float nextRoar,roarLevel;
         int lastMoan=-1,nextAttack;
         float nextMoan;
         bool fading,voicePaused;
@@ -56,11 +56,12 @@ namespace Ponyeo {
             if(alertVoice)alertVoice.mute=false;
             voicePaused=fading=false;
         }
-        // Closed, unlocked doors transmit voices. Only patrol sounds are blocked by walls.
+        // Patrol and combat have separate mixes. A roar cannot pass a closed leaf,
+        // even after the player has already unlocked that door.
         RaycastHit[] voiceHits;
-        (bool locked,bool wall) MatronVoiceObstacles(){
-            if(!tour||!tour.player)return (false,false);
-            bool wall=false;
+        (bool locked,bool wall,bool closed) MatronVoiceObstacles(){
+            if(!tour||!tour.player)return default;
+            bool wall=false,closed=false,locked=false;
             var from=transform.position+Vector3.up*1.45f;
             var delta=tour.player.transform.position+Vector3.up*1.45f-from;
             voiceHits??=new RaycastHit[32];
@@ -70,26 +71,43 @@ namespace Ponyeo {
                 if(voiceHits[i].collider is not BoxCollider box)continue;
                 var frame=box.transform;
                 if(frame.parent&&frame.parent.TryGetComponent<HospitalDoor>(out var door)){
-                    if(!door.Open&&tour.DoorLocked(door))return (true,wall);
+                    if(!door.Open){
+                        closed=true;
+                        locked|=tour.DoorLocked(door);
+                    }
                     continue;
                 }
                 if(frame.name=="Collision"&&box.size.y>=2.4f&&Mathf.Min(box.size.x,box.size.z)<=.28f)wall=true;
             }
-            return (false,wall);
+            return (locked,wall,closed);
+        }
+        internal float MatronRoarGain(){
+            if(!tour||!tour.player)return 1;
+            float d=Vector3.Distance(transform.position,tour.player.transform.position);
+            // Keep only a faint tail at seven metres, including the non-spatial mix.
+            float near=Mathf.SmoothStep(1,.045f,Mathf.InverseLerp(2.5f,7f,d));
+            return near*Mathf.SmoothStep(1,0,Mathf.InverseLerp(7,10,d));
         }
         void UpdateMatronVoice(){
             if(voice!=WardVoice.Matron||showcase)return;
             // Alerts have their own source. A blind rush before detection is still patrol.
             bool combat=Pursuing||Biting||attacking||doorTime>=0||throat.clip==attacks[0]||throat.clip==attacks[1];
-            var (locked,behindWall)=MatronVoiceObstacles();
-            throat.mute=locked||(!combat&&behindWall);
-            if(alertVoice)alertVoice.mute=locked;
+            var (locked,behindWall,closed)=MatronVoiceObstacles();
+            bool rush=rushCry&&throat.clip==rushCry;
+            bool blocked=closed||(behindWall&&tour&&!tour.RoarPathOpen(transform.position));
+            float gain=MatronRoarGain();
+            throat.mute=rush?blocked:locked||(!combat&&behindWall);
+            if(rush&&!fading)throat.volume=.56f*gain;
+            if(alertVoice){
+                alertVoice.mute=blocked;
+                alertVoice.volume=roarLevel*gain;
+            }
         }
         void Roar(bool first){
             if(!alertVoice)return;
             if(throat.clip==rattle||lastMoan>=0&&throat.clip==moans[lastMoan])throat.Stop();
             alertVoice.clip=first?roar:answer;
-            alertVoice.volume=first?1f:.89f;
+            roarLevel=first?.6f:.5f;
             alertVoice.pitch=first?1f:Random.Range(.89f,1.03f);
             UpdateMatronVoice();
             alertVoice.Play();
@@ -104,7 +122,7 @@ namespace Ponyeo {
             fading=false;
             throat.clip=rush?rushCry:rattle;
             throat.pitch=rush?1:Random.Range(.83f,1.08f);
-            throat.volume=rush?.94f:.53f;
+            if(!rush)throat.volume=.53f;
             UpdateMatronVoice();
             throat.Play();
             nextMoan=Random.Range(4.2f,7.3f);
@@ -151,15 +169,16 @@ namespace Ponyeo {
                 if(!voicePaused){throat.Pause();if(alertVoice)alertVoice.Pause();if(pounding)pounding.Pause();voicePaused=true;}
                 return;
             }
-            if(throat.isPlaying||voicePaused||(alertVoice&&alertVoice.isPlaying))UpdateMatronVoice();
+            if(throat.isPlaying||voicePaused||(alertVoice&&(alertVoice.isPlaying||Pursuing)))UpdateMatronVoice();
             if(voicePaused){throat.UnPause();if(alertVoice)alertVoice.UnPause();if(pounding)pounding.UnPause();voicePaused=false;}
             if(alertVoice&&Pursuing){
                 nextRoar-=dt;
                 if(nextRoar<=0&&!Biting&&!WindingUp&&!Charging&&!Resting&&doorTime<0&&tour&&!tour.BlockInput)
                     Roar(false);
             }else if(alertVoice&&alertVoice.isPlaying){
-                alertVoice.volume=Mathf.MoveTowards(alertVoice.volume,0,dt*4.8f);
-                if(alertVoice.volume<=0)alertVoice.Stop();
+                roarLevel=Mathf.MoveTowards(roarLevel,0,dt*3f);
+                alertVoice.volume=roarLevel*MatronRoarGain();
+                if(roarLevel<=0)alertVoice.Stop();
             }
             if(showcase)return;
             if(fading){
@@ -174,6 +193,36 @@ namespace Ponyeo {
                 if(voice==WardVoice.Matron&&Random.value<.65f)MatronCry(false);
                 else Vocalize(false);
             }
+        }
+    }
+
+    public sealed partial class HospitalTour {
+        // The direct ray may hit the wall beside the door. Follow open thresholds
+        // between the first-floor map rooms and corridor without treating shelves as walls.
+        internal bool RoarPathOpen(Vector3 source){
+            if(level!=0||!player)return true;
+            var floor=floors[0].transform;
+            int Zone(Vector3 position){
+                var local=floor.InverseTransformPoint(position);
+                var point=new Vector2(local.x,local.z);
+                for(int i=0;i<mapRooms.Length;i++)if(mapRooms[i].Contains(point))return 1<<i;
+                return 1<<mapRooms.Length;
+            }
+            int heard=Zone(source),listener=Zone(player.transform.position);
+            if((heard&listener)!=0)return true;
+            int previous;
+            do{
+                previous=heard;
+                foreach(var door in doors){
+                    if(!door||!door.Open||door.stair!=0||!door.isActiveAndEnabled)continue;
+                    var frame=door.transform;
+                    var step=frame.forward*.32f;
+                    int sides=Zone(frame.position-step)|Zone(frame.position+step);
+                    if((sides&heard)!=0)heard|=sides;
+                    if((heard&listener)!=0)return true;
+                }
+            }while(heard!=previous);
+            return false;
         }
     }
 }

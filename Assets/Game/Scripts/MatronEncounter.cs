@@ -290,9 +290,9 @@ namespace Ponyeo {
 
         static readonly (float at,string clip,float gain)[] loungeSounds={
             (2.4f,"Foley/LoungeGasp",.88f),
-            (5.65f,"WardAudio/MatronRoarB",.81f),
+            (5.65f,"WardAudio/MatronRoarB",.50f),
             (LoungeStage.Tap,"Foley/BottleRoll",.97f),
-            (12.18f,"WardAudio/MatronRush",.87f),
+            (12.18f,"WardAudio/MatronRush",.56f),
             (LoungeStage.Crash,"Foley/WallHitB",1f),
             (13.51f,"PatientEscape/Landing",.62f),
             (LoungeStage.Squeak,null,.67f),
@@ -335,7 +335,10 @@ namespace Ponyeo {
                 for(float t=0;t<LoungeStage.End;t+=Time.deltaTime){
                     s.time=t;
                     while(cue<clips.Length&&t>=loungeSounds[cue].at){
-                        if(clips[cue])cues.PlayOneShot(clips[cue],loungeSounds[cue].gain);
+                        float gain=loungeSounds[cue].gain;
+                        if(loungeSounds[cue].clip is "WardAudio/MatronRoarB" or "WardAudio/MatronRush")
+                            gain*=matron.MatronRoarGain();
+                        if(clips[cue])cues.PlayOneShot(clips[cue],gain);
                         cue++;
                     }
                     if(t>=14.65f&&!thinking){
