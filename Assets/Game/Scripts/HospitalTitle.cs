@@ -142,6 +142,7 @@ namespace Ponyeo {
         }
         void OnDisable(){
             StopTitleMusic();
+            StopWardenMusic();
             if(onTitle)EndTitleWeather();
         }
         IEnumerator WaitForStart(){

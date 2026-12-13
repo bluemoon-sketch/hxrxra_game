@@ -75,6 +75,9 @@ namespace Ponyeo {
         }
         void Resume(bool pause){
             Time.timeScale=pause?0f:1f;
+            if(wardenMusic){
+                if(pause)wardenMusic.Pause();else wardenMusic.UnPause();
+            }
             paused=pause;Cursor.lockState=pause?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=pause;
         }
         void OnDestroy(){
@@ -316,6 +319,7 @@ namespace Ponyeo {
         void ShowEnding(bool clear){
             if(ending)return;
             ending=true;
+            StopWardenMusic();
             clearedDemo=clear;
             endingStarted=Time.unscaledTime;
             InSequence=true;
@@ -454,6 +458,7 @@ namespace Ponyeo {
             DrawPatientHealth();
             DrawWardenHealth();
             if(wardenKnockback)return;
+            DrawCheeseBubble();
             player.DrawToolbelt(style,uiBounds);
             DrawQuickSave();
             if(Time.time<readerNoticeUntil)GUI.Label(new Rect(390,58,500,36),"아무 효과가 없었다.",style);

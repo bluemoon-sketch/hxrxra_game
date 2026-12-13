@@ -126,6 +126,25 @@ namespace Ponyeo {
         float wardenTime,wardenRise;
         const float ReleaseTime=1.43f;
 
+        AudioSource wardenMusic;
+        void StartWardenMusic(){
+            var clip=Resources.Load<AudioClip>("WardAudio/WardenBattle");
+            if(!clip||wardenMusic)return;
+            wardenMusic=gameObject.AddGameAudio(SoundBus.BGM);
+            wardenMusic.playOnAwake=false;
+            wardenMusic.spatialBlend=0;
+            wardenMusic.loop=true;
+            wardenMusic.volume=.4f;
+            wardenMusic.clip=clip;
+            wardenMusic.Play();
+        }
+        void StopWardenMusic(){
+            if(!wardenMusic)return;
+            wardenMusic.Stop();
+            Destroy(wardenMusic);
+            wardenMusic=null;
+        }
+
         void RestoreWarden(bool gone){
             wardenGone=gone;
             electricalWarden=floors[0].GetComponentsInChildren<WardMonster>(true)
@@ -250,6 +269,7 @@ namespace Ponyeo {
             // shelves even when the last hit landed in a corner or beside the door.
             var exit=storageDoor.transform;
             if(final){
+                StopWardenMusic();
                 player.Teleport(exit.TransformPoint(0,0,2f));
                 player.transform.rotation=exit.rotation;
             }
@@ -347,6 +367,7 @@ namespace Ponyeo {
                 if(first){
                     storageLink.Swing(0,1);
                     guard.StartBattle();
+                    StartWardenMusic();
                 }else if(final){
                     yield return BreakStorageExit(guard,view);
                     wardenGone=true;

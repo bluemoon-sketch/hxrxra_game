@@ -2,8 +2,11 @@ using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const float eatDuration=.5f;
+        const float eatDuration=.5f, biteAt=.45f;
         float eatStarted;
+        const float cheeseBubbleDuration=1.1f;
+        float cheeseBubbleUntil;
+        Texture2D cheeseBubble;
         Transform cheeseWedge;
         Material cheeseMaterial;
         Vector3 wedgeCenter;
@@ -14,6 +17,7 @@ namespace Ponyeo {
 
         void EatCheese(){
             if(!CanEatCheese)return;
+            cheeseBubbleUntil=0;
             if(InventoryOpen){
                 CloseItemView();
                 CloseInventory();
@@ -56,16 +60,39 @@ namespace Ponyeo {
             if(cheeseCount<=0||player.hp>=100)return;
             player.hp=Mathf.Min(100,player.hp+cheeseHealing);
             cheeseCount--;
+            cheeseBubbleUntil=Time.time+cheeseBubbleDuration;
             if(ReadControls){
                 PlayerPrefs.SetInt(cheeseKey,cheeseCount);
                 PlayerPrefs.Save();
             }
         }
 
+        void DrawCheeseBubble(){
+            float remaining=cheeseBubbleUntil-Time.time;
+            if(remaining<=0||Event.current.type!=EventType.Repaint||!head||player.hp<=0||InSequence)return;
+            var view=player.view;
+            var anchor=view.WorldToViewportPoint(head.position+view.transform.right*.22f+view.transform.up*.1f);
+            if(anchor.z<=view.nearClipPlane)return;
+            if(!cheeseBubble)cheeseBubble=Resources.Load<Texture2D>("Cheese/GoodBubble");
+            if(!cheeseBubble)return;
+
+            // Pop from the speech tail and drift up as it fades.
+            float age=cheeseBubbleDuration-remaining;
+            float pop=Mathf.SmoothStep(.55f,1.09f,age/.13f)-.09f*Mathf.SmoothStep(0,1,(age-.13f)/.1f);
+            float width=134*pop,height=width*cheeseBubble.height/cheeseBubble.width;
+            float x=uiBounds.x+anchor.x*uiBounds.width-width*.08f;
+            float y=uiBounds.yMax-anchor.y*uiBounds.height-height-16*age;
+            x=Mathf.Clamp(x,uiBounds.x+10,uiBounds.xMax-width-10);
+            y=Mathf.Clamp(y,uiBounds.y+10,uiBounds.yMax-height-10);
+            GUI.color=new Color(1,1,1,Mathf.SmoothStep(0,1,remaining/.22f));
+            GUI.DrawTexture(new Rect(x,y,width,height),cheeseBubble);
+            GUI.color=Color.white;
+        }
+
         // Overlay the bite on the current gait without disturbing the left-hand torch.
         internal void PoseCheese(){
             float t=Mathf.Clamp01((Time.time-eatStarted)/eatDuration);
-            float lift=Mathf.SmoothStep(0,1,t/.45f)*(1-Mathf.SmoothStep(0,1,(t-.69f)/.31f));
+            float lift=Mathf.SmoothStep(0,1,t/biteAt)*(1-Mathf.SmoothStep(0,1,(t-.69f)/.31f));
             float bite=Mathf.SmoothStep(0,1,(t-.5f)/.17f);
             var body=player.transform;
             head.rotation=Quaternion.AngleAxis((10+5*bite)*lift,body.right)*head.rotation;
