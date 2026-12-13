@@ -35,10 +35,9 @@ namespace Ponyeo {
         const string parkBadgeKey=checkpoint+".park117";
         public bool HasParkBadge {get;private set;}
         Texture2D parkArt,appealArt;
-        Material parkPrint,appealPrint;
+        Material parkPrint;
         Transform medicineChest,parkCard,appealSheet,elm;
         GameObject appealGlow;
-        bool nearAppeal,appealOpen;
         readonly Transform[] trays=new Transform[4];
         GameObject parkGlow;
         float parkReach,parkLift;
@@ -83,26 +82,13 @@ namespace Ponyeo {
             card.layer=11;
             parkGlow=PickupSparkle(parkCard,parkCard.position,false);
             appealArt=Resources.Load<Texture2D>("StaffBadge/Appeal");
-            appealPrint=new Material(badgePrint);
-            appealPrint.SetTexture("_BaseMap",appealArt);
-            // The front of the laminated card uses the left half of its atlas.
-            appealPrint.SetTextureScale("_BaseMap",new Vector2(2,1));
-            appealPrint.SetFloat("_Smoothness",.07f);
-            appealSheet=new GameObject("Seo's printed email").transform;
-            appealSheet.SetParent(medicineChest,false);
-            appealSheet.localRotation=Quaternion.Euler(90,185,0);
-            var paper=Instantiate(badgeModel.gameObject,appealSheet,false);
-            paper.layer=11;
-            // Apply A4 dimensions outside the FBX axis conversion.
-            appealSheet.localScale=new Vector3(2.5f,2.357f,.17f);
-            paper.GetComponent<MeshRenderer>().sharedMaterial=appealPrint;
+            appealSheet=PlaceSheet(medicineChest,"Seo's printed email",appealArt,185);
             appealGlow=PickupSparkle(medicineChest,appealSheet.position,false);
         }
 
         void ReleaseInjectionRoom(){
             Shader.SetGlobalFloat(fracture,0);
             if(parkPrint)Destroy(parkPrint);
-            if(appealPrint)Destroy(appealPrint);
         }
         static float Phase(float t,float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
         void SlideChest(float t){
@@ -126,33 +112,10 @@ namespace Ponyeo {
             SlideChest(done?6:0);
             parkCard.gameObject.SetActive(!done);
             parkGlow.SetActive(false);
-            nearAppeal=appealOpen=false;
             bool pending=!records.Contains(RecordId.Appeal);
             appealSheet.gameObject.SetActive(pending);
             appealGlow.SetActive(done&&pending);
             Shader.SetGlobalFloat(fracture,done?1:0);
-        }
-        bool TryAppeal(bool use){
-            if(!HasParkBadge||level!=0||!appealSheet.gameObject.activeInHierarchy||BlockInput||player.Busy)return false;
-            var delta=appealSheet.position-player.transform.position;
-            delta.y=0;
-            if(delta.sqrMagnitude>1.4f*1.4f||Vector3.Dot(player.view.transform.forward,delta.normalized)<.15f)return false;
-            nearAppeal=!use;
-            if(use){
-                player.StopLocomotion();
-                appealOpen=true;
-                Resume(true);
-            }
-            return true;
-        }
-        void CloseAppeal(){
-            appealOpen=false;
-            resumeFrame=Time.frameCount;
-            if(InventoryOpen)return;
-            RegisterRecord(RecordId.Appeal);
-            appealSheet.gameObject.SetActive(false);
-            appealGlow.SetActive(false);
-            Resume(false);
         }
         bool CheckInjectionRoom(Vector3 pos){
             if(HasParkBadge||!Entered||level!=0||BlockInput||player.Busy||Hidden)return false;

@@ -324,7 +324,7 @@ namespace Ponyeo {
             2=>pawnLocation==pawnInBag,
             3=>safeState>=SafeState.CarryingKey&&records.Contains(RecordId.Letter),
             4=>PatientGimmickCleared,
-            5=>(releasedDoors&guardDoors)==guardDoors,
+            5=>(releasedDoors&guardDoors)==guardDoors&&records.Contains(RecordId.DutyLog),
             6=>PharmacyBroken,
             7=>lab.Complete,
             8=>HasRustyExamKey||lab.Complete,

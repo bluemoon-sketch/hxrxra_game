@@ -6,7 +6,9 @@ namespace Ponyeo {
         const string powerCode = "4826";
         bool powerPadOpen;
         string powerDigits;
-        float powerErrorUntil;
+        float powerErrorUntil,powerPressUntil;
+        int powerPressed=-1;
+        Texture2D powerTerminal;
 
         void PreparePowerDoor() {
             storageLink.Sliding=true;
@@ -26,10 +28,12 @@ namespace Ponyeo {
         }
 
         void OpenPowerPad(){
+            if(!powerTerminal)powerTerminal=Resources.Load<Texture2D>("Doors/PowerTerminal");
             canOpen=false;
             powerPadOpen=true;
             powerDigits="";
             powerErrorUntil=0;
+            powerPressed=-1;
             player.StopLocomotion();
             Resume(true);
         }
@@ -40,7 +44,12 @@ namespace Ponyeo {
             Resume(false);
         }
 
-        static Rect PowerButton(int i)=>new(504+93*(i%3),255+76*(i/3),85,68);
+        // The LCD, hit boxes and feedback all use the original 1024 x 1536 artwork.
+        static Rect TerminalRect(float x,float y,float w,float h){
+            const float scale=.375f;
+            return new Rect(640+(x-512)*scale,360+(y-768)*scale,w*scale,h*scale);
+        }
+        static Rect PowerButton(int i)=>TerminalRect(123+266*(i%3),517+224*(i/3),244,202);
 
         void UpdatePowerPad(Keyboard k){
             if(k.escapeKey.wasPressedThisFrame){ClosePowerPad();return;}
@@ -50,6 +59,8 @@ namespace Ponyeo {
         }
 
         void PressPowerKey(char key){
+            powerPressed=padKeys.IndexOf(key);
+            powerPressUntil=Time.unscaledTime+.115f;
             cues.PlayOneShot(padClick,.22f);
             powerErrorUntil=0;
             if(key=='C'){powerDigits="";return;}
@@ -70,25 +81,57 @@ namespace Ponyeo {
             StartCoroutine(OpenDoor(storageLink));
         }
 
+        // Clockwise from the top, followed by the middle segment.
+        static readonly byte[] powerGlyphs={0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f};
+        static readonly Rect[] powerSegments={
+            new(-11,-25,22,4),new(10,-22,4,21),new(10,1,4,21),
+            new(-11,21,22,4),new(-14,1,4,21),new(-14,-22,4,21),new(-11,-2,22,4)
+        };
+        void DrawPowerDisplay(){
+            var lcd=TerminalRect(108,157,808,260);
+            if(Time.unscaledTime<powerErrorUntil){
+                SafeText(lcd,"비밀번호 오류",22,new Color(1,.43f,.32f));
+                return;
+            }
+            for(int i=0;i<4;i++){
+                bool entered=i<powerDigits.Length;
+                int mask=entered?powerGlyphs[powerDigits[i]-'0']:0x40;
+                var center=lcd.center+Vector2.right*((i-1.5f)*62);
+                for(int j=0;j<powerSegments.Length;j++){
+                    var r=powerSegments[j];
+                    r.position+=center;
+                    bool lit=(mask&(1<<j))!=0;
+                    if(lit){
+                        var glow=new Rect(r.x-3,r.y-3,r.width+6,r.height+6);
+                        GUI.DrawTexture(glow,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
+                            new Color(.22f,1,.65f,entered?.1f:.05f),0,5);
+                    }
+                    GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
+                        new Color(.56f,1,.76f,!lit?.048f:entered?1:.65f),0,1.5f);
+                }
+            }
+        }
         void DrawPowerPad(){
             SafeRect(uiBounds,new Color(.006f,.01f,.014f,.77f));
             DrawSafeExit();
-            var amber=new Color(.98f,.72f,.38f);
-            SafeRect(new Rect(467,90,346,505),new Color(.055f,.065f,.066f));
-            SafeRect(new Rect(471,94,338,497),new Color(.19f,.215f,.214f));
-            SafeText(new Rect(504,106,272,39),"전기실   /   출입 제어",20,new Color(.88f,.86f,.76f));
-            var lcd=new Rect(504,157,272,73);
-            SafeRect(lcd,new Color(.036f,.07f,.062f));
-            bool wrong=Time.unscaledTime<powerErrorUntil;
-            SafeText(lcd,wrong?"비밀번호 오류":string.Join("   ",powerDigits.PadRight(4,'_').ToCharArray()),
-                     wrong?21:32,wrong?new Color(1,.4f,.27f):new Color(.68f,.96f,.77f));
+            var panel=TerminalRect(0,0,1024,1536);
+            GUI.DrawTexture(panel,powerTerminal);
+            DrawPowerDisplay();
             var pointer=PadPointer();
             for(int i=0;i<padKeys.Length;i++){
                 var b=PowerButton(i);
-                SafeRect(b,new Color(.05f,.05f,.04f));
-                b.height-=5;
-                SafeRect(b,b.Contains(pointer)?new Color(.46f,.49f,.45f):new Color(.28f,.3f,.3f));
-                SafeText(b,padKeys[i].ToString(),26,i==9||i==11?amber:Color.white);
+                if(i==powerPressed&&Time.unscaledTime<powerPressUntil){
+                    var uv=new Rect((b.x-panel.x)/panel.width,(panel.yMax-b.yMax)/panel.height,
+                                    b.width/panel.width,b.height/panel.height);
+                    GUI.DrawTexture(b,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.06f,.05f,.04f),0,14);
+                    b.yMin+=4;
+                    GUI.color=new Color(.82f,.82f,.82f);
+                    GUI.DrawTextureWithTexCoords(b,powerTerminal,uv);
+                    GUI.color=Color.white;
+                }else if(b.Contains(pointer)){
+                    GUI.DrawTexture(b,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(1,.9f,.68f,.14f),0,14);
+                    GUI.DrawTexture(b,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(1,.94f,.76f,.94f),2,14);
+                }
             }
         }
     }

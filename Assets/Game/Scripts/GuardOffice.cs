@@ -10,6 +10,8 @@ namespace Ponyeo {
         };
         readonly MeshRenderer[] hangingKeys = new MeshRenderer[guardKeys.Length];
         bool nearGuardKey;
+        Transform dutySheet;
+        Texture2D dutyArt;
 
         void PrepareGuardOffice() {
             var floor = floors[0].transform;
@@ -79,7 +81,13 @@ namespace Ponyeo {
             board.localScale = new Vector3(1.42f,1,1);
             // Window-side records desk. Keep a clear lane between the two doors.
             Put("GuardDesk",-15.17f,.002f,26.54f,90,true);
-            Put("GuardLog",-14.95f,.766f,26.47f,83);
+            Put("GuardLog",-15.38f,.766f,26.49f,83);
+            dutyArt=Resources.Load<Texture2D>("WardClutter/DutyLog");
+            dutySheet=new GameObject("Duty log").transform;
+            dutySheet.SetParent(office,false);
+            dutySheet.localPosition=new Vector3(-14.96f,.772f,26.62f);
+            PlaceSheet(dutySheet,"Paper",dutyArt,276);
+            PickupSparkle(dutySheet,dutySheet.position);
             Put("GuardFan",-15.35f,.766f,27.18f,115);
             Put("StampPad",-14.94f,.766f,26.90f,68);
             Put("CashLedger",-15.22f,.766f,25.93f,80);

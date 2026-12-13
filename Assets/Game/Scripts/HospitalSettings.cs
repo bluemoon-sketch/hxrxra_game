@@ -146,7 +146,7 @@ namespace Ponyeo {
             cheeseCount=mode==EntryMode.Load?Mathf.Clamp(PlayerPrefs.GetInt(cheeseKey,startingCheese),0,startingCheese):startingCheese;
             // The reception checkpoint predates the escape, even in saves with a stale flag.
             SetPatientGimmick(id!=afterCallCheckpoint&&Progress(patientKey,1)==1);
-            LoungeSeen=Progress(loungeKey)==1;
+            LoungeSeen=guardSkip||Progress(loungeKey)==1;
             HasMap=Progress(mapKey,1)==1;
             SetStaffBadge(Progress(badgeKey,1)==1);
             bool rusty=Progress(examKeySave)==1;
@@ -166,6 +166,7 @@ namespace Ponyeo {
             if(lab.Complete)releasedDoors|=examKeyDoors;
             knownLocks&=~releasedDoors;
             RestoreGuardKeys();
+            dutySheet.gameObject.SetActive(!records.Contains(RecordId.DutyLog));
             RestoreDispensaryBoards();
             clinicCross=Progress(clinicCrossKey)==1;
             // Only the three original obstructions are known at the emergency skip.

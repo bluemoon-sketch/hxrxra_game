@@ -220,7 +220,12 @@ namespace Ponyeo {
                 Entrance("SqueakyFrog",new LoungeStage(loungeWest.transform,Vector3.right,true,false)),
                 new Squeaker(floor,"SqueakyWhale",new Vector3(.66f,.016f,27.62f),128),
                 new Squeaker(floor,"SqueakyPig",new Vector3(-2.38f,.016f,25.96f),147),
-                new Squeaker(floor,"SqueakyDuck",new Vector3(-1.93f,.016f,28.78f),137)
+                new Squeaker(floor,"SqueakyDuck",new Vector3(-1.93f,.016f,28.78f),137),
+                // Stagger the crossing and leave a walking lane in front of the lockers.
+                new Squeaker(floor,"SqueakyBunny",new Vector3(2.74f,.016f,27.41f),153),
+                new Squeaker(floor,"SqueakyTurtle",new Vector3(-.39f,.016f,25.85f),67),
+                new Squeaker(floor,"SqueakyBunny",new Vector3(-2.67f,.016f,27.81f),-74),
+                new Squeaker(floor,"SqueakyTurtle",new Vector3(1.41f,.016f,28.65f),171)
             };
         }
 

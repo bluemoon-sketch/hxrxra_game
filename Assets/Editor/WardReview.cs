@@ -290,7 +290,7 @@ public static class WardReview {
         var door=t.doors.Single(d=>d.gameObject.activeInHierarchy&&
             Vector3.Distance(d.transform.position,new Vector3(2.92f,.026f,25.04f))<.05f);
         var entrance=door.transform.position-Vector3.forward*.94f;
-        check("Lounge foley imported",new[]{"LoungeGasp","BottleRoll","SqueakyDuck","SqueakyPig","SqueakyFrog","SqueakyWhale","LoungeYelp"}
+        check("Lounge foley imported",new[]{"LoungeGasp","BottleRoll","SqueakyDuck","SqueakyPig","SqueakyFrog","SqueakyWhale","SqueakyBunny","SqueakyTurtle","LoungeYelp"}
             .All(name=>Resources.Load<AudioClip>("Foley/"+name)));
         p.Teleport(entrance);
         p.PlaceCamera(1);

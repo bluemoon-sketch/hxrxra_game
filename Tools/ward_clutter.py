@@ -86,7 +86,8 @@ for name, metres, resolution in [
     ('GuardPharmacy', .152, 512), ('GuardStorage', .155, 512), ('GuardInjection', .15, 512),
     ('PowerSlider', 2.382, 1024), ('PowerPad', .372, 1024), ('GuardHooks', .19, 1024),
     ('SqueakyDuck', .165, 1024), ('SqueakyPig', .147, 1024),
-    ('SqueakyWhale', .126, 1024), ('SqueakyFrog', .143, 1024)
+    ('SqueakyWhale', .126, 1024), ('SqueakyFrog', .143, 1024),
+    ('SqueakyBunny', .179, 1024), ('SqueakyTurtle', .118, 1024)
 ]:
     if selection and name not in selection:
         continue

@@ -306,8 +306,8 @@ namespace Ponyeo {
                 }
                 return;
             }
-            if(appealOpen){
-                if(k.escapeKey.wasPressedThisFrame)CloseAppeal();
+            if(openSheet.HasValue){
+                if(k.escapeKey.wasPressedThisFrame)CloseSheet();
                 return;
             }
             if(labView!=LabView.None){UpdateLabView(k);return;}
@@ -321,7 +321,7 @@ namespace Ponyeo {
             CheckHallBlocks();
             bool use=Down(Key.E)&&!player.Busy;
             canOpen=canClose=false;
-            nearGuardKey=nearBadge=nearExamKey=nearLab=nearAppeal=false;
+            nearGuardKey=nearBadge=nearExamKey=nearLab=nearSheet=false;
             if(CheckClinicPeek(player.transform.position))return;
             if(CheckInjectionRoom(player.transform.position))return;
             if(CheckWashrooms()||CheckSujin(use))return;
@@ -332,7 +332,8 @@ namespace Ponyeo {
             if(TryGuardKey(use||k.eKey.wasPressedThisFrame))return;
             if(TryRustyExamKey(use))return;
             if(TryLab(use))return;
-            if(TryAppeal(use))return;
+            if(TrySheet(RecordId.DutyLog,dutySheet,use))return;
+            if(HasParkBadge&&TrySheet(RecordId.Appeal,appealSheet,use))return;
             if(TryClinicSafe(use||k.eKey.wasPressedThisFrame))return;
             if(TryLocker(use))return;
             CheckDoors(use);
@@ -357,9 +358,9 @@ namespace Ponyeo {
             }
             if(powerPadOpen){DrawPowerPad();return;}
             if(inspectingItem){DrawItemView();return;}
-            if(appealOpen){
+            if(openSheet.HasValue){
                 SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
-                GUI.DrawTexture(new Rect(350,12,580,696),appealArt,ScaleMode.ScaleToFit);
+                GUI.DrawTexture(new Rect(350,12,580,696),SheetArt(openSheet.Value),ScaleMode.ScaleToFit);
                 DrawSafeExit();
                 return;
             }
@@ -376,7 +377,7 @@ namespace Ponyeo {
             else if(Time.time<mapNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{firstFloorMapName} 획득    [{Binding(Key.M)}] 지도 열기",style);
             else if(Time.time<quickSaveUntil)GUI.Label(new Rect(440,58,400,36),"퀵 세이브 완료",style);
             if(nearPawn)KeyPrompt(PromptAction.Pickup);
-            else if(nearChip||nearMap||nearSafe||nearBadge||nearGuardKey||nearExamKey||nearLab||nearAppeal)KeyPrompt(PromptAction.Inspect);
+            else if(nearChip||nearMap||nearSafe||nearBadge||nearGuardKey||nearExamKey||nearLab||nearSheet)KeyPrompt(PromptAction.Inspect);
             else if(nearLocker)KeyPrompt(PromptAction.Hide);
             else if(canOpen&&Boarded(lastDoor))KeyPrompt(CanPry?PromptAction.Pry:PromptAction.Inspect);
             else if(canOpen)KeyPrompt(knownLock?PromptAction.Locked:canClose?PromptAction.Close:

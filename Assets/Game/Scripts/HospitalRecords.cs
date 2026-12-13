@@ -5,7 +5,9 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         // Save stable IDs in discovery order, independently of puzzle completion.
-        enum RecordId { Letter, Reagents, Study, Appeal }
+        enum RecordId { Letter, Reagents, Study, Appeal, DutyLog }
+        RecordId? openSheet;
+        bool nearSheet;
         const string recordsKey=checkpoint+".records";
         readonly List<RecordId> records=new();
         bool recordsTab,recordLetterOpen;
@@ -26,6 +28,8 @@ namespace Ponyeo {
         }
 
         void RestoreRecords(bool load){
+            openSheet=null;
+            nearSheet=false;
             records.Clear();
             if(!load)return;
             foreach(string token in PlayerPrefs.GetString(recordsKey,"").Split(',')){
@@ -42,14 +46,63 @@ namespace Ponyeo {
             RecordId.Reagents=>labTitles[0],
             RecordId.Study=>labTitles[1],
             RecordId.Appeal=>"서종현의 이메일 사본",
+            RecordId.DutyLog=>"당직 일지",
             _=>throw new System.ArgumentOutOfRangeException(nameof(id))
         };
+
+        Transform PlaceSheet(Transform parent,string name,Texture2D art,float yaw){
+            var sheet=new GameObject(name).transform;
+            sheet.SetParent(parent,false);
+            sheet.localRotation=Quaternion.Euler(90,yaw,0);
+            // Use the front half of the existing card atlas, scaled to A4 outside the FBX axes.
+            sheet.localScale=new Vector3(2.5f,2.357f,.17f);
+            var paper=Instantiate(badgeModel.gameObject,sheet,false);
+            paper.layer=11;
+            var print=new MaterialPropertyBlock();
+            print.SetTexture("_BaseMap",art);
+            print.SetVector("_BaseMap_ST",new Vector4(2,1,0,0));
+            print.SetFloat("_Smoothness",.07f);
+            var renderer=paper.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial=badgePrint;
+            renderer.SetPropertyBlock(print);
+            return sheet;
+        }
+
+        Texture2D SheetArt(RecordId id)=>id==RecordId.DutyLog?dutyArt:appealArt;
+        bool TrySheet(RecordId id,Transform sheet,bool use){
+            if(!Entered||level!=0||!sheet.gameObject.activeInHierarchy||BlockInput||player.Busy)return false;
+            var delta=sheet.position-player.transform.position;
+            delta.y=0;
+            if(delta.sqrMagnitude>1.4f*1.4f||Vector3.Dot(player.view.transform.forward,delta.normalized)<.15f)return false;
+            nearSheet=!use;
+            if(use){
+                player.StopLocomotion();
+                openSheet=id;
+                Resume(true);
+            }
+            return true;
+        }
+        void CloseSheet(){
+            var id=openSheet.Value;
+            openSheet=null;
+            resumeFrame=Time.frameCount;
+            if(InventoryOpen)return;
+            RegisterRecord(id);
+            if(id==RecordId.DutyLog){
+                dutySheet.gameObject.SetActive(false);
+                PlayItemPickup();
+            }else{
+                appealSheet.gameObject.SetActive(false);
+                appealGlow.SetActive(false);
+            }
+            Resume(false);
+        }
 
         void OpenRecord(){
             if(records.Count==0)return;
             var id=records[selectedRecord];
             if(id==RecordId.Letter)recordLetterOpen=true;
-            else if(id==RecordId.Appeal)appealOpen=true;
+            else if(id is RecordId.Appeal or RecordId.DutyLog)openSheet=id;
             else ReadLabSheet(id==RecordId.Reagents?0:1);
         }
 
@@ -121,7 +174,7 @@ namespace Ponyeo {
             if(e.type!=EventType.Repaint)return;
             var id=records[selectedRecord];
             if(id==RecordId.Letter)GUI.DrawTexture(preview,letter,ScaleMode.ScaleToFit);
-            else if(id==RecordId.Appeal)GUI.DrawTexture(preview,appealArt,ScaleMode.ScaleToFit);
+            else if(id is RecordId.Appeal or RecordId.DutyLog)GUI.DrawTexture(preview,SheetArt(id),ScaleMode.ScaleToFit);
             else{
                 var previous=GUI.matrix;
                 GUI.matrix=previous*Matrix4x4.TRS(preview.position,Quaternion.identity,Vector3.one*(preview.width/800));
