@@ -44,8 +44,14 @@ namespace Ponyeo {
             }
             if(!Facing(powerLever,1.55f)||player.transform.position.x>7.68f)return false;
             nearPowerSwitch=!use;
-            if(use)StartCoroutine(ElectricalCloseup(powerLever.position+Vector3.up*.37f,
-                new Vector3(-.22f,.02f,-1.43f),TripBreaker(),ArrivalDialogue.Scene.FuseTrip));
+            var view=player.view.transform;
+            var seam=powerLever.position+Vector3.up*.19f;
+            aimingFuses=fuseCount>0&&!FusesFull&&Vector3.Dot(seam-view.position,view.up)<0;
+            if(!use)return true;
+            if(aimingFuses)StartCoroutine(ElectricalCloseup(powerLever.position+Vector3.up*.53f,
+                new Vector3(-.06f,.04f,-1.04f),InsertFuses()));
+            else StartCoroutine(ElectricalCloseup(powerLever.position+Vector3.up*.37f,
+                new Vector3(-.22f,.02f,-1.43f),TripBreaker(),FusesFull?null:ArrivalDialogue.Scene.FuseTrip));
             return true;
         }
 
@@ -54,13 +60,12 @@ namespace Ponyeo {
                 readerNoticeUntil=Time.time+2f;
                 return;
             }
-            // The storage keypad only grants access to the room. The supply is still offline.
-            if((knownLocks&DoorLock.Upstairs)==0){
+            if(!mainOn&&(knownLocks&DoorLock.Upstairs)==0){
                 knownLocks|=DoorLock.Upstairs;
                 if(ReadControls){PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);PlayerPrefs.Save();}
             }
             StartCoroutine(ElectricalCloseup(readerFace.position,new Vector3(.16f,.045f,-.51f),
-                TapParkBadge(),ArrivalDialogue.Scene.ReaderOffline));
+                TapParkBadge(),mainOn?null:ArrivalDialogue.Scene.ReaderOffline));
         }
 
         IEnumerator TapParkBadge(){
@@ -78,9 +83,10 @@ namespace Ponyeo {
                 yield return null;
             }
             Destroy(card.gameObject);
+            if(mainOn)ReleaseDoor(DoorLock.Upstairs);
         }
 
-        IEnumerator ElectricalCloseup(Vector3 target,Vector3 offset,IEnumerator action,ArrivalDialogue.Scene reaction){
+        IEnumerator ElectricalCloseup(Vector3 target,Vector3 offset,IEnumerator action,ArrivalDialogue.Scene? reaction=null){
             InSequence=true;
             var cam=player.view;
             var lamp=player.flashlight;
@@ -95,7 +101,8 @@ namespace Ponyeo {
                 lamp.transform.SetPositionAndRotation(eye,rot);
                 lamp.spotAngle=76;lamp.innerSpotAngle=47;lamp.intensity=offset.sqrMagnitude*1.7f;lamp.enabled=true;
                 yield return action;
-                opening.Begin(player,reaction);
+                if(!reaction.HasValue)yield break;
+                opening.Begin(player,reaction.Value);
                 player.SetPlayerVisible(false);
                 while(opening.BlocksInput)yield return null;
             }finally{
@@ -109,13 +116,19 @@ namespace Ponyeo {
         IEnumerator TripBreaker(){
             try{
                 yield return new WaitForSeconds(.26f);
+                if(mainOn)yield break;
                 for(float t=0;t<.33f;t+=Time.deltaTime){
                     SetPowerLever(Mathf.SmoothStep(0,1,t/.33f));
                     yield return null;
                 }
                 SetPowerLever(1);
                 cues.PlayOneShot(Resources.Load<AudioClip>("WardAudio/Relay"),.52f);
+                if(FusesFull){
+                    mainOn=true;
+                    if(ReadControls){SaveFuses();PlayerPrefs.Save();}
+                }
                 yield return new WaitForSeconds(.47f);
+                if(mainOn)yield break;
                 for(float t=0;t<.32f;t+=Time.deltaTime){
                     float x=t/.14f;
                     SetPowerLever(x<1?1-x*x:.14f*Mathf.Abs(Mathf.Sin((x-1)*5))*Mathf.Exp(-2*(x-1)));
@@ -125,7 +138,7 @@ namespace Ponyeo {
                 cues.PlayOneShot(Resources.Load<AudioClip>("Doors/PowerReject"),.24f);
                 yield return new WaitForSeconds(.36f);
             }finally{
-                SetPowerLever(0);
+                SetPowerLever(mainOn?1:0);
             }
         }
     }

@@ -3,9 +3,13 @@ using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class WardMonster {
-        enum Pattern { None, Circle, Lane, Exhausted }
+        enum Pattern { None, Circle, Lane, Swipe, Feint, Exhausted }
         Pattern pattern,lastPattern;
         const float Windup=3f,Exhaustion=3f,Radius=4f,HalfWidth=1.6f,LaneLength=5f;
+        const float FirstSwipe=.5f,SecondSwipe=1.06f,SwipeEnd=1.36f,SwipeReach=2.35f;
+        const float FeintLoad=.42f,FeintTurn=.87f,FeintEnd=1.44f,Retreat=1.9f;
+        static readonly float SwipeCos=Mathf.Cos(75*Mathf.Deg2Rad);
+        bool lastChargeWasFeint;
         Vector3 strikeOrigin,strikeForward;
         Material warning;
         Texture2D clearance;
@@ -17,8 +21,9 @@ namespace Ponyeo {
 
         bool TryPattern(bool seen,Vector3 delta,float distance,float dt){
             if(!Pursuing||!seen||!Clear(tour.player.transform.position,.73f))return false;
-            bool circle=lastPattern==Pattern.Lane||lastPattern==Pattern.None&&distance<=Radius;
-            if(distance>(circle?Radius:LaneLength))return false;
+            bool circle=lastPattern is Pattern.Lane or Pattern.Feint||lastPattern==Pattern.None&&distance<=Radius;
+            bool feint=!circle&&WardenHealth<=.5f&&!lastChargeWasFeint;
+            if(distance>(circle?Radius:feint?LaneLength-Retreat:LaneLength))return false;
             Turn(delta,dt);
             if(cooldown>0||Vector3.Dot(transform.forward,delta.normalized)<.94f){
                 Play("Idle");return true;
@@ -27,11 +32,28 @@ namespace Ponyeo {
             strikeForward=delta.normalized;
             transform.rotation=Quaternion.LookRotation(strikeForward);
             attackTime=0;
-            pattern=circle?Pattern.Circle:Pattern.Lane;
+            // Don't play a backwards run in place when backed right up against a wall.
+            if(feint&&Physics.SphereCast(strikeOrigin+Vector3.up*.8f,body.radius,-strikeForward,out _, .6f,1,QueryTriggerInteraction.Ignore))
+                feint=false;
+            pattern=circle?Pattern.Circle:feint?Pattern.Feint:Pattern.Lane;
             path.Reset();
             BindUpperBody();
             Play("Idle",.08f);
+            if(!feint)SampleFloor();
+            return true;
+        }
+
+        // This follow-up is decided once, at the end of the slam's recovery.
+        bool TryDoubleSwipe(){
+            var target=tour.player.transform.position;
+            var delta=Flat(target-transform.position);
+            if(!Pursuing||tour.BlockInput||tour.Hidden||tour.PlayerDoor||delta.sqrMagnitude>SwipeReach*SwipeReach||!Clear(target,.73f))return false;
+            pattern=Pattern.Swipe;
+            attackTime=0;
+            strikeOrigin=transform.position;
+            strikeForward=delta.sqrMagnitude>.001f?delta.normalized:transform.forward;
             SampleFloor();
+            Vocalize(true);
             return true;
         }
 
@@ -39,7 +61,10 @@ namespace Ponyeo {
         // Static barriers cut the warning off instead of showing damage through a wall.
         void SampleFloor(){
             ranges??=new float[SamplesAround];
-            float reach=WindingSweep?Radius+.01f:Mathf.Sqrt(HalfWidth*HalfWidth+LaneLength*LaneLength)+.01f;
+            bool arc=pattern==Pattern.Swipe;
+            float radius=arc?SwipeReach:Radius;
+            bool lane=pattern is Pattern.Lane or Pattern.Feint;
+            float reach=(lane?Mathf.Sqrt(HalfWidth*HalfWidth+LaneLength*LaneLength):radius)+.01f;
             for(int i=0;i<SamplesAround;i++){
                 float a=(i+.5f)*Mathf.PI*2/SamplesAround;
                 var direction=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
@@ -57,7 +82,8 @@ namespace Ponyeo {
             floor.y=tour.floors[0].transform.position.y+.048f;
             warning.SetVector("_Origin",floor);
             warning.SetVector("_Forward",strikeForward);
-            warning.SetVector("_Zone",new Vector4(Radius,HalfWidth,LaneLength,WindingSweep?0:1));
+            warning.SetVector("_Zone",new Vector4(radius,HalfWidth,LaneLength,lane?1:0));
+            warning.SetFloat("_SwipeCos",arc?SwipeCos:-1);
             warning.SetFloat("_ImpactTime",-1);
         }
 
@@ -65,7 +91,8 @@ namespace Ponyeo {
             var offset=Flat(position-strikeOrigin);
             float along=Vector3.Dot(offset,strikeForward);
             float across=Vector3.Dot(offset,Vector3.Cross(Vector3.up,strikeForward));
-            if(WindingSweep?offset.sqrMagnitude>Radius*Radius:
+            if(pattern==Pattern.Swipe?offset.sqrMagnitude>SwipeReach*SwipeReach||along<SwipeCos*offset.magnitude:
+                WindingSweep?offset.sqrMagnitude>Radius*Radius:
                 along<0||along>LaneLength||Mathf.Abs(across)>HalfWidth)return false;
             float angle=Mathf.Repeat(Mathf.Atan2(offset.z,offset.x)/(2*Mathf.PI),1);
             return offset.magnitude<=ranges[(int)(angle*SamplesAround)%SamplesAround];
@@ -74,29 +101,77 @@ namespace Ponyeo {
         void AdvancePattern(float dt){
             float before=attackTime;
             attackTime+=dt;
+            if(pattern==Pattern.Swipe){
+                Turn(strikeForward,dt*1.7f);
+                SwipeAt(FirstSwipe,before,"Foley/HeavyAirA");
+                SwipeAt(SecondSwipe,before,"Foley/HeavyAirB");
+                if(attackTime>=SwipeEnd)CatchBreath();
+                return;
+            }
+            bool feint=pattern==Pattern.Feint;
+            if(feint){
+                if(attackTime<FeintLoad)return;
+                if(before<FeintLoad)Vocalize(true);
+                if(before<FeintTurn){
+                    Play(ducking?"DuckWalk":"Run",.055f);
+                    clips[Motion].speed=-1.8f;
+                    float back=Mathf.InverseLerp(FeintLoad,FeintTurn,attackTime);
+                    float step=Retreat*back+Vector3.Dot(transform.position-strikeOrigin,strikeForward);
+                    if(step>0)body.Move(-strikeForward*step-Vector3.up*(dt*2));
+                    if(attackTime<FeintTurn)return;
+                    // Re-aim only at the reversal, from the actual wall-limited endpoint.
+                    strikeOrigin=transform.position;
+                    var target=Flat(tour.player.transform.position-strikeOrigin);
+                    if(target.sqrMagnitude>.001f)strikeForward=target.normalized;
+                    transform.rotation=Quaternion.LookRotation(strikeForward);
+                    SampleFloor();
+                }
+            }
+            float end=feint?FeintEnd:Windup;
+            float launch=feint?FeintTurn:2.49f;
             if(before<2.12f&&attackTime>=2.12f)Vocalize(true);
-            if(WindingCharge&&attackTime>2.49f){
+            if((feint||WindingCharge)&&attackTime>=launch){
                 Play(ducking?"DuckWalk":"Run",.06f);
-                float u=Mathf.InverseLerp(2.49f,Windup,attackTime);
+                float u=Mathf.InverseLerp(launch,end,attackTime);
                 clips[Motion].speed=1.55f+1.8f*u;
                 float advance=u*(.45f+.55f*u)*LaneLength;
                 float left=advance-Vector3.Dot(transform.position-strikeOrigin,strikeForward);
                 // Stop against the first obstacle. The attack lane itself never tracks a dodge.
                 if(left>0)body.Move(strikeForward*left-Vector3.up*(dt*2));
             }
-            if(attackTime+.00001f<Windup)return;
+            if(attackTime+.00001f<end)return;
             bool hit=InsideWarning(tour.player.transform.position);
             var direction=WindingSweep?Flat(tour.player.transform.position-strikeOrigin).normalized:strikeForward;
-            lastPattern=pattern;
             if(WindingSweep)StartFracture();
-            pattern=Pattern.Exhausted;
-            attackTime=0;
-            Play("Idle",.14f);
+            else lastChargeWasFeint=feint;
+            CatchBreath();
             tour.cues.PlayOneShot(Resources.Load<AudioClip>("Foley/WallHitA"),.83f);
             if(hit)tour.StartCoroutine(tour.WardenKnockback(direction,contactSound));
         }
 
+        void SwipeAt(float at,float before,string sound){
+            if(before<at-.14f&&attackTime>=at-.14f)tour.cues.PlayOneShot(Resources.Load<AudioClip>(sound),.76f);
+            if(before>=at||attackTime<at||!InsideWarning(tour.player.transform.position))return;
+            tour.player.WardDamage(contactSound,100f/6);
+            tour.player.WardRecoil(strikeOrigin,.17f);
+        }
+
+        void CatchBreath(){
+            lastPattern=pattern;
+            pattern=Pattern.Exhausted;
+            attackTime=0;
+            Play("Idle",.14f);
+        }
+
         void PosePattern(){
+            if(pattern==Pattern.Feint){
+                if(Time.deltaTime>0)PoseFeint(attackTime);
+                if(attackTime<FeintTurn)return;
+            }
+            if(pattern==Pattern.Swipe){
+                if(Time.deltaTime>0)PoseDoubleSwipe(attackTime);
+                if(attackTime>=SecondSwipe)return;
+            }
             bool tired=pattern==Pattern.Exhausted;
             if(tired){
                 if(Time.deltaTime>0)PoseExhausted(attackTime);
@@ -109,14 +184,22 @@ namespace Ponyeo {
                 camera=tour.player.view,
                 receiveShadows=false
             };
-            warning.SetFloat("_Progress",Mathf.Clamp01(attackTime/Windup));
+            float progress=pattern switch{
+                Pattern.Feint=>Mathf.InverseLerp(FeintTurn,FeintEnd,attackTime),
+                Pattern.Swipe=>attackTime<FirstSwipe?attackTime/FirstSwipe:Mathf.InverseLerp(FirstSwipe,SecondSwipe,attackTime),
+                _=>Mathf.Clamp01(attackTime/Windup)
+            };
+            warning.SetFloat("_Progress",progress);
             Graphics.RenderPrimitives(draw,MeshTopology.Triangles,6);
-            if(tired)return;
+            if(tired||pattern is Pattern.Feint or Pattern.Swipe)return;
             if(Time.deltaTime>0)PoseWardenStrike(WindingSweep,attackTime);
         }
 
         // Continue from contact on the first frame after the warning disappears.
-        void PoseExhausted(float elapsed)=>PoseWardenStrike(lastPattern==Pattern.Circle,Windup+elapsed);
+        void PoseExhausted(float elapsed){
+            if(lastPattern==Pattern.Swipe)elapsed=Mathf.Lerp(.61f,Exhaustion,elapsed/Exhaustion);
+            PoseWardenStrike(lastPattern==Pattern.Circle,Windup+elapsed);
+        }
 
         void PoseWardenStrike(bool circle,float t){
             float Ease(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
@@ -171,6 +254,68 @@ namespace Ponyeo {
                 Grip(i,target+(target-shoulders[i].position).normalized*.11f,weight);
                 wrists[i].rotation=Quaternion.Slerp(wrists[i].rotation,
                     transform.rotation*Quaternion.Euler(Mathf.Lerp(handPitch,-18+6*lag,rest),0,0),weight);
+            }
+        }
+
+        void PoseDoubleSwipe(float t){
+            float Ease(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+            float first=Ease(FirstSwipe-.14f,FirstSwipe+.14f);
+            float second=Ease(SecondSwipe-.14f,SecondSwipe+.14f);
+            float reset=Ease(FirstSwipe+.14f,SecondSwipe-.14f);
+            float settle=Ease(SecondSwipe+.14f,SwipeEnd);
+            if(settle>0)PoseWardenStrike(false,Windup+.61f);
+            float weight=Ease(0,FirstSwipe-.18f)*(1-settle);
+            float drive=Mathf.Sin(Mathf.PI*(first+second));
+            float yaw=28-105*first+49*reset+105*second;
+            // Drive off alternate knees. The shoulders lead the claws through centre.
+            WardenStance(.47f+.09f*Mathf.Abs(drive),.21f-.14f*Mathf.Abs(drive),weight);
+            var torso=Quaternion.Euler(49+10*Mathf.Abs(drive),yaw,-6*drive);
+            chestJoint.localRotation=Quaternion.Slerp(chestJoint.localRotation,torso,weight);
+            var stare=Quaternion.Euler(16+4*Mathf.Abs(drive),yaw*.38f,-5*drive);
+            headJoint.localRotation=Quaternion.Slerp(headJoint.localRotation,Quaternion.Inverse(torso)*stare,weight);
+            for(int i=0;i<2;i++){
+                float sign=i==0?1:-1;
+                float at=i==0?FirstSwipe:SecondSwipe;
+                float arc=i==0?first:second;
+                float gather=Ease(at-.38f,at-.14f);
+                float fold=Ease(at+.14f,i==0?at+.37f:SwipeEnd);
+                float reach=gather*(1-fold);
+                float angle=sign*Mathf.Lerp(75,-75,arc);
+                // 1.70 m to the wrist plus 65 cm of fingers. Tuck the other arm below the arc.
+                var sweep=Quaternion.Euler(0,angle,0)*new Vector3(0,1.30f-.30f*arc,1.70f);
+                var guard=transform.InverseTransformPoint(shoulders[i].position)+new Vector3(sign*.15f,-.64f,.21f);
+                var wrist=Vector3.Lerp(guard,sweep,reach);
+                wrist.z+=.5f*Mathf.Sin(fold*Mathf.PI);
+                var target=transform.TransformPoint(wrist);
+                Grip(i,target+(target-shoulders[i].position).normalized*.11f,weight);
+                var fingers=Quaternion.Euler(Mathf.Lerp(-18,-75,reach),angle*reach,0);
+                wrists[i].rotation=Quaternion.Slerp(wrists[i].rotation,transform.rotation*fingers,weight);
+            }
+        }
+
+        void PoseFeint(float t){
+            // Load as for a charge. Spring back with the arms out, then compress again
+            // just before the planted foot sends him forward into the real rush.
+            float Ease(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+            if(t<FeintLoad){
+                PoseWardenStrike(false,2.4f*t/FeintLoad);
+                return;
+            }
+            if(t>=FeintTurn){
+                PoseWardenStrike(false,Mathf.Lerp(2.4f,Windup,Mathf.InverseLerp(FeintTurn,FeintEnd,t)));
+                return;
+            }
+            float recoil=Ease(FeintLoad,FeintLoad+.13f)*(1-Ease(FeintTurn-.16f,FeintTurn));
+            WardenStance(.71f,.4f,1-recoil);
+            chestJoint.localRotation=Quaternion.Euler(68-(ducking?16:42)*recoil,-11*recoil,-6+12*recoil);
+            headJoint.localRotation=Quaternion.Euler(-55+(ducking?16:40)*recoil,10*recoil,-5*recoil);
+            for(int i=0;i<2;i++){
+                float sign=i==0?1:-1;
+                var wrist=Vector3.Lerp(new Vector3(sign*.75f,.75f,-.16f),
+                    new Vector3(sign*.83f,1.35f+sign*.09f,1.02f),recoil);
+                var target=transform.TransformPoint(wrist);
+                Grip(i,target+(target-shoulders[i].position).normalized*.11f,1);
+                wrists[i].rotation=transform.rotation*Quaternion.Euler(11-74*recoil,sign*11*recoil,0);
             }
         }
 

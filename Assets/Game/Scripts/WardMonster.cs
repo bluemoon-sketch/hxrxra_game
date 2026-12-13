@@ -43,6 +43,7 @@ namespace Ponyeo {
             HP=maxHP;
             matronHits=receivedHits=0;
             lastPattern=Pattern.None;
+            lastChargeWasFeint=false;
             wardenEscaping=false;
             if(voice==WardVoice.Matron)ResetHunt();
             else ClearDoors();
@@ -188,6 +189,7 @@ namespace Ponyeo {
                 attackTime+=dt;
                 if(attackTime+.00001f<Exhaustion)return;
                 StopPattern();
+                if(lastPattern==Pattern.Circle&&TryDoubleSwipe())return;
             }
             if(pattern!=Pattern.None){
                 if(tour.InSequence||tour.Hidden||tour.PlayerDoor)StopPattern();

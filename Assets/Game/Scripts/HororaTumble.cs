@@ -56,7 +56,7 @@ namespace Ponyeo {
             leftArm.Reach(root,new Vector3(-.31f,height+1.33f,.31f),Vector3.left,amount);
             rightArm.Reach(root,new Vector3(.33f,height+1.29f,.35f),Vector3.right,amount);
         }
-        public void Pose(float time){
+        public void Pose(float time,float recline=0){
             float Ease(float start,float finish)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,finish,time));
             float weight=Ease(0,.14f)*(1-Ease(2.57f,3.06f));
             if(weight<=0)return;
@@ -73,11 +73,14 @@ namespace Ponyeo {
             seat+=new Vector3(0,.027f,-.03f)*impact;
             seat=Vector3.Lerp(seat,new Vector3(.08f,.275f,-.16f),tuck);
             seat=Vector3.Lerp(seat,new Vector3(0,.865f,0),rise);
+            // Let the hips slide forward as the shoulders settle onto the floor.
+            seat+=new Vector3(0,-.025f,.29f)*recline;
             hips.position=Vector3.Lerp(hips.position,root.TransformPoint(seat),weight);
             float lean=-37*recoil-13*impact-14*sit+54*tuck-40*rise-32*lift;
+            lean=Mathf.Lerp(lean,-76f+1.3f*Mathf.Sin(4*Time.time),recline);
             if(thrown)spine.rotation=Quaternion.AngleAxis(42*lift+11*impact,root.forward)*spine.rotation;
             spine.rotation=Quaternion.AngleAxis(lean,root.right)*spine.rotation;
-            head.rotation=Quaternion.AngleAxis(-.68f*lean+16*impact,root.right)*head.rotation;
+            head.rotation=Quaternion.AngleAxis(-Mathf.Lerp(.68f,.25f,recline)*lean+16*impact,root.right)*head.rotation;
 
             // Let one heel skid, then draw both feet underneath her before pushing off.
             float slide=Ease(.14f,.5f)*(1-tuck);
@@ -88,6 +91,7 @@ namespace Ponyeo {
             hand=Vector3.Lerp(hand,new Vector3(.32f,.19f,.13f),Ease(1.46f,1.99f));
             hand=Vector3.Lerp(hand,new Vector3(.22f,.88f,.075f),rise);
             hand+=new Vector3(.65f,1.86f,.3f)*lift;
+            hand=Vector3.Lerp(hand,new Vector3(.48f,.063f,-.39f),recline);
             rightArm.Reach(root,hand,new Vector3(.56f,-.32f,-1),weight);
             if(toolHolder){
                 // Keep the shaft outside the knee and nearly level until the hand lifts clear.
@@ -97,7 +101,8 @@ namespace Ponyeo {
                 var wrist=toolHolder.rightPalm;
                 wrist.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(axis,alongFloor),hold)*wrist.rotation;
             }
-            leftArm.Reach(root,seat+new Vector3(-.22f,.62f-.28f*sit+.08f*rise,.24f),new Vector3(-.6f,-1,-.1f),weight);
+            var left=seat+new Vector3(-.22f,.62f-.28f*sit+.08f*rise,.24f);
+            leftArm.Reach(root,Vector3.Lerp(left,new Vector3(-.51f,.13f,-.25f),recline),new Vector3(-.6f,-1,-.1f),weight);
         }
     }
 }

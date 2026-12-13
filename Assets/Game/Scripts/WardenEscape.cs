@@ -101,7 +101,8 @@ namespace Ponyeo {
         public bool WardenBattle=>wardenStaged&&!wardenGone;
         bool SealedForWarden(HospitalDoor door)=>WardenBattle&&(door==storageDoor||door==storageLink||door==electricalDoor);
         WardMonster electricalWarden,throwingWarden;
-        float wardenTime;
+        internal bool InWardenThrow=>throwingWarden;
+        float wardenTime,wardenRise;
         const float ReleaseTime=1.43f;
 
         void RestoreWarden(bool gone){
@@ -129,16 +130,33 @@ namespace Ponyeo {
 
         // Solve the hands after posing the victim so contact follows the moving shoulders.
         void PoseWardenThrow(){
+            player.SupportTorch();
             float flight=wardenTime-ReleaseTime;
             if(openingThrow&&flight>0)flight-=.264f*Phase(flight,0,.704f);
             float hoist=Phase(wardenTime,.65f,1.12f);
             float height=hoist*(.62f-.08f*Phase(wardenTime,1.12f,1.28f)+.09f*Phase(wardenTime,1.28f,ReleaseTime));
             if(flight>=0){
-                tumble.Pose(flight<.48f?flight:.48f+(flight-.48f)*1.52f);
+                if(openingThrow)tumble.Pose(flight<.48f?flight:.48f+(flight-.48f)*1.52f);
+                else{
+                    float down=Phase(flight,.46f,.81f)*(1-Phase(wardenRise,.04f,.6f));
+                    tumble.Pose(Mathf.Min(flight,.8f)+wardenRise,down);
+                }
                 height*=1-Phase(flight,0,.45f);
             }
             if(flight<.45f)tumble.Hoist(height,hoist*(1-Phase(flight,0,.19f)),wardenTime);
             if(flight<.33f)throwingWarden.PoseWardenGrip(player.leftShoulder,arm,wardenTime);
+            // Aim the existing light from the held lens. After the fall the beam
+            // settles on the doorway instead of following the cinematic camera.
+            var beam=player.flashlight;
+            beam.enabled=player.TorchEquipped&&player.lightOn;
+            if(!beam.enabled)return;
+            var focus=throwingWarden.transform.position+Vector3.up*(1.96f-.58f*Phase(flight,0,.5f));
+            if(!openingThrow)focus=Vector3.Lerp(focus,storageDoor.transform.TransformPoint(0,.82f,0),Phase(flight,.14f,.88f));
+            var direction=focus-player.leftPalm.position;
+            if(direction.sqrMagnitude<.04f)direction=player.transform.forward;
+            var barrel=player.torchAim.position-player.torchLens.position;
+            player.leftPalm.rotation=Quaternion.FromToRotation(barrel,direction)*player.leftPalm.rotation;
+            beam.transform.SetPositionAndRotation(player.torchLens.position,Quaternion.LookRotation(direction));
         }
 
         IEnumerator BreakStorageExit(WardMonster guard,Transform view){
@@ -188,7 +206,9 @@ namespace Ponyeo {
         internal IEnumerator WardenThrow(WardMonster guard,bool first){
             InSequence=true;
             openingThrow=first;
+            wardenRise=0;
             player.PrepareForBite();
+            player.flashlight.enabled=player.TorchEquipped&&player.lightOn;
             guard.BeginWardenThrow(first);
             var victim=player.transform;
             var initial=victim.rotation;
@@ -209,7 +229,7 @@ namespace Ponyeo {
             float moved=0;
             bool cried=false,launched=false,landed=false;
             try{
-                for(wardenTime=0;wardenTime<ReleaseTime+(first?2.59f:2.24f);wardenTime+=Time.deltaTime){
+                for(wardenTime=0;wardenTime<ReleaseTime+(first?2.59f:1.17f);wardenTime+=Time.deltaTime){
                     if(!guard||!guard.isActiveAndEnabled)yield break;
                     float elapsed=wardenTime-ReleaseTime;
                     float flight=first?elapsed-.264f*Phase(elapsed,0,.704f):elapsed;
@@ -269,15 +289,28 @@ namespace Ponyeo {
                     storageLink.Swing(0,1);
                     guard.StartBattle();
                 }else{
-                    throwingWarden=null;
-                    tumble=null;
                     yield return BreakStorageExit(guard,view);
                     wardenGone=true;
+                    guard.FinishEscape(true);
+                    // Only now cut back to Horora, still down. Resume the same tumble
+                    // through the seated brace and rise before returning control.
+                    for(float t=0;t<1.82f;t+=Time.deltaTime){
+                        wardenRise=Mathf.Min(2.26f,Mathf.Max(0,t-.16f)*1.4f);
+                        var focus=victim.position+Vector3.up*(.39f+.73f*Phase(wardenRise,.66f,2.13f));
+                        var offset=side*2.27f+Vector3.up*1.02f+landing*Vector3.forward*.46f;
+                        float room=offset.magnitude;
+                        if(Physics.SphereCast(focus,.14f,offset.normalized,out var wall,room,1,QueryTriggerInteraction.Ignore))
+                            room=Mathf.Max(.16f,wall.distance-.04f);
+                        view.position=focus+offset.normalized*room;
+                        view.LookAt(focus);
+                        yield return null;
+                    }
+                    wardenRise=2.26f;
                 }
             }finally{
                 throwingWarden=null;
                 tumble=null;
-                if(guard)guard.FinishEscape(wardenGone);
+                if(guard&&!wardenGone)guard.FinishEscape(false);
                 player.ShowEquipment(true);
                 player.flashlight.enabled=player.lightOn;
                 player.Animate("Idle",.09f);

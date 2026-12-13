@@ -358,7 +358,7 @@ namespace Ponyeo {
         }
         void LateUpdate(){
             if(!tour)return;
-            if(!tour.InFlashback)SupportTorch();
+            if(!tour.InFlashback&&!tour.InWardenThrow)SupportTorch();
             if(!view||tour.InSequence||tour.opening&&tour.opening.Active)return;
             PoseEquipment();
             PlaceCamera(Time.deltaTime);

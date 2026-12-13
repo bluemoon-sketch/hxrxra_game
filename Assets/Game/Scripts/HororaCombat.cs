@@ -56,18 +56,18 @@ namespace Ponyeo {
             WardDamage(impact);
             WardRecoil(source);
         }
-        internal void WardDamage(AudioClip impact){
+        internal void WardDamage(AudioClip impact,float damage=15f){
             // The hospital has no death transition. Keep its last pulse alive.
-            hp=Mathf.Max(1f,hp-15f);
+            hp=Mathf.Max(1f,hp-damage);
             tour.cues.PlayOneShot(impact,.65f);
         }
-        internal void WardRecoil(Vector3 source){
+        internal void WardRecoil(Vector3 source,float duration=.38f){
             ResetCombo();
             hitPending=false;attackUntil=0;
             recoil=Vector3.ProjectOnPlane(transform.position-source,Vector3.up).normalized;
-            staggerUntil=Time.time+.38f;
+            staggerUntil=Time.time+duration;
             shakeUntil=Time.time+.21f;
-            if(!Jumping)Timed("Hit",.38f,.035f);
+            if(!Jumping)Timed("Hit",duration,.035f);
         }
         bool Bar=>Tool!=0;
         bool Kicking=>!Bar&&Combo==2;

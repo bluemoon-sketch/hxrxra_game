@@ -226,7 +226,10 @@ namespace Ponyeo {
                     bool back=Keyboard.current.escapeKey.wasPressedThisFrame;
                     bool use=Keyboard.current.eKey.wasPressedThisFrame||Down(Key.E);
                     if(safeView==SafeView.Letter){
-                        if(back||use)safeView=SafeView.Contents;
+                        if(back||use){
+                            safeView=SafeView.Contents;
+                            Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
+                        }else if(inTrialSafe)ScrollReadingPage(Keyboard.current,trialReport);
                         continue;
                     }
                     if(back)yield break;
@@ -395,7 +398,8 @@ namespace Ponyeo {
         }
         void DrawLetter(){
             SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
-            GUI.DrawTexture(new Rect(350,20,580,680),inTrialSafe?trialReport:letter,ScaleMode.ScaleToFit);
+            if(inTrialSafe)DrawReadingPage(trialReport);
+            else GUI.DrawTexture(new Rect(350,20,580,680),letter,ScaleMode.ScaleToFit);
             DrawSafeExit();
         }
         void DrawSafe(){

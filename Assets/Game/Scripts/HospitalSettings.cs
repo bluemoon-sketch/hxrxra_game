@@ -150,6 +150,7 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(mirrorKey,markedPane);
             PlayerPrefs.SetInt(safeSave,(int)safeState);
             PlayerPrefs.SetInt(trialSave,(int)trialState);
+            SaveFuses();
             PlayerPrefs.SetInt(bowlSave,BowlFilled?1:0);
             PlayerPrefs.SetInt(chipKey,(int)chipState);
             PlayerPrefs.SetInt(patientKey,PatientGimmickCleared?1:0);
@@ -230,6 +231,7 @@ namespace Ponyeo {
             badgeBeforeSujin=HasStaffBadge&&pawnLocation!=0&&Progress(badgeFirstKey)==1;
             SetMarkedPane(Progress(mirrorKey,1));
             RestoreTrialSafe((TrialState)Progress(trialSave));
+            RestoreFuses(mode==EntryMode.Load);
             RestoreSafe((SafeState)Progress(safeSave,(int)SafeState.DoorUnlocked));
             chipState=(ChipState)Progress(chipKey,(int)ChipState.Identified);
             SetBowlFilled(Progress(bowlSave,1)==1);

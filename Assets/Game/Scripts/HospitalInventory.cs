@@ -42,7 +42,7 @@ namespace Ponyeo {
             if(HasParkBadge)inventory.Add(("박정호의 사원증",parkArt,new Rect(.003f,.003f,.494f,.994f),ItemView.ParkBadge));
             if((releasedDoors&DoorLock.Generator)!=0)
                 inventory.Add(("비상발전기실 열쇠",Resources.Load<Texture2D>("ClinicSafe/InventoryKey"),full,ItemView.GeneratorKey));
-            if(HasSpareFuse)inventory.Add(("퓨즈",Resources.Load<Texture2D>("Doors/FuseIcon"),full,ItemView.Fuse));
+            if(fuseCount>0)inventory.Add(("퓨즈",Resources.Load<Texture2D>("Doors/FuseIcon"),full,ItemView.Fuse));
             if(HasMap){
                 if(!floorPlan)floorPlan=Resources.Load<Texture2D>("HospitalPlan");
                 inventory.Add((firstFloorMapName,floorPlan,full,ItemView.Map));
@@ -150,10 +150,11 @@ namespace Ponyeo {
             var icon=new Rect(0,0,size*Mathf.Min(1,aspect),size/Mathf.Max(1,aspect)){center=center};
             if(item.view!=ItemView.Pawn){
                 GUI.DrawTextureWithTexCoords(icon,item.icon,item.uv);
-                if(item.view==ItemView.Cheese){
+                if(item.view is ItemView.Cheese or ItemView.Fuse){
+                    string quantity=(item.view==ItemView.Fuse?fuseCount:cheeseCount).ToString();
                     var count=new Rect(center.x+7,center.y+18,38,24);
-                    SafeText(new Rect(count.x+1,count.y+1,count.width,count.height),cheeseCount.ToString(),18,Color.black);
-                    SafeText(count,cheeseCount.ToString(),18,Color.white);
+                    SafeText(new Rect(count.x+1,count.y+1,count.width,count.height),quantity,18,Color.black);
+                    SafeText(count,quantity,18,Color.white);
                 }
                 return;
             }
@@ -194,8 +195,8 @@ namespace Ponyeo {
             itemBody??=new GUIStyle(style){fontSize=21,alignment=TextAnchor.UpperLeft,wordWrap=true};
             const float left=748,width=462;
             GUI.Label(new Rect(left,252,width,54),item.name,itemTitle);
-            if(item.view==ItemView.Cheese)
-                SafeText(new Rect(left+width-72,252,72,54),$"× {cheeseCount}",23,Color.white);
+            if(item.view is ItemView.Cheese or ItemView.Fuse)
+                SafeText(new Rect(left+width-72,252,72,54),$"× {(item.view==ItemView.Fuse?fuseCount:cheeseCount)}",23,Color.white);
             SafeRect(new Rect(left+3,321,width-6,1),new Color(.69f,.76f,.81f,.38f));
             SafeRect(new Rect(left+3,320,52,3),rose);
             if(description==null)return;

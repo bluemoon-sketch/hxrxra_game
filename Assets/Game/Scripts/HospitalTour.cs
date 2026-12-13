@@ -193,6 +193,8 @@ namespace Ponyeo {
             if(parkReach>0){PoseParkPickup();return;}
             if(prying){PosePry();return;}
             if(InspectingSafe&&!paused)UpdateSelectionOutline(SafeSelection);
+            else if(nearPowerSwitch&&!BlockInput)UpdateSelectionOutline(aimingFuses?fusePanel:switchPlate);
+            else if(outlinedMesh&&(outlinedMesh==fusePanel||outlinedMesh==switchPlate))ReleaseSelectionOutline();
             if(flinch>0){PoseFlinch();return;}
             if(mapReach>0){PoseMapPickup();return;}
             if(Ringing||grasp>0)PosePhone();
@@ -322,6 +324,7 @@ namespace Ponyeo {
             }
             if(openSheet.HasValue){
                 if(k.escapeKey.wasPressedThisFrame)CloseSheet();
+                else if(openSheet==RecordId.TrialReport)ScrollReadingPage(k,trialReport);
                 return;
             }
             if(labView!=LabView.None){UpdateLabView(k);return;}
@@ -406,7 +409,8 @@ namespace Ponyeo {
             if(inspectingItem){DrawItemView();return;}
             if(openSheet.HasValue){
                 SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
-                GUI.DrawTexture(new Rect(350,12,580,696),SheetArt(openSheet.Value),ScaleMode.ScaleToFit);
+                if(openSheet==RecordId.TrialReport)DrawReadingPage(trialReport);
+                else GUI.DrawTexture(new Rect(350,12,580,696),SheetArt(openSheet.Value),ScaleMode.ScaleToFit);
                 DrawSafeExit();
                 return;
             }
@@ -426,7 +430,10 @@ namespace Ponyeo {
             else if(Time.time<chipNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{(pickedPawn?pawnName:ChipName)} 획득    [{Binding(Key.I)}] 인벤토리",style);
             else if(Time.time<mapNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{firstFloorMapName} 획득    [{Binding(Key.M)}] 지도 열기",style);
             if(nearReader)KeyPrompt(PromptAction.UseItem);
-            else if(nearPowerSwitch)KeyPrompt(PromptAction.Inspect);
+            else if(nearPowerSwitch){
+                DrawSelectionOutline();
+                KeyPrompt(aimingFuses?PromptAction.UseFuse:PromptAction.Inspect);
+            }
             else if(nearPawn)KeyPrompt(PromptAction.Pickup);
             else if(nearChip||nearMap||nearSafe||nearBadge||nearGuardKey||nearExamKey||nearLab||nearMedicine||nearSheet)KeyPrompt(PromptAction.Inspect);
             else if(nearLocker)KeyPrompt(PromptAction.Hide);

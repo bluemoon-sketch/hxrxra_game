@@ -56,7 +56,7 @@ namespace Ponyeo {
             RecordId.Appeal=>"서종현의 이메일 사본",
             RecordId.DutyLog=>"당직 일지",
             RecordId.PharmacyNote=>"약국 쪽지",
-            RecordId.TrialReport=>"서형철의 내부고발서",
+            RecordId.TrialReport=>"무단 임상시험 신고서",
             _=>throw new System.ArgumentOutOfRangeException(nameof(id))
         };
 
@@ -130,7 +130,10 @@ namespace Ponyeo {
             if(records.Count==0)return;
             var id=records[selectedRecord];
             if(id==RecordId.Letter)recordLetterOpen=true;
-            else if(SheetArt(id))openSheet=id;
+            else if(SheetArt(id)){
+                pageScroll=0;
+                openSheet=id;
+            }
             else ReadLabSheet(id==RecordId.Reagents?0:1);
         }
 

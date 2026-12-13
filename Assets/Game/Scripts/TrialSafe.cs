@@ -10,8 +10,8 @@ namespace Ponyeo {
         MeshFilter generatorKeyMesh,trialPaper,fuseMesh;
         Texture2D trialReport;
         GameObject trialGlint;
-        bool HasSpareFuse=>trialState==TrialState.FuseTaken;
-        bool TrialEmptied=>HasSpareFuse&&(releasedDoors&DoorLock.Generator)!=0&&records.Contains(RecordId.TrialReport);
+        bool TrialFuseTaken=>trialState==TrialState.FuseTaken;
+        bool TrialEmptied=>TrialFuseTaken&&(releasedDoors&DoorLock.Generator)!=0&&records.Contains(RecordId.TrialReport);
 
         void PrepareTrialSafe(){
             // Reuse the clinic hardware, with its own door, contents and save state.
@@ -40,14 +40,16 @@ namespace Ponyeo {
             trialState=state;
             trialHinge.localRotation=Quaternion.Euler(0,state==TrialState.Locked?0:-106,0);
             generatorKeyMesh.gameObject.SetActive((releasedDoors&DoorLock.Generator)==0);
-            spareFuse.gameObject.SetActive(!HasSpareFuse);
+            spareFuse.gameObject.SetActive(!TrialFuseTaken);
             trialPaper.gameObject.SetActive(!records.Contains(RecordId.TrialReport));
             trialGlint.SetActive(!TrialEmptied);
         }
         void AdvanceTrialSafe(TrialState state){
+            if(state==TrialState.FuseTaken&&!TrialFuseTaken)fuseCount++;
             trialState=state;
             if(!ReadControls)return;
             PlayerPrefs.SetInt(trialSave,(int)state);
+            SaveFuses();
             PlayerPrefs.Save();
         }
         void TakeTrialItem(){
@@ -65,6 +67,8 @@ namespace Ponyeo {
                 case SafeTarget.Note:
                     RegisterRecord(RecordId.TrialReport);
                     trialPaper.gameObject.SetActive(false);
+                    pageScroll=0;
+                    Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
                     safeView=SafeView.Letter;
                     break;
                 default:return;

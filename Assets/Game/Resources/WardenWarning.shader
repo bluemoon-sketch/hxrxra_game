@@ -11,7 +11,7 @@ Shader "Hidden/Horora/WardenWarning" {
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             float3 _Origin, _Forward;
             float4 _Zone; // radius, half width, length, lane
-            float _Progress, _ImpactTime, _Contact;
+            float _Progress, _ImpactTime, _Contact, _SwipeCos;
             TEXTURE2D(_Clearance);
             SAMPLER(sampler_Clearance);
             struct Varyings { float4 pos:SV_POSITION; float2 local:TEXCOORD0; float2 delta:TEXCOORD1; };
@@ -64,6 +64,7 @@ Shader "Hidden/Horora/WardenWarning" {
                 float limit=SAMPLE_TEXTURE2D_LOD(_Clearance,sampler_Clearance,float2(angle,.5),0).r;
                 float edge=lerp(_Zone.x-r,min(_Zone.y-abs(p.x),min(p.y,_Zone.z-p.y)),_Zone.w);
                 edge=min(edge,limit-r);
+                if(_SwipeCos>0)edge=min(edge,p.y-_SwipeCos*r);
                 clip(edge);
                 if(_ImpactTime>=0)return Fracture(p,edge);
                 float d=lerp(r/_Zone.x,p.y/_Zone.z,_Zone.w);

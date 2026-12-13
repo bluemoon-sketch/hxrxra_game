@@ -23,8 +23,8 @@ namespace Ponyeo {
 
         enum LabView { None, Sheet, Bottle, Mix, Insert }
         LabView labView;
-        float labScroll;
-        const float pageHeight=1060,windowHeight=648,maxScroll=pageHeight-windowHeight;
+        float pageScroll;
+        const float pageHeight=1060,windowHeight=648;
         Texture2D labScrollArt,worktop;
         RenderTexture trayImage;
         Material trayLight;
@@ -33,19 +33,13 @@ namespace Ponyeo {
         void ReadLabSheet(int page){
             if(!InventoryOpen&&!lab.Filed&&!HasRustyExamKey)return;
             labSlot=page;
-            labScroll=0;
+            pageScroll=0;
             labView=LabView.Sheet;
         }
         void UpdateLabView(Keyboard k){
             if(k.escapeKey.wasPressedThisFrame){CloseLabView();return;}
             if(labView==LabView.Sheet){
-                float step=(k.downArrowKey.isPressed?1:0)-(k.upArrowKey.isPressed?1:0);
-                labScroll+=step*Time.unscaledDeltaTime*440;
-                if(k.pageDownKey.wasPressedThisFrame)labScroll+=440;
-                if(k.pageUpKey.wasPressedThisFrame)labScroll-=440;
-                if(k.endKey.wasPressedThisFrame)labScroll=maxScroll;
-                if(k.homeKey.wasPressedThisFrame)labScroll=0;
-                labScroll=Mathf.Clamp(labScroll,0,maxScroll);
+                ScrollReadingPage(k);
                 return;
             }
             if(Down(Key.E)||k.enterKey.wasPressedThisFrame)ConfirmLabView();
@@ -140,7 +134,7 @@ namespace Ponyeo {
             if(labView==LabView.Sheet){
                 SafeRect(uiBounds,new Color(.006f,.011f,.014f,.81f));
                 DrawSafeExit();
-                DrawLabSheet();
+                DrawReadingPage();
                 return;
             }
             RenderTray();
@@ -179,15 +173,28 @@ namespace Ponyeo {
             return offset;
         }
 
-        void DrawLabSheet(){
+        static float ReadingHeight(Texture2D sheet)=>sheet?800f*sheet.height/sheet.width:pageHeight;
+        void ScrollReadingPage(Keyboard k,Texture2D sheet=null){
+            float limit=Mathf.Max(0,ReadingHeight(sheet)-windowHeight);
+            float step=(k.downArrowKey.isPressed?1:0)-(k.upArrowKey.isPressed?1:0);
+            pageScroll+=step*Time.unscaledDeltaTime*440;
+            if(k.pageDownKey.wasPressedThisFrame)pageScroll+=440;
+            if(k.pageUpKey.wasPressedThisFrame)pageScroll-=440;
+            if(k.endKey.wasPressedThisFrame)pageScroll=limit;
+            if(k.homeKey.wasPressedThisFrame)pageScroll=0;
+            pageScroll=Mathf.Clamp(pageScroll,0,limit);
+        }
+        void DrawReadingPage(Texture2D sheet=null){
+            float height=ReadingHeight(sheet);
             var e=Event.current;
             if(e.type==EventType.ScrollWheel){
-                labScroll=Mathf.Clamp(labScroll+e.delta.y*29,0,maxScroll);
+                pageScroll+=e.delta.y*29;
                 e.Use();
             }
-            labScroll=DrawPageScroll(new Rect(1050,36,30,windowHeight),labScroll,pageHeight);
+            pageScroll=DrawPageScroll(new Rect(1050,36,30,windowHeight),pageScroll,height);
             GUI.BeginGroup(new Rect(240,36,800,windowHeight));
-            DrawLabPage(labSlot,labScroll);
+            if(sheet)GUI.DrawTexture(new Rect(0,-pageScroll,800,height),sheet);
+            else DrawLabPage(labSlot,pageScroll);
             GUI.EndGroup();
         }
 
