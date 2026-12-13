@@ -40,7 +40,7 @@ namespace Ponyeo {
             if(startRequested)return;
             if(page!=0){
                 if(k.escapeKey.wasPressedThisFrame)Back();
-                else if(page==6)LoadPromptKeys(k);
+                else if(MenuPromptOpen)MenuPromptKeys(k);
                 else if(page==3)SettingKeys(k);
                 return;
             }
@@ -53,9 +53,9 @@ namespace Ponyeo {
             titleChoice=choice;
             switch(choice){
                 case 0:startRequested=true;break;
-                case 1:OpenLoadPrompt();break;
-                case 2:page=3;break;
-                case 3:page=5;break;
+                case 1:OpenMenuPage(LoadPrompt);break;
+                case 2:OpenMenuPage(3);break;
+                case 3:OpenMenuPage(QuitPrompt);break;
             }
         }
 

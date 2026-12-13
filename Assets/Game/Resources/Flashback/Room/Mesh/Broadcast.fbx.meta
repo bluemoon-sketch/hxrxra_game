@@ -3,9 +3,19 @@ guid: 9fdf33296ef54d00a7d478dd228afe21
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: model.003
+    second: {fileID: 2100000, guid: a926e4e9093543c397b30d5ae71e4b44, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: StreamGlass
+    second: {fileID: 2100000, guid: 7d035eb7a3a95df38c13d0120d704932, type: 2}
   materials:
-    materialImportMode: 0
+    materialImportMode: 2
     materialName: 0
     materialSearch: 1
     materialLocation: 1

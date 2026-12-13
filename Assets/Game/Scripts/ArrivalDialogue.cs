@@ -17,7 +17,7 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={0,3,1,2,3};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast }
         public Scene Current {get;private set;}
         const string Hero="호로라";
         // The first four expressions share a sheet. Additional portraits use a full texture.
@@ -67,6 +67,10 @@ namespace Ponyeo {
         static readonly (string speaker,string text,int face)[] packTorch={
             (Hero,"손전등을 안 챙겨가서 벌 받는 자들을\n얼마나 봐온건지 감도 오지않아.",0),
             (Hero,"물론 공포 게임에서 말이야.",1)
+        };
+        static readonly (string speaker,string text,int face)[] broadcast={
+            (Hero,"평소라면 방송으로 생활비를 벌어야겠지만...\n지금은 아냐.",0),
+            (Hero,"친구 구출이 먼저라구!",3)
         };
         static readonly (string speaker,string text,int face)[] ring={
             (Hero,"마치 약속한 듯이 전화가 울리네?",0),
@@ -224,6 +228,7 @@ namespace Ponyeo {
             Scene.DisplayOnly=>displayOnly.Length,
             Scene.PackCutters=>packCutters.Length,
             Scene.PackTorch=>packTorch.Length,
+            Scene.Broadcast=>broadcast.Length,
             Scene.PackCheese or Scene.PetMochi=>1,
             Scene.Sujin=>sujin.Length,
             Scene.StaffBadge=>staffBadge.Length,
@@ -253,6 +258,7 @@ namespace Ponyeo {
                 Scene.DisplayOnly=>displayOnly[Line],
                 Scene.PackCutters=>packCutters[Line],
                 Scene.PackTorch=>packTorch[Line],
+                Scene.Broadcast=>broadcast[Line],
                 Scene.PackCheese=>(Hero,"치즈 없인 살아갈 수 없는 몸이라구. 잔뜩 챙기자!",3),
                 Scene.PetMochi=>(Hero,mochiLines[lastMochiLine],3),
                 Scene.Sujin=>sujin[Line],

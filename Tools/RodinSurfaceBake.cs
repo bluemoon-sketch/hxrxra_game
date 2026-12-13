@@ -1,5 +1,5 @@
-// Copy into Assets/Editor for an offline rebake. Invoke RodinSurfaceBake.Hair
-// or RodinSurfaceBake.Cat. Review the PNGs in the project root before importing.
+// Offline only. Copy into Assets/Editor after importing the output of rodin_refine.py.
+// Invoke Hair, Swatches and SkinAndBangs for Horora, or Cat for Mochi. Review PNGs in project root.
 // Bake against the undeformed surfaces so markings follow every animation.
 using UnityEngine;
 using UnityEditor;
@@ -115,7 +115,7 @@ public static class RodinSurfaceBake {
         var faceUV=new Dictionary<Vector3,Vector2>();
         foreach(int i in mesh.GetTriangles(1)){
             var v=p[i]*100000;
-            if(v.z>1370&&-v.y>14&&Abs(v.x)<140)faceUV[p[i]]=uv[i];
+            if(v.z>1370&&-v.y>8&&Abs(v.x)<140&&uv[i].x<.33f&&uv[i].y>.78f)faceUV[p[i]]=uv[i]+new Vector2(340f/992,0);
         }
         var distance=new Dictionary<Vector3,float>();
         var tri=mesh.GetTriangles(0);
@@ -136,22 +136,142 @@ public static class RodinSurfaceBake {
         var data=new Vector3[p.Length];
         foreach(int j in tri){
             float dist=distance[p[j]];
-            if(dist>=42)continue;
+
             var v=p[j]*100000;
             float h=v.z-1400,side=Abs(v.x);
+            if(v.y>0 && h>-74){
+                data[j]=new Vector3(uv[j].x,uv[j].y,1);
+                continue;
+            }
+            if(h < -8 && h > -115 && -v.y>14 && side<88){
+                data[j]=Vector3.forward;
+                continue;
+            }
+            if(h < -45){
+                if(h > -115 &&side < 59)data[j]=Vector3.forward;
+                continue;
+            }
+            if(dist>=42)continue;
             float px=Clamp(side*.925f*(1-.09f*Ramp(110,180,h)*Ramp(28,83,side)),0,109);
             float py=Clamp(214-(h-33)*.973f+15*Ramp(125,215,h),35+.0056f*px*px,207);
             if(!faceUV.TryGetValue(p[j],out var u)){
                 if(h<98)px=Max(px,96);
-                py=Max(py,45+.006f*px*px);
+                // Continue the face projection across the cut. Roll toward a safe
+                // highlight inside the painted hairline only beyond the first ring.
+                float roll=Ramp(1,21,dist);
+                px=Lerp(px,Min(px,96),roll);
+                py=Lerp(py,Max(py,45+.0056f*px*px),roll);
                 u=new Vector2((496-Sign(v.x)*px)/992,1-py/1586);
             }
-            float weight=Ramp(38,3,dist)*Ramp(0,14,-v.y)*Ramp(143,120,side)*Max(Ramp(100,138,h),Ramp(68,91,side)*Ramp(-37,6,h));
+            float weight=Ramp(32,0,dist)*Ramp(-1,16,-v.y)*Ramp(143,119,side)*Max(Ramp(100,138,h),Ramp(68,91,side)*Ramp(-37,6,h));
             data[j]=new Vector3(u.x,u.y,weight);
         }
-        var face=Load(Hero+"Horora_Face.png");
-        Bake("BakedHair.png",Load("ArtSource/Rodin/Horora_Color_Base.png"),mesh,data,
-            (pos,d,c)=>Color.Lerp(c,face.GetPixelBilinear(d.x,d.y),d.z));
+        var face=Load("ArtSource/Rodin/BeforeTrim/Horora_Face.png");
+        var source=Load("ArtSource/Rodin/BeforeTrim/Horora_Color.png");
+        float step=4f/source.width;
+        Bake("Horora_Color.png",source,mesh,data,
+            (pos,d,c)=>{
+                float z=pos.z;
+                // Restrict the contrast lift to the combed hair behind the head.
+                if(pos.y>8 && z>1355){
+                    float u=d.x,v=d.y;
+                    float blur=(source.GetPixelBilinear(u+step,v).g+source.GetPixelBilinear(u-step,v).g
+                        +source.GetPixelBilinear(u,v+step).g+source.GetPixelBilinear(u,v-step).g)*.25f;
+                    float avg=(source.GetPixelBilinear(u+step*.36f,v).g+source.GetPixelBilinear(u-step*.36f,v).g
+                        +source.GetPixelBilinear(u,v+step*.36f).g+source.GetPixelBilinear(u,v-step*.36f).g)*.25f;
+                    float contrast=Clamp(((c.g+avg)*.5f-blur)*1.3f+(avg-c.g)*.64f,-.105f,.018f);
+                    float mask=Ramp(22,70,pos.y)*Ramp(125,90,Abs(pos.x))*Ramp(1374,1401,z)*Ramp(.16f,.34f,c.g)*Ramp(.18f,.31f,c.r-c.g);
+                    return c+new Color(.9f*contrast,contrast,.92f*contrast,0)*mask;
+                }
+                if(pos.y>=0&&z>=1355)return c;
+                if(pos.y>-14&&z>=1355 && z<1410)return c;
+                if(z<1400){
+                    // Remove the baked-in navy smear on the side of the neck.
+                    float neck=Ramp(1311,1323,z)*Ramp(1351,1341,z)*Ramp(39,32,Abs(pos.x))*Ramp(40,24,pos.y)*.89f;
+                    float neckTone=Ramp(1322,1350,z);
+                    var baseNeck=Color.Lerp(new Color(.83f,.545f,.49f),new Color(.86f,.585f,.526f),neckTone);
+                    c=Color.Lerp(c,baseNeck,neck*Ramp(.89f,.52f,c.r));
+                    float rim=Ramp(1331,1347,z)*Ramp(1379,1363,z)*Ramp(11,25,-pos.y)*Ramp(62,43,Abs(pos.x));
+                    return Color.Lerp(c,new Color(.8f,.515f,.47f),rim);
+                }
+                var shade=face.GetPixelBilinear(d.x,d.y);
+                // The far side of the reference contains a dark hair tie and
+                // background. Fade to a continuation of the pink crown there.
+                float x=Abs(pos.x);
+                float roll=Ramp(92,113,x)*Ramp(1493,1537,z);
+                float band=Ramp(25,5,Abs(z-1550-.29f*pos.y));
+                var rose=Color.Lerp(new Color(.96f,.545f,.61f),new Color(1,.706f,.73f),band);
+                float fringe=Max(roll*Ramp(.998f,.87f,d.z),Ramp(.46f,.29f,shade.g)*Ramp(88,104,x)*Ramp(1480,1515,z));
+                return Color.Lerp(c,Color.Lerp(shade,rose,fringe),d.z);
+            });
         Object.DestroyImmediate(face);
+    }
+
+    // Preserve the original lower atlas and add the UV ramps used by rodin_refine.py.
+    public static void Swatches(){
+        var source=new Texture2D(2,2,TextureFormat.RGB24,false,true);
+        source.LoadImage(File.ReadAllBytes("ArtSource/Rodin/BeforeTrim/Horora_Tailor.png"));
+        var cloth=new Texture2D(256,1024,TextureFormat.RGB24,false,true);
+        cloth.SetPixels(0,0,256,512,source.GetPixels());
+        void Ramp(int y0,params Color32[] keys){
+            for(int x=0;x<256;x++){
+                float u=x*(keys.Length-1)/255f;
+                int i=Mathf.Min(keys.Length-2,(int)u);
+                var c=Color.Lerp(keys[i],keys[i+1],u-i);
+                for(int y=y0;y<y0+100;y++)cloth.SetPixel(x,y,c);
+            }
+        }
+        Ramp(512,new Color32(125,38,57,255),new Color32(190,69,93,255),new Color32(224,107,128,255),new Color32(250,147,160,255),new Color32(255,205,206,255));
+        var locks=new Texture2D(256,64,TextureFormat.RGB24,false,true);
+        for(int i=0;i<64;i++)locks.SetPixels(0,i,256,1,cloth.GetPixels(0,540,256,1));
+        locks.Apply();File.WriteAllBytes("Horora_Locks.png",locks.EncodeToPNG());
+        cloth.Apply();File.WriteAllBytes("Horora_Tailor.png",cloth.EncodeToPNG());
+        Object.DestroyImmediate(source);
+        Object.DestroyImmediate(cloth);
+        Object.DestroyImmediate(locks);
+    }
+
+    // Keep the face in the original UV frame for MirrorGrin. The fringe and
+    // crown get their own island 340 texels to the left, with ample padding.
+    public static void SkinAndBangs(){
+        var map=Load("ArtSource/Rodin/BeforeTrim/Horora_Face.png");
+        if(map.width!=992||map.height!=1586)throw new IOException("Wrong portrait atlas size");
+        var tex=map.GetPixels32();
+        var clean=(Color32[])tex.Clone();
+        for(int v=0;v<350;v++){
+            int off=(map.height-1-v)*map.width;
+            System.Array.Copy(tex,off+340,tex,off,320);
+            for(int x=-138;x<138;x++){
+                float a=Abs(x+.5f);
+                int i=off+496+x;
+                Color original=tex[i];
+                float blush=Exp(-Pow((v-244)/15f,2)-Pow((a-54)/23f,2));
+                Color baseTone=Color.Lerp(new Color(.996f,.858f,.804f),new Color(.991f,.688f,.635f),blush*.85f);
+                float shadow=Ramp(72,124,a)*.17f+Ramp(100,121,a)*Ramp(240,283,v)*.17f+Ramp(284,318,v)*.08f+Ramp(216,168,v)*.05f;
+                baseTone*=1-shadow; baseTone.a=1;
+                // Isolate the lids and lashes from the painted fringe.
+                float brow=Ramp(188,193,v)*Ramp(25,34,a)*Ramp(69,63,a);
+                float corner=Ramp(198,211,v)*Ramp(220,213,v)*Ramp(47,62,a)*Ramp(86,82,a);
+                float inner=Max(Ramp(209,214,v),Ramp(195,205,v)*Ramp(18,27,a));
+                float width=69+10*Ramp(201,210,v)-13*Ramp(216,233,v)-15*Ramp(235,254,v)-19*Ramp(254,289,v);
+                float center=inner*Ramp(width+3,width-1,a)*Ramp(301,286,v);
+                float skin=Max(center,Max(corner,brow*Ramp(223,212,v)));
+                // The new eyebrows are two independent, head-bound curves.
+                float mid=(x<0?160.5f:159.7f)+.0092f*Pow(a-40,2);
+                if(a>21&&a<81&&Abs(v-mid)<3.6f){
+                    int hi=RoundToInt(mid+3.7f),lo=RoundToInt(mid-3.7f);
+                    var over=Color.Lerp(clean[(map.height-1-lo)*map.width+496+x],clean[(map.height-1-hi)*map.width+496+x],(v-lo)/(float)(hi-lo));
+                    float m=Ramp(3.5f,1.8f,Abs(v-mid))*Ramp(21,26,a)*Ramp(81,74,a);
+                    tex[i-340]=Color.Lerp(original,over,m);
+                }
+                tex[i]=Color.Lerp(baseTone,original,skin);
+            }
+        }
+        for(int row=366;row<394;row++)
+            for(int column=10;column<112;column++)
+                tex[(map.height-1-row)*map.width+column]=Color.Lerp(new Color(.28f,.087f,.106f),new Color(.73f,.33f,.39f),column/112f);
+        map.SetPixels32(tex);
+        File.WriteAllBytes("Horora_Face.png",map.EncodeToPNG());
+        Object.DestroyImmediate(map);
     }
 }

@@ -10,6 +10,9 @@ namespace Ponyeo {
         readonly Transform root,exit,cooler;
         readonly Light coldLight;
         Animation mochiIdle;
+        public SkinnedMeshRenderer MochiSkin {get;private set;}
+        public MeshFilter Computer {get;}
+        public Matrix4x4 ComputerMask {get;}
         public Vector3 Mochi=>mochiIdle.transform.position+Vector3.up*.13f;
         public Vector3 Torch=>new(-1.28f,.774f,1.28f);
         public Vector3 Cheese=>new(1.488f,.458f,-.94f);
@@ -26,6 +29,9 @@ namespace Ponyeo {
             var lamp=Place("Opal",new Vector3(1.647f,.408f,1.663f),30).GetComponentInChildren<MeshRenderer>();
             lamp.sharedMaterials=new[]{lamp.sharedMaterial,Resources.Load<Material>(path+"Mat/OpalGlass")};
             var desk=Place("Broadcast",new Vector3(-.65f,0,1.54f));
+            Computer=desk.GetComponentInChildren<MeshFilter>();
+            // The monitors, computer tower and desk are a single imported mesh.
+            ComputerMask=desk.worldToLocalMatrix*Computer.transform.localToWorldMatrix;
             Solid(desk,new Vector3(-.04f,.395f,0),new Vector3(1.88f,.79f,.89f));
             Solid(desk,new Vector3(.04f,1.075f,.09f),new Vector3(1.85f,.57f,.6f));
             var seat=Place("Seat",new Vector3(-.64f,0,.75f),161);
@@ -154,6 +160,7 @@ namespace Ponyeo {
             Solid(tower,new Vector3(0,.55f,0),new Vector3(.64f,1.10f,.75f));
             var cat=Place("Mackerel",tower.localPosition+Vector3.up*1.095f,62);
             var skin=cat.GetComponentInChildren<SkinnedMeshRenderer>();
+            MochiSkin=skin;
             var idle=skin.gameObject.AddComponent<Animation>();
             mochiIdle=idle;
             var loop=Resources.Load<AnimationClip>(path+"CatIdle");
@@ -176,14 +183,14 @@ namespace Ponyeo {
         }
         void Shell(){
             // Keep the boards on the floor. The walls use the smooth face with planar UVs.
-            void Panel(Vector3 center,Vector3 size,float yaw=0,bool ceiling=false){
-                var panel=ceiling?Place("Oak",center,yaw,"Ivory"):Place("PaperedWall",center,yaw);
+            void Panel(Vector3 center,Vector3 size,float yaw=0,bool ceiling=false,bool hall=false){
+                var panel=ceiling?Place("Oak",center,yaw,"Ivory"):Place("PaperedWall",center,yaw,hall?"LandingWall":null);
                 panel.localScale=size;
                 Solid(panel,Vector3.zero,Vector3.one);
                 if(ceiling)return;
                 panel.GetChild(0).Rotate(-90,0,0,Space.Self);
                 var paper=new MaterialPropertyBlock();
-                paper.SetVector("_BaseMap_ST",new Vector4(size.x/1.74f,size.y/1.74f,0,(center.y-size.y*.5f)/1.74f));
+                paper.SetVector("_BaseMap_ST",hall?new Vector4(size.x/2.56f,.996f,0,.002f):new Vector4(size.x/1.74f,size.y/1.74f,0,(center.y-size.y*.5f)/1.74f));
                 panel.GetComponentInChildren<MeshRenderer>().SetPropertyBlock(paper);
             }
             Panel(new Vector3(0,1.275f,2.04f),new Vector3(4.25f,2.56f,.08f));
@@ -193,9 +200,14 @@ namespace Ponyeo {
             Panel(new Vector3(1.339f,1.275f,-2.062f),new Vector3(1.482f,2.56f,.08f),180);
             Panel(new Vector3(.10f,2.35f,-2.063f),new Vector3(1.06f,.41f,.08f),180);
             Panel(new Vector3(0,2.59f,-.88f),new Vector3(4.16f,.08f,5.88f),ceiling:true);
-            Panel(new Vector3(-1.02f,1.275f,-2.96f),new Vector3(1.77f,2.56f,.08f),-90);
-            Panel(new Vector3(1.22f,1.275f,-2.96f),new Vector3(1.77f,2.56f,.08f),90);
-            Panel(new Vector3(.10f,1.275f,-3.84f),new Vector3(2.26f,2.56f,.08f),180);
+            Panel(new Vector3(-1.02f,1.275f,-2.96f),new Vector3(1.77f,2.56f,.08f),-90,hall:true);
+            Panel(new Vector3(1.22f,1.275f,-2.96f),new Vector3(1.77f,2.56f,.08f),90,hall:true);
+            Panel(new Vector3(.10f,1.275f,-3.84f),new Vector3(2.26f,2.56f,.08f),180,hall:true);
+            // Start the stone finish at the threshold. Keep one continuous floor collider.
+            var tiles=Place("PaperedWall",new Vector3(.1f,-.041f,-2.945f),0,"LandingFloor");
+            tiles.localScale=new Vector3(2.26f,.09f,1.81f);
+            tiles.GetComponentInChildren<MeshRenderer>().renderingLayerMask=FloorMask;
+            Lamp("Hall ceiling",new Vector3(.1f,2.32f,-3.15f),new Color(.78f,.88f,1f),.72f,1.95f);
             var floor=Place("Oak",new Vector3(0,-.045f,-.9f));
             floor.GetComponentInChildren<MeshRenderer>().renderingLayerMask=FloorMask;
             floor.localRotation=Quaternion.Euler(90,0,0);

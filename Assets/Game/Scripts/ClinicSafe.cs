@@ -20,7 +20,7 @@ namespace Ponyeo {
         MeshFilter keyMesh,noteMesh;
         Material outlineInk;
         RenderTexture selectionOutline;
-        MeshFilter outlinedMesh;
+        Component outlinedMesh;
         Matrix4x4 outlinedProjection;
         Texture2D letter;
         readonly Dictionary<string,Material> safeMaterials=new();
@@ -233,8 +233,11 @@ namespace Ponyeo {
             if(selectionOutline&&outlinedMesh)GUI.DrawTexture(uiBounds,selectionOutline);
         }
         // The safe and bedroom share one silhouette, keyed by the actual selected object.
-        void UpdateSelectionOutline(MeshFilter target){
-            if(!target||!target.gameObject.activeInHierarchy||!target.sharedMesh){
+        void UpdateSelectionOutline(Component target,Matrix4x4 computerMask=default){
+            var skin=target as SkinnedMeshRenderer;
+            var filter=target as MeshFilter;
+            var mesh=skin?skin.sharedMesh:filter?filter.sharedMesh:null;
+            if(!mesh||!target.gameObject.activeInHierarchy){
                 ReleaseSelectionOutline();
                 return;
             }
@@ -246,7 +249,7 @@ namespace Ponyeo {
             int w=Mathf.RoundToInt(h*cam.aspect);
             if(w<1||h<1){ReleaseSelectionOutline();return;}
             if(selectionOutline&&(selectionOutline.width!=w||selectionOutline.height!=h||!selectionOutline.IsCreated()))ReleaseSelectionOutline();
-            if(selectionOutline&&outlinedMesh==target&&outlinedProjection==projection)return;
+            if(!skin&&selectionOutline&&outlinedMesh==target&&outlinedProjection==projection)return;
             if(!outlineInk){
                 outlineInk=new Material(Resources.Load<Shader>("ClinicSafe/SelectionOutline"));
                 safeMaterials.Add("SelectionOutline",outlineInk);
@@ -258,11 +261,14 @@ namespace Ponyeo {
             mask.filterMode=FilterMode.Bilinear;
             using(var cmd=new CommandBuffer{name="Item selection outline"}){
                 outlineInk.SetMatrix("_ObjectToClip",projection);
+                outlineInk.SetMatrix("_ObjectToDesk",computerMask);
                 cmd.SetRenderTarget(mask);
                 cmd.ClearRenderTarget(false,true,Color.clear);
-                var mesh=target.sharedMesh;
-                for(int i=0;i<mesh.subMeshCount;i++)
-                    cmd.DrawMesh(mesh,Matrix4x4.identity,outlineInk,i,0);
+                for(int i=0;i<mesh.subMeshCount;i++){
+                    // Draw the current animated silhouette, including Mochi's blend shapes.
+                    if(skin)cmd.DrawRenderer(skin,outlineInk,i,0);
+                    else cmd.DrawMesh(mesh,Matrix4x4.identity,outlineInk,i,0);
+                }
                 cmd.Blit(mask,selectionOutline,outlineInk,1);
                 Graphics.ExecuteCommandBuffer(cmd);
             }

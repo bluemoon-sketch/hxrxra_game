@@ -25,13 +25,29 @@ namespace Ponyeo {
             }).ToArray();
         }
         void LateUpdate(){
-            if(!motor.isGrounded||player.Busy||player.tour.InSequence||!player.enabled){
+            if(Time.deltaTime<=0)return;
+            float stride=player.SideStride;
+            bool side=stride!=0;
+            bool homeStep=side&&player.tour.InFlashback;
+            if(!motor.isGrounded||player.Busy||(player.tour.InSequence&&!homeStep)||!player.enabled){
                 pelvis=0;foreach(var leg in legs)leg.correction=0;return;
             }
             float blend=1-Mathf.Exp(-26*Time.deltaTime);
             float low=0;
+            float phase=player.SidePhase;
+            float weight=side?Mathf.Sin(Mathf.PI*phase):0;
+            var right=Quaternion.Euler(0,player.yaw,0)*Vector3.right;
             foreach(var leg in legs){
                 Vector3 ankle=leg.ankle.position;
+                if(side){
+                    // Lead with the outside foot, then close the stance. Subtract the
+                    // root's travel so the supporting shoe stays planted in the world.
+                    bool lead=(stride>0)==(leg==legs[1]);
+                    float swing=Mathf.Clamp01(phase*2-(lead?0:1));
+                    float offset=Mathf.SmoothStep(0,1,swing)-Mathf.SmoothStep(0,1,phase);
+                    float lift=Mathf.Sin(swing*Mathf.PI);
+                    ankle+=right*(stride*offset)+Vector3.up*(.052f*lift*lift);
+                }
                 float sole=transform.position.y+.09f;
                 float contact=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.012f,.092f,ankle.y-sole));
                 float dy=0;
@@ -46,9 +62,10 @@ namespace Ponyeo {
                 leg.target=ankle+Vector3.up*leg.correction;
             }
             pelvis=Mathf.Lerp(pelvis,low,blend);
-            hips.position+=Vector3.up*pelvis;
+            hips.position+=Vector3.up*(pelvis-.036f*weight*weight);
+            if(side)hips.position-=right*(stride*.065f*Mathf.Sin(phase*2*Mathf.PI));
             foreach(var leg in legs){
-                if(Mathf.Abs(leg.correction-pelvis)<.0005f)continue;
+                if(!side&&Mathf.Abs(leg.correction-pelvis)<.0005f)continue;
                 var rotation=leg.ankle.rotation;
                 var a=leg.thigh.position;var b=leg.shin.position;var c=leg.ankle.position;
                 float upper=Vector3.Distance(a,b),lower=Vector3.Distance(b,c);

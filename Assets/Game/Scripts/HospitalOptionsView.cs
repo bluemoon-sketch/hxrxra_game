@@ -70,8 +70,8 @@ namespace Ponyeo {
             var back=new Rect(optionsX,628,88+optionLabel.CalcSize(new GUIContent(label)).x,52);
             DrawEscapeKey(new Rect(back.x,back.y+8,60,36));
             OptionText(new Rect(back.x+75,back.y,back.width-75,back.height),label,optionLabel,
-                back.Contains(Event.current.mousePosition)?rose:Color.white);
-            if(page!=6&&GUI.Button(back,GUIContent.none,GUIStyle.none))Back();
+                !MenuPromptOpen&&back.Contains(Event.current.mousePosition)?rose:Color.white);
+            if(!MenuPromptOpen&&GUI.Button(back,GUIContent.none,GUIStyle.none))Back();
         }
         void DrawSettings(){
             PrepareMenuArt();

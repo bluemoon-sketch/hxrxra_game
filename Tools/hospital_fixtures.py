@@ -75,6 +75,34 @@ for n,extent in dims.items():
             for v in obj.data.vertices:
                 h=v.co.z
                 v.co.z=h*.48 if h<.13 else .0624+(h-.13)*(extent[2]-.0624)/(extent[2]-.13)
+            # The Rodin slab extended through the drains and intersected the planting beds.
+            # Clip only the base, retaining the canopy and the four supporting columns.
+            import bmesh
+            bm=bmesh.new();bm.from_mesh(obj.data)
+            def cut_base(point,axis):
+                base=[v for v in bm.verts if v.co.z<.18]
+                geom=base+list({e for v in base for e in v.link_edges})+list({f for v in base for f in v.link_faces})
+                bmesh.ops.bisect_plane(bm,geom=geom,plane_co=point,plane_no=axis,dist=.000001)
+            cut_base((0,0,.077),(0,0,1))
+            for x in (-2.8,2.8):cut_base((x,0,0),(1,0,0))
+            for y in (-.82,1.68):cut_base((0,y,0),(0,1,0))
+            def off_path(f):
+                x,y,h=f.calc_center_median()
+                return h<.077 and (abs(x)>2.8 or y<-.82 or y>1.68 or h<.041)
+            bmesh.ops.delete(bm,geom=[f for f in bm.faces if off_path(f)],context='FACES')
+            # Seat the exposed column ends in the soil, level the old paving above the asphalt.
+            for v in bm.verts:
+                if abs(v.co.z-.077)<.00001:v.co.z=.02
+                elif v.co.z<.077:v.co.z=.063
+            uv=bm.loops.layers.uv.active
+            obj.data.materials.append(bpy.data.materials.get('EntryGranite') or bpy.data.materials.new('EntryGranite'))
+            for f in bm.faces:
+                if abs(f.calc_center_median().x)<2.81 and f.calc_center_median().z<.075:
+                    f.material_index=1
+                    for loop in f.loops:
+                        x,y,_=loop.vert.co
+                        loop[uv].uv=(.5-x/5.6,(1.68-y)/2.5)
+            bm.to_mesh(obj.data);bm.free()
         if n=='PortalLeaf':
             # Mirror handle to the free edge. Preserve the closer and the hinge plates.
             for v in obj.data.vertices:

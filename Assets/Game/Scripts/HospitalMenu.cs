@@ -92,7 +92,7 @@ namespace Ponyeo {
                 return true;
             }
             if(!paused)return false;
-            if(page==6){LoadPromptKeys(k);return true;}
+            if(MenuPromptOpen){MenuPromptKeys(k);return true;}
             if(page==0){PauseKeys(k);return true;}
             if(page==3)SettingKeys(k);
             if(waiting>=0){
@@ -118,17 +118,17 @@ namespace Ponyeo {
             GUI.Label(new Rect(86,109,520,52),heading,title);
         }
         void Menu(){
-            if(page==6&&!cheatsOpen){
+            if(MenuPromptOpen&&!cheatsOpen){
                 if(onTitle)DrawTitle();
                 else{
                     DrawMenuBackground("일시정지");
                     DrawPause();
                 }
-                DrawLoadPrompt();
+                DrawMenuPrompt();
                 return;
             }
             DrawMenuBackground(cheatsOpen?"치트  /  단계 이동":
-                new[]{"일시정지","조작 방법","키 설정","설정","타이틀","게임 종료"}[page]);
+                new[]{"일시정지","조작 방법","키 설정","설정"}[page]);
             void Label(float x,float y,string text,GUIStyle font,Color color){
                 GUI.color=color;GUI.Label(new Rect(x,y,1120,52),text,font);GUI.color=Color.white;
             }
@@ -153,17 +153,6 @@ namespace Ponyeo {
             }
             if(page==0){DrawPause();return;}
             if(page==3){DrawSettings();return;}
-            if(page>=4){
-                if(page==4){
-                    Label(87,215,"타이틀 화면으로 돌아가시겠습니까?",menuText,Color.white);
-                    if(Action(new Rect(87,303,310,54),"타이틀로 돌아가기"))Restart(EntryMode.NewGame);
-                }else{
-                    Label(87,215,"게임을 종료하시겠습니까?",menuText,Color.white);
-                    if(Action(new Rect(87,303,310,54),"종료"))Quit();
-                }
-                if(Action(new Rect(87,631,243,48),"뒤로","ESC"))Back();
-                return;
-            }
             DrawControls(page==2);
         }
     }

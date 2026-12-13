@@ -162,7 +162,8 @@ namespace Ponyeo {
             if(inspectingItem)RenderItemView();
             if(InFlashback){
                 if(bedroom&&bedroom.gameObject.activeSelf)PoseInRoom();
-                if(!paused&&(exploring||selectionOutline))UpdateSelectionOutline(rackSelection);
+                if(!paused&&(exploring||selectionOutline))
+                    UpdateSelectionOutline(roomSelection,roomSelection&&roomSelection==room.Computer?room.ComputerMask:default);
                 return;
             }
             if(tumble!=null){tumble.Pose(tumbleTime);return;}

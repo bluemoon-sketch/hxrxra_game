@@ -4,8 +4,10 @@ using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
+        const int TitlePrompt=4,QuitPrompt=5,LoadPrompt=6;
+        bool MenuPromptOpen=>page is TitlePrompt or QuitPrompt or LoadPrompt;
         static readonly (string label,int page)[] pauseEntries={
-            ("불러오기",6),("설정",3),("조작 방법",1),("타이틀",4),("게임 종료",5)
+            ("불러오기",LoadPrompt),("설정",3),("조작 방법",1),("타이틀",TitlePrompt),("게임 종료",QuitPrompt)
         };
         // Source bounds in PauseGlyphs, measured from the upper left.
         static readonly Rect[] pauseGlyphs={
@@ -16,8 +18,8 @@ namespace Ponyeo {
         [NonSerialized] GUIStyle pauseLabel,controlLabel,controlHeading,controlKey;
         int pauseChoice;
         Vector2? pausePointer;
-        bool confirmLoad;
-        Vector2? loadPointer;
+        bool confirmSelected;
+        Vector2? promptPointer;
 
         void PreparePauseArt(){
             PrepareMenuArt();
@@ -43,8 +45,7 @@ namespace Ponyeo {
         }
         void ChoosePause(int i){
             pauseChoice=i;
-            if(pauseEntries[i].page==6)OpenLoadPrompt();
-            else page=pauseEntries[i].page;
+            OpenMenuPage(pauseEntries[i].page);
         }
         void DrawPause(){
             PreparePauseArt();
@@ -68,25 +69,36 @@ namespace Ponyeo {
             DrawMenuBack("게임으로 돌아가기");
         }
 
-        void OpenLoadPrompt(){
-            page=6;
-            confirmLoad=false;
-            loadPointer=null;
+        void OpenMenuPage(int destination){
+            page=destination;
+            if(!MenuPromptOpen)return;
+            confirmSelected=false;
+            promptPointer=null;
         }
-        void LoadPromptKeys(Keyboard k){
-            if(k.leftArrowKey.wasPressedThisFrame)confirmLoad=false;
-            if(k.rightArrowKey.wasPressedThisFrame)confirmLoad=true;
+        void MenuPromptKeys(Keyboard k){
+            if(k.leftArrowKey.wasPressedThisFrame)confirmSelected=false;
+            if(k.rightArrowKey.wasPressedThisFrame)confirmSelected=true;
             if(k.enterKey.wasPressedThisFrame||k.numpadEnterKey.wasPressedThisFrame)
-                FinishLoadPrompt(confirmLoad);
+                FinishMenuPrompt(confirmSelected);
         }
-        void FinishLoadPrompt(bool confirm){
-            if(confirm&&PlayerPrefs.HasKey(checkpoint))Restart(EntryMode.Load);
-            else Back();
+        void FinishMenuPrompt(bool confirm){
+            if(!confirm){Back();return;}
+            switch(page){
+                case TitlePrompt:Restart(EntryMode.NewGame);break;
+                case QuitPrompt:Quit();break;
+                case LoadPrompt when PlayerPrefs.HasKey(checkpoint):Restart(EntryMode.Load);break;
+                default:Back();break;
+            }
         }
-        void DrawLoadPrompt(){
+        void DrawMenuPrompt(){
             PreparePauseArt();
-            bool saved=PlayerPrefs.HasKey(checkpoint);
-            bool warning=saved&&!onTitle;
+            bool canConfirm=page!=LoadPrompt||PlayerPrefs.HasKey(checkpoint);
+            bool warning=page==LoadPrompt&&canConfirm&&!onTitle;
+            var (icon,question)=page switch{
+                TitlePrompt=>(3,"타이틀 화면으로 돌아가시겠습니까?"),
+                QuitPrompt=>(4,"게임을 종료하시겠습니까?"),
+                _=>(0,canConfirm?"저장된 데이터를 불러올까요?":"저장된 데이터가 없습니다.")
+            };
             var mouse=Event.current.mousePosition;
             SafeRect(uiBounds,new Color(.002f,.006f,.012f,.71f));
             var panel=new Rect(396,0,488,warning?244:212){center=new Vector2(640,360)};
@@ -94,27 +106,26 @@ namespace Ponyeo {
             SafeRect(new Rect(panel.x,panel.y,panel.width,1),silverRule);
             SafeRect(new Rect(panel.x,panel.yMax-1,panel.width,1),silverRule);
             SafeRect(new Rect(608,panel.y-1,64,3),rose);
-            PauseIcon(0,640,panel.y+47,36,Color.white);
+            PauseIcon(icon,640,panel.y+47,36,Color.white);
             if(warning)OptionText(new Rect(panel.x,panel.y+79,panel.width,32),
                 "저장하지 않은 진행 내용이 사라집니다.",optionChoice,rose);
-            OptionText(new Rect(panel.x,panel.yMax-135,panel.width,40),
-                saved?"저장된 데이터를 불러올까요?":"저장된 데이터가 없습니다.",optionValue,Color.white);
+            OptionText(new Rect(panel.x,panel.yMax-135,panel.width,40),question,optionValue,Color.white);
 
             var cancel=new Rect(446,panel.yMax-74,186,44);
-            var ok=new Rect(saved?648:547,panel.yMax-74,186,44);
-            if(loadPointer.HasValue&&loadPointer.Value!=mouse){
-                if(cancel.Contains(mouse))confirmLoad=false;
-                if(ok.Contains(mouse))confirmLoad=true;
+            var ok=new Rect(canConfirm?648:547,panel.yMax-74,186,44);
+            if(promptPointer.HasValue&&promptPointer.Value!=mouse){
+                if(cancel.Contains(mouse))confirmSelected=false;
+                if(ok.Contains(mouse))confirmSelected=true;
             }
-            loadPointer=mouse;
+            promptPointer=mouse;
             bool Choice(Rect r,string text,bool selected){
                 if(selected)DrawMenuFocus(r);
                 else SafeRect(r,new Color(.65f,.75f,.8f,.07f));
                 OptionText(r,text,optionChoice,selected?Color.white:quietText);
                 return GUI.Button(r,GUIContent.none,GUIStyle.none);
             }
-            if(saved&&Choice(cancel,"취소",!confirmLoad))FinishLoadPrompt(false);
-            else if(Choice(ok,"확인",!saved||confirmLoad))FinishLoadPrompt(saved);
+            if(canConfirm&&Choice(cancel,"취소",!confirmSelected))FinishMenuPrompt(false);
+            else if(Choice(ok,"확인",!canConfirm||confirmSelected))FinishMenuPrompt(canConfirm);
         }
 
         static readonly Key[] moveArrows={Key.UpArrow,Key.DownArrow,Key.LeftArrow,Key.RightArrow};

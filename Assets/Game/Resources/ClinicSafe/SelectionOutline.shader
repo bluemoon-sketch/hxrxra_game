@@ -13,9 +13,19 @@ Shader "Hidden/Horora/ClinicSelection"
             #pragma vertex Project
             #pragma fragment Fill
             float4x4 _ObjectToClip;
+            float4x4 _ObjectToDesk;
             float4 Project(float4 vertex : POSITION) : SV_POSITION
             {
-                return mul(_ObjectToClip, vertex);
+                float4 pos = mul(_ObjectToClip, vertex);
+                float4 desk = mul(_ObjectToDesk, vertex);
+                if (desk.w > 0)
+                {
+                    // The tower sits on a lower shelf beside the monitors.
+                    // Clip at the two support heights without moving the screen silhouette.
+                    float baseHeight = desk.x > .65 ? .665 : .78;
+                    pos.z = pos.w - (desk.y - baseHeight) * .1;
+                }
+                return pos;
             }
             half4 Fill() : SV_Target { return 1; }
             ENDHLSL
