@@ -56,10 +56,10 @@ namespace Ponyeo {
             WardDamage(impact);
             WardRecoil(source);
         }
-        internal void WardDamage(AudioClip impact,float damage=15f){
-            // The hospital has no death transition. Keep its last pulse alive.
-            hp=Mathf.Max(1f,hp-damage);
-            tour.cues.PlayOneShot(impact,.65f);
+        internal void WardDamage(AudioClip impact,float damage=15f,float volume=.65f){
+            hp=Mathf.Max(0,hp-damage);
+            if(hp<.001f)hp=0;
+            tour.cues.PlayOneShot(impact,volume);
         }
         internal void WardRecoil(Vector3 source,float duration=.38f){
             ResetCombo();
@@ -73,7 +73,7 @@ namespace Ponyeo {
         bool Kicking=>!Bar&&Combo==2;
         static readonly string[] arcs={"ArcIn","ArcOut","ArcDown"};
         public void Equip(int slot){
-            if(Busy||TurningBack||!tour||tour.BlockInput||slot<0||slot>2)return;
+            if(Busy||TurningBack||!tour||tour.BlockInput||tour.EatingCheese||slot<0||slot>2)return;
             ToggleEquipment(slot);
         }
         internal void ToggleEquipment(int slot){
@@ -107,7 +107,7 @@ namespace Ponyeo {
             ShowEquipment(true);
         }
         void QueueStrike(){
-            if(tour.BlockInput||Crouched||TurningBack||Jumping||Time.time<landingUntil)return;
+            if(tour.BlockInput||tour.EatingCheese||Crouched||TurningBack||Jumping||Time.time<landingUntil)return;
             if(Combo>0){
                 if(Combo<(Bar?3:2)&&Time.time>=started+.075f&&Time.time<attackUntil)buffered=true;
                 return;
@@ -333,6 +333,7 @@ namespace Ponyeo {
         void PoseEquipment(){
             if(!crowbar)return;
             if(!TorchEquipped)PoseFreeArm();
+            if(tour.EatingCheese){tour.PoseCheese();return;}
             Vector3 grip=FitToolToHand();
             Vector3 point=Tool==2?cutters.TransformPoint(0,.514f,0):Bar?crowbar.TransformPoint(.014f,.649f,0):Kicking?ankle.position+transform.forward*.105f:grip;
             streak.transform.position=point;
@@ -374,31 +375,64 @@ namespace Ponyeo {
                 flash.color=tint;
             }
         }
-        [System.NonSerialized] GUIStyle slotKey;
+        [System.NonSerialized] GUIStyle slotKey,slotCount;
+        static readonly Color beltMint=new Color32(96,242,190,255);
+        static void BeltPanel(Rect rect,Color ink,float radius,float border=0){
+            GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,ink,border,radius);
+        }
+        void DrawBeltKey(Rect slot,string label,bool available,bool active){
+            slotKey.fontSize=14;
+            var content=new GUIContent(label);
+            float width=slotKey.CalcSize(content).x;
+            // Let rebound keys use the full top edge without spilling into the next slot.
+            float room=slot.width-14;
+            if(width>room)slotKey.fontSize=Mathf.Max(8,Mathf.FloorToInt(14*room/width));
+            var cap=new Rect(slot.x+4,slot.y+4,Mathf.Clamp(Mathf.Ceil(width)+8,19,slot.width-8),19);
+            BeltPanel(cap,active?beltMint:available?new Color(.19f,.25f,.29f,.96f):new Color(.12f,.16f,.19f,.7f),4);
+            GUI.color=active?new Color(.02f,.12f,.12f):available?Color.white:new Color(.62f,.71f,.75f,.75f);
+            GUI.Label(cap,content,slotKey);
+            GUI.color=Color.white;
+        }
         public void DrawToolbelt(GUIStyle baseStyle,Rect bounds){
-            if(!toolbelt)return;
-            const int count=3;
-            const float width=72,height=76,gap=6,margin=12,iconSize=51;
-            float left=bounds.xMax-margin-count*width-(count-1)*gap,top=bounds.yMax-margin-height;
+            if(!toolbelt||Event.current.type!=EventType.Repaint)return;
+            const int tools=3;
+            const float size=64,gap=6,margin=12;
+            float right=bounds.xMax-margin,top=bounds.yMax-margin-size;
             slotKey??=new GUIStyle{
-                font=baseStyle.font,fontSize=13,fontStyle=FontStyle.Bold,
-                alignment=TextAnchor.MiddleLeft,normal={textColor=Color.white},hover={textColor=Color.white}
+                font=baseStyle.font,fontSize=14,fontStyle=FontStyle.Bold,clipping=TextClipping.Clip,
+                alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}
             };
+            slotCount??=new GUIStyle(slotKey){fontSize=16};
             var previousColor=GUI.color;
             var previousContentColor=GUI.contentColor;
-            GUI.contentColor=Color.white;
-            for(int i=0;i<count;i++){
-                var slot=new Rect(left+i*(width+gap),top,width,height);
-                bool current=i==0?TorchEquipped:i==Tool;
-                GUI.color=current?new Color(1,.84f,.75f):new Color(.61f,.69f,.76f,.76f);
-                GUI.DrawTexture(slot,tour.actionPlate);
-                if(tour.HasSlot(i)){
-                    GUI.color=i==0&&!lightOn?Color.gray:Color.white;
-                    var icon=new Rect(0,0,iconSize,iconSize){center=slot.center};
-                    GUI.DrawTextureWithTexCoords(icon,toolbelt,new Rect((float)i/count,0,1f/count,1));
+            GUI.color=GUI.contentColor=Color.white;
+            int remaining=tour.CheeseCount;
+            for(int i=0;i<=tools;i++){
+                var slot=new Rect(right-size-(tools-i)*(size+gap),top,size,size);
+                bool cheese=i==tools;
+                bool available=cheese?remaining>0:tour.HasSlot(i);
+                bool active=available&&(cheese?tour.EatingCheese:i==0?TorchEquipped:i==Tool&&!tour.EatingCheese);
+
+                BeltPanel(slot,active?new Color(.03f,.16f,.16f,.86f):new Color(.025f,.055f,.082f,available?.79f:.52f),7);
+                BeltPanel(slot,active?beltMint:new Color(.68f,.80f,.85f,available?.48f:.22f),7,active?1.6f:1);
+                if(active)BeltPanel(new Rect(slot.center.x-11,slot.yMax-3,22,3),beltMint,1.5f);
+
+                if(cheese){
+                    var icon=tour.CheeseIcon;
+                    GUI.color=available?Color.white:new Color(.7f,.76f,.82f,.3f);
+                    if(icon)GUI.DrawTexture(new Rect(slot.x+11,slot.y+5,50,50),icon,ScaleMode.ScaleToFit);
+                    GUI.color=Color.white;
+                    var count=new Rect(slot.xMax-35,slot.yMax-22,31,19);
+                    BeltPanel(count,new Color(.02f,.045f,.065f,.93f),4);
+                    GUI.color=available?Color.white:new Color(.62f,.71f,.75f,.75f);
+                    GUI.Label(count,remaining.ToString(),slotCount);
+                    GUI.color=Color.white;
+                }else if(available){
+                    GUI.color=i==0&&!lightOn?new Color(.69f,.75f,.79f):Color.white;
+                    GUI.DrawTextureWithTexCoords(new Rect(slot.x+8,slot.y+7,50,50),toolbelt,new Rect((float)i/tools,0,1f/tools,1));
+                    GUI.color=Color.white;
                 }
-                GUI.color=Color.white;
-                GUI.Label(new Rect(slot.x+5,slot.y+2,width-10,18),tour.Binding(Key.Digit1+i),slotKey);
+                DrawBeltKey(slot,tour.Binding(cheese?Key.C:Key.Digit1+i),available,active);
             }
             GUI.color=previousColor;
             GUI.contentColor=previousContentColor;

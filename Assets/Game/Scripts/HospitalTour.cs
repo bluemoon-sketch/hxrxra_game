@@ -16,7 +16,10 @@ namespace Ponyeo {
             get=>inSequence;
             private set {
                 // Stop input-driven motion only on entry. The sequence may then direct a walk.
-                if(value&&!inSequence)player.StopLocomotion();
+                if(value&&!inSequence){
+                    if(EatingCheese)StopEatingCheese();
+                    player.StopLocomotion();
+                }
                 inSequence=value;
             }
         }
@@ -78,6 +81,7 @@ namespace Ponyeo {
             ReleaseSujinFx();
             if(titleFont)Destroy(titleFont);
             if(pulseInk)Destroy(pulseInk);
+            if(cheeseMaterial)Destroy(cheeseMaterial);
             if(biteInk)Destroy(biteInk);
             if(boardTimber)Destroy(boardTimber);
             wreck?.Release();
@@ -173,6 +177,7 @@ namespace Ponyeo {
         }
         // Match the animated arm to the rotating bar, using the actual imported finger bases.
         void LateUpdate(){
+            TrackPulseHealth();
             if(lounge!=null){PoseLoungePlayer();return;}
             if(onTitle){PoseTitleIdle();return;}
             if(inspectingItem)RenderItemView();
@@ -193,8 +198,9 @@ namespace Ponyeo {
             if(parkReach>0){PoseParkPickup();return;}
             if(prying){PosePry();return;}
             if(InspectingSafe&&!paused)UpdateSelectionOutline(SafeSelection);
+            else if(nearGeneratorFuse&&!BlockInput)UpdateSelectionOutline(generatorFuse);
             else if(nearPowerSwitch&&!BlockInput)UpdateSelectionOutline(aimingFuses?fusePanel:switchPlate);
-            else if(outlinedMesh&&(outlinedMesh==fusePanel||outlinedMesh==switchPlate))ReleaseSelectionOutline();
+            else if(outlinedMesh&&(outlinedMesh==fusePanel||outlinedMesh==switchPlate||outlinedMesh==generatorFuse))ReleaseSelectionOutline();
             if(flinch>0){PoseFlinch();return;}
             if(mapReach>0){PoseMapPickup();return;}
             if(Ringing||grasp>0)PosePhone();
@@ -305,8 +311,29 @@ namespace Ponyeo {
             opening.Begin(player,menFirst?ArrivalDialogue.Scene.MensRoomFirst:ArrivalDialogue.Scene.MensRoomAfterWomens);
             return true;
         }
+        bool ending,clearedDemo,returningFromEnding;
+        float endingStarted;
+        void ShowEnding(bool clear){
+            if(ending)return;
+            ending=true;
+            clearedDemo=clear;
+            endingStarted=Time.unscaledTime;
+            InSequence=true;
+            Resume(true);
+        }
+        void ReturnFromEnding(){
+            if(returningFromEnding)return;
+            returningFromEnding=true;
+            Restart(!clearedDemo&&PlayerPrefs.HasKey(checkpoint)?EntryMode.Load:EntryMode.NewGame);
+        }
         void Update(){
             var k=Keyboard.current;
+            if(EatingCheese&&!paused)UpdateCheese();
+            if(player.hp<=0&&Entered&&!onTitle&&!ending)ShowEnding(false);
+            if(ending){
+                UpdateEndingInput(k,clearedDemo,Time.unscaledTime-endingStarted);
+                return;
+            }
             float z=player.transform.position.z,x=player.transform.position.x;
             if(!InFlashback)AmbienceFrame(Time.deltaTime);
             for(int i=0;i<rain.Length;i++)rain[i].localPosition=new Vector3(rain[i].localPosition.x,Mathf.Repeat(11-Time.time*9.8f,11)-(i%2)*11,rain[i].localPosition.z);
@@ -334,12 +361,14 @@ namespace Ponyeo {
             if(!InSequence&&!Hidden&&HandleInventory(k))return;
             if((!InSequence||Hidden)&&HandleMenu(k))return;
             if(InSequence)return;
+            if(!BlockInput&&Down(Key.C))EatCheese();
             if(level==0&&inside!=(z>.35f))SetAtmosphere(z>.35f);
             CheckHallBlocks();
             CheckStorageEntry();
-            bool use=Down(Key.E)&&!player.Busy;
+            CheckGeneratorEntry();
+            bool use=Down(Key.E)&&!player.Busy&&!EatingCheese;
             canOpen=canClose=false;
-            nearReader=nearPowerSwitch=nearSafe=nearGuardKey=nearBadge=nearExamKey=nearLab=nearMedicine=nearSheet=false;
+            nearReader=nearGeneratorFuse=nearPowerSwitch=nearSafe=nearGuardKey=nearBadge=nearExamKey=nearLab=nearMedicine=nearSheet=false;
             if(CheckClinicPeek(player.transform.position))return;
             if(CheckInjectionRoom(player.transform.position))return;
             if(CheckWashrooms()||CheckSujin(use))return;
@@ -389,9 +418,9 @@ namespace Ponyeo {
         }
         void OnGUI(){
             if(!paused&&!onTitle)DrawBiteBlood();
-            if(!cheatsOpen&&whisper>0){DrawWhisper();return;}
-            if(!cheatsOpen&&yelpScale>0){DrawYelp();return;}
-            if(!InFlashback&&!onTitle&&!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe&&!wardenKnockback)||opening&&opening.Active))return;
+            if(!ending&&!cheatsOpen&&whisper>0){DrawWhisper();return;}
+            if(!ending&&!cheatsOpen&&yelpScale>0){DrawYelp();return;}
+            if(!ending&&!InFlashback&&!onTitle&&!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe&&!wardenKnockback)||opening&&opening.Active))return;
             if(style==null)style=new GUIStyle(GUI.skin.label){font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20),fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};
             // Keep the 1280 x 720 layout centered without stretching text on wider screens.
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
@@ -400,6 +429,7 @@ namespace Ponyeo {
             uiBounds=new Rect(-offset.x/scale,-offset.y/scale,Screen.width/scale,Screen.height/scale);
             GUI.matrix=Matrix4x4.TRS(offset,Quaternion.identity,new Vector3(scale,scale,1));
             GUI.color=GUI.contentColor=Color.white;
+            if(ending){DrawEnding(clearedDemo,Time.unscaledTime-endingStarted);return;}
             if(InFlashback&&!paused){DrawFlashback();return;}
             if(onTitle){
                 if(page==0)DrawTitle();else Menu();
@@ -421,18 +451,19 @@ namespace Ponyeo {
             if(paused){Menu();return;}
             if(InspectingSafe){DrawSafe();return;}
             DrawPulse();
+            DrawPatientHealth();
             DrawWardenHealth();
             if(wardenKnockback)return;
             player.DrawToolbelt(style,uiBounds);
             DrawQuickSave();
             if(Time.time<readerNoticeUntil)GUI.Label(new Rect(390,58,500,36),"아무 효과가 없었다.",style);
             else if(Time.time<labNoticeUntil)GUI.Label(new Rect(390,58,500,36),"제2 진료실 열쇠 획득",style);
-            else if(Time.time<chipNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{(pickedPawn?pawnName:ChipName)} 획득    [{Binding(Key.I)}] 인벤토리",style);
+            else if(Time.time<chipNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{(pickedPawn?pawnName:ChipName)} 획득    [{Binding(Key.I)} / Tab] 인벤토리",style);
             else if(Time.time<mapNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{firstFloorMapName} 획득    [{Binding(Key.M)}] 지도 열기",style);
             if(nearReader)KeyPrompt(PromptAction.UseItem);
-            else if(nearPowerSwitch){
+            else if(nearGeneratorFuse||nearPowerSwitch){
                 DrawSelectionOutline();
-                KeyPrompt(aimingFuses?PromptAction.UseFuse:PromptAction.Inspect);
+                KeyPrompt(nearPowerSwitch&&aimingFuses?PromptAction.UseFuse:PromptAction.Inspect);
             }
             else if(nearPawn)KeyPrompt(PromptAction.Pickup);
             else if(nearChip||nearMap||nearSafe||nearBadge||nearGuardKey||nearExamKey||nearLab||nearMedicine||nearSheet)KeyPrompt(PromptAction.Inspect);

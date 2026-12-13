@@ -10,6 +10,9 @@ namespace Ponyeo {
         [Min(1)] public int maxHP=180;
         [Min(0)] public float stunSeconds=5;
         public int HP {get;private set;}
+        internal float HealthVisibleUntil {get;private set;}
+        Transform patientHead;
+        internal Vector3 PatientHealthAnchor=>patientHead?patientHead.position+Vector3.up*.41f:transform.position+Vector3.up*(standingHeight+.18f);
         public bool Stunned=>Motion=="Fall"||Motion=="GetUp";
         const float Reach=1.62f,RunSpeed=2.58f;
         static readonly string[] Samples={"HitLeft","HitRight","HitHeavy","Attack","Fall"};
@@ -41,8 +44,9 @@ namespace Ponyeo {
         void OnEnable(){
             PrepareVoice();
             HP=maxHP;
+            HealthVisibleUntil=0;
             matronHits=receivedHits=0;
-            lastPattern=Pattern.None;
+            lastPattern=lastHeavy=Pattern.None;
             lastChargeWasFeint=false;
             wardenEscaping=false;
             if(voice==WardVoice.Matron)ResetHunt();
@@ -85,9 +89,14 @@ namespace Ponyeo {
                 HP=Mathf.CeilToInt(maxHP*(limit-receivedHits)/(float)limit);
                 if(voice==WardVoice.Warden){
                     // The fortieth blow is the sole interruption, including during a charge.
-                    if(receivedHits>=limit)tour.StartCoroutine(tour.WardenThrow(this,false));
+                    if(receivedHits>=limit)tour.StartCoroutine(tour.WardenThrow(this,WardenThrowKind.Exit));
                     else if(!Pursuing)Track(tour.player.transform.position);
                     return;
+                }
+                if(tour&&!showcase){
+                    if(!patientHead)patientHead=transform.Find("Hip/Chest/Head");
+                    HealthVisibleUntil=Time.time+3f;
+                    tour.ShowPatientHealth(this);
                 }
                 if(receivedHits>=limit){
                     KnockDown();
@@ -189,7 +198,7 @@ namespace Ponyeo {
                 attackTime+=dt;
                 if(attackTime+.00001f<Exhaustion)return;
                 StopPattern();
-                if(lastPattern==Pattern.Circle&&TryDoubleSwipe())return;
+                if(lastPattern is (Pattern.Circle or Pattern.Lane or Pattern.Feint)&&TryCloseAttack())return;
             }
             if(pattern!=Pattern.None){
                 if(tour.InSequence||tour.Hidden||tour.PlayerDoor)StopPattern();

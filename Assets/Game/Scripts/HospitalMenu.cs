@@ -5,8 +5,8 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         public Texture2D pauseArt,actionPlate;
-        static readonly Key[] defaults={Key.W,Key.S,Key.A,Key.D,Key.LeftShift,Key.LeftCtrl,Key.Space,Key.E,Key.F,Key.Q,Key.Digit1,Key.Digit2,Key.Digit3,Key.M,Key.I};
-        static readonly string[] commands={"앞으로","뒤로","왼쪽","오른쪽","달리기","앉기","점프","상호작용","손전등 전원","깨살 권법","손전등 장착 / 해제","빠루 장착 / 해제","절단기 장착 / 해제","지도 열기 / 닫기","인벤토리 열기 / 닫기"};
+        static readonly Key[] defaults={Key.W,Key.S,Key.A,Key.D,Key.LeftShift,Key.LeftCtrl,Key.Space,Key.E,Key.F,Key.Q,Key.Digit1,Key.Digit2,Key.Digit3,Key.M,Key.I,Key.C};
+        static readonly string[] commands={"앞으로","뒤로","왼쪽","오른쪽","달리기","앉기","점프","상호작용","손전등 전원","깨살 권법","손전등 장착 / 해제","깨살 1호 장착 / 해제","깨살 3호 장착 / 해제","지도 열기 / 닫기","인벤토리 열기 / 닫기","치즈 먹기"};
         readonly Key[] keys=(Key[])defaults.Clone();
         int page,waiting=-1,resumeFrame=-1;
         bool cheatsOpen;
@@ -18,7 +18,8 @@ namespace Ponyeo {
             (EntryMode.AfterGuardKeys,"관리실 열쇠 3개 획득 직후"),
             (EntryMode.AfterPharmacyNote,"약국 쪽지 획득 직후"),
             (EntryMode.EnterStorage,"창고 진입 직후"),
-            (EntryMode.AfterWarden,"워든 처치 후")
+            (EntryMode.AfterWarden,"워든 처치 후"),
+            (EntryMode.EnterGenerator,"비상발전기실 진입 직후")
         };
         const string prefix="Myeongsuk.controls.";
         void LoadKeys(){
@@ -28,7 +29,7 @@ namespace Ponyeo {
             }
             // Keep older bindings when a newly added action's default key is already in use.
             for(int i=0;i<keys.Length;i++)
-                if(keys[i]==Key.Tab||Array.IndexOf(keys,keys[i],0,i)>=0)
+                if(keys[i] is Key.Tab or Key.F1||Array.IndexOf(keys,keys[i],0,i)>=0)
                     keys[i]=Array.Find(defaults,key=>Array.IndexOf(keys,key)<0);
         }
         void SaveKeys(){
@@ -58,7 +59,7 @@ namespace Ponyeo {
         }
         bool HandleCheats(Keyboard k){
             if(paused&&!cheatsOpen)return false;
-            bool toggle=k.tabKey.wasPressedThisFrame&&!k.altKey.isPressed;
+            bool toggle=k.f1Key.wasPressedThisFrame&&!k.altKey.isPressed;
             if(!toggle&&!(cheatsOpen&&k.escapeKey.wasPressedThisFrame))return cheatsOpen;
             cheatsOpen=!cheatsOpen;
             // Keep the dialogue active so its coroutine waits while the menu is up.
@@ -109,7 +110,7 @@ namespace Ponyeo {
             if(page==3)SettingKeys(k);
             if(waiting>=0){
                 foreach(var key in k.allKeys){
-                    if(!key.wasPressedThisFrame||key.keyCode==Key.None||key.keyCode==Key.Tab)continue;
+                    if(!key.wasPressedThisFrame||key.keyCode is Key.None or Key.Tab or Key.F1)continue;
                     var other=Array.IndexOf(keys,key.keyCode);
                     if(other>=0)keys[other]=keys[waiting];
                     keys[waiting]=key.keyCode;SaveKeys();waiting=-1;break;
@@ -171,7 +172,7 @@ namespace Ponyeo {
                 }
                 GUI.EndGroup();
                 Label(87,608,"선택한 지점으로 이동하고 기존 저장 기록을 덮어씁니다.",caption,Color.white);
-                Label(87,648,"TAB  /  ESC     게임으로 돌아가기",caption,rose);
+                Label(87,648,"F1  /  ESC     게임으로 돌아가기",caption,rose);
                 return;
             }
             if(page==0){DrawPause();return;}

@@ -5,12 +5,13 @@ using UnityEngine;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         Transform badgeReader,readerFace;
+        HospitalDoor stairGate;
         bool nearReader,usingReader,nearPowerSwitch;
         float readerNoticeUntil;
 
         void PrepareElectricalRoom(){
             var floor=floors[0].transform;
-            var stairGate=doors.Single(d=>d.stair>0&&d.transform.parent==floor);
+            stairGate=doors.Single(d=>d.stair>0&&d.transform.parent==floor);
             FitMotorDoor(stairGate);
             // The solid side of the terminal faces the hall, with a separate laminated RFID face.
             badgeReader=WardProp.Place(stairGate.transform,"PowerPad",new Vector3(-1.54f,1.16f,-.127f),0,1,false,Vector3.one);
@@ -25,6 +26,7 @@ namespace Ponyeo {
 
         bool TryElectrical(bool use){
             if(level!=0||!Entered||BlockInput||player.Busy)return false;
+            if(TryGeneratorFuse(use))return true;
             bool Facing(Transform target,float reach){
                 var delta=target.position-player.transform.position;
                 delta.y=0;
@@ -46,7 +48,8 @@ namespace Ponyeo {
             nearPowerSwitch=!use;
             var view=player.view.transform;
             var seam=powerLever.position+Vector3.up*.19f;
-            aimingFuses=fuseCount>0&&!FusesFull&&Vector3.Dot(seam-view.position,view.up)<0;
+            // At arm's length the seam can fall below the lowest reachable camera angle.
+            aimingFuses=fuseCount>0&&!FusesFull&&player.pitch<38f&&Vector3.Dot(seam-view.position,view.up)<0;
             if(!use)return true;
             if(aimingFuses)StartCoroutine(ElectricalCloseup(powerLever.position+Vector3.up*.53f,
                 new Vector3(-.06f,.04f,-1.04f),InsertFuses()));
@@ -64,8 +67,13 @@ namespace Ponyeo {
                 knownLocks|=DoorLock.Upstairs;
                 if(ReadControls){PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);PlayerPrefs.Save();}
             }
-            StartCoroutine(ElectricalCloseup(readerFace.position,new Vector3(.16f,.045f,-.51f),
-                TapParkBadge(),mainOn?null:ArrivalDialogue.Scene.ReaderOffline));
+            StartCoroutine(ReadDoctorBadge());
+        }
+
+        IEnumerator ReadDoctorBadge(){
+            yield return ElectricalCloseup(readerFace.position,new Vector3(.16f,.045f,-.51f),
+                TapParkBadge(),mainOn?null:ArrivalDialogue.Scene.ReaderOffline);
+            if(mainOn)yield return FinishDemo();
         }
 
         IEnumerator TapParkBadge(){
@@ -80,10 +88,64 @@ namespace Ponyeo {
                 float u=Mathf.SmoothStep(0,1,Mathf.Min(t/.4f,(1.18f-t)/.32f));
                 card.position=readerFace.position+Vector3.Lerp(new Vector3(.19f,-.40f,-.22f),new Vector3(.022f,-.033f,-.011f),u);
                 card.rotation=Quaternion.Euler(12*(1-u),-18*(1-u),Mathf.Lerp(-25,-9,u));
+                if(mainOn&&t<.4f&&t+Time.deltaTime>=.4f)cues.PlayOneShot(padClick,.58f);
                 yield return null;
             }
             Destroy(card.gameObject);
-            if(mainOn)ReleaseDoor(DoorLock.Upstairs);
+        }
+
+        // Keep the last playable checkpoint on 1F. This door goes straight to the
+        // demo ending, so neither its opening nor the ascent calls SetLevel.
+        IEnumerator FinishDemo(){
+            InSequence=true;
+            PlayerDoor=stairGate;
+            var gate=stairGate.transform;
+            var body=player.transform;
+            var cam=player.view;
+            var lamp=player.flashlight;
+            player.ShowEquipment(false);
+            player.SetPlayerVisible(true);
+            cam.clearFlags=CameraClearFlags.SolidColor;
+            cam.backgroundColor=Color.black;
+            cam.fieldOfView=52;
+            var start=gate.InverseTransformPoint(body.position);
+            var landing=new Vector3(0,start.y,.12f);
+            var walk=landing-start;
+            float approach=Mathf.Max(.85f,walk.magnitude/1.32f);
+            var facing=body.rotation;
+            var stride=gate.rotation*Quaternion.LookRotation(walk);
+            const float slide=1.1f,lead=.45f;
+            doorAudio.Interior(cues,stairGate,false);
+            for(float t=0;t<approach+lead;t+=Time.deltaTime){
+                stairGate.Swing(t/slide,-1);
+                float u=Mathf.Clamp01((t-lead)/approach);
+                var pose=Quaternion.Slerp(facing,stride,Phase(t,.12f,.58f));
+                body.SetPositionAndRotation(gate.TransformPoint(Vector3.Lerp(start,landing,u)),
+                    Quaternion.Slerp(pose,gate.rotation,Phase(u,.55f,1)));
+                if(t>=lead)player.UpdateGait(walk.magnitude/approach,false);
+                cam.transform.position=gate.TransformPoint(.86f,1.61f,-3.95f+.94f*u);
+                cam.transform.LookAt(gate.TransformPoint(-.41f*(1-u),1.28f,0));
+                lamp.enabled=player.lightOn;
+                lamp.transform.SetPositionAndRotation(body.position+Vector3.up*1.26f,body.rotation);
+                yield return null;
+            }
+            stairGate.Swing(1,-1);
+            // Reverse to a close shot from the landing. Lift on alternating footfalls.
+            cam.fieldOfView=40;
+            float beat=player.animationPlayer["Walk"].length*.5f;
+            player.UpdateGait(1.125f,false);
+            for(float t=0;t<beat*5;t+=Time.deltaTime){
+                float steps=t/beat;
+                float rise=Mathf.Floor(steps)+Mathf.SmoothStep(0,1,Mathf.Repeat(steps,1));
+                var at=gate.TransformPoint(0,start.y+.166f*rise,.12f+.31f*steps);
+                body.SetPositionAndRotation(at,gate.rotation);
+                cam.transform.position=gate.TransformPoint(.37f,2.25f+.11f*steps,2.02f+.20f*steps);
+                cam.transform.LookAt(at+Vector3.up*1.22f);
+                lamp.transform.SetPositionAndRotation(at+Vector3.up*1.26f,gate.rotation*Quaternion.Euler(-15,0,0));
+                yield return null;
+            }
+            PlayerDoor=null;
+            ShowEnding(true);
         }
 
         IEnumerator ElectricalCloseup(Vector3 target,Vector3 offset,IEnumerator action,ArrivalDialogue.Scene? reaction=null){

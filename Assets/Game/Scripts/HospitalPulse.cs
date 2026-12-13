@@ -1,14 +1,66 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         Material pulseInk;
         float pulsePhase;
+        float lastHp=100,fullSince=-10,healedAt=-10;
+        string healText;
+        [System.NonSerialized] GUIStyle healLabel;
+        void TrackPulseHealth(){
+            float hp=player.hp;
+            if(hp>lastHp){
+                healedAt=Time.time;
+                healText="+"+Mathf.RoundToInt(hp-lastHp);
+                if(hp>=100)fullSince=Time.time;
+            }else if(hp<lastHp){
+                fullSince=healedAt=-10;
+            }
+            lastHp=hp;
+        }
+        float PulseOpacity(){
+            if(player.hp<100)return 1;
+            float t=Time.time-fullSince-5;
+            if(t<=0)return 1;
+            if(t>=1)return 0;
+            // Two soft blinks, then fade out.
+            return (.55f+.45f*Mathf.Cos(t*Mathf.PI*5))*(1-Mathf.SmoothStep(0,1,(t-.74f)/.26f));
+        }
         static readonly int phaseId=Shader.PropertyToID("_Phase");
         static readonly int inkId=Shader.PropertyToID("_Ink");
 
+        readonly List<WardMonster> woundedPatients=new();
+        internal void ShowPatientHealth(WardMonster patient){
+            if(!woundedPatients.Contains(patient))woundedPatients.Add(patient);
+        }
+        void DrawPatientHealth(){
+            if(Event.current.type!=EventType.Repaint)return;
+            var camera=player.view;
+            for(int i=woundedPatients.Count-1;i>=0;i--){
+                var patient=woundedPatients[i];
+                if(!patient||!patient.isActiveAndEnabled||Time.time>=patient.HealthVisibleUntil){
+                    woundedPatients.RemoveAt(i);
+                    continue;
+                }
+                var anchor=patient.PatientHealthAnchor;
+                var point=camera.WorldToViewportPoint(anchor);
+                if(point.z<=0||point.x<0||point.x>1||point.y<0||point.y>1||
+                    Physics.Linecast(camera.transform.position,anchor,1,QueryTriggerInteraction.Ignore))continue;
+                float x=uiBounds.xMin+uiBounds.width*point.x-48;
+                float y=uiBounds.yMax-uiBounds.height*point.y-4;
+                float fill=96f*patient.HP/patient.maxHP;
+                SafeRect(new Rect(x-2,y-2,100,10),new Color(.025f,.018f,.018f,.9f));
+                SafeRect(new Rect(x,y,96,6),new Color32(74,51,49,255));
+                if(fill>0)SafeRect(new Rect(x,y,fill,6),new Color32(230,74,76,255));
+                for(int j=1;j<6;j++)SafeRect(new Rect(x+16*j,y,1,6),new Color(0,0,0,.65f));
+            }
+        }
+
         void DrawPulse(){
             if(Event.current.type!=EventType.Repaint)return;
+            float opacity=PulseOpacity();
+            if(opacity<=0)return;
             if(!pulseInk)pulseInk=new Material(Resources.Load<Shader>("HospitalPulse"));
 
             float hp=player.hp;
@@ -17,11 +69,20 @@ namespace Ponyeo {
             pulsePhase=Mathf.Repeat(pulsePhase+Time.deltaTime*bpm/60f,1f);
             Color tint=hp>60?new Color32(96,242,190,255):
                 hp>30?new Color32(255,180,64,255):new Color32(255,64,76,255);
+            float healing=Mathf.Clamp01((Time.time-healedAt)/.95f);
+            tint=Color.Lerp(tint,new Color(.67f,1,.89f),1-Mathf.SmoothStep(0,1,healing*2));
+            tint.a=opacity;
             pulseInk.SetFloat(phaseId,pulsePhase);
             pulseInk.SetVector(inkId,tint);
             const float margin=12, width=224, height=64;
             var area=new Rect(uiBounds.xMin+margin,uiBounds.yMax-margin-height,width,height);
             Graphics.DrawTexture(area,Texture2D.whiteTexture,pulseInk);
+            if(healing<1){
+                healLabel??=new GUIStyle(style){fontSize=20,fontStyle=FontStyle.Bold};
+                var label=new Rect(area.xMax-62,area.y-23*Mathf.Sqrt(healing),70,27);
+                float alpha=1-Mathf.SmoothStep(0,1,(healing-.52f)/.48f);
+                OptionText(label,healText,healLabel,new Color(.5f,1,.8f,alpha));
+            }
         }
     }
 }

@@ -322,8 +322,10 @@ def bay(x,z,kind,*,phone=True):
   bounds(a,1.12,36.59,.766,2.24,2.081)
  elif kind=='supplies':
   rack(x-1.7,z+1.65);rack(x+.57,z+1.65);rack(x-1.96,z-1.3)
- elif kind=='ward':
-  bed(x-1.55,z+.5,True);bed(x+1.35,z+.5,True)
+ elif kind in ('ward','injection'):
+  # Keep the injection room's west door clear of the first curtain and its supports.
+  bed(x-1.55,z+.5,screen=kind!='injection')
+  bed(x+1.35,z+.5,True)
  elif kind=='electric':
   for a in [x-2.12,x-1.14,x+2.205]:
    prop('Distribution',a,0,41.465);bounds(a,1.16,41.465,.945,2.32,.78)
@@ -460,7 +462,7 @@ def roomset(floor):
  wall('x',8,16,18.5,[(13.64,1.74)])
  wall('x',8,16,24.45,[(10.43,1.7)])
  wall('x',8,16,30)
- east=[[('약국','med'),('조제실','med'),('제2진료실','exam'),('주사실','ward')],[('재활실','rest'),('물리치료실','ward'),('203호','ward'),('204호','ward')],[('검사실','lab'),('검체 보관실','med'),('내시경실','exam'),('회복실','ward')],[('전실','lab'),('오염물 보관실','med'),('403호','ward'),('404호','ward')]][floor]
+ east=[[('약국','med'),('조제실','med'),('제2진료실','exam'),('주사실','injection')],[('재활실','rest'),('물리치료실','ward'),('203호','ward'),('204호','ward')],[('검사실','lab'),('검체 보관실','med'),('내시경실','exam'),('회복실','ward')],[('전실','lab'),('오염물 보관실','med'),('403호','ward'),('404호','ward')]][floor]
  for j,(name,kind) in enumerate(east):
   z=[3.74,11.5,21.5,27.27][j]
   if floor==0 and j==0:

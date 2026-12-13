@@ -112,6 +112,8 @@ namespace Ponyeo {
             if(key>=0){
                 ReleaseDoor(guardKeys[key].door,guardKeyCheckpoint);
                 PlayItemPickup();
+            }else if(rotatingItem==ItemView.Fuse){
+                TakeGeneratorFuse();
             }else if(rotatingItem==ItemView.Chip){
                 FinishBloodChipPickup();
             }else if(rotatingItem==ItemView.Pawn){
@@ -133,8 +135,13 @@ namespace Ponyeo {
             }
         }
         void UpdateItemView(Keyboard keyboard){
+            if(InventoryOpen&&InventoryPressed(keyboard)){
+                CloseItemView();
+                CloseInventory();
+                return;
+            }
             if(keyboard.escapeKey.wasPressedThisFrame){CloseItemView();return;}
-            if(rotatingItem==ItemView.Cheese&&InventoryOpen&&(keyboard.eKey.wasPressedThisFrame||Down(Key.E))){
+            if(rotatingItem==ItemView.Cheese&&InventoryOpen&&(keyboard.eKey.wasPressedThisFrame||Down(Key.E)||Down(Key.C))){
                 EatCheese();
                 return;
             }

@@ -11,6 +11,8 @@ namespace Ponyeo {
 
         static void ClearOldFurniture(Transform floor) {
             // These fixtures have their collision baked separately into Ward1.
+            // Older Ward1 scenes have a curtain directly behind the west injection door.
+            static bool EntryDrape(Vector3 p) => At(p, 9.35f, 27.77f);
             // Keep the foot of the treatment bed just clear of the south wall trim.
             const float treatmentShift = 21.25f - 22.37f;
             foreach (Transform item in floor) {
@@ -18,6 +20,7 @@ namespace Ponyeo {
                 if (p.x > 8 && p.z > 18.5f && p.z < 24.45f &&
                     item.name is "DoctorDesk" or "DoctorPC" or "Telephone" or "OfficeSeat" or "WardBed" or "Drape" or "IVStand")
                     item.gameObject.SetActive(false);
+                if (item.name == "Drape" && EntryDrape(p)) item.gameObject.SetActive(false);
                 if (item.name == "WardBed" && (At(p, 10.45f, 27.77f) || At(p, 13.35f, 27.77f)))
                     item.gameObject.SetActive(false);
                 if ((item.name == "WardBed" && At(p, .07f, 22.37f)) ||
@@ -31,7 +34,7 @@ namespace Ponyeo {
                 if (At(p, .07f, 22.37f)) box.center = p + Vector3.forward * treatmentShift;
                 if (At(p, 12.31f, 22.27f) || At(p, 12.38f, 23.13f) || At(p, 12.38f, 23.319f)
                     || At(p, 10.16f, 20.95f) || At(p, 9.06f, 20.95f)
-                    || At(p, 10.45f, 27.77f) || At(p, 13.35f, 27.77f))
+                    || EntryDrape(p) || At(p, 10.45f, 27.77f) || At(p, 13.35f, 27.77f))
                     box.enabled = false;
             }
         }
@@ -132,7 +135,7 @@ namespace Ponyeo {
             Prop(group, "EyeChart", new Vector3(10.4f, 1.15f, 18.654f), solid: false);
             Prop(group, "WeighScale", new Vector3(11.52f, 0, 19.08f), 180);
 
-            // Injection bays retain their original privacy curtains and IV poles.
+            // Keep the divider between chairs and both IV poles.
             Prop(group, "InfusionChair", new Vector3(10.45f, 0, 27.77f), 180);
             Prop(group, "InfusionChair", new Vector3(13.35f, 0, 27.77f), 180);
             Prop(group, "SupplyTrolley", new Vector3(14.67f, 0, 25.16f), -16);

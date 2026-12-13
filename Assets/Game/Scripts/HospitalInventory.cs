@@ -12,6 +12,9 @@ namespace Ponyeo {
         const string cheeseKey=checkpoint+".cheese";
         const int startingCheese=20,cheeseHealing=50;
         int cheeseCount=startingCheese;
+        Texture2D cheeseIcon;
+        internal int CheeseCount=>cheeseCount;
+        internal Texture2D CheeseIcon=>cheeseIcon?cheeseIcon:cheeseIcon=Resources.Load<Texture2D>("Cheese/Icon");
         readonly List<(string name,Texture2D icon,Rect uv,ItemView view)> inventory=new();
         int selectedItem;
         bool inventoryMapOpen;
@@ -51,9 +54,9 @@ namespace Ponyeo {
                 inventory.Add(("응급실 열쇠",Resources.Load<Texture2D>("ClinicSafe/InventoryKey"),full,ItemView.EmergencyKey));
             var belt=player.toolbelt;
             if(HasSlot(0))inventory.Add(("손전등",belt,new Rect(0,0,1f/3,1),ItemView.Torch));
-            if(HasSlot(1))inventory.Add(("크로우바",belt,new Rect(1f/3,0,1f/3,1),ItemView.Crowbar));
-            if(HasSlot(2))inventory.Add(("절단기",belt,new Rect(2f/3,0,1f/3,1),ItemView.Cutters));
-            if(cheeseCount>0)inventory.Add(("치즈",Resources.Load<Texture2D>("Cheese/Icon"),full,ItemView.Cheese));
+            if(HasSlot(1))inventory.Add(("깨살 1호",belt,new Rect(1f/3,0,1f/3,1),ItemView.Crowbar));
+            if(HasSlot(2))inventory.Add(("깨살 3호",belt,new Rect(2f/3,0,1f/3,1),ItemView.Cutters));
+            if(cheeseCount>0)inventory.Add(("치즈",CheeseIcon,full,ItemView.Cheese));
             selectedItem=0;
             inventoryMapOpen=false;
             inventoryPointer=Vector2.negativeInfinity;
@@ -71,23 +74,6 @@ namespace Ponyeo {
             else BeginItemView(kind);
         }
 
-        bool CanEatCheese=>cheeseCount>0&&player.hp>0&&player.hp<100;
-        void EatCheese(){
-            if(!CanEatCheese)return;
-            player.hp=Mathf.Min(100,player.hp+cheeseHealing);
-            cheeseCount--;
-            if(ReadControls){
-                PlayerPrefs.SetInt(cheeseKey,cheeseCount);
-                PlayerPrefs.Save();
-            }
-            if(cheeseCount>0)return;
-            inspectingItem=false;
-            ReleaseBadgeImage();
-            inventory.RemoveAt(selectedItem);
-            selectedItem=Mathf.Min(selectedItem,inventory.Count-1);
-            resumeFrame=Time.frameCount;
-        }
-
         void ChangeInventoryPage(int direction){
             int page=selectedItem/itemsPerPage+direction;
             if(page>=0&&page*itemsPerPage<inventory.Count)selectedItem=page*itemsPerPage;
@@ -99,9 +85,11 @@ namespace Ponyeo {
             Resume(false);
             resumeFrame=Time.frameCount;
         }
+        bool InventoryPressed(Keyboard k)=>Down(Key.I)||(k.tabKey.wasPressedThisFrame&&!k.altKey.isPressed);
         bool HandleInventory(Keyboard k){
+            bool toggle=InventoryPressed(k);
             if(!InventoryOpen){
-                if((BlockInput&&!exploring)||!Down(Key.I))return false;
+                if((BlockInput&&!exploring)||!toggle)return false;
                 CollectInventory();
                 InventoryOpen=true;
                 Resume(true);
@@ -114,13 +102,13 @@ namespace Ponyeo {
                     recordLetterOpen=false;
                     return true;
                 }
-                if(!Down(Key.I))return true;
+                if(!toggle)return true;
             }
             if(inventoryMapOpen&&(back||Down(Key.M))){
                 inventoryMapOpen=false;
                 return true;
             }
-            if(back||Down(Key.I)){
+            if(back||toggle){
                 CloseInventory();
                 return true;
             }
@@ -175,7 +163,7 @@ namespace Ponyeo {
                 ItemView.StorageKey=>"직원 통로 끝에 있는 창고 열쇠야.",
                 ItemView.InjectionKey=>"주사실 옆문을 여는 열쇠야.",
                 ItemView.GeneratorKey=>"비상발전기실 문을 여는 열쇠야.",
-                ItemView.Fuse=>"전기실 금고에서 찾은 퓨즈야.",
+                ItemView.Fuse=>"전기실 배전반에 맞는 퓨즈야.",
                 ItemView.Cheese=>"내 삶의 원동력, 인생의 동반자! 치즈야.\n가장 좋아하는 음식 중 하나라구.",
                 ItemView.CleanExamKey=>"두꺼운 녹이 벗겨진 열쇠야.\n숫자 2가 선명하게 보여.",
                 ItemView.RustyExamKey=>"\"2\" 라고 적힌걸 보니, 제2 진료실의 열쇠 같다.\n녹이 많이 슬어서 그냥 사용했다간\n부러질 것 같아.",

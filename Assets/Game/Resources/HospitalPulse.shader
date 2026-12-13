@@ -9,7 +9,7 @@ Shader "Hidden/Horora/HospitalPulse" {
             #pragma fragment Pulse
             #include "UnityCG.cginc"
             float _Phase;
-            float3 _Ink;
+            float4 _Ink;
 
             float stroke(float2 p,float2 a,float2 b) {
                 float2 v=b-a;
@@ -61,11 +61,11 @@ Shader "Hidden/Horora/HospitalPulse" {
                 float paper=veil*smoothstep(32,60,p.x);
                 float shine=glow*.37+dotLight*.8+exp2(-.4*abs(heart))*(.15+.23*beat);
                 float strength=max(signal,fill*(.70+.23*beat)+rim*.20);
-                float3 rgb=float3(.009,.024,.034)+_Ink*(strength+shine+mesh*paper*.095);
+                float3 rgb=float3(.009,.024,.034)+_Ink.rgb*(strength+shine+mesh*paper*.095);
                 rgb+=dotLight*.65+signal*(.07+.10*beat);
                 float alpha=saturate(veil*.64+strength+shine);
                 // IMGUI composites directly onto the display after the camera pass.
-                return half4(saturate(rgb),alpha);
+                return half4(saturate(rgb),alpha*_Ink.a);
             }
             ENDCG
         }

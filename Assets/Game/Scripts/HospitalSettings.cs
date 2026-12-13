@@ -90,7 +90,7 @@ namespace Ponyeo {
             Brightness();
         }
         // 0..7 encode the four floors and their two entry directions.
-        const int afterCallCheckpoint=8,afterEmergencyCheckpoint=9,afterExamKeyCheckpoint=10,guardKeyCheckpoint=11,pharmacyNoteCheckpoint=12,storageCheckpoint=13;
+        const int afterCallCheckpoint=8,afterEmergencyCheckpoint=9,afterExamKeyCheckpoint=10,guardKeyCheckpoint=11,pharmacyNoteCheckpoint=12,storageCheckpoint=13,generatorCheckpoint=14;
         const string locationKey=checkpoint+".location",saveTimeKey=checkpoint+".savedAt";
         // Older saves only have a checkpoint. Use its arrival area and leave the time unknown.
         static string LegacySaveLocation(int id)=>id switch{
@@ -100,16 +100,26 @@ namespace Ponyeo {
             guardKeyCheckpoint=>"1F "+roomNames[0,5],
             pharmacyNoteCheckpoint=>"1F "+roomNames[0,6],
             storageCheckpoint=>"1F "+roomNames[0,15],
+            generatorCheckpoint=>"1F "+roomNames[0,12],
             >=0 and <=7=>$"{id/2+1}F "+((id&1)==0?LobbyName(id/2):"계단"),
             _=>"???"
         };
         const string patientKey=checkpoint+".patientGimmick";
         const string washroomKey=checkpoint+".washrooms";
         const string mirrorKey=checkpoint+".mirror7131";
-        enum EntryMode { NewGame, Load, AfterCall, AfterEmergency, AfterExamKey, AfterGuardKeys, AfterPharmacyNote, EnterStorage, AfterWarden }
+        enum EntryMode { NewGame, Load, AfterCall, AfterEmergency, AfterExamKey, AfterGuardKeys, AfterPharmacyNote, EnterStorage, AfterWarden, EnterGenerator }
         const string storageRouteKey=checkpoint+".storageRoute";
         enum StorageRoute { BeforePharmacy, VisitedPharmacy, EnteredStorage }
         StorageRoute storageRoute;
+        bool enteredGenerator;
+
+        void CheckGeneratorEntry(){
+            if(enteredGenerator||level!=0||!Entered||!generatorDoor.Open)return;
+            var p=floors[0].transform.InverseTransformPoint(player.transform.position);
+            if(p.z<mapRooms[12].yMin+.25f||!mapRooms[12].Contains(new Vector2(p.x,p.z)))return;
+            enteredGenerator=true;
+            SaveEntry(generatorCheckpoint);
+        }
 
         void CheckStorageEntry(){
             if(level!=0||!Entered||storageRoute==StorageRoute.EnteredStorage)return;
@@ -157,7 +167,7 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(wardenKey,wardenGone?1:0);
             PlayerPrefs.SetInt(loungeKey,LoungeSeen?1:0);
             var local=floors[level].transform.InverseTransformPoint(player.transform.position);
-            PlayerPrefs.SetString(locationKey,id==storageCheckpoint?LegacySaveLocation(id):MapLocation(level,local));
+            PlayerPrefs.SetString(locationKey,id is storageCheckpoint or generatorCheckpoint?LegacySaveLocation(id):MapLocation(level,local));
             PlayerPrefs.SetString(saveTimeKey,System.DateTime.Now.ToString("yy/MM/dd HH:mm",System.Globalization.CultureInfo.InvariantCulture));
             PlayerPrefs.SetInt(checkpoint,id);PlayerPrefs.Save();
             quickSaveUntil=Time.unscaledTime+2f;
@@ -173,7 +183,8 @@ namespace Ponyeo {
             if(mode==EntryMode.NewGame)Time.timeScale=1;
             else Resume(false);
             // Only the cheat seeds progress. Loading the checkpoint keeps subsequent discoveries.
-            bool pharmacySkip=mode is EntryMode.AfterPharmacyNote or EntryMode.EnterStorage or EntryMode.AfterWarden;
+            bool generatorSkip=mode==EntryMode.EnterGenerator;
+            bool pharmacySkip=generatorSkip||mode is EntryMode.AfterPharmacyNote or EntryMode.EnterStorage or EntryMode.AfterWarden;
             bool guardSkip=mode==EntryMode.AfterGuardKeys||pharmacySkip;
             bool examSkip=mode==EntryMode.AfterExamKey||guardSkip;
             int Progress(string key,int afterEmergency=0)=>mode switch{
@@ -183,6 +194,7 @@ namespace Ponyeo {
                 _=>0
             };
             int id=mode switch{
+                EntryMode.EnterGenerator=>generatorCheckpoint,
                 EntryMode.EnterStorage or EntryMode.AfterWarden=>storageCheckpoint,
                 EntryMode.AfterPharmacyNote=>pharmacyNoteCheckpoint,
                 EntryMode.AfterGuardKeys=>guardKeyCheckpoint,
@@ -205,8 +217,10 @@ namespace Ponyeo {
             }
             if(guardSkip)records.Add(RecordId.Appeal);
             if(pharmacySkip)records.Add(RecordId.PharmacyNote);
+            if(generatorSkip)records.Add(RecordId.TrialReport);
             storageRoute=(StorageRoute)Progress(storageRouteKey);
-            if(id==storageCheckpoint)storageRoute=StorageRoute.EnteredStorage;
+            enteredGenerator=id==generatorCheckpoint;
+            if(id==storageCheckpoint||enteredGenerator)storageRoute=StorageRoute.EnteredStorage;
             else if(storageRoute==StorageRoute.BeforePharmacy&&records.Contains(RecordId.PharmacyNote))
                 storageRoute=StorageRoute.VisitedPharmacy;
             pharmacyNote.gameObject.SetActive(!records.Contains(RecordId.PharmacyNote));
@@ -214,7 +228,9 @@ namespace Ponyeo {
             SetRustyExamKey(rusty);
             knownLocks=(DoorLock)Progress(knownLocksKey,(int)DoorLock.Reception);
             releasedDoors=(DoorLock)Progress(releasedKey);
-            RestoreWarden(mode==EntryMode.AfterWarden||Progress(wardenKey)==1);
+            RestoreWarden(generatorSkip||mode==EntryMode.AfterWarden||Progress(wardenKey)==1);
+            if(enteredGenerator)releasedDoors|=DoorLock.Generator;
+            releasedDoors&=~DoorLock.Upstairs;
             if(wardenGone)releasedDoors|=DoorLock.StorageLink;
             if(examSkip)releasedDoors|=DoorLock.DispensaryBoards;
             if(guardSkip)releasedDoors|=guardDoors;
@@ -230,8 +246,9 @@ namespace Ponyeo {
             RestorePawn(examSkip?pawnInBag:Progress(sujinKey));
             badgeBeforeSujin=HasStaffBadge&&pawnLocation!=0&&Progress(badgeFirstKey)==1;
             SetMarkedPane(Progress(mirrorKey,1));
-            RestoreTrialSafe((TrialState)Progress(trialSave));
+            RestoreTrialSafe(generatorSkip?TrialState.FuseTaken:(TrialState)Progress(trialSave));
             RestoreFuses(mode==EntryMode.Load);
+            if(generatorSkip)fuseCount=1;
             RestoreSafe((SafeState)Progress(safeSave,(int)SafeState.DoorUnlocked));
             chipState=(ChipState)Progress(chipKey,(int)ChipState.Identified);
             SetBowlFilled(Progress(bowlSave,1)==1);
@@ -243,10 +260,13 @@ namespace Ponyeo {
                 FinishReceptionCall(mode==EntryMode.AfterCall);
                 return;
             }
-            if(id is afterEmergencyCheckpoint or afterExamKeyCheckpoint or guardKeyCheckpoint or pharmacyNoteCheckpoint or storageCheckpoint){
+            if(id is afterEmergencyCheckpoint or afterExamKeyCheckpoint or guardKeyCheckpoint or pharmacyNoteCheckpoint or storageCheckpoint or generatorCheckpoint){
                 // The patient breaks the corridor exit. The clinic connecting door stays open.
                 if(PatientGimmickCleared)emergencyLink.Swing(1,-1);
-                if(id==storageCheckpoint){
+                if(enteredGenerator){
+                    generatorDoor.Swing(1,-1);
+                    EnterFirstFloor(generatorDoor.transform.TransformPoint(0,0,1.21f),-12,7);
+                }else if(id==storageCheckpoint){
                     // Stand clear of the fallen door and look back at the breach.
                     if(wardenGone)EnterFirstFloor(storageDoor.transform.TransformPoint(-.72f,0,3.6f),164,12);
                     else EnterFirstFloor(storageDoor.transform.TransformPoint(0,0,1.25f),-26,8);

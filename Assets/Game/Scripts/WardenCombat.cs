@@ -3,8 +3,9 @@ using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class WardMonster {
-        enum Pattern { None, Circle, Lane, Swipe, Feint, Exhausted }
-        Pattern pattern,lastPattern;
+        enum Pattern { None, Circle, Lane, Swipe, Grab, Feint, Exhausted }
+        Pattern pattern,lastPattern,lastHeavy;
+        bool SweepingArm=>pattern is Pattern.Swipe or Pattern.Grab;
         const float Windup=3f,Exhaustion=3f,Radius=4f,HalfWidth=1.6f,LaneLength=5f;
         const float FirstSwipe=.5f,SecondSwipe=1.06f,SwipeEnd=1.36f,SwipeReach=2.35f;
         const float FeintLoad=.42f,FeintTurn=.87f,FeintEnd=1.44f,Retreat=1.9f;
@@ -21,7 +22,8 @@ namespace Ponyeo {
 
         bool TryPattern(bool seen,Vector3 delta,float distance,float dt){
             if(!Pursuing||!seen||!Clear(tour.player.transform.position,.73f))return false;
-            bool circle=lastPattern is Pattern.Lane or Pattern.Feint||lastPattern==Pattern.None&&distance<=Radius;
+            var previous=lastPattern is Pattern.Swipe or Pattern.Grab?lastHeavy:lastPattern;
+            bool circle=previous is Pattern.Lane or Pattern.Feint||lastPattern==Pattern.None&&distance<=Radius;
             bool feint=!circle&&WardenHealth<=.5f&&!lastChargeWasFeint;
             if(distance>(circle?Radius:feint?LaneLength-Retreat:LaneLength))return false;
             Turn(delta,dt);
@@ -43,12 +45,13 @@ namespace Ponyeo {
             return true;
         }
 
-        // This follow-up is decided once, at the end of the slam's recovery.
-        bool TryDoubleSwipe(){
+        // Only a heavy attack can start a follow-up. Lock the arc before the swing.
+        bool TryCloseAttack(){
             var target=tour.player.transform.position;
             var delta=Flat(target-transform.position);
             if(!Pursuing||tour.BlockInput||tour.Hidden||tour.PlayerDoor||delta.sqrMagnitude>SwipeReach*SwipeReach||!Clear(target,.73f))return false;
-            pattern=Pattern.Swipe;
+            lastHeavy=lastPattern;
+            pattern=Random.value<.5f?Pattern.Swipe:Pattern.Grab;
             attackTime=0;
             strikeOrigin=transform.position;
             strikeForward=delta.sqrMagnitude>.001f?delta.normalized:transform.forward;
@@ -61,7 +64,7 @@ namespace Ponyeo {
         // Static barriers cut the warning off instead of showing damage through a wall.
         void SampleFloor(){
             ranges??=new float[SamplesAround];
-            bool arc=pattern==Pattern.Swipe;
+            bool arc=SweepingArm;
             float radius=arc?SwipeReach:Radius;
             bool lane=pattern is Pattern.Lane or Pattern.Feint;
             float reach=(lane?Mathf.Sqrt(HalfWidth*HalfWidth+LaneLength*LaneLength):radius)+.01f;
@@ -91,7 +94,7 @@ namespace Ponyeo {
             var offset=Flat(position-strikeOrigin);
             float along=Vector3.Dot(offset,strikeForward);
             float across=Vector3.Dot(offset,Vector3.Cross(Vector3.up,strikeForward));
-            if(pattern==Pattern.Swipe?offset.sqrMagnitude>SwipeReach*SwipeReach||along<SwipeCos*offset.magnitude:
+            if(SweepingArm?offset.sqrMagnitude>SwipeReach*SwipeReach||along<SwipeCos*offset.magnitude:
                 WindingSweep?offset.sqrMagnitude>Radius*Radius:
                 along<0||along>LaneLength||Mathf.Abs(across)>HalfWidth)return false;
             float angle=Mathf.Repeat(Mathf.Atan2(offset.z,offset.x)/(2*Mathf.PI),1);
@@ -101,8 +104,16 @@ namespace Ponyeo {
         void AdvancePattern(float dt){
             float before=attackTime;
             attackTime+=dt;
-            if(pattern==Pattern.Swipe){
+            if(SweepingArm){
                 Turn(strikeForward,dt*1.7f);
+                if(pattern==Pattern.Grab){
+                    if(before<FirstSwipe-.14f&&attackTime>=FirstSwipe-.14f)
+                        tour.cues.PlayOneShot(Resources.Load<AudioClip>("Foley/HeavyAirB"),.8f);
+                    if(before<FirstSwipe&&attackTime>=FirstSwipe&&InsideWarning(tour.player.transform.position)){
+                        tour.StartCoroutine(tour.WardenThrow(this,WardenThrowKind.Grab));
+                    }else if(attackTime>=.9f)CatchBreath();
+                    return;
+                }
                 SwipeAt(FirstSwipe,before,"Foley/HeavyAirA");
                 SwipeAt(SecondSwipe,before,"Foley/HeavyAirB");
                 if(attackTime>=SwipeEnd)CatchBreath();
@@ -168,9 +179,9 @@ namespace Ponyeo {
                 if(Time.deltaTime>0)PoseFeint(attackTime);
                 if(attackTime<FeintTurn)return;
             }
-            if(pattern==Pattern.Swipe){
-                if(Time.deltaTime>0)PoseDoubleSwipe(attackTime);
-                if(attackTime>=SecondSwipe)return;
+            if(SweepingArm){
+                if(Time.deltaTime>0)PoseArmSweep(attackTime,pattern==Pattern.Grab);
+                if(attackTime>=(pattern==Pattern.Grab?FirstSwipe:SecondSwipe))return;
             }
             bool tired=pattern==Pattern.Exhausted;
             if(tired){
@@ -191,13 +202,13 @@ namespace Ponyeo {
             };
             warning.SetFloat("_Progress",progress);
             Graphics.RenderPrimitives(draw,MeshTopology.Triangles,6);
-            if(tired||pattern is Pattern.Feint or Pattern.Swipe)return;
+            if(tired||pattern==Pattern.Feint||SweepingArm)return;
             if(Time.deltaTime>0)PoseWardenStrike(WindingSweep,attackTime);
         }
 
         // Continue from contact on the first frame after the warning disappears.
         void PoseExhausted(float elapsed){
-            if(lastPattern==Pattern.Swipe)elapsed=Mathf.Lerp(.61f,Exhaustion,elapsed/Exhaustion);
+            if(lastPattern is Pattern.Swipe or Pattern.Grab)elapsed=Mathf.Lerp(.61f,Exhaustion,elapsed/Exhaustion);
             PoseWardenStrike(lastPattern==Pattern.Circle,Windup+elapsed);
         }
 
@@ -257,12 +268,12 @@ namespace Ponyeo {
             }
         }
 
-        void PoseDoubleSwipe(float t){
+        void PoseArmSweep(float t,bool grab){
             float Ease(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
             float first=Ease(FirstSwipe-.14f,FirstSwipe+.14f);
-            float second=Ease(SecondSwipe-.14f,SecondSwipe+.14f);
+            float second=grab?0:Ease(SecondSwipe-.14f,SecondSwipe+.14f);
             float reset=Ease(FirstSwipe+.14f,SecondSwipe-.14f);
-            float settle=Ease(SecondSwipe+.14f,SwipeEnd);
+            float settle=grab?Ease(FirstSwipe+.14f,.9f):Ease(SecondSwipe+.14f,SwipeEnd);
             if(settle>0)PoseWardenStrike(false,Windup+.61f);
             float weight=Ease(0,FirstSwipe-.18f)*(1-settle);
             float drive=Mathf.Sin(Mathf.PI*(first+second));
@@ -277,7 +288,7 @@ namespace Ponyeo {
                 float sign=i==0?1:-1;
                 float at=i==0?FirstSwipe:SecondSwipe;
                 float arc=i==0?first:second;
-                float gather=Ease(at-.38f,at-.14f);
+                float gather=grab&&i==1?0:Ease(at-.38f,at-.14f);
                 float fold=Ease(at+.14f,i==0?at+.37f:SwipeEnd);
                 float reach=gather*(1-fold);
                 float angle=sign*Mathf.Lerp(75,-75,arc);
@@ -288,7 +299,7 @@ namespace Ponyeo {
                 wrist.z+=.5f*Mathf.Sin(fold*Mathf.PI);
                 var target=transform.TransformPoint(wrist);
                 Grip(i,target+(target-shoulders[i].position).normalized*.11f,weight);
-                var fingers=Quaternion.Euler(Mathf.Lerp(-18,-75,reach),angle*reach,0);
+                var fingers=Quaternion.Euler(Mathf.Lerp(-18,grab?-27:-75,reach),angle*reach,0);
                 wrists[i].rotation=Quaternion.Slerp(wrists[i].rotation,transform.rotation*fingers,weight);
             }
         }
@@ -406,14 +417,16 @@ namespace Ponyeo {
     }
 
     public partial class HororaPlayer {
-        internal void WardenBlow(AudioClip impact){
+        internal void PrepareWardenHit(){
             Jumping=loadingJump=false;
             gravity=-2;
             landingUntil=0;
+            StopLocomotion();
             PrepareForBite();
-            // The hospital keeps a final pulse at 1 HP, like the other monsters.
-            hp=Mathf.Max(1,hp-100f/3);
-            tour.cues.PlayOneShot(impact,.82f);
+        }
+        internal void WardenBlow(AudioClip impact){
+            PrepareWardenHit();
+            WardDamage(impact,100f/3,.82f);
         }
     }
 

@@ -194,6 +194,7 @@ namespace Ponyeo {
                 if(waiting==i)OptionText(new Rect(right-100,row.y,110,step),"입력 대기",optionChoice,rose);
                 else{
                     string other=null;
+                    if(defaults[i]==Key.I)other="Tab";
                     if(!edit&&i==9)other="좌클릭";
                     if(!edit&&i<4&&Array.IndexOf(keys,moveArrows[i])<0)other="↑↓←→"[i].ToString();
                     if(other!=null){
@@ -206,6 +207,8 @@ namespace Ponyeo {
                 if(edit&&GUI.Button(row,GUIContent.none,GUIStyle.none))waiting=i;
             }
             DrawMenuBack(waiting>=0?"취소":"뒤로");
+            float cheatLeft=DrawControlKey(optionsX+stride+width-12,654,"F1");
+            OptionText(new Rect(cheatLeft-160,638,151,32),"치트 / 단계 이동",controlLabel,quietText);
             var action=new Rect(316,628,191,52);
             var tint=action.Contains(mouse)?rose:Color.white;
             PauseIcon(edit?5:2,action.x+18,action.center.y,29,tint);

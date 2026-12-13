@@ -265,11 +265,12 @@ namespace Ponyeo {
             player.ShowEquipment(true);
             InSequence=false;
         }
-        internal bool CanMonsterOpen(HospitalDoor door)=>door&&door.isActiveAndEnabled&&!door.Open&&!SealedForWarden(door)
-            &&door.stair==0&&!door.heldOpen&&door!=pharmacy&&!Boarded(door)
-            &&(door==emergencyLink?safeState==SafeState.DoorUnlocked&&PatientGimmickCleared:
-                (LockFor(door)&~releasedDoors)==DoorLock.None)
-            &&(door!=clinicEntrance||PharmacyBroken)
+        internal bool DoorLocked(HospitalDoor door)=>SealedForWarden(door)||door==pharmacy||Boarded(door)
+            ||(door==clinicEntrance&&!PharmacyBroken)
+            ||(door==emergencyLink?safeState!=SafeState.DoorUnlocked:(LockFor(door)&~releasedDoors)!=DoorLock.None);
+        internal bool CanMonsterOpen(HospitalDoor door)=>door&&door.isActiveAndEnabled&&!door.Open
+            &&door.stair==0&&!door.heldOpen&&!DoorLocked(door)
+            &&(door!=emergencyLink||PatientGimmickCleared)
             &&(door!=secondStall||BowlFilled);
         internal void PushDoor(HospitalDoor door,float side,AudioSource source){
             doorAudio.Interior(source,door,false);
@@ -308,7 +309,7 @@ namespace Ponyeo {
             door.Swing(closing?0:1,swingSide);
             PlayerDoor=null;
             if(!closing&&door==storageLink&&z>0&&StageWarden())
-                yield return WardenThrow(electricalWarden,true);
+                yield return WardenThrow(electricalWarden,WardenThrowKind.Entry);
             if(firstVisit)yield return LoungeEncounter();
             // Only a completed player close can put a door on the pursuit route.
             if(closing&&CanMonsterOpen(door)){
