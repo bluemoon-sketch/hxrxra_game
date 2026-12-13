@@ -60,16 +60,18 @@ namespace Ponyeo {
             }
             return true;
         }
-        void BeginItemView(ItemView kind){
+        void BeginItemView(ItemView kind,MeshRenderer medicine=null){
             if(!InventoryOpen)player.StopLocomotion();
             rotatingItem=kind;
             inspectingItem=true;
             int key=System.Array.FindIndex(guardKeys,k=>k.view==kind);
-            if(key>=0||kind is ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.RustyExamKey or ItemView.CleanExamKey or ItemView.Cheese){
+            if(medicine||key>=0||kind is ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.Fuse or ItemView.RustyExamKey or ItemView.CleanExamKey or ItemView.Cheese){
                 // Read the imported mesh even when unequipped. Ignore the player's hand pose.
-                var part=key>=0?hangingKeys[key]:kind switch{
+                var part=medicine?medicine:key>=0?hangingKeys[key]:kind switch{
                     ItemView.Cheese=>Resources.Load<GameObject>("Cheese/Wedge").GetComponentInChildren<MeshRenderer>(),
                     ItemView.EmergencyKey=>keyMesh.GetComponent<MeshRenderer>(),
+                    ItemView.GeneratorKey=>generatorKeyMesh.GetComponent<MeshRenderer>(),
+                    ItemView.Fuse=>fuseMesh.GetComponent<MeshRenderer>(),
                     ItemView.RustyExamKey=>rustyKeyModel,
                     ItemView.CleanExamKey=>Resources.Load<GameObject>("ExamKey/Clean").GetComponentInChildren<MeshRenderer>(),
                     ItemView.Torch=>player.torchParts[0],
@@ -81,7 +83,8 @@ namespace Ponyeo {
                 var pose=kind switch{
                     ItemView.Cheese=>Quaternion.Euler(0,0,-9)*Quaternion.Euler(-35,0,0)*Quaternion.Euler(0,208,0),
                     ItemView.RustyExamKey or ItemView.CleanExamKey=>Quaternion.AngleAxis(180,Vector3.up)*Quaternion.AngleAxis(-24,Vector3.forward),
-                    ItemView.EmergencyKey=>Quaternion.AngleAxis(-24,Vector3.forward),
+                    ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.Fuse=>Quaternion.AngleAxis(-24,Vector3.forward),
+                    ItemView.Medicine=>Quaternion.identity,
                     ItemView.Torch=>Quaternion.AngleAxis(130,Vector3.forward)*Quaternion.AngleAxis(-24,Vector3.right),
                     _=>Quaternion.AngleAxis(-34,Vector3.forward)*Quaternion.AngleAxis(kind==ItemView.Crowbar?18:-13,Vector3.up)
                 };

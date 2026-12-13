@@ -6,7 +6,33 @@ namespace Ponyeo {
         void Hit(int damage,Vector3 point);
     }
 
+    public sealed partial class HospitalTour {
+        internal AudioSource linenVoice;
+    }
+
     public partial class HororaPlayer {
+        // Ordinary strikes sweep horizontally below the drawing. Check the same swing
+        // at shoulder height so the low folding table doesn't absorb a raised hit.
+        bool HitLinenStencil(float reach,out Vector3 point){
+            point=default;
+            var voice=tour.linenVoice;
+            if(!voice||!voice.isActiveAndEnabled||tour.level!=0||pitch>12)return false;
+            var start=transform.position+Vector3.up*1.42f;
+            var delta=voice.transform.position-start;
+            if(delta.sqrMagnitude>reach*reach+1.5f||Mathf.Abs(delta.y)>.95f)return false;
+            var normal=voice.transform.forward;
+            float facing=Vector3.Dot(transform.forward,normal);
+            if(facing<.5f)return false;
+            float distance=Vector3.Dot(delta,normal)/facing;
+            if(distance<=0||distance>reach)return false;
+            point=start+transform.forward*distance+Vector3.up*delta.y;
+            var bounds=voice.GetComponent<SpriteRenderer>().bounds;
+            if(Mathf.Abs(point.x-bounds.center.x)>bounds.extents.x*.85f)return false;
+            if(Physics.Linecast(start,point-normal*.04f,~(1<<9),QueryTriggerInteraction.Ignore))return false;
+            voice.Play();
+            return true;
+        }
+
         public Texture2D toolbelt;
         public Renderer[] torchParts;
         public Transform leftShoulder,leftElbow,leftPalm,leftIndex,leftLittle;
@@ -316,9 +342,13 @@ namespace Ponyeo {
                 var origin=transform.position+Vector3.up*(Bar?1.01f:1.11f);
                 int damage=Bar?(Combo==3?55:32):Kicking?38:20;
                 float radius=Bar?.45f:.26f;
+                float reach=Bar?1.53f:Kicking?1.18f:.88f;
                 // SphereCast skips colliders already inside its initial volume at point-blank range.
-                if(Physics.Raycast(origin,transform.forward,out var hit,radius,~(1<<9),QueryTriggerInteraction.Ignore)||
-                   Physics.SphereCast(origin,radius,transform.forward,out hit,Bar?1.53f:Kicking?1.18f:.88f,~(1<<9),QueryTriggerInteraction.Ignore)){
+                if(HitLinenStencil(reach+radius+.09f,out var stencil)){
+                    point=stencil-transform.forward*.034f;
+                    tour.ReportImpact(stencil);
+                }else if(Physics.Raycast(origin,transform.forward,out var hit,radius,~(1<<9),QueryTriggerInteraction.Ignore)||
+                   Physics.SphereCast(origin,radius,transform.forward,out hit,reach,~(1<<9),QueryTriggerInteraction.Ignore)){
                     var target=hit.collider.GetComponentInParent<IStrikeTarget>();
                     if(target is WardMonster immune&&immune.IgnoresStrike)return;
                     target?.Hit(damage,hit.point);

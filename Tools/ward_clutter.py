@@ -64,6 +64,71 @@ def reshelve(mesh):
     bm.free()
 
 
+# Width, depth in metres. Atlas pairs are in shelf order, front on the left.
+cartons = {
+    'RxDencol': (.151, .061), 'RxBear': (.149, .046), 'Rx12': (.177, .045),
+    'Rx17': (.198, .051), 'RxGalaxy': (.167, .054), 'RxGold': (.203, .085),
+    'RxMaid': (.155, .043), 'RxTeeth': (.184, .062), 'RxPremium': (.15, .073),
+    'RxVita': (.142, .066),
+}
+
+
+def finish_carton(mesh, name, height):
+    """Straighten the scanned panels and unwrap each side of the existing Rodin mesh."""
+    import bmesh
+    width, depth = cartons[name]
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=.000001)
+    spans = [2*max(abs(v.co[i]) for v in bm.verts) for i in (0, 1)] + [height]
+    for v in bm.verts:
+        v.co.z -= height/2
+        for i, target in enumerate((width, depth, height)):
+            x = 2*v.co[i]/spans[i]
+            if name == 'RxTeeth' and i == 0:
+                # Correct the scan's tapered top before unwrapping the tooth logo.
+                x = max(-1, min(1, x/(1-.38*(v.co.z/height+.5))))
+            # Ease out the warped planes without losing the folded edges.
+            if abs(x) > .89:
+                x = (1 if x > 0 else -1) * (.985 + .015*(abs(x)-.89)/.11)
+            v.co[i] = x*target/2
+        v.co.z += height/2
+    # Remove folded-in faces and vinyl relief so the box print is continuous.
+    for edge in list(bm.edges):
+        bm.edges.remove(edge)
+    hull = bmesh.ops.convex_hull(bm, input=list(bm.verts), use_existing_faces=False)
+    discard = [v for v in bm.verts if not v.link_faces or v in hull['geom_interior']]
+    bmesh.ops.delete(bm, geom=discard, context='VERTS')
+    bm.normal_update()
+    row = .5 if list(cartons).index(name) % 2 == 0 else 0
+    uv = bm.loops.layers.uv.active
+    # Back-panel header folds over the lid. Wrap the illustrated trim down
+    # both narrow flaps, oriented from the top to the base.
+    end = .725 if name in {'RxMaid','RxTeeth'} else .98
+    for f in bm.faces:
+        axis = max(range(3), key=lambda i: abs(f.normal[i]))
+        for loop in f.loops:
+            x, y, z = loop.vert.co
+            u, v = .5-x/width, z/height
+            back = axis != 1 or f.normal.y < 0
+            if axis == 1:
+                if back:
+                    u = 1-u
+            elif axis == 0:
+                u = .022 + (end-.022)*(1-v)
+                v = .103 + (.15 if f.normal.x>0 else -.15)*y/depth
+            else:
+                u = .019 + .962*u
+                v = .872 + .193*y/depth
+            loop[uv].uv = ((.505 if back else .005) + .49*u, row+.005+.49*v)
+    assert all(e.is_manifold for e in bm.edges), name
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+    mesh.set_sharp_from_angle(angle=.64)
+    mesh.normals_split_custom_set([mesh.polygons[f.index].normal for f in mesh.polygons for _ in f.loop_indices])
+
+
 out = Path.cwd() / 'Assets/Game/Resources/WardClutter/Models'
 out.mkdir(parents=True, exist_ok=True)
 
@@ -87,24 +152,65 @@ for name, metres, resolution in [
     ('PowerSlider', 2.382, 1024), ('PowerPad', .372, 1024), ('GuardHooks', .19, 1024),
     ('SqueakyDuck', .165, 1024), ('SqueakyPig', .147, 1024),
     ('SqueakyWhale', .126, 1024), ('SqueakyFrog', .143, 1024),
-    ('SqueakyBunny', .179, 1024), ('SqueakyTurtle', .118, 1024)
+    ('SqueakyBunny', .179, 1024), ('SqueakyTurtle', .118, 1024),
+    ('LinenShelves', 2.12, 2048), ('LinenQuilts', 1.94, 2048),
+    ('LinenHamper', 1.05, 1024), ('LinenBasket', .71, 1024), ('LinenSack', .85, 1024),
+    ('LinenBundle', .54, 1024), ('LinenTable', .85, 1024), ('LinenTowels', .34, 1024),
+    ('LinenRolls', .39, 1024), ('LinenHanger', 1.84, 1024),
+    ('RxCounter', 1.04, 2048),
+    ('RxShelves', 2.12, 1024),
+    ('RxDisplay', 1.27, 1024),
+    ('RxGlass', 2.03, 1024),
+    ('RxDencol', 0.157, 512),
+    ('RxBear', 0.109, 512),
+    ('Rx03', 0.182, 512),
+    ('Rx04', 0.126, 512),
+    ('Rx05', 0.149, 512),
+    ('Rx06', 0.204, 512),
+    ('Rx07', 0.164, 512),
+    ('Rx08', 0.185, 512),
+    ('Rx09', 0.066, 512),
+    ('Rx10', 0.154, 512),
+    ('Rx11', 0.144, 512),
+    ('Rx12', 0.115, 512),
+    ('Rx13', 0.167, 512),
+    ('Rx14', 0.126, 512),
+    ('Rx15', 0.14, 512),
+    ('Rx16', 0.107, 512),
+    ('Rx17', 0.14, 512),
+    ('Rx18', 0.168, 512),
+    ('Rx19', 0.151, 512),
+    ('Rx20', 0.16, 512),
+    ('RxGalaxy', 0.108, 512),
+    ('RxGold', 0.126, 512),
+    ('RxMaid', 0.093, 512),
+    ('RxTeeth', 0.126, 512),
+    ('RxPremium', 0.15, 512),
+    ('RxVita', 0.138, 512),
 ]:
     if selection and name not in selection:
         continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=str(Path.cwd() / 'ArtSource/Rodin' / (name + '.glb')))
+    source = 'RxPremium' if name == 'RxVita' else name
+    bpy.ops.import_scene.gltf(filepath=str(Path.cwd() / 'ArtSource/Rodin' / (source + '.glb')))
     obj, = [o for o in bpy.context.scene.objects if o.type == 'MESH']
-    diffuse = next(n.image for n in obj.active_material.node_tree.nodes
-                   if n.type == 'TEX_IMAGE' and n.image.colorspace_settings.name == 'sRGB')
-    diffuse.scale(resolution, resolution)
-    diffuse.filepath_raw = str(out / (name + '.png'))
-    diffuse.file_format = 'PNG'
-    diffuse.save()
+    if name not in cartons:
+        diffuse = next(n.image for n in obj.active_material.node_tree.nodes
+                       if n.type == 'TEX_IMAGE' and n.image.colorspace_settings.name == 'sRGB')
+        diffuse.scale(resolution, resolution)
+        diffuse.filepath_raw = str(out / (name + '.png'))
+        diffuse.file_format = 'PNG'
+        diffuse.save()
     obj.data.materials.clear()
     obj.name = obj.data.name = name
     obj.data.transform(obj.matrix_world)
     if name in {'LabPapers', 'GuardLog'}:
         obj.data.transform(Matrix.Rotation(-1.57079632679, 4, 'X'))
+    elif name == 'RxCounter':
+        obj.data.transform(Matrix.Rotation(-1.57079632679, 4, 'Z'))
+    elif name in {'LinenShelves', 'LinenQuilts', 'RxShelves', 'RxDisplay', 'RxGlass'}:
+        # Turn the open shelves towards the aisle (Unity -Z).
+        obj.data.transform(Matrix.Rotation(3.14159265359, 4, 'Z'))
     obj.parent = None
     obj.matrix_world = Matrix.Identity(4)
     lo, hi = [Vector(f(v.co[a] for v in obj.data.vertices) for a in range(3))
@@ -117,6 +223,47 @@ for name, metres, resolution in [
     if name == 'PowerSlider':
         size = (hi - lo) * (metres / span)
         obj.data.transform(Matrix.Diagonal((.784 / size.x, .133 / size.y, 1, 1)))
+    # Restore straight institutional shelf and worktop proportions in the Rodin imports.
+    footprints = {'LinenShelves': (1.54, .61), 'LinenQuilts': (1.49, .67),
+                  'LinenTable': (1.78, .78), 'LinenHamper': (1.05, .71),
+                  'LinenHanger': (1.56, .71),
+                  'RxCounter': (3.04, .785), 'RxShelves': (1.7, .47),
+                  'RxGlass': (1.12, .48), 'RxDisplay': (1.65, .59)}
+    if name in cartons:
+        finish_carton(obj.data, name, metres)
+    if name in footprints:
+        width, depth = footprints[name]
+        size = (hi - lo) * (metres / span)
+        obj.data.transform(Matrix.Diagonal((width / size.x, depth / size.y, 1, 1)))
+    if name in {'LinenBasket', 'LinenBundle', 'LinenSack', 'LinenHamper'}:
+        # Weld UV seams before relaxing angular facets in the rumpled fabric.
+        import bmesh
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=.00001)
+        bm.normal_update()
+        hem = {'LinenBasket': .38, 'LinenBundle': .025, 'LinenSack': .05, 'LinenHamper': .86}
+        cloth = [v for v in bm.verts if v.co.z > hem[name] and v.is_manifold
+                 and all(e.calc_face_angle(0) < 1.25 for e in v.link_edges)]
+        if name == 'LinenHamper':
+            # The green towel continues down the short end of the cart.
+            cloth += [v for v in bm.verts if .43 < v.co.z <= .86 and abs(v.co.x) > .413
+                      and abs(v.co.y) < .245 and v.is_manifold]
+        for _ in range(3):
+            bmesh.ops.smooth_vert(bm, verts=cloth, factor=.38, use_axis_x=True,
+                                  use_axis_y=True, use_axis_z=True)
+        bm.normal_update()
+        bm.to_mesh(obj.data)
+        bm.free()
+        if obj.data.has_custom_normals:
+            bpy.context.view_layer.objects.active = obj
+            bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        if name == 'LinenHamper':
+            # Keep the metal tubes round where the canvas folds over the handle.
+            bpy.context.view_layer.objects.active = obj
+            sub = obj.modifiers.new('Soften folded hem', 'SUBSURF')
+            sub.levels = 1
+            bpy.ops.object.modifier_apply(modifier=sub.name)
     if name == 'MedicineCart':
         reshelve(obj.data)
     obj.data.update()

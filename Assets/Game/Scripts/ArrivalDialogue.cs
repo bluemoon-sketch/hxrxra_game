@@ -17,7 +17,15 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={0,3,1,2,3};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip }
+        static readonly (string speaker,string text,int face)[] readerOffline={
+            (Hero,"사원증으로 통과하는 문 같아.\n그런데 전기가 들어오지 않나 봐.",Worried),
+            (Hero,"지도에 전기실이 있었던 것 같은데.",0)
+        };
+        static readonly (string speaker,string text,int face)[] fuseTrip={
+            (Hero,"또야... 퓨즈가 필요해.",Worried),
+            (Hero,"줄여서 또즈.",3)
+        };
         static readonly (string speaker,string text,int face)[] loungeThoughts={
             (Hero,"저 괴물, 앞을 보지 못하나 봐.",Worried),
             (Hero,"다른 공포게임에서 했던 것처럼 몰래 움직인다면...",0)
@@ -275,6 +283,8 @@ namespace Ponyeo {
 #endif
         int Count=>Current switch{
             Scene.Matron=>loungeThoughts.Length,
+            Scene.ReaderOffline=>readerOffline.Length,
+            Scene.FuseTrip=>fuseTrip.Length,
             Scene.MobileCall=>mobileCall.Length,
             Scene.GetReady=>getReady.Length,
             Scene.PackBar=>packBar.Length,
@@ -315,6 +325,8 @@ namespace Ponyeo {
         void Display(){
             var (name,text,cell)=Current switch{
                 Scene.Matron=>loungeThoughts[Line],
+                Scene.ReaderOffline=>readerOffline[Line],
+                Scene.FuseTrip=>fuseTrip[Line],
                 Scene.MobileCall=>mobileCall[Line],
                 Scene.GetReady=>getReady[Line],
                 Scene.PackBar=>packBar[Line],

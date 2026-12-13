@@ -249,12 +249,16 @@ namespace Ponyeo {
             }
         }
 
-        // Centers of the rooms in Ward1–4.json order, in hospital X/Z metres.
-        static readonly Vector2[] roomCenters={
-            new(0,12.35f),new(-12,2.5f),new(-12,7.5f),new(-12,13.5f),
-            new(-12,20.5f),new(-12,27),new(12,3.75f),new(12,11.25f),
-            new(12,21.48f),new(12,27.22f),new(0,22.53f),new(0,27.52f),
-            new(-12.1f,38.18f),new(-4.85f,38.18f),new(6.78f,38.18f),new(13,38.18f)
+        // Wall bounds in Ward1–4.json order, in floor-local X/Z metres.
+        static readonly Rect[] mapRooms={
+            Rect.MinMaxRect(-4.7f,8.95f,4.7f,15.75f),
+            Rect.MinMaxRect(-16,0,-8,5),Rect.MinMaxRect(-16,5,-8,10),Rect.MinMaxRect(-16,10,-8,17),
+            Rect.MinMaxRect(-16,17,-8,24),Rect.MinMaxRect(-16,24,-8,30),
+            Rect.MinMaxRect(8,0,16,7.5f),Rect.MinMaxRect(8,7.5f,16,15),
+            Rect.MinMaxRect(8,18.5f,16,24.45f),Rect.MinMaxRect(8,24.45f,16,30),
+            Rect.MinMaxRect(-4.7f,20.02f,4.7f,25.04f),Rect.MinMaxRect(-4.7f,25.04f,4.7f,30),
+            Rect.MinMaxRect(-16,34.35f,-8.2f,42),Rect.MinMaxRect(-8.2f,34.35f,-1.52f,42),
+            Rect.MinMaxRect(3.56f,34.35f,10,42),Rect.MinMaxRect(10,34.35f,16,42)
         };
         static readonly string[,] roomNames={
             {"원무과 · 접수실","남자 화장실","여자 화장실","제1진료실","응급실","관리실","약국","조제실",
@@ -266,6 +270,21 @@ namespace Ponyeo {
             {"격리 관제실","남자 화장실","여자 화장실","401호","402호","보호실","전실","오염물 보관실",
              "403호","404호","격리 치료실","간호사 대기실","비상 전력실","폐기물 창고","전기실","창고"}
         };
+
+        static string LobbyName(int floor)=>floor==0?"외래 대기":"병동 로비";
+        static string MapLocation(int floor,Vector3 local){
+            var point=new Vector2(local.x,local.z);
+            for(int i=0;i<mapRooms.Length;i++)
+                if(mapRooms[i].Contains(point))return $"{floor+1}F {roomNames[floor,i]}";
+            string area=local.z switch{
+                <0 when floor==0=>"정문 밖",
+                <8.95f=>LobbyName(floor),
+                <30=>"복도",
+                <34.35f=>"직원 통로",
+                _=>"계단"
+            };
+            return $"{floor+1}F {area}";
+        }
 
         // Wall centers in the 1127 x 1396 map artwork. Positive Z points up the page.
         static Vector2 PlanPoint(float x,float z)=>new(Mathf.Lerp(138,989,(x+16)/32),Mathf.Lerp(1263,143,z/42));
@@ -284,9 +303,9 @@ namespace Ponyeo {
                 if(delta.sqrMagnitude<36*36)center=here+delta.normalized*36;
                 Stamp(mark,center,52,54);
             }
-            for(int i=0;i<roomCenters.Length;i++){
+            for(int i=0;i<mapRooms.Length;i++){
                 if(!RoomCleared(i))continue;
-                var room=roomCenters[i];
+                var room=mapRooms[i].center;
                 var check=PlanPoint(room.x,room.y)+new Vector2(57,-38);
                 if((check-here).sqrMagnitude<42*42)check.x-=114;
                 Stamp(MapInk.Check,check,34,31);
@@ -325,7 +344,7 @@ namespace Ponyeo {
             3=>safeState>=SafeState.CarryingKey&&records.Contains(RecordId.Letter),
             4=>PatientGimmickCleared,
             5=>(releasedDoors&guardDoors)==guardDoors&&records.Contains(RecordId.DutyLog),
-            6=>PharmacyBroken,
+            6=>PharmacyBroken&&records.Contains(RecordId.PharmacyNote),
             7=>lab.Complete,
             8=>HasRustyExamKey||lab.Complete,
             9=>HasParkBadge&&records.Contains(RecordId.Appeal),
@@ -368,12 +387,12 @@ namespace Ponyeo {
                     point.y+=here.y>=point.y?-36:36;
                 Print(text,point,27,color);
             }
-            for(int i=0;i<roomCenters.Length;i++){
-                var room=roomCenters[i];
+            for(int i=0;i<mapRooms.Length;i++){
+                var room=mapRooms[i].center;
                 Place(roomNames[level,i],PlanPoint(room.x,room.y),ink);
             }
             Place("직원 통로",PlanPoint(0,32.2f),teal);
-            Place(level==0?"외래 대기":"병동 로비",PlanPoint(0,4.6f),teal);
+            Place(LobbyName(level),PlanPoint(0,4.6f),teal);
             if(level<3)Place($"↑ {level+2}층",PlanPoint(1,40),teal);
             Print(level==0?"정문":$"↓ {level}층",new Vector2(564,1301),29,rust);
             Print(outside?"현재 위치   정문 밖":"▲  현재 위치",new Vector2(239,1301),25,rust);

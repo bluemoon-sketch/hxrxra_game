@@ -20,6 +20,7 @@ namespace Ponyeo {
         Vector2? pausePointer;
         bool confirmSelected;
         Vector2? promptPointer;
+        string saveLocation,saveTime;
 
         void PreparePauseArt(){
             PrepareMenuArt();
@@ -72,6 +73,10 @@ namespace Ponyeo {
         void OpenMenuPage(int destination){
             page=destination;
             if(!MenuPromptOpen)return;
+            if(page==LoadPrompt&&PlayerPrefs.HasKey(checkpoint)){
+                saveLocation=PlayerPrefs.GetString(locationKey,LegacySaveLocation(PlayerPrefs.GetInt(checkpoint)));
+                saveTime=PlayerPrefs.GetString(saveTimeKey,"기록 없음");
+            }
             confirmSelected=false;
             promptPointer=null;
         }
@@ -101,6 +106,18 @@ namespace Ponyeo {
                 default:Back();break;
             }
         }
+        void DrawQuickSaveSlot(Rect slot){
+            SafeRect(slot,new Color(.65f,.75f,.8f,.07f));
+            SafeRect(new Rect(slot.x,slot.y,2,slot.height),rose);
+            SafeRect(new Rect(slot.x+98,slot.y+16,1,slot.height-32),silverRule);
+            OptionText(new Rect(slot.x,slot.y,98,slot.height),"1회차",optionValue,rose);
+            void Row(float y,string label,string value){
+                OptionText(new Rect(slot.x+119,y,60,32),label,controlLabel,quietText);
+                OptionText(new Rect(slot.x+185,y,slot.width-194,32),value,controlLabel,Color.white);
+            }
+            Row(slot.y+11,"위치 :",saveLocation);
+            Row(slot.y+45,"시간 :",saveTime);
+        }
         void DrawMenuPrompt(){
             PreparePauseArt();
             bool canConfirm=page!=LoadPrompt||PlayerPrefs.HasKey(checkpoint);
@@ -113,13 +130,15 @@ namespace Ponyeo {
             };
             var mouse=Event.current.mousePosition;
             SafeRect(uiBounds,new Color(.002f,.006f,.012f,.71f));
-            var panel=new Rect(396,0,488,warning?244:212){center=new Vector2(640,360)};
+            float slotSpace=page==LoadPrompt&&canConfirm?104:0;
+            var panel=new Rect(396,0,488,(warning?244:212)+slotSpace){center=new Vector2(640,360)};
             SafeRect(panel,new Color(.047f,.071f,.09f,.99f));
             SafeRect(new Rect(panel.x,panel.y,panel.width,1),silverRule);
             SafeRect(new Rect(panel.x,panel.yMax-1,panel.width,1),silverRule);
             SafeRect(new Rect(608,panel.y-1,64,3),rose);
             PauseIcon(icon,640,panel.y+47,36,Color.white);
-            if(warning)OptionText(new Rect(panel.x,panel.y+79,panel.width,32),
+            if(slotSpace>0)DrawQuickSaveSlot(new Rect(panel.x+50,panel.y+79,panel.width-100,88));
+            if(warning)OptionText(new Rect(panel.x,panel.y+79+slotSpace,panel.width,32),
                 page==NewGamePrompt?"퀵 세이브가 존재합니다.":"저장하지 않은 진행 내용이 사라집니다.",optionChoice,rose);
             OptionText(new Rect(panel.x,panel.yMax-135,panel.width,40),question,optionValue,Color.white);
 

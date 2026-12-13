@@ -44,7 +44,7 @@ namespace Ponyeo {
             loungeWest=Door(-4.7f,27.55f);
             matron=floor.GetComponentsInChildren<WardMonster>(true).Single(m=>m.voice==WardVoice.Matron&&!m.showcase);
             PrepareEastPassage(floor);
-            ClinicalRooms.Furnish(floors);
+            ClinicalRooms.Furnish(this);
             crawler=floor.GetComponentsInChildren<WardMonster>(true).Single(m=>m.voice==WardVoice.Crawler);
             crawler.gameObject.SetActive(false);
             yelpBubble=Resources.Load<Texture2D>("HororaYelp");

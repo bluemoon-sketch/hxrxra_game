@@ -65,6 +65,9 @@ namespace Ponyeo {
             PrepareDispensaryLab();
             PrepareWardClutter();
             PrepareGuardOffice();
+            PrepareElectricalRoom();
+            PreparePharmacy();
+            PreparePharmacyNote();
             StartEntry();
         }
         void Resume(bool pause){
@@ -112,7 +115,11 @@ namespace Ponyeo {
             blocker.SetActive(fraction<.82f);
         }
         public void SetLevel(int dest,bool descending){
-            level=dest;SaveEntry(level*2+(descending?1:0));
+            EnterLevel(dest,descending);
+            SaveEntry(level*2+(descending?1:0));
+        }
+        void EnterLevel(int dest,bool descending){
+            level=dest;
             for(int i=0;i<4;i++)floors[i].SetActive(i==dest);
             grounds.SetActive(dest==0);
             player.Teleport(descending?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f));
@@ -321,7 +328,7 @@ namespace Ponyeo {
             CheckHallBlocks();
             bool use=Down(Key.E)&&!player.Busy;
             canOpen=canClose=false;
-            nearGuardKey=nearBadge=nearExamKey=nearLab=nearSheet=false;
+            nearReader=nearPowerSwitch=nearSafe=nearGuardKey=nearBadge=nearExamKey=nearLab=nearMedicine=nearSheet=false;
             if(CheckClinicPeek(player.transform.position))return;
             if(CheckInjectionRoom(player.transform.position))return;
             if(CheckWashrooms()||CheckSujin(use))return;
@@ -332,11 +339,42 @@ namespace Ponyeo {
             if(TryGuardKey(use||k.eKey.wasPressedThisFrame))return;
             if(TryRustyExamKey(use))return;
             if(TryLab(use))return;
+            if(TryMedicine(use))return;
+            if(TrySheet(RecordId.PharmacyNote,pharmacyNote,use))return;
             if(TrySheet(RecordId.DutyLog,dutySheet,use))return;
             if(HasParkBadge&&TrySheet(RecordId.Appeal,appealSheet,use))return;
+            if(TryElectrical(use))return;
             if(TryClinicSafe(use||k.eKey.wasPressedThisFrame))return;
             if(TryLocker(use))return;
             CheckDoors(use);
+        }
+        float quickSaveUntil;
+        Texture2D quickSaveIcon;
+        [System.NonSerialized] GUIStyle quickSaveLabel;
+        void DrawQuickSave(){
+            float remaining=quickSaveUntil-Time.unscaledTime;
+            if(remaining<=0||Event.current.type!=EventType.Repaint)return;
+            if(!quickSaveIcon)quickSaveIcon=Resources.Load<Texture2D>("HororaQuickSave");
+            quickSaveLabel??=new GUIStyle(style){
+                font=Resources.Load<Font>("Pretendard-Medium"),fontSize=18,
+                alignment=TextAnchor.MiddleLeft,padding=new RectOffset(),wordWrap=false
+            };
+            const string message="퀵 세이브중...";
+            float alpha=Mathf.Clamp01(remaining/.3f);
+            float right=uiBounds.xMax-24,y=uiBounds.yMin+42;
+            var label=new Rect(right-135,y-18,108,36);
+            GUI.color=new Color(1,1,1,alpha);
+            GUI.DrawTexture(new Rect(label.x-56,y-20,46,40),quickSaveIcon,ScaleMode.ScaleToFit);
+            OptionText(new Rect(label.x+1,label.y+1,label.width,label.height),message,quickSaveLabel,new Color(0,0,0,.9f*alpha));
+            OptionText(label,message,quickSaveLabel,new Color(1,1,1,alpha));
+            // Clockwise dotted trail, independent of the character icon.
+            for(int i=0;i<10;i++){
+                float angle=(Time.unscaledTime*1.2f-i*.1f)*2*Mathf.PI;
+                float size=4-i*.18f;
+                var dot=new Rect(right-10+8*Mathf.Cos(angle)-size/2,y+8*Mathf.Sin(angle)-size/2,size,size);
+                var tint=new Color(1,.58f,.67f,alpha*(1-i*.09f));
+                GUI.DrawTexture(dot,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,tint,0,size/2);
+            }
         }
         void OnGUI(){
             if(!paused&&!onTitle)DrawBiteBlood();
@@ -372,12 +410,15 @@ namespace Ponyeo {
             if(InspectingSafe){DrawSafe();return;}
             DrawPulse();
             player.DrawToolbelt(style,uiBounds);
-            if(Time.time<labNoticeUntil)GUI.Label(new Rect(390,58,500,36),"제2 진료실 열쇠 획득",style);
+            DrawQuickSave();
+            if(Time.time<readerNoticeUntil)GUI.Label(new Rect(390,58,500,36),"아무 효과가 없었다.",style);
+            else if(Time.time<labNoticeUntil)GUI.Label(new Rect(390,58,500,36),"제2 진료실 열쇠 획득",style);
             else if(Time.time<chipNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{(pickedPawn?pawnName:ChipName)} 획득    [{Binding(Key.I)}] 인벤토리",style);
             else if(Time.time<mapNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{firstFloorMapName} 획득    [{Binding(Key.M)}] 지도 열기",style);
-            else if(Time.time<quickSaveUntil)GUI.Label(new Rect(440,58,400,36),"퀵 세이브 완료",style);
-            if(nearPawn)KeyPrompt(PromptAction.Pickup);
-            else if(nearChip||nearMap||nearSafe||nearBadge||nearGuardKey||nearExamKey||nearLab||nearSheet)KeyPrompt(PromptAction.Inspect);
+            if(nearReader)KeyPrompt(PromptAction.UseItem);
+            else if(nearPowerSwitch)KeyPrompt(PromptAction.Inspect);
+            else if(nearPawn)KeyPrompt(PromptAction.Pickup);
+            else if(nearChip||nearMap||nearSafe||nearBadge||nearGuardKey||nearExamKey||nearLab||nearMedicine||nearSheet)KeyPrompt(PromptAction.Inspect);
             else if(nearLocker)KeyPrompt(PromptAction.Hide);
             else if(canOpen&&Boarded(lastDoor))KeyPrompt(CanPry?PromptAction.Pry:PromptAction.Inspect);
             else if(canOpen)KeyPrompt(knownLock?PromptAction.Locked:canClose?PromptAction.Close:

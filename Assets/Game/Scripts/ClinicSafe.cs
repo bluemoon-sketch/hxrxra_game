@@ -9,7 +9,7 @@ namespace Ponyeo {
         // One key, one lock. Opening the safe and taking the key are separate checkpoints.
         enum SafeState { Locked, Open, CarryingKey, DoorUnlocked }
         enum SafeView { None, Moving, Keypad, Contents, Letter }
-        enum SafeTarget { None, Key, Note }
+        enum SafeTarget { None, Key, Note, Fuse }
         const string safeSave=checkpoint+".clinicSafe";
         const float insideDepth=.675f,insideFov=34;
         SafeState safeState;
@@ -106,20 +106,24 @@ namespace Ponyeo {
         bool TryClinicSafe(bool use){
             nearSafe=false;
             if(level!=0||!Entered||BlockInput||player.Busy)return false;
+            return TryVault(vault,use)||TryVault(trialVault,use);
+        }
+        bool TryVault(Transform target,bool use){
             var from=player.transform.position+Vector3.up*1.24f;
-            var to=vault.TransformPoint(0,.24f,0);
+            var to=target.TransformPoint(0,.24f,0);
             var delta=to-from;
             if(delta.sqrMagnitude>1.85f*1.85f||Vector3.Dot(player.view.transform.forward,delta.normalized)<.32f)return false;
-            if(Physics.Linecast(from,to,out var hit,1,QueryTriggerInteraction.Ignore)&&!hit.transform.IsChildOf(vault))return false;
+            if(Physics.Linecast(from,to,out var hit,1,QueryTriggerInteraction.Ignore)&&!hit.transform.IsChildOf(target))return false;
             nearSafe=!use;
-            if(use)StartCoroutine(InspectVault());
+            if(use)StartCoroutine(InspectVault(target));
             return true;
         }
 
         void VaultCamera(float depth,float fov,Vector2 aim){
             var cam=player.view;
-            var pos=vault.TransformPoint(0,.215f,-depth);
-            var rot=Quaternion.LookRotation(vault.TransformPoint(aim.x,.215f+aim.y,.05f)-pos);
+            var target=inTrialSafe?trialVault:vault;
+            var pos=target.TransformPoint(0,.215f,-depth);
+            var rot=Quaternion.LookRotation(target.TransformPoint(aim.x,.215f+aim.y,.05f)-pos);
             cam.transform.SetPositionAndRotation(pos,rot);
             cam.fieldOfView=fov;
             var lamp=player.flashlight;
@@ -127,8 +131,14 @@ namespace Ponyeo {
             lamp.enabled=true;
             lamp.intensity=depth*depth*1.7f;
         }
-        IEnumerator InspectVault(){
-            InSequence=true;safeView=SafeView.Moving;safeGlint.SetActive(false);
+        bool inTrialSafe;
+        bool VaultLocked=>inTrialSafe?trialState==TrialState.Locked:safeState==SafeState.Locked;
+        string safeNotice;
+        IEnumerator InspectVault(Transform target){
+            inTrialSafe=target==trialVault;
+            var glint=inTrialSafe?trialGlint:safeGlint;
+            var hinge=inTrialSafe?trialHinge:safeHinge;
+            InSequence=true;safeView=SafeView.Moving;glint.SetActive(false);
             player.UpdateGait(0,false);player.ShowEquipment(false);player.SetPlayerVisible(false);
             var cam=player.view;
             var lamp=player.flashlight;
@@ -143,23 +153,24 @@ namespace Ponyeo {
                     yield return null;
                 }
                 VaultCamera(.84f,39,Vector2.zero);
-                if(safeState==SafeState.Locked){
+                if(VaultLocked){
                     safeView=SafeView.Keypad;
-                    while(safeState==SafeState.Locked){
+                    while(VaultLocked){
                         yield return null;
                         if(paused||Time.frameCount==resumeFrame||Keyboard.current==null)continue;
                         Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
                         if(Keyboard.current.escapeKey.wasPressedThisFrame)yield break;
-                        ReadPin(Keyboard.current);
+                        if(inTrialSafe)ReadTrialCode(Keyboard.current);
+                        else ReadPin(Keyboard.current);
                     }
                     Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
                     safeView=SafeView.Moving;
                     cues.PlayOneShot(Resources.Load<AudioClip>("Doors/LockerOpen"),.68f);
                     for(float t=0;t<.78f;t+=Time.deltaTime){
-                        SwingSafe(Mathf.SmoothStep(0,1,t/.78f));
+                        hinge.localRotation=Quaternion.Euler(0,-106*Mathf.SmoothStep(0,1,t/.78f),0);
                         yield return null;
                     }
-                    SwingSafe(1);
+                    hinge.localRotation=Quaternion.Euler(0,-106,0);
                 }
                 for(float t=0;t<.26f;t+=Time.deltaTime){
                     float u=Mathf.SmoothStep(0,1,t/.26f);
@@ -180,7 +191,8 @@ namespace Ponyeo {
                     if(back)yield break;
                     AimInsideSafe();
                     if(!use)continue;
-                    if(safeTarget==SafeTarget.Note){
+                    if(inTrialSafe)TakeTrialItem();
+                    else if(safeTarget==SafeTarget.Note){
                         safeView=SafeView.Letter;
                         RegisterRecord(RecordId.Letter);
                     }
@@ -189,6 +201,7 @@ namespace Ponyeo {
                         PlayItemPickup();
                         emergencyKey.SetActive(false);
                         safeTarget=SafeTarget.None;
+                        safeNotice="응급실 열쇠를 획득했다.";
                         keyNoticeUntil=Time.time+2f;
                     }
                 }
@@ -196,7 +209,8 @@ namespace Ponyeo {
                 safeView=SafeView.None;
                 safeTarget=SafeTarget.None;
                 ReleaseSelectionOutline();
-                safeGlint.SetActive(safeState<SafeState.CarryingKey);
+                glint.SetActive(inTrialSafe?!TrialEmptied:safeState<SafeState.CarryingKey);
+                inTrialSafe=false;
                 Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
                 cam.fieldOfView=fov;
                 lamp.intensity=beam;lamp.spotAngle=cone;lamp.innerSpotAngle=inner;lamp.enabled=player.lightOn;
@@ -216,8 +230,11 @@ namespace Ponyeo {
                 new Rect(-.185f,-.008f,.058f,.088f).Contains(safeAim)||
                 new Rect(-.128f,-.115f,.03f,.13f).Contains(safeAim)||
                 new Rect(-.12f,-.108f,.055f,.05f).Contains(safeAim);
-            safeTarget=emergencyKey.activeSelf&&onKey?SafeTarget.Key:
-                new Rect(-.019f,-.169f,.196f,.248f).Contains(safeAim)?SafeTarget.Note:SafeTarget.None;
+            bool keyPresent=inTrialSafe?generatorKeyMesh.gameObject.activeSelf:emergencyKey.activeSelf;
+            bool notePresent=!inTrialSafe||trialPaper.gameObject.activeSelf;
+            safeTarget=keyPresent&&onKey?SafeTarget.Key:
+                inTrialSafe&&fuseMesh.gameObject.activeInHierarchy&&new Rect(-.082f,-.152f,.059f,.211f).Contains(safeAim)?SafeTarget.Fuse:
+                notePresent&&new Rect(-.019f,-.169f,.196f,.248f).Contains(safeAim)?SafeTarget.Note:SafeTarget.None;
         }
 
         void ReleaseSelectionOutline(){
@@ -226,8 +243,9 @@ namespace Ponyeo {
             outlinedMesh=null;
         }
         MeshFilter SafeSelection=>safeView!=SafeView.Contents?null:safeTarget switch{
-            SafeTarget.Key=>keyMesh,
-            SafeTarget.Note=>noteMesh,
+            SafeTarget.Key=>inTrialSafe?generatorKeyMesh:keyMesh,
+            SafeTarget.Note=>inTrialSafe?trialPaper:noteMesh,
+            SafeTarget.Fuse=>fuseMesh,
             _=>null
         };
         void DrawSelectionOutline(){
@@ -332,7 +350,7 @@ namespace Ponyeo {
         }
         void DrawLetter(){
             SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
-            GUI.DrawTexture(new Rect(350,20,580,680),letter,ScaleMode.ScaleToFit);
+            GUI.DrawTexture(new Rect(350,20,580,680),inTrialSafe?trialReport:letter,ScaleMode.ScaleToFit);
             DrawSafeExit();
         }
         void DrawSafe(){
@@ -343,6 +361,7 @@ namespace Ponyeo {
             if(safeView==SafeView.Contents)DrawSelectionOutline();
             DrawSafeExit();
             if(safeView==SafeView.Keypad){
+                if(inTrialSafe){DrawTrialPad();return;}
                 // Cover the worn, unreadable keys on the Rodin front during close inspection.
                 SafeRect(new Rect(702,154,264,412),dark);
                 SafeRect(new Rect(704,151,256,405),new Color(.35f,.36f,.32f));
@@ -367,8 +386,8 @@ namespace Ponyeo {
             SafeRect(new Rect(636,356,8,8),dark);
             SafeRect(new Rect(638,358,4,4),white);
             if(Time.time<keyNoticeUntil){
-                var bar=new Rect(491,48,298,42);
-                SafeRect(bar,dark);SafeText(bar,"응급실 열쇠를 획득했다.",19,white);
+                var bar=new Rect(450,48,380,42);
+                SafeRect(bar,dark);SafeText(bar,safeNotice,19,white);
             }
             if(focus)KeyPrompt(PromptAction.Inspect);
         }

@@ -319,7 +319,7 @@ def bay(x,z,kind,*,phone=True):
    prop('FuseBase',a,1.361,41.651)
    if j not in (1,4):prop('Cartridge',a,1.406,41.594)
    letters('F'+str(j+1),a,1.309,41.65,.049)
-  letters('MAIN   /   220 V',x+.31,1.706,41.648,.061)
+  letters('220V',x+.31,1.706,41.648,.061)
   prop('SupplyCrate',x-2.11,.001,36.18);bounds(x-2.11,.56,36.18,1.03,1.12,1.02)
  elif kind=='backup':
   for a in [x-1.98,x+1.98]:

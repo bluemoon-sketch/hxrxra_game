@@ -32,6 +32,7 @@ namespace Ponyeo {
             home=transform.position;homeFacing=transform.rotation;
             if(voice==WardVoice.Matron&&!showcase&&patrol.Length==0)SetLoungePatrol();
             if(voice==WardVoice.Matron)PrepareVeil();
+            if(!showcase&&GetComponent<SkinnedMeshRenderer>())gameObject.AddComponent<WardPartitions>();
             standingHeight=body.height;
             path=new WardPath(body.radius,voice==WardVoice.Warden?2.26f:body.height);
             clips.cullingType=AnimationCullingType.AlwaysAnimate;

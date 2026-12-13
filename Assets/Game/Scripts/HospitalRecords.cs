@@ -5,7 +5,9 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         // Save stable IDs in discovery order, independently of puzzle completion.
-        enum RecordId { Letter, Reagents, Study, Appeal, DutyLog }
+        enum RecordId { Letter, Reagents, Study, Appeal, DutyLog, PharmacyNote, TrialReport }
+        Transform pharmacyNote;
+        Texture2D pharmacyNoteArt;
         RecordId? openSheet;
         bool nearSheet;
         const string recordsKey=checkpoint+".records";
@@ -23,6 +25,10 @@ namespace Ponyeo {
             if(records.Contains(id))return;
             records.Add(id);
             if(!ReadControls)return;
+            if(id==RecordId.PharmacyNote){
+                SaveEntry(pharmacyNoteCheckpoint);
+                return;
+            }
             SaveRecords();
             PlayerPrefs.Save();
         }
@@ -31,11 +37,13 @@ namespace Ponyeo {
             openSheet=null;
             nearSheet=false;
             records.Clear();
+
             if(!load)return;
             foreach(string token in PlayerPrefs.GetString(recordsKey,"").Split(',')){
                 if(System.Enum.TryParse(token,out RecordId id)&&System.Enum.IsDefined(typeof(RecordId),id)&&!records.Contains(id))
                     records.Add(id);
             }
+
             // Older saves only tracked the sheets that were read to the end.
             if(lab.Marked(0)&&!records.Contains(RecordId.Reagents))records.Add(RecordId.Reagents);
             if(lab.Marked(1)&&!records.Contains(RecordId.Study))records.Add(RecordId.Study);
@@ -47,6 +55,8 @@ namespace Ponyeo {
             RecordId.Study=>labTitles[1],
             RecordId.Appeal=>"서종현의 이메일 사본",
             RecordId.DutyLog=>"당직 일지",
+            RecordId.PharmacyNote=>"약국 쪽지",
+            RecordId.TrialReport=>"서형철의 내부고발서",
             _=>throw new System.ArgumentOutOfRangeException(nameof(id))
         };
 
@@ -68,7 +78,24 @@ namespace Ponyeo {
             return sheet;
         }
 
-        Texture2D SheetArt(RecordId id)=>id==RecordId.DutyLog?dutyArt:appealArt;
+        void PreparePharmacyNote(){
+            pharmacyNoteArt=Resources.Load<Texture2D>("WardClutter/PharmacyNote");
+            pharmacyNote=new GameObject("Pharmacy note").transform;
+            pharmacyNote.SetParent(floors[0].transform,false);
+            pharmacyNote.localPosition=new Vector3(11.2f,1.041f,2.58f);
+            var sheet=PlaceSheet(pharmacyNote,"Paper",pharmacyNoteArt,90);
+            // A 21 x 10.5 cm slip facing the customer side of the counter.
+            sheet.localScale=new Vector3(2.5f,.105f/.126f,.17f);
+            PickupSparkle(pharmacyNote,pharmacyNote.position);
+        }
+
+        Texture2D SheetArt(RecordId id)=>id switch{
+            RecordId.DutyLog=>dutyArt,
+            RecordId.PharmacyNote=>pharmacyNoteArt,
+            RecordId.TrialReport=>trialReport,
+            RecordId.Appeal=>appealArt,
+            _=>null
+        };
         bool TrySheet(RecordId id,Transform sheet,bool use){
             if(!Entered||level!=0||!sheet.gameObject.activeInHierarchy||BlockInput||player.Busy)return false;
             var delta=sheet.position-player.transform.position;
@@ -88,8 +115,9 @@ namespace Ponyeo {
             resumeFrame=Time.frameCount;
             if(InventoryOpen)return;
             RegisterRecord(id);
-            if(id==RecordId.DutyLog){
-                dutySheet.gameObject.SetActive(false);
+            if(id is RecordId.DutyLog or RecordId.PharmacyNote){
+                var sheet=id==RecordId.DutyLog?dutySheet:pharmacyNote;
+                sheet.gameObject.SetActive(false);
                 PlayItemPickup();
             }else{
                 appealSheet.gameObject.SetActive(false);
@@ -102,7 +130,7 @@ namespace Ponyeo {
             if(records.Count==0)return;
             var id=records[selectedRecord];
             if(id==RecordId.Letter)recordLetterOpen=true;
-            else if(id is RecordId.Appeal or RecordId.DutyLog)openSheet=id;
+            else if(SheetArt(id))openSheet=id;
             else ReadLabSheet(id==RecordId.Reagents?0:1);
         }
 
@@ -174,7 +202,7 @@ namespace Ponyeo {
             if(e.type!=EventType.Repaint)return;
             var id=records[selectedRecord];
             if(id==RecordId.Letter)GUI.DrawTexture(preview,letter,ScaleMode.ScaleToFit);
-            else if(id is RecordId.Appeal or RecordId.DutyLog)GUI.DrawTexture(preview,SheetArt(id),ScaleMode.ScaleToFit);
+            else if(SheetArt(id) is Texture2D art)GUI.DrawTexture(preview,art,ScaleMode.ScaleToFit);
             else{
                 var previous=GUI.matrix;
                 GUI.matrix=previous*Matrix4x4.TRS(preview.position,Quaternion.identity,Vector3.one*(preview.width/800));

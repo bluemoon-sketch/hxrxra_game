@@ -53,7 +53,60 @@ namespace Ponyeo {
             upper.localScale = new Vector3(-1.246f, 1.29f, 1);
         }
 
-        public static void Furnish(GameObject[] floors) {
+        static void FurnishLinen(Transform floor, HospitalTour tour) {
+            // Original archive racks and cart have separate collision in Ward1.
+            bool Replaced(Vector3 p) => At(p, -6.27f, 41.49f) || At(p, -4.07f, 41.49f)
+                || At(p, -7.681f, 36.59f) || At(p, -6.97f, 35.43f);
+            foreach (Transform item in floor)
+                if ((item.name is "SupplyRack" or "LinenCart") && Replaced(item.localPosition))
+                    item.gameObject.SetActive(false);
+            foreach (var box in floor.Find("Collision").GetComponents<BoxCollider>())
+                if (Replaced(box.center)) box.enabled = false;
+
+            var room = new GameObject("Linen room").transform;
+            room.SetParent(floor, false);
+            // Keep a clear route between the double doors and the hiding locker.
+            Prop(room, "LinenShelves", new Vector3(-6.91f, 0, 41.49f));
+            Prop(room, "LinenQuilts", new Vector3(-7.64f, 0, 40.19f), -90);
+            Prop(room, "LinenShelves", new Vector3(-7.68f, 0, 38.55f), -90);
+            Prop(room, "LinenHanger", new Vector3(-7.51f, 0, 36.22f), -82);
+            Prop(room, "LinenQuilts", new Vector3(-2.08f, 0, 36.64f), 90);
+            Prop(room, "LinenHanger", new Vector3(-2.20f, 0, 38.60f), 97);
+            Prop(room, "LinenTable", new Vector3(-4.89f, 0, 41.39f));
+            Prop(room, "LinenTowels", new Vector3(-5.35f, .85f, 41.42f), -7, solid: false);
+            Prop(room, "LinenRolls", new Vector3(-4.43f, .85f, 41.43f), 72, solid: false);
+
+            Prop(room, "LinenRolls", new Vector3(-7.64f, 1.94f, 39.86f), -17, 1.27f, false);
+            Prop(room, "LinenTowels", new Vector3(-7.62f, 1.94f, 40.49f), -89, .97f, false);
+            Prop(room, "LinenTowels", new Vector3(-2.10f, 1.94f, 36.93f), 84, 1.06f, false);
+
+            // Each load retains its own stable name, pivot and collider for later searches.
+            var loads = new GameObject("Laundry loads").transform;
+            loads.SetParent(room, false);
+            Prop(loads, "LinenHamper", new Vector3(-3.79f, 0, 38.53f), -39);
+            Prop(loads, "LinenBasket", new Vector3(-6.41f, 0, 37.03f), 27);
+            Prop(loads, "LinenBundle", new Vector3(-6.39f, 0, 39.83f), -12, .85f);
+            Prop(loads, "LinenSack", new Vector3(-2.65f, 0, 35.18f), 37);
+
+            var mark = new GameObject("Spray stencil").AddComponent<SpriteRenderer>();
+            mark.gameObject.layer = 11;
+            mark.transform.SetParent(room, false);
+            mark.transform.localPosition = new Vector3(-4.87f, 2.15f, 41.904f);
+            mark.transform.localRotation = Quaternion.Euler(0, 0, -5);
+            mark.sprite = Resources.Load<Sprite>("WardClutter/LinenGraffiti");
+            mark.transform.localScale = Vector3.one * (1.48f / mark.sprite.bounds.size.x);
+            mark.color = new Color(0, 0, 0, .91f);
+            tour.linenVoice = mark.gameObject.AddGameAudio();
+            tour.linenVoice.playOnAwake = false;
+            tour.linenVoice.clip = Resources.Load<AudioClip>("Foley/Ayayaya");
+            tour.linenVoice.volume = .48f;
+            tour.linenVoice.spatialBlend = .65f;
+            tour.linenVoice.minDistance = 3;
+            tour.linenVoice.dopplerLevel = 0;
+        }
+
+        public static void Furnish(HospitalTour tour) {
+            var floors = tour.floors;
             var floor = floors[0].transform;
             if (floor.Find("Clinical furnishings")) return;
             foreach (var ward in floors) {
@@ -67,6 +120,7 @@ namespace Ponyeo {
             }
             ClearOldFurniture(floor);
             StackRecords(floor);
+            FurnishLinen(floor, tour);
             var group = new GameObject("Clinical furnishings").transform;
             group.SetParent(floor, false);
 

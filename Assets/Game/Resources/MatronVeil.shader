@@ -15,16 +15,19 @@ Shader "Hidden/Horora/MatronVeil" {
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "WardClip.hlsl"
             StructuredBuffer<float3> _BindPoints;
             float _Glow, _Uniform;
 
             struct Varyings {
                 float4 positionCS : SV_POSITION;
                 float3 bind : TEXCOORD0;
+                float3 world : TEXCOORD1;
             };
             Varyings Vert(float3 positionOS : POSITION, uint vertexId : SV_VertexID){
                 Varyings o;
                 float3 world=TransformObjectToWorld(positionOS);
+                o.world=world;
                 o.positionCS=TransformWorldToHClip(world);
                 o.bind=_BindPoints[vertexId]-float3(0,0,.07);
                 return o;
@@ -164,6 +167,7 @@ Shader "Hidden/Horora/MatronVeil" {
                 return fabric(red,dark,mask);
             }
             half4 Frag(Varyings i):SV_Target{
+                WardClip(i.world);
                 float3 h=i.bind-float3(0,1.68,0), b=i.bind-float3(0,1.12,0);
                 if(_Uniform>.5){
                     if(i.bind.z>-.045 || i.bind.y<.29 || i.bind.y>1.69 || abs(i.bind.x)>.295)discard;

@@ -8,7 +8,7 @@ namespace Ponyeo {
         Texture2D inventorySlots;
         RenderTexture pawnIcon;
         const int inventoryColumns=6,itemsPerPage=inventoryColumns*4;
-        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge, PharmacyKey, StorageKey, InjectionKey }
+        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge, PharmacyKey, StorageKey, InjectionKey, Medicine, GeneratorKey, Fuse }
         const string cheeseKey=checkpoint+".cheese";
         const int startingCheese=20,cheeseHealing=50;
         int cheeseCount=startingCheese;
@@ -40,6 +40,9 @@ namespace Ponyeo {
             // The badge print atlas contains both sides. Show only the front in the grid.
             if(HasStaffBadge)inventory.Add(("피가 묻은 사원증",badgeArt,new Rect(.003f,.003f,.494f,.994f),ItemView.Badge));
             if(HasParkBadge)inventory.Add(("박정호의 사원증",parkArt,new Rect(.003f,.003f,.494f,.994f),ItemView.ParkBadge));
+            if((releasedDoors&DoorLock.Generator)!=0)
+                inventory.Add(("비상발전기실 열쇠",Resources.Load<Texture2D>("ClinicSafe/InventoryKey"),full,ItemView.GeneratorKey));
+            if(HasSpareFuse)inventory.Add(("퓨즈",Resources.Load<Texture2D>("Doors/FuseIcon"),full,ItemView.Fuse));
             if(HasMap){
                 if(!floorPlan)floorPlan=Resources.Load<Texture2D>("HospitalPlan");
                 inventory.Add((firstFloorMapName,floorPlan,full,ItemView.Map));
@@ -59,6 +62,11 @@ namespace Ponyeo {
         void OpenItem(int index){
             selectedItem=index;
             var kind=inventory[index].view;
+            if(usingReader){
+                CloseInventory();
+                UseReader(kind);
+                return;
+            }
             if(kind==ItemView.Map)inventoryMapOpen=true;
             else BeginItemView(kind);
         }
@@ -85,6 +93,12 @@ namespace Ponyeo {
             if(page>=0&&page*itemsPerPage<inventory.Count)selectedItem=page*itemsPerPage;
         }
 
+        void CloseInventory(){
+            usingReader=InventoryOpen=inventoryMapOpen=recordLetterOpen=false;
+            inventory.Clear();
+            Resume(false);
+            resumeFrame=Time.frameCount;
+        }
         bool HandleInventory(Keyboard k){
             if(!InventoryOpen){
                 if((BlockInput&&!exploring)||!Down(Key.I))return false;
@@ -107,18 +121,13 @@ namespace Ponyeo {
                 return true;
             }
             if(back||Down(Key.I)){
-                InventoryOpen=false;
-                inventoryMapOpen=false;
-                recordLetterOpen=false;
-                inventory.Clear();
-                Resume(false);
-                resumeFrame=Time.frameCount;
+                CloseInventory();
                 return true;
             }
             if(inventoryMapOpen)return true;
-            if(recordsTab){HandleRecords(k);return true;}
+            if(!usingReader&&recordsTab){HandleRecords(k);return true;}
             if(inventory.Count==0)return true;
-            if(k.rightArrowKey.wasPressedThisFrame&&selectedItem==inventory.Count-1){
+            if(!usingReader&&k.rightArrowKey.wasPressedThisFrame&&selectedItem==inventory.Count-1){
                 recordsTab=true;
                 return true;
             }
@@ -164,6 +173,8 @@ namespace Ponyeo {
                 ItemView.PharmacyKey=>"조제실과 약국 사이의 문에 맞는 열쇠야.",
                 ItemView.StorageKey=>"직원 통로 끝에 있는 창고 열쇠야.",
                 ItemView.InjectionKey=>"주사실 옆문을 여는 열쇠야.",
+                ItemView.GeneratorKey=>"비상발전기실 문을 여는 열쇠야.",
+                ItemView.Fuse=>"전기실 금고에서 찾은 퓨즈야.",
                 ItemView.Cheese=>"내 삶의 원동력, 인생의 동반자! 치즈야.\n가장 좋아하는 음식 중 하나라구.",
                 ItemView.CleanExamKey=>"두꺼운 녹이 벗겨진 열쇠야.\n숫자 2가 선명하게 보여.",
                 ItemView.RustyExamKey=>"\"2\" 라고 적힌걸 보니, 제2 진료실의 열쇠 같다.\n녹이 많이 슬어서 그냥 사용했다간\n부러질 것 같아.",
@@ -199,10 +210,12 @@ namespace Ponyeo {
         void DrawInventory(){
             if(inventoryMapOpen){DrawFloorMap();return;}
             if(recordLetterOpen){DrawLetter();return;}
-            DrawMenuBackground("");
+            DrawMenuBackground(usingReader?"아이템 사용":"");
             DrawSafeExit();
-            DrawInventoryTabs();
-            if(recordsTab){DrawRecords();return;}
+            if(!usingReader){
+                DrawInventoryTabs();
+                if(recordsTab){DrawRecords();return;}
+            }
             if(!inventorySlots)inventorySlots=Resources.Load<Texture2D>("InventorySlots");
             var e=Event.current;
             if(inventory.Count>itemsPerPage){
@@ -236,7 +249,7 @@ namespace Ponyeo {
             }
             if(inventory.Count==0)return;
             DrawInventoryInfo();
-            if(DrawActionButton("상세보기"))OpenItem(selectedItem);
+            if(DrawActionButton(usingReader?"사용":"상세보기"))OpenItem(selectedItem);
         }
     }
 }
