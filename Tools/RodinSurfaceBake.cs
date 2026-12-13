@@ -167,6 +167,29 @@ public static class RodinSurfaceBake {
         return Color.Lerp(original,Rose(baseTone-shade+gloss+grain+.192f*shine),mask);
     }
 
+    // Sweep from the part behind the fringe towards the two ties. Match
+    // both atlas islands in rest space, including the short centre crease.
+    static Color Crown(float x,float y){
+        float a=Abs(x),u=Clamp01(a/110);
+        float root=y+58;
+        float value=.695f-.115f*u*u-.102f*Exp(-Pow(root/11,2)-Pow(x/20,2));
+        for(int j=0;j<5;j++){
+            float arc=-67+6*j+(.27f*j-.59f)*a+(1.11f-.17f*j)*u*a;
+            float d=y-arc;
+            float strength=Ramp(0,14+j*2,a)*Ramp(112,71,a);
+            float highlight=.09f*Exp(-Pow((d+5+1.5f*Sin(.053f*a+j))/3.8f,2));
+            float groove=.076f*Exp(-d*d/27)+.147f*Exp(-d*d/1.5f);
+            value+=strength*(highlight-groove);
+        }
+        float part=x-1.8f*Sin(root/12);
+        value-=.125f*Exp(-part*part/4)*Ramp(-8,8,root)*Ramp(77,25,root);
+        float rear=root-59+.34f*a-.005f*a*a;
+        value-=.115f*Exp(-rear*rear/8)*Ramp(81,23,a);
+        value+=.061f*Exp(-Pow((rear+6)/5,2));
+        float shine=Ramp(13,5,Abs(a-54+5*Sin(.17f*root)+2*Cos(.38f*root)));
+        return Rose(value+.143f*shine*Ramp(-44,12,root));
+    }
+
     static Color TailShade(Vector3 p,Vector3 data,Color c){
         float z=p.z,x=Abs(p.x);
         float axisX=175+53*Ramp(1610,1440,z)+41*Ramp(1400,1160,z)+33*Ramp(1190,985,z);
@@ -188,6 +211,27 @@ public static class RodinSurfaceBake {
         float knot=Ramp(1560,1626,z);
         value=Lerp(value,.58f+.086f*Cos(a+.91f),knot*.91f);
         return Rose(Lerp(.647f,value,.38f+.62f*Ramp(938,1160,z)));
+    }
+
+    // The sailor collar is a separate mesh. Paint the full inset in
+    // rest space so that the original navy trim cannot peek through at
+    // grazing angles or break the curved seam across UV islands.
+    static Color UnderCollar(Vector3 p,Color original){
+        float a=Abs(p.x),z=p.z;
+        float rear=Ramp(1315,1306,z)*Ramp(38,47,a);
+        float area=Ramp(1219,1236,z)*Ramp(1345,1329,z)*Ramp(61,50,a)*Ramp(10,5,p.y-10*rear);
+        if(area<=0)return original;
+        float line=1271-5*Ramp(0,37,a);
+        float clavicle=1276+8*Ramp(0,21,a);
+        float shade=Ramp(14,54,a);
+        var cotton=Color.Lerp(new Color(.977f,.927f,.93f),new Color(.903f,.834f,.844f),shade);
+        var chest=Color.Lerp(new Color(1,.852f,.787f),new Color(.977f,.785f,.738f),shade);
+        var neck=Color.Lerp(new Color(.891f,.637f,.58f),new Color(.857f,.565f,.524f),shade);
+        chest=Color.Lerp(chest,neck,Ramp(clavicle-1.7f,clavicle+2.6f,z));
+        var tone=Color.Lerp(cotton,chest,Ramp(line-1,line+1,z));
+        tone=Color.Lerp(tone,new Color(.79f,.51f,.47f),.54f*Exp(-Pow((z-line)/1.08f,2)));
+        float coverage=Max(Ramp(1320,1291,z),Max(Ramp(.91f,.72f,original.r),Ramp(22,39,a)));
+        return Color.Lerp(original,tone,area*coverage);
     }
 
     public static void Hair(){
@@ -222,11 +266,12 @@ public static class RodinSurfaceBake {
 
             var v=p[j]*100000;
             float h=v.z-1400,side=Abs(v.x);
-            if(v.z>1020 && v.z<1280 && (-v.y>28 || side>93) && side<140){
+            if((v.z>1020 && v.z<1280 && (-v.y>28 || side>93) && side<140) ||
+               (v.z>1210 && v.z<1348 && side<69 && v.y<38)){
                 data[j]=Vector3.forward;
                 continue;
             }
-            if(v.y>0 && h>-74){
+            if((v.y>0 && h>-74) || (h>165 && side<118)){
                 data[j]=new Vector3(uv[j].x,uv[j].y,1);
                 continue;
             }
@@ -261,6 +306,7 @@ public static class RodinSurfaceBake {
         Bake("Horora_Color.png",source,mesh,data,
             (pos,d,c)=>{
                 float z=pos.z;
+                if(z>1219 && z<1345)c=UnderCollar(pos,c);
                 if(z<1285){
                     float depth=-pos.y,side=Abs(pos.x);
                     // The loops and tails stand proud of the blouse. Separate them
@@ -292,6 +338,11 @@ public static class RodinSurfaceBake {
                 if(z>1400 && z<1480 && Abs(pos.x)>90 && pos.y<6 && pos.y>-22){
                     float cover=Ramp(1400,1417,z)*Ramp(1480,1464,z)*Ramp(6,1,pos.y)*Ramp(-22,-12,pos.y);
                     return Color.Lerp(c,Rose(.48f+.12f*Ramp(1410,1460,z)),cover);
+                }
+                float crown=Ramp(1572,1610,z)*Ramp(112,76,Abs(pos.x))*Ramp(61,19,pos.y);
+                if(crown>0){
+                    var ground=pos.y>=0 ? BackHair(pos,c) : c;
+                    return Color.Lerp(ground,Crown(pos.x,pos.y),crown);
                 }
                 float temple=Ramp(72,94,Abs(pos.x))*Ramp(-79,-47,pos.y)*Ramp(70,48,pos.y)
                     *Ramp(1455,1494,z)*Ramp(1630,1596,z)*Ramp(.29f,.60f,c.r);
@@ -373,6 +424,10 @@ public static class RodinSurfaceBake {
             value-=.12f*Ramp(.43f,.76f,s)*Ramp(1610,1560,z);
             value-=.18f*Exp(-Pow((s-.70f)/.048f,2))*Ramp(1400,1460,z);
             value+=.04f*Exp(-Pow((s-ridge+.08f)/.065f,2));
+            // Ease the rolled edges of the high temple locks into the crown.
+            // Keep the original shading across the front shine and the tips.
+            float root=Ramp(1565,1598,z);
+            value=Lerp(value,.691f-.020f*u+.40f*(value-.68f),root);
             cloth.SetPixel(x,y,cloth.GetPixel(RoundToInt(255*Clamp01(value)),540));
         }
         // The first 64 rows retain the ramp used on the fine lower ends.
@@ -463,6 +518,13 @@ public static class RodinSurfaceBake {
                 Color baseTone=Color.Lerp(new Color(.996f,.858f,.804f),new Color(.991f,.688f,.635f),blush*.85f);
                 float shadow=Ramp(72,124,a)*.17f+Ramp(100,121,a)*Ramp(240,283,v)*.17f+Ramp(284,318,v)*.08f+Ramp(216,168,v)*.05f;
                 baseTone*=1-shadow; baseTone.a=1;
+                // Fade the exposed underside into the neck before the
+                // projection turns back onto itself behind the ear.
+                float jaw=Ramp(248,293,v);
+                float wrap=Ramp(82-45*jaw,116-46*jaw,a);
+                var nape=Color.Lerp(new Color(.865f,.54f,.504f),new Color(.835f,.537f,.485f),Ramp(239,288,v));
+                var temple=Color.Lerp(nape,Rose(.39f),Ramp(230,192,v)*Ramp(98,119,a));
+                baseTone=Color.Lerp(baseTone,temple,wrap);
                 // Isolate the lids and lashes from the painted fringe.
                 float brow=Ramp(188,193,v)*Ramp(25,34,a)*Ramp(69,63,a);
                 float corner=Ramp(198,211,v)*Ramp(220,213,v)*Ramp(47,62,a)*Ramp(86,82,a);
@@ -485,6 +547,10 @@ public static class RodinSurfaceBake {
         for(int row=366;row<394;row++)
             for(int column=10;column<112;column++)
                 tex[(map.height-1-row)*map.width+column]=Color.Lerp(new Color(.28f,.087f,.106f),new Color(.73f,.33f,.39f),column/112f);
+        // Match the top projection in rodin_refine.cut_mask.
+        for(int y=340;y<860;y++)
+            for(int x=100;x<892;x++)
+                tex[y*map.width+x]=Crown((x+.5f-496)/3,(y+.5f-765)/3);
         RestoreEyeCorners(map,tex);
         FinishEyes(tex,map.width,map.height);
         map.SetPixels32(tex);

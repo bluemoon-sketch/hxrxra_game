@@ -36,7 +36,7 @@ namespace Ponyeo {
             }
             public bool Available(int slot,bool rusty){
                 if(!rusty||Complete)return false;
-                if(!Filed)return slot<firstBottle;
+                if(!Filed)return slot<firstBottle&&!Marked(slot);
                 if(Count==3)return slot==basin;
                 return slot>=firstBottle&&slot<basin&&!Marked(slot);
             }
@@ -84,7 +84,7 @@ namespace Ponyeo {
         void RefreshLab(){
             nearLab=false;
             for(int i=0;i<labProps.Length;i++){
-                bool visible=i<firstBottle?!lab.Filed:i==basin||!lab.Marked(i);
+                bool visible=i==basin||!lab.Marked(i);
                 labProps[i].gameObject.SetActive(visible);
                 labGlints[i].SetActive(lab.Available(i,HasRustyExamKey)&&!lab.Marked(i));
             }

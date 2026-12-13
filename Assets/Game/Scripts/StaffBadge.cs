@@ -91,7 +91,7 @@ namespace Ponyeo {
             }else{
                 bool chip=kind is ItemView.Chip or ItemView.Pawn;
                 inspectionMesh=chip?chipMesh:badgeModel.sharedMesh;
-                badgeViewer.mainTexture=kind==ItemView.Pawn?pawnArt:chip?chipArt:badgeArt;
+                badgeViewer.mainTexture=kind==ItemView.ParkBadge?parkArt:kind==ItemView.Pawn?pawnArt:chip?chipArt:badgeArt;
                 inspectionPose=chip?Matrix4x4.Scale(Vector3.one*1.82f):badgeModel.transform.localToWorldMatrix;
                 if(ShowChipSymbol(kind))inspectionPose=Matrix4x4.Rotate(Quaternion.Euler(0,180,0))*inspectionPose;
             }

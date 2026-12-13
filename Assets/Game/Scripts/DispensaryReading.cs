@@ -24,7 +24,6 @@ namespace Ponyeo {
         enum LabView { None, Sheet, Bottle, Mix, Insert }
         LabView labView;
         float labScroll;
-        bool readToEnd;
         const float pageHeight=1060,windowHeight=648,maxScroll=pageHeight-windowHeight;
         Texture2D labScrollArt,worktop;
         RenderTexture trayImage;
@@ -32,13 +31,9 @@ namespace Ponyeo {
         [System.NonSerialized] GUIStyle sheetText,scrollHandle;
 
         void ReadLabSheet(int page){
-            if(!InventoryOpen){
-                if(!lab.Filed&&!HasRustyExamKey)return;
-                RegisterRecord(page==0?RecordId.Reagents:RecordId.Study);
-            }
+            if(!InventoryOpen&&!lab.Filed&&!HasRustyExamKey)return;
             labSlot=page;
             labScroll=0;
-            readToEnd=false;
             labView=LabView.Sheet;
         }
         void UpdateLabView(Keyboard k){
@@ -51,7 +46,6 @@ namespace Ponyeo {
                 if(k.endKey.wasPressedThisFrame)labScroll=maxScroll;
                 if(k.homeKey.wasPressedThisFrame)labScroll=0;
                 labScroll=Mathf.Clamp(labScroll,0,maxScroll);
-                readToEnd|=labScroll>=maxScroll-1;
                 return;
             }
             if(Down(Key.E)||k.enterKey.wasPressedThisFrame)ConfirmLabView();
@@ -59,13 +53,14 @@ namespace Ponyeo {
 
         void CloseLabView(){
             ReleaseTray();
-            bool file=labView==LabView.Sheet&&readToEnd&&!InventoryOpen&&!lab.Marked(labSlot);
+            bool file=labView==LabView.Sheet&&!lab.Marked(labSlot);
             labView=LabView.None;
             resumeFrame=Time.frameCount;
             if(InventoryOpen)return;
             Resume(false);
             if(!file)return;
             lab.Select(labSlot,HasRustyExamKey);
+            RegisterRecord(labSlot==0?RecordId.Reagents:RecordId.Study);
             SaveLab();
             if(lab.Filed)opening.Begin(player,ArrivalDialogue.Scene.LabNotes);
         }
@@ -191,7 +186,6 @@ namespace Ponyeo {
                 e.Use();
             }
             labScroll=DrawPageScroll(new Rect(1050,36,30,windowHeight),labScroll,pageHeight);
-            readToEnd|=labScroll>=maxScroll-1;
             GUI.BeginGroup(new Rect(240,36,800,windowHeight));
             DrawLabPage(labSlot,labScroll);
             GUI.EndGroup();

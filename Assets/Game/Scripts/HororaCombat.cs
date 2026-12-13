@@ -53,6 +53,7 @@ namespace Ponyeo {
         internal void ToggleEquipment(int slot){
             if(slot==0){
                 TorchEquipped=!TorchEquipped;
+                RelaxLeftHand(!TorchEquipped);
                 foreach(var part in torchParts)part.enabled=TorchEquipped;
                 lightOn=TorchEquipped;flashlight.enabled=lightOn;
                 return;
@@ -132,7 +133,7 @@ namespace Ponyeo {
         }
         Quaternion leftWristRest,leftElbowRest;
         bool readLeftBindPose;
-        internal void AlignLeftWrist(){
+        internal void AlignLeftWrist(bool free=false){
             if(!readLeftBindPose){
                 readLeftBindPose=true;
                 if(!visual)return;
@@ -155,12 +156,65 @@ namespace Ponyeo {
             fore=Quaternion.FromToRotation(fore*leftPalm.localPosition,leftPalm.position-leftElbow.position)*fore;
             var upper=fore*Quaternion.Inverse(leftElbowRest);
             upper=Quaternion.FromToRotation(upper*leftElbow.localPosition,leftElbow.position-leftShoulder.position)*upper;
-            leftShoulder.rotation=Quaternion.RotateTowards(leftShoulder.rotation,upper,50);
+            leftShoulder.rotation=free?upper:Quaternion.RotateTowards(leftShoulder.rotation,upper,50);
             leftElbow.rotation=fore;
             leftPalm.rotation=hand;
         }
+        SkinnedMeshRenderer freeHandSkin;
+        int freeHandKey=-1;
+        internal void RelaxLeftHand(bool relaxed){
+            if(!freeHandSkin && relaxed && visual){
+                foreach(var skin in visual.GetComponentsInChildren<SkinnedMeshRenderer>(true)){
+                    if(!skin.sharedMesh)continue;
+                    int key=skin.sharedMesh.GetBlendShapeIndex("RelaxedHand");
+                    if(key<0)continue;
+                    freeHandSkin=skin;
+                    freeHandKey=key;
+                    break;
+                }
+            }
+            if(freeHandSkin)freeHandSkin.SetBlendShapeWeight(freeHandKey,relaxed?100:0);
+        }
+        internal void PoseFreeArm(){
+            if(!leftPalm)return;
+            RelaxLeftHand(true);
+            // Blend the actual sampled phases. This follows reverse playback,
+            // scripted walks and the fade to idle even when travel input stops.
+            float upper=-.055f,fore=.295f,lateral=-.19f;
+            void Swing(string clip,float lift,float reach,float pump,float curl,float lead=0){
+                var state=animationPlayer[clip];
+                if(state==null||!state.enabled||state.weight<=0)return;
+                float phase=state.normalizedTime*(2*Mathf.PI)+lead;
+                upper+=state.weight*(lift+pump*Mathf.Cos(phase-.17f));
+                fore+=state.weight*(reach+curl*Mathf.Cos(phase-.41f));
+                if(clip=="Run")lateral+=state.weight*(.24f+.20f*Mathf.Cos(phase-.07f));
+            }
+            if(animationPlayer){
+                Swing("Walk",.026f,.055f,.28f,.26f);
+                // The baked right arm leads the run cycle. Match its elbow
+                // timing half a stride later, including during gait blends.
+                Swing("Run",-.138f,1.105f,.595f,.78f,Mathf.PI+.24f);
+                Swing("Sneak",.07f,.36f,.17f,.21f);
+            }
+            var arm=transform.TransformDirection(-.32f,-Mathf.Cos(upper),Mathf.Sin(upper));
+            var lower=transform.TransformDirection(lateral,-Mathf.Cos(fore),Mathf.Sin(fore)).normalized;
+            leftShoulder.rotation=Quaternion.FromToRotation(leftElbow.position-leftShoulder.position,arm)*leftShoulder.rotation;
+            leftElbow.rotation=Quaternion.FromToRotation(leftPalm.position-leftElbow.position,lower)*leftElbow.rotation;
+
+            // The empty-hand shape puts the thumb on the lens side. Match
+            // the hand frame to the forearm without rolling the sleeve.
+            Vector3 axis=(torchAim.position-torchLens.position).normalized;
+            Vector3 offset=torchLens.position-leftPalm.position;
+            Vector3 front=Vector3.Cross(lower,transform.right).normalized;
+            Vector3 outside=Vector3.Cross(lower,front);
+            var basis=Quaternion.LookRotation(axis,offset);
+            var target=Quaternion.LookRotation(front,.060f*lower+.027f*outside);
+            leftPalm.rotation=target*Quaternion.Inverse(basis)*leftPalm.rotation;
+            AlignLeftWrist(true);
+        }
         internal void SupportTorch(){
             if(!TorchEquipped||!leftPalm)return;
+            RelaxLeftHand(false);
             // Bend at the elbow first. Keep the barrel across the curled fingers.
             Vector3 up=transform.up;
             var shoulder=leftShoulder.position;
@@ -252,21 +306,7 @@ namespace Ponyeo {
         }
         void PoseEquipment(){
             if(!crowbar)return;
-            if(!TorchEquipped){
-                var down=transform.TransformDirection(new Vector3(-.26f,-1,.09f));
-                leftShoulder.rotation=Quaternion.FromToRotation(leftElbow.position-leftShoulder.position,down)*leftShoulder.rotation;
-                var wrist=leftPalm;
-                leftElbow.rotation=Quaternion.FromToRotation(wrist.position-leftElbow.position,down+transform.forward*.27f)*leftElbow.rotation;
-                var along=(wrist.position-leftElbow.position).normalized;
-                var axis=(leftIndex.position+leftLittle.position)*.5f-wrist.position;
-                var fingers=leftIndex.position-leftLittle.position;
-                var across=Vector3.ProjectOnPlane(transform.forward,along).normalized;
-                wrist.rotation=Quaternion.LookRotation(along,across)*Quaternion.Inverse(Quaternion.LookRotation(axis,fingers))*wrist.rotation;
-                for(int i=0;i<8;i++){
-                    var joint=leftFingers[i];
-                    joint.localRotation=Quaternion.Slerp(Quaternion.identity,joint.localRotation,.19f+.044f*(i/2));
-                }
-            }
+            if(!TorchEquipped)PoseFreeArm();
             Vector3 grip=FitToolToHand();
             Vector3 point=Tool==2?cutters.TransformPoint(0,.514f,0):Bar?crowbar.TransformPoint(.014f,.649f,0):Kicking?ankle.position+transform.forward*.105f:grip;
             streak.transform.position=point;

@@ -89,6 +89,7 @@ namespace Ponyeo {
             if(!ReadControls)return;
             PlayerPrefs.SetInt(mapKey,HasMap?1:0);
             PlayerPrefs.SetInt(badgeKey,HasStaffBadge?1:0);
+            PlayerPrefs.SetInt(parkBadgeKey,HasParkBadge?1:0);
             PlayerPrefs.SetInt(cheeseKey,cheeseCount);
             PlayerPrefs.SetInt(examKeySave,HasRustyExamKey?1:0);
             PlayerPrefs.SetInt(labSave,lab.Save);
@@ -132,6 +133,7 @@ namespace Ponyeo {
             SetPatientGimmick(id!=afterCallCheckpoint&&Progress(patientKey,1)==1);
             HasMap=Progress(mapKey,1)==1;
             SetStaffBadge(Progress(badgeKey,1)==1);
+            RestoreInjectionRoom(Progress(parkBadgeKey)==1);
             bool rusty=Progress(examKeySave)==1;
             lab=examSkip?LabProgress.KeyRestored:LabProgress.Restore(Progress(labSave),rusty);
             RestoreRecords(mode==EntryMode.Load);

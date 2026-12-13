@@ -38,7 +38,7 @@ namespace Ponyeo {
         }
 
         static string RecordName(RecordId id)=>id switch{
-            RecordId.Letter=>"김춘식의 편지",
+            RecordId.Letter=>"박정호의 편지",
             RecordId.Reagents=>labTitles[0],
             RecordId.Study=>labTitles[1],
             _=>throw new System.ArgumentOutOfRangeException(nameof(id))

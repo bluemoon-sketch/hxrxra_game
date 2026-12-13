@@ -8,7 +8,7 @@ namespace Ponyeo {
         Texture2D inventorySlots;
         RenderTexture pawnIcon;
         const int inventoryColumns=6,itemsPerPage=inventoryColumns*4;
-        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese }
+        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge }
         const string cheeseKey=checkpoint+".cheese";
         const int startingCheese=20,cheeseHealing=50;
         int cheeseCount=startingCheese;
@@ -29,6 +29,7 @@ namespace Ponyeo {
             if(pawnLocation==pawnInBag)inventory.Add((pawnName,pawnArt,ChipFace(ItemView.Pawn),ItemView.Pawn));
             // The badge print atlas contains both sides. Show only the front in the grid.
             if(HasStaffBadge)inventory.Add(("피가 묻은 사원증",badgeArt,new Rect(.003f,.003f,.494f,.994f),ItemView.Badge));
+            if(HasParkBadge)inventory.Add(("박정호의 사원증",parkArt,new Rect(.003f,.003f,.494f,.994f),ItemView.ParkBadge));
             if(HasMap){
                 if(!floorPlan)floorPlan=Resources.Load<Texture2D>("HospitalPlan");
                 inventory.Add((firstFloorMapName,floorPlan,full,ItemView.Map));
@@ -158,6 +159,7 @@ namespace Ponyeo {
                 ItemView.Chip=>"피가 묻어있어.\n어디에 쓰는걸까?",
                 ItemView.Pawn=>"체스의 폰 말이 그려진 칩이야.\n어디에 쓰는걸까?",
                 ItemView.Badge=>"김수진 간호사의 사원증이야.\n모퉁이에 피가 묻은 흔적이 있어.",
+                ItemView.ParkBadge=>"흉부외과 과장 박정호의 사원증이야.\n이것도 피가 묻어 있어.",
                 ItemView.EmergencyKey=>"잠긴 응급실 문을 여는 열쇠야.\n공포 게임에선 왜 금고 안에\n열쇠 같은 게 들어있었을까?\n깊게 생각하면 지는 거야.",
                 ItemView.Torch=>"공포 스트리머의 필수 소양이야.\n건전지는 무한에 가깝게 챙겨왔어.",
                 ItemView.Crowbar=>"나의 최애템, 만능 빠루야.\n잠긴 문을 열기도 하고, 판자도 뜯을 수 있고,\n무기로도 쓸 수 있어.",

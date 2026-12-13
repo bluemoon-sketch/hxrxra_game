@@ -59,6 +59,7 @@ namespace Ponyeo {
             PreparePatientEscape();
             PrepareClinicSafe();
             PrepareStaffBadge();
+            PrepareInjectionRoom();
             PrepareRustyExamKey();
             PrepareDispensaryLab();
             PrepareWardClutter();
@@ -78,6 +79,7 @@ namespace Ponyeo {
             patientActor?.Release();
             ReleaseSelectionOutline();
             ReleaseStaffBadge();
+            ReleaseInjectionRoom();
             ReleaseTray();
             if(trayLight)Destroy(trayLight);
             if(chipPrint)Destroy(chipPrint);
@@ -169,6 +171,7 @@ namespace Ponyeo {
                 return;
             }
             if(tumble!=null){tumble.Pose(tumbleTime);return;}
+            if(parkReach>0){PoseParkPickup();return;}
             if(prying){PosePry();return;}
             if(InspectingSafe&&!paused)UpdateSelectionOutline(SafeSelection);
             if(flinch>0){PoseFlinch();return;}
@@ -309,6 +312,7 @@ namespace Ponyeo {
             bool use=Down(Key.E)&&!player.Busy;
             canOpen=canClose=false;
             nearBadge=nearExamKey=nearLab=false;
+            if(CheckInjectionRoom(player.transform.position))return;
             if(CheckWashrooms()||CheckSujin(use))return;
             if(CheckMensMirror())return;
             if(TryBloodChip(use||k.eKey.wasPressedThisFrame))return;

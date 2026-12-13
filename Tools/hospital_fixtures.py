@@ -12,7 +12,9 @@ def load(n):
     bpy.context.window.scene=s
     return s,next(o for o in s.objects if o.type=='MESH')
 dims=dict(Washbasin=(.929,.568,.625),Toilet=(.461,.737,.847),Urinal=(.409,.347,.76),DrugShelf=(2.026,.735,2.27),WardSign=(2.021,.068,.44),Soap=(.154,.135,.283),LobbyBench=(2.42,.598,.887))
-dims.update(Reception=(3.024,.788,1.054),Terminal=(.508,.559,.483),Files=(1.67,.54,2.11),OfficeSeat=(.565,.565,.976),Telephone=(.209,.251,.121),WallDoor=(.93,.117,2.325),EntryFrame=(3.045,.167,2.54))
+# Telephone.fbx shares the fitted rotary base and handset atlas with ReceptionPhone.
+# Do not overwrite either part of the set with the original unsplit scan.
+dims.update(Reception=(3.024,.788,1.054),Terminal=(.508,.559,.483),Files=(1.67,.54,2.11),OfficeSeat=(.565,.565,.976),WallDoor=(.93,.117,2.325),EntryFrame=(3.045,.167,2.54))
 dims.update(Privacy=(.532,.062,.974),Sash=(2.84,.161,1.48),WashPanel=(2.065,.066,2.078),Waste=(.315,.315,.521),
             PharmacyCounter=(2.425,.667,1.047),Compound=(2.12,.73,1.393),PharmaCase=(1.18,.524,2.037),SignCase=(8.52,.274,1.39),Portico=(8.57,3.42,3.861),Cladding=(3.545,.115,1.127),
             Stall=(.923,.101,1.84),Desk=(1.93,.884,.841),RecordsCart=(.842,.452,.981),MainDoor=(1.434,.19,2.32))

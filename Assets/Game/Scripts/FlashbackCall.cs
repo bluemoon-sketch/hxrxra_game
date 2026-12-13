@@ -11,6 +11,7 @@ namespace Ponyeo {
 
         void SetMobileGrip(bool held){
             holdingMobile=held;
+            player.RelaxLeftHand(!held&&!player.TorchEquipped);
             if(held&&!mobileSkin){
                 foreach(var skin in player.visual.GetComponentsInChildren<SkinnedMeshRenderer>()){
                     if(!skin.sharedMesh)continue;
@@ -83,9 +84,9 @@ namespace Ponyeo {
                     RoomCamera(new Vector3(.84f+.06f*drift,1.49f,.60f),new Vector3(-.04f,1.29f,-.13f),44);
                 }else if(opening.Line<10){
                     // Horora's reaction to the kidnapping. Keep the phone clear of the portrait.
-                    RoomCamera(new Vector3(-.95f,1.55f,.64f),new Vector3(.17f,1.29f,-.07f),43);
+                    RoomCamera(new Vector3(-.88f,1.49f,.76f),new Vector3(.19f,1.31f,-.045f),43);
                 }else{
-                    RoomCamera(new Vector3(.88f,1.83f,1.04f),new Vector3(.185f,1.16f,-.275f),46);
+                    RoomCamera(new Vector3(1.03f,1.75f,1.12f),new Vector3(.18f,1.25f,-.225f),48);
                 }
                 yield return null;
             }
@@ -108,15 +109,6 @@ namespace Ponyeo {
         void PoseMobile(){
             var body=player.transform;
             var wrist=player.leftPalm;
-            var leftAxis=(player.leftIndex.position+player.leftLittle.position)*.5f-wrist.position;
-            var leftBasis=Quaternion.LookRotation(leftAxis,player.leftIndex.position-player.leftLittle.position);
-            if(!holdingMobile){
-                var resting=body.TransformPoint(-.228f,.81f,.03f+.055f*Mathf.Sin(Time.time*8)*roomStride);
-                var relaxed=Quaternion.LookRotation(-body.up,body.forward)*Quaternion.Inverse(leftBasis)*wrist.rotation;
-                SolveArm(player.leftShoulder,player.leftElbow,wrist,resting,relaxed,body.TransformDirection(-.4f,-.4f,-1));
-                player.AlignLeftWrist();
-                return;
-            }
             float sway=.0016f*Mathf.Sin(Time.time*2.2f);
             var cell=mobile.transform;
             var center=Vector3.Lerp(new Vector3(-.095f,1.067f,.267f),new Vector3(-.037f,1.257f,.378f),mobileLift);

@@ -239,6 +239,12 @@ def lock(trim,sign,knots,layer=0):
 
 def temple_locks(trim):
     for s in [-1,1]:
+        # Close the exposed temple behind the side sweep. The lower edge
+        # turns in front of the ear, with both ends anchored under the hair.
+        lock(trim,s,[(108,7,1557,5,3,86),(118,11,1524,21,8,88),
+            (120,12,1491,24,10,90),(118,14,1465,23,11,88),
+            (111,14,1436,21,11,85),(103,11,1414,14,8,82),
+            (95,14,1386,.18,.12,75)],1)
         # Tapered layers between the ear and the neck.
         lock(trim,s,[(99,24,1475,4,4,61),(107,23,1435,16,12,65),
             (103,26,1396,15,11,62),(92,33,1360,11,9,52),
@@ -246,19 +252,19 @@ def temple_locks(trim):
         lock(trim,s,[(104,18,1455,5,3,62),(113,11,1412,9,7,65),
             (105,13,1379,6,5,68),(90,22,1351,.16,.13,56)],1)
         # The broad side sweep starts at the part, not halfway down the bang.
-        lock(trim,s,[(5,64,1621,4,5,12),(40,82,1620,16,11,22),
+        lock(trim,s,[(4,67,1617,1,2,12),(40,82,1614,16,11,22),
             (73,96,1597,21,14,32),(96,96,1552,22,15,41),
             (110,87,1510,22,16,50),(116,70,1464,21,15,60),
             (113,57,1436,19,14,66),(106,58,1411,16,13,70),
             (95,67,1397,12,10,74),(82,74,1390,6,5,72),
             (68,84,1387,.17,.13,70)])
-        lock(trim,s,[(5,56,1620,4,4,15),(44,64,1624,20,13,24),
+        lock(trim,s,[(5,55,1613,1,1,15),(44,64,1617,20,13,24),
             (84,67,1601,28,15,42),(111,68,1565,29,14,56),
             (126,60,1522,25,14,68),(130,46,1474,23,12,76),
             (126,38,1441,21,11,78),(117,37,1421,17,10,78),
             (108,44,1407,10,8,74),(92,59,1396,.17,.12,72)],1)
         # A shallow layer over the transition to the tied hair.
-        lock(trim,s,[(17,49,1620,7,5,24),(52,48,1618,19,12,42),
+        lock(trim,s,[(17,49,1610,2,2,24),(52,48,1613,19,12,42),
             (91,41,1598,23,15,59),(115,36,1567,22,15,66),
             (126,29,1532,20,13,73),(130,23,1499,15,10,78),
             (127,20,1470,6,5,81),(119,19,1450,.18,.12,83)],1)
@@ -368,9 +374,19 @@ def cut_mask(body):
     uv[side,0]=.5+np.sign(p[ids[side],0])*.098
     uv[side,1]=1-(225-.35*(p[ids[side],2]-1400))/1586
     uv[cap,0]-=340/992
+    # Planar coordinates on an unused part of the portrait atlas keep the
+    # crown independent of the nearly vertical UVs on the front of the face.
+    top=cap&np.repeat((z>1583)&(a<108)&(y<0),lengths)
+    uv[top]=(p[ids[top],:2]*3+[496,765])/[992,1586]
     # The retained under-jaw and neck rim share a shaded swatch.
     rim=cap&np.repeat((z<1375)&(a<65),lengths)
     uv[rim]=[.5+122/992,1-277/1586]
+    # The narrow return of each ear falls on pale texels shared with
+    # the shirt. Move those triangles to the shaded skin margin.
+    mats=material_ids(body)
+    ear=(a>79)&(a<92)&(z>1396)&(z<1425)&(y>-22)&(y<5)
+    uv[np.repeat(ear,lengths)]=[.5+122/992,1-257/1586]
+    mats[ear]=1
     set_uv(body,uv)
     nest_wisps(p,f)
     tuck_temple(p)
@@ -383,7 +399,7 @@ def cut_mask(body):
     for layer,key in [('UV','UVIndex'),('Normal','NormalsIndex')]:
         o=child(body,'LayerElement'+layer)
         write(o,key,np.asarray(child(o,key).props[0])[corners])
-    write(child(body,'LayerElementMaterial'),'Materials',material_ids(body)[keep])
+    write(child(body,'LayerElementMaterial'),'Materials',mats[keep])
 
 
 class Portrait(Trim):
@@ -855,6 +871,201 @@ def finish_tips(root,part,side):
         write(q,'Weights',weights[ids])
     return cap_start
 
+def relaxed_hand(root,tailor):
+    # These five digits are skinned to Hand.L as a rigid grip. Reuse the
+    # smartphone morph's vertex ranges, leaving that pose and the grip intact.
+    from copy import deepcopy
+    objects=child(root,'Objects').elems
+    links=child(root,'Connections').elems
+    def copy_key(kind):
+        src=next(o for o in objects if o.props[2]==kind and o.props[1].startswith(b'MobileGrip\0'))
+        obj=deepcopy(src)
+        obj.props[0]=max(o.props[0] for o in objects)+1
+        obj.props[1]=obj.props[1].replace(b'MobileGrip',b'RelaxedHand')
+        objects.append(obj)
+        return obj,deepcopy(next(c for c in links if c.props[1]==src.props[0] and c.props[0]==b'OO'))
+    shape,geometry=copy_key(b'Shape')
+    channel,link=copy_key(b'BlendShapeChannel')
+    geometry.props[1:3]=[shape.props[0],channel.props[0]]
+    link.props[1]=channel.props[0]
+    links.extend([geometry,link])
+    defs=child(root,'Definitions')
+    child(defs,'Count').props[0]+=2
+    for e in defs.elems:
+        if e.id==b'ObjectType' and e.props[0] in (b'Geometry',b'Deformer'):child(e,'Count').props[0]+=1
+
+    ids=np.array(child(shape,'Indexes').props[0])
+    groups=np.split(ids,np.where(np.diff(ids)!=1)[0]+1)
+    assert [len(g) for g in groups]==[224,294,294,294,294,238]
+    p=coords(tailor)
+    rest=p[ids].copy()
+    u=np.array([.65,0,-.76]);u/=np.linalg.norm(u)
+    v=np.array([0.,-1.,0.])
+    axes=np.array([u,v,np.cross(v,u)])
+    wrist=np.array([381,-10,874])
+    # Centre the knuckles and relax the bulge of the thumb pad.
+    palm=groups[0]
+    local=(p[palm]-wrist)@axes.T
+    local[:,1]-=np.linspace(0,9,8).repeat(28)
+    local[:,2]*=.86
+    # The torch is carried in a reverse grip. Turn the fingers in the
+    # morph, so the lowered forearm and its sleeve stay near bind roll.
+    local[:,2]-=np.linspace(0,6,8).repeat(28)
+    p[palm]=wrist+local@axes
+    axes[1:]*=-1
+    def digit(indices,path,radii,basis):
+        for j,pt in enumerate(path):
+            direction=path[min(j+1,len(path)-1)]-path[max(j-1,0)]
+            direction/=np.linalg.norm(direction)
+            basis=basis-direction*np.dot(basis,direction)
+            basis/=np.linalg.norm(basis)
+            side=np.cross(direction,basis)
+            for k in range(14):
+                angle=math.tau*k/14
+                pos=pt+radii[j]*(math.cos(angle)*basis+.96*math.sin(angle)*side)
+                p[indices[14*j+k]]=wrist+pos@axes
+    for j,indices in enumerate(groups[1:5]):
+        t=np.linspace(0,1,21)
+        length=[69,75,69,57][j]
+        # Slightly more curl toward the little finger, with a soft pad at the tip.
+        bend=(.93+.12*j)*(.14+.31*np.tanh(9*(t-.47))+.18*np.tanh(10*(t-.77))+.46)
+        along=48+np.cumsum(np.cos(bend))*length/20
+        inside=2+np.cumsum(np.sin(bend))*length/20
+        offset=(j-1.5)*(15.6+1.6*t)+1.5
+        radii=np.interp(t,[0,.12,.32,.48,.69,.82,.91,.97,1],[6,8,7.7,7.65,7,6.7,6.4,5,2])
+        digit(indices,np.stack([along,offset,inside],axis=1),radii*[1,1,.94,.84][j],np.array([0.,1.,0.]))
+    thumb=spline([(15,-4,6),(23,-13,10),(30,-20,13),(39,-26,17),
+                  (48,-30,20),(57,-32,23),(65,-32,26),(71,-31,28),(74,-30,29)],2)
+    digit(groups[5],thumb,np.interp(range(17),[0,3,6,10,13,15,16],[9,12,11,9,8,6,3]),np.array([1.,0.,0.]))
+    write(shape,'Vertices',(p[ids]-rest)*.001)
+
+
+def tail_follow(root):
+    # Insert one joint halfway along each of the last two links. Preserve
+    # the existing bind positions, clip lengths and non-hair animation.
+    from copy import deepcopy
+    from collections import Counter,defaultdict
+    objects=child(root,'Objects').elems
+    links=child(root,'Connections').elems
+    db={o.props[0]:o for o in objects}
+    ids=iter(range(max(db)+1,max(db)+10000))
+    incoming=defaultdict(list)
+    parents={}
+    for c in links:
+        kind,a,b=c.props[:3]
+        incoming[b].append(c)
+        if kind==b'OO':parents[a]=b
+    walk=next(o.props[0] for o in objects if o.id==b'AnimationStack' and o.props[1].startswith(b'Walk\0'))
+    added=Counter()
+    def clone(obj,label=None):
+        item=deepcopy(obj)
+        item.props[0]=next(ids)
+        if label:item.props[1]=label+item.props[1][item.props[1].index(b'\0'):]
+        objects.append(item)
+        added[obj.id]+=1
+        return item
+    def link(a,b,channel=None):
+        props=[b'OO',a,b] if not channel else [b'OP',a,b,channel]
+        links.append(parse_fbx.FBXElem(b'C',props,bytearray(b'SLLS' if channel else b'SLL'),[]))
+    def prop(obj,key):
+        return next(e.props for e in child(obj,'Properties70').elems if e.props[0]==key)
+    def weights(q,count):
+        w=np.zeros(count)
+        w[np.array(child(q,'Indexes').props[0])]=child(q,'Weights').props[0]
+        return w
+    def skin(q,w):
+        ids=np.flatnonzero(w>0)
+        write(q,'Indexes',ids)
+        write(q,'Weights',w[ids])
+    for side,sign in [('L',1),('R',-1)]:
+        # Clear the returning elbow and hand. Let each tied length trail
+        # a little farther back on its own arm's backswing.
+        tie=next(o for o in objects if o.id==b'Model' and o.props[1].startswith(('Hair_'+side+'1\0').encode()))
+        for c in incoming[tie.props[0]]:
+            if c.props[0]!=b'OP' or c.props[3]!=b'Lcl Rotation':continue
+            node=c.props[1]
+            if parents[parents[node]]!=walk:continue
+            curve=db[next(e.props[1] for e in incoming[node] if e.props[3]==b'd|X')]
+            times=np.asarray(child(curve,'KeyTime').props[0],float)
+            phase=math.tau*(times-times[0])/(times[-1]-times[0])
+            lift=4.8-2.4*sign*np.cos(phase-.29)
+            vals=child(curve,'KeyValueFloat')
+            vals.props[0]=array('f',np.asarray(vals.props[0])+lift)
+        for j in (4,5):
+            name=('Hair_'+side+str(j)).encode()
+            label=name+b'_Follow'
+            bone=next(o for o in objects if o.id==b'Model' and o.props[1].startswith(name+b'\0'))
+            b=bone.props[0]
+            parent=next(c.props[2] for c in links if c.props[1]==b and db[c.props[2]].id==b'Model')
+            mid=clone(bone,label)
+            m=mid.props[0]
+            next(c for c in incoming[parent] if c.props[1]==b).props[2]=m
+            link(m,parent)
+            for obj in (mid,bone):prop(obj,b'Lcl Translation')[5]*=.5
+            prop(mid,b'Lcl Rotation')[4:]=[0.,0.,0.]
+            prop(mid,b'Lcl Scaling')[4:]=[1.,1.,1.]
+            for c in incoming[b]:
+                src=db[c.props[1]]
+                if src.id==b'NodeAttribute':
+                    link(clone(src,label).props[0],m)
+                elif src.id==b'AnimationCurveNode':
+                    key=c.props[3]
+                    layer=parents[src.props[0]]
+                    if key==b'Lcl Translation':
+                        prop(src,b'd|Y')[4]*=.5
+                        for edge in incoming[src.props[0]]:
+                            if edge.props[3]==b'd|Y':
+                                curve=db[edge.props[1]]
+                                child(curve,'Default').props[0]*=.5
+                                values=child(curve,'KeyValueFloat')
+                                values.props[0]=array('f',np.asarray(values.props[0])*.5)
+                    if key!=b'Lcl Rotation':continue
+                    node=clone(src)
+                    link(node.props[0],layer)
+                    link(node.props[0],m,key)
+                    for edge in incoming[src.props[0]]:
+                        axis=edge.props[3]
+                        prop(node,axis)[4]=0.
+                        curve=clone(db[edge.props[1]])
+                        link(curve.props[0],node.props[0],axis)
+                        times=np.array(child(curve,'KeyTime').props[0],float)
+                        rotation=np.zeros(len(times))
+                        if parents[layer]==walk:
+                            phase=math.tau*(times-times[0])/(times[-1]-times[0])
+                            # One soft lateral swing per stride, a smaller
+                            # lift per footfall, slightly later at the ends.
+                            lag=(j-1)*.42-sign*.24
+                            if axis==b'd|Z':rotation=(1.35+.32*(j-4))*np.sin(phase-lag)
+                            if axis==b'd|X':rotation=.72*np.sin(2*phase-lag-.33)
+                            rotation[-1]=rotation[0]
+                        child(curve,'Default').props[0]=0.
+                        child(curve,'KeyValueFloat').props[0]=array('f',rotation)
+            cluster=next(o for o in objects if o.id==b'Deformer' and o.props[1].startswith(name+b'\0')
+                         and any(e.id==b'Indexes' for e in o.elems))
+            owner=parents[cluster.props[0]]
+            prev=next(db[c.props[1]] for c in incoming[owner] if any(a.props[1]==parent for a in incoming[c.props[1]]))
+            extra=clone(cluster,label)
+            link(m,extra.props[0])
+            link(extra.props[0],owner)
+            for key in ('Transform','TransformLink'):
+                write(extra,key,(np.array(child(cluster,key).props[0])+child(prev,key).props[0])*.5)
+            count=len(coords(db[parents[owner]]))
+            w0,w1=weights(prev,count),weights(cluster,count)
+            transfer=np.minimum(w0,w1)
+            skin(prev,w0-transfer)
+            skin(cluster,w1-transfer)
+            skin(extra,2*transfer)
+            for pose in (o for o in objects if o.id==b'Pose'):
+                entry=deepcopy(next(e for e in pose.elems if e.id==b'PoseNode' and child(e,'Node').props[0]==b))
+                child(entry,'Node').props[0]=m
+                write(entry,'Matrix',child(extra,'TransformLink').props[0])
+                pose.elems.append(entry)
+                child(pose,'NbPoseNodes').props[0]+=1
+    defs=child(root,'Definitions')
+    child(defs,'Count').props[0]+=sum(added.values())
+    for e in defs.elems:
+        if e.id==b'ObjectType':child(e,'Count').props[0]+=added[e.props[0]]
+
 def finish(source,dest):
     assert os.path.abspath(source)!=os.path.abspath(dest)
     root,ver=parse_fbx.parse(source)
@@ -921,6 +1132,8 @@ def finish(source,dest):
     bangs=slice(len(head)-2-len(portrait.p)+portrait.brow_end,-2)
     head[bangs]=.60-.46*np.clip((coords(body)[bangs,2]-1560)/45,0,1)
     edge_colour(body,head)
+    relaxed_hand(root,tailor)
+    tail_follow(root)
     encode_bin.write(dest,serialize(root),ver)
 
 if __name__=='__main__':

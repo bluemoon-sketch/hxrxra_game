@@ -10,7 +10,7 @@ namespace Ponyeo {
         Component roomSelection;
         GameObject cheeseGlint;
         bool exploring,fridgeOpen;
-        float roomStride,grabbing;
+        float grabbing;
         Vector3 grabAt;
         // On the rack, the left-to-right order differs from the quick slots.
         internal bool HasSlot(int slot)=>!InFlashback||!supplies[2-slot].gameObject.activeSelf;
@@ -98,7 +98,7 @@ namespace Ponyeo {
                 exploring=true;
                 yield return null;
                 if(paused||Time.frameCount==resumeFrame||Keyboard.current==null)continue;
-                roomStride=Mathf.Clamp01(player.MoveInRoom());
+                player.MoveInRoom();
                 for(int slot=0;slot<3;slot++)
                     if(HasSlot(slot)&&Down(Key.Digit1+slot))player.ToggleEquipment(slot);
                 if(player.TorchEquipped&&Down(Key.F))
@@ -124,7 +124,6 @@ namespace Ponyeo {
                 roomPrompt=null;
                 roomSelection=null;
                 exploring=false;
-                roomStride=0;
                 player.StopLocomotion();
                 if(target==HomeTarget.Computer){
                     opening.Begin(player,ArrivalDialogue.Scene.Broadcast);
@@ -299,7 +298,8 @@ namespace Ponyeo {
                 player.SupportTorch();
                 player.AimHospitalTorch();
             }
-            else PoseMobile();
+            else if(holdingMobile)PoseMobile();
+            else player.PoseFreeArm();
             if(mochiTime>=0)PoseMochi(mochiTime);
             if(usingEquipment&&player.Tool!=0)player.FitToolToHand();
             if(grabbing<=0)return;
