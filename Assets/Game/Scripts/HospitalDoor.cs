@@ -278,6 +278,7 @@ namespace Ponyeo {
             var body=player.transform;
             float z=door.transform.InverseTransformPoint(body.position).z;
             bool closing=door.Open;
+            if(!closing&&door==storageLink&&z>0)StageWarden();
             float side=closing&&z==0?door.Side:Mathf.Sign(z);
             if(closing){
                 float needed=.40f+(door.Sliding||side==door.Side?0:door.span/door.hinges.Length);

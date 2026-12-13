@@ -23,8 +23,8 @@ namespace Ponyeo {
         CharacterController body;
         WardPath path;
         Vector3 lastSeen;
-        const int PatientKnockdownHits=6;
-        int waypoint,sample,patientHits;
+        const int PatientKnockdownHits=6,WardenEscapeHits=12;
+        int waypoint,sample,receivedHits;
         bool left,attacking,contact;
         float recover,cooldown,idle,preview,attackTime,downTime;
         void Awake(){
@@ -40,7 +40,7 @@ namespace Ponyeo {
         void OnEnable(){
             PrepareVoice();
             HP=maxHP;
-            matronHits=patientHits=0;
+            matronHits=receivedHits=0;
             if(voice==WardVoice.Matron)ResetHunt();
             else ClearDoors();
             Biting=false;
@@ -75,10 +75,16 @@ namespace Ponyeo {
                     StartPush(tour?tour.player.transform.position:point);
                     pushed=true;
                 }
-            }else if(voice==WardVoice.WardPatient){
+            }else if(voice==WardVoice.WardPatient||voice==WardVoice.Warden&&tour&&!showcase){
                 // Count accepted contacts, preserving attack strength for the reaction clip only.
-                if(++patientHits>=PatientKnockdownHits){KnockDown();return;}
-                HP=Mathf.CeilToInt(maxHP*(PatientKnockdownHits-patientHits)/(float)PatientKnockdownHits);
+                int limit=voice==WardVoice.Warden?WardenEscapeHits:PatientKnockdownHits;
+                receivedHits++;
+                HP=Mathf.CeilToInt(maxHP*(limit-receivedHits)/(float)limit);
+                if(receivedHits>=limit){
+                    if(voice==WardVoice.Warden)tour.StartCoroutine(tour.WardenEscape(this));
+                    else KnockDown();
+                    return;
+                }
             }else{
                 HP=Mathf.Max(0,HP-damage);
                 if(HP==0){KnockDown();return;}
@@ -114,7 +120,7 @@ namespace Ponyeo {
                 downTime=clips["GetUp"].length;
                 return;
             }
-            patientHits=0;
+            receivedHits=0;
             HP=maxHP;cooldown=.7f;preview=.8f;
             Play("Idle",.08f);
         }
@@ -157,7 +163,7 @@ namespace Ponyeo {
                 return;
             }
             VoiceFrame(dt);
-            if(dt<=0)return;
+            if(dt<=0||wardenEscaping)return;
 
             if(Stunned){Recover(dt);return;}
             if(showcase){

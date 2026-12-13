@@ -66,12 +66,14 @@ namespace Ponyeo {
         IEnumerator TapParkBadge(){
             var card=new GameObject("Reader badge").transform;
             card.SetParent(readerFace.parent,false);
+            // Keep the close-up card at 70% of the reader face, leaving the indicator visible.
+            card.localScale=Vector3.one*(readerFace.localScale.x*.7f);
             var model=Instantiate(badgeModel.gameObject,card,false);
             model.GetComponent<MeshRenderer>().sharedMaterial=parkPrint;
             model.layer=11;
             for(float t=0;t<1.18f;t+=Time.deltaTime){
                 float u=Mathf.SmoothStep(0,1,Mathf.Min(t/.4f,(1.18f-t)/.32f));
-                card.position=readerFace.position+Vector3.Lerp(new Vector3(.19f,-.33f,-.22f),new Vector3(.022f,-.033f,-.011f),u);
+                card.position=readerFace.position+Vector3.Lerp(new Vector3(.19f,-.40f,-.22f),new Vector3(.022f,-.033f,-.011f),u);
                 card.rotation=Quaternion.Euler(12*(1-u),-18*(1-u),Mathf.Lerp(-25,-9,u));
                 yield return null;
             }

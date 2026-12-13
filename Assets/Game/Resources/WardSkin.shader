@@ -7,6 +7,7 @@ Shader "Hidden/Horora/WardSkin" {
         _Smoothness("Smoothness", Float)=.185
         _Metallic("Metallic", Float)=0
         _Cull("Cull", Float)=0
+        [HideInInspector] _WardFade("Retreat fade", Range(0,1))=0
     }
     SubShader {
         Tags {"RenderPipeline"="UniversalPipeline" "RenderType"="Opaque"}

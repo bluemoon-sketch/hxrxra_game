@@ -21,7 +21,8 @@ def mat(k):
 M={k:mat(k) for k in palette}
 font=bpy.data.fonts.load('C:/Windows/Fonts/malgunbd.ttf',check_existing=True)
 def start(name):
- global objs,parts,info,asset
+ global objs,parts,info,asset,wall_ends,wall_caps
+ wall_ends=defaultdict(list);wall_caps=defaultdict(list)
  asset=name;objs=[];parts=defaultdict(lambda:[[],[],[]]);info=dict(boxes=[],rooms=[],doors=[],lights=[],panels=[],fixtures=[])
 def prop(name,x,y,z,yaw=0,width=1,height=1,depth=1):
  item=dict(name=name,x=x,y=y,z=z,yaw=yaw,width=width,height=height)
@@ -112,6 +113,10 @@ def save(meta=True):
   d=bpy.data.meshes.new(k);d.from_pydata(vs,[],fs);d.update()
   bm=bmesh.new();bm.from_mesh(d)
   if k not in ['Letter','Print','ExitPrint']:bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+  # Compute outward normals on closed solids before removing the internal joins.
+  if k in wall_caps:
+   bm.faces.ensure_lookup_table()
+   bmesh.ops.delete(bm,geom=[bm.faces[i] for i in wall_caps[k]],context='FACES_ONLY')
   if k in ['Mud','WardStone']:
    bmesh.ops.reverse_faces(bm,faces=[f for f in bm.faces if f.normal.z<0])
    bm.normal_update()
@@ -145,27 +150,36 @@ def export(name,objects):
  bpy.ops.object.select_all(action='DESELECT')
  for o in objects:o.select_set(True)
  bpy.ops.export_scene.fbx(filepath=OUT+name+'.fbx',use_selection=True,object_types={'MESH'},bake_anim=False,axis_forward='-Z',axis_up='Y',path_mode='AUTO')
-def wall(axis,a,b,t,doors=(),*,mitres=(0,0),jambs=(False,False)):
+def join_wall_ends():
+ # At an L junction both runs share the same 45-degree cut. Work in
+ # Blender XY (negative east, negative north), leaving collision intact.
+ for point,ends in wall_ends.items():
+  if len(ends)!=2 or ends[0][0]==ends[1][0]:continue
+  assert [m for m,_ in ends[0][2]]==[m for m,_ in ends[1][2]],point
+  slope=ends[0][1]*ends[1][1]
+  for along,_,caps in ends:
+   across=1-along
+   for material,index in caps:
+    vs,fs,_=parts[material]
+    for i in fs[index]:
+     v=list(vs[i])
+     v[along]=point[along]+slope*(v[across]-point[across])
+     vs[i]=tuple(v)
+    wall_caps[material].append(index)
+
+def wall(axis,a,b,t,doors=(),*,jambs=(False,False)):
+ along=0 if axis=='x' else 1
+ def endpoint(at,direction):
+  caps=[]
+  point=(-at,-t) if along==0 else (-t,-at)
+  wall_ends[point].append((along,direction,caps))
+  return caps
+ start,end=endpoint(a,1),endpoint(b,-1)
  def slab(mid,y,w,h,l,m,solid=False):
-  # A return wall meets each finish at 45 degrees. Match its inner and outer
-  # edges exactly, leaving out the shared end caps. Keep collision axis-aligned.
-  left,right=mid-w/2,mid+w/2
-  start=mitres[0] if abs(left-a)<1e-5 else 0
-  end=mitres[1] if abs(right-b)<1e-5 else 0
-  if start or end:
-   verts=[]
-   for height in (y-h/2,y+h/2):
-    for edge,slope,offset in [(left,start,-l/2),(right,end,-l/2),(right,end,l/2),(left,start,l/2)]:
-     along=edge+slope*offset
-     verts.append((along,height,t+offset) if axis=='x' else (t+offset,height,along))
-   faces=[(3,2,1,0),(4,5,6,7),(0,1,5,4),(2,3,7,6)]
-   if not start:faces.append((3,0,4,7))
-   if not end:faces.append((1,2,6,5))
-   add(m,verts,faces)
-   if solid:
-    if axis=='x':bounds(mid,y,t,w,h,l)
-    else:bounds(t,y,mid,l,h,w)
-   return
+  # block() orders side faces south, east, north, west after bottom/top.
+  first=len(parts[m][1])
+  if abs(mid-w/2-a)<1e-5:start.append((m,first+(5 if along==0 else 2)))
+  if abs(mid+w/2-b)<1e-5:end.append((m,first+(3 if along==0 else 4)))
   if axis=='x':block(mid,y,t,w,h,l,m,solid)
   else:
    # Leave the plaster as the only exposed face inside a window opening.
@@ -442,10 +456,8 @@ def roomset(floor):
  wall('z',0,15,8,[(3.3,2.12)])
  wall('x',8,16,7.5,[(13.86,1.9)])
  wall('x',8,16,15,[(10.2,1.8)])
- # Join the south and west finishes at the exposed corner of exam room 2.
- corner=1 if floor==0 else 0
- wall('z',18.5,30,8,[(21.12,1.86),(27.75,2)],mitres=(corner,0))
- wall('x',8,16,18.5,[(13.64,1.74)],mitres=(corner,0))
+ wall('z',18.5,30,8,[(21.12,1.86),(27.75,2)])
+ wall('x',8,16,18.5,[(13.64,1.74)])
  wall('x',8,16,24.45,[(10.43,1.7)])
  wall('x',8,16,30)
  east=[[('약국','med'),('조제실','med'),('제2진료실','exam'),('주사실','ward')],[('재활실','rest'),('물리치료실','ward'),('203호','ward'),('204호','ward')],[('검사실','lab'),('검체 보관실','med'),('내시경실','exam'),('회복실','ward')],[('전실','lab'),('오염물 보관실','med'),('403호','ward'),('404호','ward')]][floor]
@@ -472,9 +484,9 @@ def roomset(floor):
   lamp(12,z)
  sign(13.86,7.5,east[1][0],0)
  # Treatment island and connecting clinical passage over the west corridor.
- wall('x',-4.7,4.7,20.02,[(-2.45,2.16)],mitres=(corner,-corner))
- wall('z',20.02,30,-4.7,[(22.1,2.28),(27.55,1.7)],mitres=(corner,0))
- wall('z',20.02,30,4.7,[(23.1,1.92)],mitres=(-corner,0))
+ wall('x',-4.7,4.7,20.02,[(-2.45,2.16)])
+ wall('z',20.02,30,-4.7,[(22.1,2.28),(27.55,1.7)])
+ wall('z',20.02,30,4.7,[(23.1,1.92)])
  wall('x',-4.7,4.7,25.04,[(2.92,1.75)])
  wall('x',-4.7,4.7,30,[(2.6,1.8)])
  bed(.07,22.37,True);rack(2.2,20.69,True);lamp(0,22.55)
@@ -558,6 +570,7 @@ def roomset(floor):
  (12,12.29,25.72,101),(7,1.34,10.98,43),(13,10.28,13.56,93),(18,12.81,39.32,21),
  (17,-5.53,33.72,47),(6,-7.81,32.95,-36),(15,-.82,35.08,55),(8,-5.14,39.19,81)]:
   prop('Remnant%02d'%j,x,.004,z,turn)
+ join_wall_ends()
  save()
 
 if __name__=='__main__':

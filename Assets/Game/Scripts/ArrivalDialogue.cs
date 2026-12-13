@@ -17,7 +17,12 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={0,3,1,2,3};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape }
+        static readonly (string speaker,string text,int face)[] wardenEscape={
+            (Hero,"와나 깜짝이야... 무섭습니다.",Worried),
+            (Hero,"문 앞에서 기다리고 있는 건 반칙이라구.",Angry),
+            (Hero,"일단 괴물이 튀었으니깐\n전원 스위치를 가동해볼까...",0)
+        };
         static readonly (string speaker,string text,int face)[] readerOffline={
             (Hero,"사원증으로 통과하는 문 같아.\n그런데 전기가 들어오지 않나 봐.",Worried),
             (Hero,"지도에 전기실이 있었던 것 같은데.",0)
@@ -93,12 +98,12 @@ namespace Ponyeo {
             (Hero,"...여보세요?",0),
             ("???","호로라, 나야, 포녀.",2),
             (Hero,"포녀...? 너 어디야?",2),
-            ("포녀","모르겠어, 좁은 방이고, 갇힌 것 같아.",CallerWorried),
-            ("포녀","어두워서 아무것도 안보여.\n그리고, 주변에 이상한 소리가 들려...",CallerSurprised),
+            ("포녀","창 밖으로 본 걸로는 아마 3층 인것 같아.",CallerWorried),
+            ("포녀","그리고 주변에 가끔씩 이상한 소리가 들려...",CallerSurprised),
             (Hero,"괜찮은 거지?",2),
             ("포녀","응, 아마도...?",CallerWorried),
             ("포녀","저기, 나 구하러 와준거지? 고마워,\n이대로 평생 갇히는 줄 알았어...",CallerSmile),
-            (Hero,"조금만 기다려, 내가 곧 갈게!",3)
+            (Hero,"3층이라고 했지? 조금만 기다려, 내가 곧 갈게!",3)
         };
         static readonly (string speaker,string text,int face)[] barricade={
             (Hero,"쒯... 입구가 막혔잖아?",Angry),
@@ -285,6 +290,7 @@ namespace Ponyeo {
             Scene.Matron=>loungeThoughts.Length,
             Scene.ReaderOffline=>readerOffline.Length,
             Scene.FuseTrip=>fuseTrip.Length,
+            Scene.WardenEscape=>wardenEscape.Length,
             Scene.MobileCall=>mobileCall.Length,
             Scene.GetReady=>getReady.Length,
             Scene.PackBar=>packBar.Length,
@@ -327,6 +333,7 @@ namespace Ponyeo {
                 Scene.Matron=>loungeThoughts[Line],
                 Scene.ReaderOffline=>readerOffline[Line],
                 Scene.FuseTrip=>fuseTrip[Line],
+                Scene.WardenEscape=>wardenEscape[Line],
                 Scene.MobileCall=>mobileCall[Line],
                 Scene.GetReady=>getReady[Line],
                 Scene.PackBar=>packBar[Line],

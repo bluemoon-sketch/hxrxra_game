@@ -160,15 +160,23 @@ namespace Ponyeo {
             }
             scanTime=2.5f;
         }
+        internal void NoticeLockerExit(){
+            // Sample when the locker starts opening, even on the last frame of the search.
+            if(sweep is Sweep.Enter or Sweep.Search)ResumePursuit();
+        }
+        void ResumePursuit(){
+            path.Reset();
+            var target=tour.player.transform.position;
+            if(voice==WardVoice.Matron)AlertMatron(target);
+            else Track(target);
+        }
         bool SweepRoom(float dt){
             if(!tour.BlockInput){
                 var p=tour.player;
                 bool found=voice==WardVoice.Matron?HeardRun()||TouchingPlayer():
                     InSight(p.transform.position,p.Crouched?.72f:1.02f,false);
                 if(found){
-                    path.Reset();
-                    if(voice==WardVoice.Matron)AlertMatron(p.transform.position);
-                    else Track(p.transform.position);
+                    ResumePursuit();
                     return false;
                 }
             }

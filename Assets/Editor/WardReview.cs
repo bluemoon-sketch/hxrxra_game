@@ -211,7 +211,8 @@ public static class WardReview {
         Check("Only unlocked monsters return",monsters.All(x=>x.gameObject.activeInHierarchy==(x!=crawler)&&!x.Pursuing)&&!passage.Open);
         if(Application.isBatchMode){
             foreach(var pursuer in new[]{m,matron,warden})
-                yield return DoorEscape(t,pursuer,Door(-8,26.57f),Check);
+                foreach(var exit in new[]{LockerExit.DuringSearch,LockerExit.Returning,LockerExit.AfterReturn})
+                    yield return DoorEscape(t,pursuer,Door(-8,26.57f),exit,Check);
             yield return LockerChecks(t,matron,m,warden,Check);
             yield return MatronChecks(t,matron,m,Check);
         }
@@ -446,7 +447,8 @@ public static class WardReview {
         yield return new WaitForSeconds(.5f);
         check("Only the next valid hit triggers third-hit push",Vector3.Distance(before,matron.transform.position)>1f);
     }
-    static IEnumerator DoorEscape(HospitalTour t,WardMonster pursuer,HospitalDoor door,System.Action<string,bool> check){
+    enum LockerExit { DuringSearch, Returning, AfterReturn }
+    static IEnumerator DoorEscape(HospitalTour t,WardMonster pursuer,HospitalDoor door,LockerExit exit,System.Action<string,bool> check){
         foreach(var actor in t.floors[0].GetComponentsInChildren<WardMonster>())actor.gameObject.SetActive(false);
         var p=t.player;
         p.hp=100;
@@ -470,17 +472,34 @@ public static class WardReview {
         check($"{pursuer.voice} locker input accepted before the opening",entered);
         if(!entered)yield break;
         float inside=0;
-        bool back=false;
+        bool back=false,returning=false;
         for(int i=0;i<810;i++){
             yield return null;
             if(frame.InverseTransformPoint(pursuer.transform.position).z<0)inside+=Time.deltaTime;
+            else if(inside>=10)returning=true;
+            if(exit==LockerExit.DuringSearch&&inside>=5)break;
+            if(exit==LockerExit.Returning&&returning)break;
             if(inside>0&&Vector3.Distance(start,pursuer.transform.position)<.25f){back=true;break;}
         }
-        check($"{pursuer.voice} searches, leaves and returns without finding the locker ({inside:F1}s)",
-            door.Open&&inside>=10&&back&&!pursuer.Pursuing&&t.Hidden&&p.hp==100);
-        pursuer.gameObject.SetActive(false);
+        bool early=exit==LockerExit.DuringSearch;
+        bool timing=exit switch{
+            LockerExit.DuringSearch=>inside>=5&&inside<10,
+            LockerExit.Returning=>returning&&Vector3.Distance(start,pursuer.transform.position)>.25f,
+            _=>back&&inside>=10
+        };
+        check($"{pursuer.voice} stays unaware until locker exit {exit} ({inside:F1}s inside)",
+            door.Open&&timing&&!pursuer.Pursuing&&t.Hidden&&p.hp==100);
+        if(exit==LockerExit.AfterReturn)pursuer.gameObject.SetActive(false);
         t.ExitLocker();
+        for(int i=0;i<5&&t.Hidden;i++)yield return null;
+        if(exit!=LockerExit.AfterReturn)
+            check($"{pursuer.voice} immediate locker exit detection {exit}",!t.Hidden&&t.InSequence&&pursuer.Pursuing==early);
         for(int i=0;i<120&&t.InSequence;i++)yield return null;
+        if(exit!=LockerExit.AfterReturn){
+            yield return null;
+            check($"{pursuer.voice} pursuit after exit animation {exit}",!t.InSequence&&pursuer.Pursuing==early);
+            pursuer.gameObject.SetActive(false);
+        }
     }
     static IEnumerator LockerChecks(HospitalTour t,WardMonster matron,WardMonster patient,WardMonster warden,System.Action<string,bool> check){
         var p=t.player;

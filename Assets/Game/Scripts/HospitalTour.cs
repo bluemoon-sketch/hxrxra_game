@@ -182,6 +182,12 @@ namespace Ponyeo {
                 return;
             }
             CheckLoungeToys();
+            PoseHospitalInteraction();
+            // The cutscene owns the rig. Fit the held item after the flinch or fall moves the wrist.
+            if(sujinActive&&player.Tool!=0)player.FitToolToHand();
+        }
+        void PoseHospitalInteraction(){
+            if(throwingWarden){PoseWardenThrow();return;}
             if(tumble!=null){tumble.Pose(tumbleTime);return;}
             if(parkReach>0){PoseParkPickup();return;}
             if(prying){PosePry();return;}

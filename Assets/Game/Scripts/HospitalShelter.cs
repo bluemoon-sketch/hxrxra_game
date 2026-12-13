@@ -118,7 +118,10 @@ namespace Ponyeo {
                     if(!paused&&ReadControls&&Keyboard.current!=null&&Down(Key.E))break;
                     yield return null;
                 }
-                Hidden=false;player.SetPlayerVisible(true);Frame(1);doorAudio.OpenLocker(cues,exiting:true);
+                Hidden=false;
+                foreach(var monster in floors[level].GetComponentsInChildren<WardMonster>())
+                    monster.NoticeLockerExit();
+                player.SetPlayerVisible(true);Frame(1);doorAudio.OpenLocker(cues,exiting:true);
                 for(float t=0;t<.43f;t+=Time.deltaTime){SwingDoor(t/.43f);yield return null;}
                 SwingDoor(1);
             }

@@ -131,6 +131,7 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(bowlSave,BowlFilled?1:0);
             PlayerPrefs.SetInt(chipKey,(int)chipState);
             PlayerPrefs.SetInt(patientKey,PatientGimmickCleared?1:0);
+            PlayerPrefs.SetInt(wardenKey,wardenGone?1:0);
             PlayerPrefs.SetInt(loungeKey,LoungeSeen?1:0);
             var local=floors[level].transform.InverseTransformPoint(player.transform.position);
             PlayerPrefs.SetString(locationKey,MapLocation(level,local));
@@ -184,6 +185,7 @@ namespace Ponyeo {
             SetRustyExamKey(rusty);
             knownLocks=(DoorLock)Progress(knownLocksKey,(int)DoorLock.Reception);
             releasedDoors=(DoorLock)Progress(releasedKey);
+            RestoreWarden(Progress(wardenKey)==1);
             if(examSkip)releasedDoors|=DoorLock.DispensaryBoards;
             if(guardSkip)releasedDoors|=guardDoors;
             if(lab.Complete)releasedDoors|=examKeyDoors;

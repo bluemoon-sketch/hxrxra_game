@@ -1,9 +1,15 @@
 #ifndef WARD_CLIP_INCLUDED
 #define WARD_CLIP_INCLUDED
 float4 _WardOrigin;
+float _WardFade;
 float4 _WardPlanes[12], _WardExtents[12];
 
 void WardClip(float3 world) {
+    if (_WardFade > 0) {
+        float3 cell = floor(world * 95.0);
+        float noise = frac(dot(cell, float3(.1031, .11369, .13787)));
+        clip(frac(noise * (noise + 31.32)) - _WardFade);
+    }
     [loop] for (int n = 0; n < (int)_WardOrigin.w; ++n) {
         float4 plane = _WardPlanes[n];
         float end = dot(world.xz, plane.xy) - plane.z;

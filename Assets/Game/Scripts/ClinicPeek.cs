@@ -8,27 +8,28 @@ namespace Ponyeo {
         const float peekDistance=8.1f, retreatDistance=2.65f;
         bool peekFinished;
         Transform peekRoot,peekChest,peekHead,peekLeft,peekRight;
-        Light peekLight;
+        float peekStarted;
         AudioClip peekSting;
 
         bool CheckClinicPeek(Vector3 position){
             if(level!=0||!Entered||!PharmacyBroken||peekFinished||BlockInput)return false;
             var delta=position-clinicEntrance.transform.position;
             delta.y=0;
-            if(peekRoot){
-                if(delta.sqrMagnitude<=retreatDistance*retreatDistance){
-                    peekFinished=true;
-                    PlayerPrefs.SetInt(peekKey,1);
-                    PlayerPrefs.Save();
-                    StartCoroutine(WithdrawWarden());
-                }else PosePeek(1);
-                return false;
+            if(!peekRoot){
+                // Approach from the lobby, outside the washrooms and the reception counter.
+                if(PatientGimmickCleared||!clinicEntrance.Open||player.Busy||player.TurningBack||
+                    delta.x<.1f||delta.z>0||delta.z< -7.55f||delta.x>5.9f||
+                    delta.sqrMagnitude>peekDistance*peekDistance||delta.sqrMagnitude<=retreatDistance*retreatDistance)return false;
+                PreparePeek();
+                peekStarted=Time.time;
             }
-            // Approach from the lobby, outside the washrooms and the reception counter.
-            if(PatientGimmickCleared||!clinicEntrance.Open||player.Busy||player.TurningBack||
-                delta.x<.1f||delta.z>0||delta.z< -7.55f||delta.x>5.9f||
-                delta.sqrMagnitude>peekDistance*peekDistance||delta.sqrMagnitude<=retreatDistance*retreatDistance)return false;
-            StartCoroutine(WatchClinic());
+            // The lean is part of normal exploration. Only the retreat takes the camera.
+            PosePeek(Phase(Time.time-peekStarted,.12f,.94f));
+            if(delta.sqrMagnitude>retreatDistance*retreatDistance)return false;
+            peekFinished=true;
+            PlayerPrefs.SetInt(peekKey,1);
+            PlayerPrefs.Save();
+            StartCoroutine(WithdrawWarden());
             return true;
         }
 
@@ -49,12 +50,6 @@ namespace Ponyeo {
             actor.bones=skin.bones.Select(b=>bones[b.name]).ToArray();
             actor.rootBone=hip;
             actor.updateWhenOffscreen=true;
-            // Keep the faces readable even if the player's flashlight points away.
-            peekLight=new GameObject("Clinic spill").AddComponent<Light>();
-            peekLight.transform.SetParent(peekRoot,false);
-            peekLight.type=LightType.Point;
-            peekLight.color=new Color(.65f,.78f,1);
-            peekLight.range=1.55f;
             source.GetComponent<Animation>().GetClip("Crouch").SampleAnimation(peekRoot.gameObject,0);
             peekChest=bones["Chest"];
             peekHead=bones["Head"];
@@ -69,8 +64,6 @@ namespace Ponyeo {
             float breath=Mathf.Sin(Time.time*2.1f);
             peekRoot.SetPositionAndRotation(jamb+new Vector3(-1.60f+.55f*amount,0,.39f+.13f*amount),
                 Quaternion.Euler(0,90,0));
-            peekLight.transform.position=jamb+new Vector3(.31f,2.08f,.44f);
-            peekLight.intensity=.54f*amount;
             peekChest.localRotation=Quaternion.Euler(27+24*amount+.8f*breath,0,22*amount);
             // Let the arms hang back inside the room as the shoulders lean through the gap.
             peekLeft.rotation=peekRoot.rotation*Quaternion.Euler(32,0,36);
@@ -80,23 +73,30 @@ namespace Ponyeo {
             peekHead.rotation=Quaternion.Euler(8+2*breath,Mathf.Lerp(96,yaw,amount),-24*amount);
         }
 
-        IEnumerator WatchClinic(){
+        IEnumerator WithdrawWarden(){
             InSequence=true;
             var view=player.view;
             var cam=view.transform;
             float wide=view.fieldOfView;
             try{
-                PreparePeek();
                 var door=clinicEntrance.transform.position;
-                for(float t=0;t<1.52f;t+=Time.deltaTime){
-                    float push=Phase(t,0,1.32f);
-                    PosePeek(Phase(t,.12f,.94f));
-                    cam.position=door+new Vector3(2.55f-.38f*push,1.57f,-3.05f+.39f*push);
-                    cam.LookAt(door+new Vector3(-.18f,1.59f+.16f*push,-.32f));
-                    view.fieldOfView=48-10*push;
+                cam.position=door+new Vector3(1.48f,1.57f,-1.82f);
+                cam.LookAt(door+new Vector3(-.18f,1.72f,-.32f));
+                float lean=Phase(Time.time-peekStarted,.12f,.94f);
+                for(float t=0;t<.42f;t+=Time.deltaTime){
+                    view.fieldOfView=Mathf.Lerp(49,43,Phase(t,0,.42f));
+                    PosePeek(Mathf.Lerp(lean,1,Phase(t,0,.25f)));
                     yield return null;
                 }
+                cues.PlayOneShot(peekSting,.48f);
+                for(float t=0;t<.19f;t+=Time.deltaTime){
+                    PosePeek(1-Phase(t,0,.19f));
+                    yield return null;
+                }
+                peekRoot.gameObject.SetActive(false);
+                yield return new WaitForSeconds(.18f);
             }finally{
+                if(peekRoot)Destroy(peekRoot.gameObject);
                 view.fieldOfView=wide;
                 player.PlaceCamera(1);
                 resumeFrame=Time.frameCount;
@@ -104,13 +104,5 @@ namespace Ponyeo {
             }
         }
 
-        IEnumerator WithdrawWarden(){
-            cues.PlayOneShot(peekSting,.48f);
-            for(float t=0;t<.19f;t+=Time.deltaTime){
-                PosePeek(1-Phase(t,0,.19f));
-                yield return null;
-            }
-            Destroy(peekRoot.gameObject);
-        }
     }
 }

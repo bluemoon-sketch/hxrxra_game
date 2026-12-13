@@ -52,7 +52,31 @@ namespace Ponyeo {
                     alertVoice.dopplerLevel=0;
                 }
             }
+            throat.mute=false;
             voicePaused=fading=false;
+        }
+        // Patrol sounds follow the actual door leaves. Bridge the narrow gaps
+        // at the jambs, but ignore desks and other furniture in the same room.
+        RaycastHit[] voiceHits;
+        bool MatronBehindPartition(){
+            var from=transform.position+Vector3.up*1.45f;
+            var delta=tour.player.transform.position+Vector3.up*1.45f-from;
+            voiceHits??=new RaycastHit[32];
+            int count=Physics.SphereCastNonAlloc(from,.075f,delta.normalized,voiceHits,
+                delta.magnitude,1,QueryTriggerInteraction.Ignore);
+            for(int i=0;i<count;i++){
+                if(voiceHits[i].collider is not BoxCollider box)continue;
+                var frame=box.transform;
+                if(frame.parent&&frame.parent.TryGetComponent<HospitalDoor>(out _))return true;
+                if(frame.name=="Collision"&&box.size.y>=2.4f&&Mathf.Min(box.size.x,box.size.z)<=.28f)return true;
+            }
+            return false;
+        }
+        void UpdatePatrolVoice(){
+            if(voice!=WardVoice.Matron||showcase)return;
+            // Alerts have their own source. A blind rush before detection is still patrol.
+            bool combat=Pursuing||Biting||attacking||doorTime>=0||throat.clip==attacks[0]||throat.clip==attacks[1];
+            throat.mute=!combat&&tour&&tour.player&&MatronBehindPartition();
         }
         void Roar(bool first){
             if(!alertVoice)return;
@@ -73,6 +97,7 @@ namespace Ponyeo {
             throat.clip=rush?rushCry:rattle;
             throat.pitch=rush?1:Random.Range(.83f,1.08f);
             throat.volume=rush?.94f:.53f;
+            UpdatePatrolVoice();
             throat.Play();
             nextMoan=Random.Range(4.2f,7.3f);
         }
@@ -95,6 +120,7 @@ namespace Ponyeo {
                 throat.pitch=Random.Range(.965f,1.035f);
                 throat.volume=tour&&!tour.Entered?.22f:.43f;
             }
+            UpdatePatrolVoice();
             throat.Play();
             nextMoan=Random.Range(6.2f,11.5f);
         }
@@ -116,6 +142,7 @@ namespace Ponyeo {
                 if(!voicePaused){throat.Pause();if(alertVoice)alertVoice.Pause();if(pounding)pounding.Pause();voicePaused=true;}
                 return;
             }
+            if(throat.isPlaying||voicePaused)UpdatePatrolVoice();
             if(voicePaused){throat.UnPause();if(alertVoice)alertVoice.UnPause();if(pounding)pounding.UnPause();voicePaused=false;}
             if(alertVoice&&Pursuing){
                 nextRoar-=dt;

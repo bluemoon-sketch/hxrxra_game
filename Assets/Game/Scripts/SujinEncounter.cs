@@ -10,6 +10,7 @@ using UnityEngine.UI;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         AudioSource sobs;
+        bool sujinActive;
         Texture2D sujinYelp;
         HororaTumble tumble;
         float tumbleTime;
@@ -157,7 +158,8 @@ namespace Ponyeo {
             }
             try{
                 player.SetCrouch(false);
-                player.ShowEquipment(false);
+                sujinActive=true;
+                player.ShowEquipment(true);
                 player.SetPlayerVisible(true);
                 var eye=Point(-10.32f,1.51f,7.11f);
                 var focus=Point(-13.72f,1.27f,7.33f);
@@ -366,7 +368,7 @@ namespace Ponyeo {
                 }
                 ReleaseSujinFx();
                 player.SetPlayerVisible(true);
-                tumble=new HororaTumble(player);
+                tumble=new HororaTumble(player,holdingTool:player.Tool!=0);
                 bool landed=false;
                 for(float t=0;t<3.17f;t+=Time.deltaTime){
                     tumbleTime=t;
@@ -390,6 +392,7 @@ namespace Ponyeo {
                     yield return null;
                 }
             }finally{
+                sujinActive=false;
                 ReleaseSujinFx();
                 tumble=null;
                 sujinYelp=null;
