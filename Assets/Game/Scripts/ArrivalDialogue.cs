@@ -42,16 +42,16 @@ namespace Ponyeo {
             (Hero,"어디야, 거기! 당장 갈게.",Angry),
             ("포녀","\"명숙 종합병원\". 여기서 찾은 서류에\n그렇게 적혀 있어.",CallerCalm),
             (Hero,"당장 출발할테니깐 숨어 있어.",Worried),
-            ("포녀","조심해 여기, 폐병원 같아.",CallerWorried),
+            ("포녀","무서워... 여기, 폐병원같아.",CallerWorried),
             ("포녀","모든 비품이나 장치가 낡아있고,\n바깥에도 사람의 발길이 닿은 흔적이 없어.",CallerCalm),
-            ("포녀","창밖에도 나무랑 수풀만 보이고\n자동차 불빛 하나도 안보여.",CallerWorried),
-            (Hero,"폐병원?! 무슨 일이 일어나고 있는거야, 대체...",2),
-            (Hero,"나만 믿고 기다려. 몸 조심하고.",3)
+            ("포녀","창밖에도 나무랑 수풀만 보이고\n불빛조차 하나도 안보여.",CallerWorried),
+            (Hero,"폐병원이라구? 포녀, 너 도대체 무슨 일에 엮인거야...",2),
+            (Hero,"너무 걱정하지말고, 나만 믿고 기다려.\n곧 갈테니깐!",3)
         };
         static readonly (string speaker,string text,int face)[] getReady={
             (Hero,"내 소중한 친구, 포녀를?! 감히 누가...",Angry),
             (Hero,"딱 기다려, 내가 구해줄테니깐.",Angry),
-            (Hero,"위험할 지도 모르니 준비물부터 챙겨볼까...",0)
+            (Hero,"그나저나 폐병원이라니.\n준비물부터 챙겨야겠어.",0)
         };
         static readonly (string speaker,string text,int face)[] packBar={
             (Hero,"이건 깨살 1호, 빠루야.",3),

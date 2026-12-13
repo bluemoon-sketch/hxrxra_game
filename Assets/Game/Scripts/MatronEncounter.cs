@@ -13,6 +13,8 @@ namespace Ponyeo {
         public readonly float mirror,depth;
         public readonly Quaternion facing;
         public Transform bottle,toy,foot,shin,thigh,kickingFoot;
+        public AudioClip squeak;
+        public static Vector3 Squash(float amount)=>new(1+.21f*amount,1-.68f*amount,1+.14f*amount);
         public Light key;
         public LoungeStage(Transform door,Vector3 inward,bool west,bool north){
             origin=door.position;
@@ -55,7 +57,7 @@ namespace Ponyeo {
             bottle.SetPositionAndRotation(centre-rotation*Vector3.up*.095f,rotation);
             float squash=Pulse(22.035f,22.17f,22.55f,22.86f);
             float rebound=Jolt(22.86f);
-            toy.localScale=new Vector3(1+.21f*squash,1-.75f*squash+.14f*rebound,1+.14f*squash)*.61f;
+            toy.localScale=Squash(squash)+Vector3.up*(.14f*rebound);
             toy.position=ToySpot+side*(.092f*Ease(22.55f,22.85f));
         }
     }
@@ -63,6 +65,13 @@ namespace Ponyeo {
     public sealed partial class WardMonster {
         LoungeStage stage;
         bool inLoungeScene=>stage!=null;
+        internal void HearSqueak(Vector3 spot){
+            if(Biting||Stunned)return;
+            // Furniture in the lounge does not block sound. Outside, use normal hearing.
+            var p=transform.position;
+            if(Abs(p.x)<4.7f&&p.z>25.04f&&p.z<30)AlertMatron(spot);
+            else HearImpact(spot+Vector3.up*.15f);
+        }
         internal void TakeMark(LoungeStage scene){
             stage=scene;
             ResetHunt();
@@ -164,6 +173,72 @@ namespace Ponyeo {
         HospitalDoor loungeSouth,loungeNorth,loungeWest;
         WardMonster matron;
         LoungeStage lounge;
+        // Each entrance uses its own floor toy for the cutscene and ordinary play.
+        sealed class Squeaker {
+            public readonly Transform model;
+            public readonly AudioSource sound;
+            bool pressed;
+            float squeeze;
+
+            public Squeaker(Transform parent,string name,Vector3 spot,float yaw){
+                model=WardProp.Place(parent,name,spot,yaw,1,false,Vector3.one);
+                sound=model.gameObject.AddGameAudio();
+                sound.playOnAwake=false;
+                sound.clip=Resources.Load<AudioClip>("Foley/"+name);
+                sound.spatialBlend=.64f;
+                sound.minDistance=2.5f;
+                sound.dopplerLevel=0;
+                sound.volume=.57f;
+            }
+
+            public bool Step(Vector3 from,Vector3 to,bool grounded){
+                // Sweep the sole between frames so a sprint cannot skip a toy.
+                var offset=model.position-from;
+                var travel=to-from;
+                offset.y=travel.y=0;
+                float t=Clamp01(Vector3.Dot(offset,travel)/Max(.000001f,travel.sqrMagnitude));
+                bool contact=grounded&&(offset-travel*t).sqrMagnitude<=.21f*.21f;
+                bool trigger=!pressed&&contact;
+                pressed=contact||(pressed&&grounded&&(offset-travel).sqrMagnitude<.31f*.31f);
+                if(trigger)sound.Play();
+                if(pressed||squeeze>0){
+                    squeeze=MoveTowards(squeeze,pressed?1:0,Time.deltaTime*(pressed?14:5));
+                    model.localScale=LoungeStage.Squash(squeeze);
+                }
+                return trigger;
+            }
+        }
+
+        Squeaker[] loungeToys;
+        Vector3 lastLoungeStep;
+        void PrepareLoungeToys(){
+            var floor=floors[0].transform;
+            Squeaker Entrance(string name,LoungeStage stage)=>new(floor,name,stage.ToySpot,stage.facing.eulerAngles.y+32*stage.mirror);
+            loungeToys=new[]{
+                Entrance("SqueakyDuck",new LoungeStage(loungeSouth.transform,Vector3.forward,false,false)),
+                Entrance("SqueakyPig",new LoungeStage(loungeNorth.transform,Vector3.back,false,true)),
+                Entrance("SqueakyFrog",new LoungeStage(loungeWest.transform,Vector3.right,true,false)),
+                new Squeaker(floor,"SqueakyWhale",new Vector3(.66f,.016f,27.62f),128),
+                new Squeaker(floor,"SqueakyPig",new Vector3(-2.38f,.016f,25.96f),147),
+                new Squeaker(floor,"SqueakyDuck",new Vector3(-1.93f,.016f,28.78f),137)
+            };
+        }
+
+        void CheckLoungeToys(){
+            var here=player.transform.position;
+            if(!LoungeSeen||!Entered||level!=0||BlockInput||Hidden||Time.deltaTime<=0){
+                lastLoungeStep=Vector3.zero;
+                return;
+            }
+            var from=lastLoungeStep;
+            lastLoungeStep=here;
+            bool grounded=!player.Jumping&&Abs(here.y)<.12f;
+            if(!grounded||(from-here).sqrMagnitude>1f)from=here;
+            if(!grounded)lastLoungeStep=Vector3.zero;
+            foreach(var toy in loungeToys)
+                if(toy.Step(from,here,grounded)&&matron&&matron.isActiveAndEnabled)
+                    matron.HearSqueak(toy.model.position);
+        }
         bool BeginLounge(HospitalDoor door,float side){
             if(!Entered||LoungeSeen||level!=0||!matron||!matron.isActiveAndEnabled)return false;
             bool north=door==loungeNorth,west=door==loungeWest;
@@ -171,6 +246,9 @@ namespace Ponyeo {
             var inward=north?Vector3.back:west?Vector3.right:Vector3.forward;
             if(Vector3.Dot(inward,door.transform.forward)*side>=0)return false;
             lounge=new LoungeStage(door.transform,inward,west,north);
+            var toy=loungeToys[north?1:west?2:0];
+            lounge.toy=toy.model;
+            lounge.squeak=toy.sound.clip;
             matron.TakeMark(lounge);
             return true;
         }
@@ -212,7 +290,7 @@ namespace Ponyeo {
             (12.18f,"WardAudio/MatronRush",.87f),
             (LoungeStage.Crash,"Foley/WallHitB",1f),
             (13.51f,"PatientEscape/Landing",.62f),
-            (LoungeStage.Squeak,"Foley/TeddySqueak",.87f),
+            (LoungeStage.Squeak,null,.67f),
             (22.64f,"Foley/LoungeYelp",.94f)
         };
 
@@ -225,12 +303,11 @@ namespace Ponyeo {
             var motor=player.GetComponent<CharacterController>();
             bool controlled=motor.enabled;
             var walk=player.animationPlayer["Walk"];
-            var clips=loungeSounds.Select(x=>Resources.Load<AudioClip>(x.clip)).ToArray();
+            var clips=loungeSounds.Select(x=>x.clip==null?s.squeak:Resources.Load<AudioClip>(x.clip)).ToArray();
             var parent=floors[0].transform;
             s.foot=player.visual.GetComponentsInChildren<Transform>().First(b=>b.name=="Foot.R");
             s.shin=s.foot.parent;s.thigh=s.shin.parent;
             s.bottle=WardProp.Place(parent,"AmberJar",Vector3.zero,0,1,false,Vector3.one);
-            s.toy=WardProp.Place(parent,"TornTeddy",s.ToySpot,s.facing.eulerAngles.y+32*s.mirror,.61f,false,Vector3.one);
             s.key=new GameObject("Lounge spill").AddComponent<Light>();
             s.key.color=new Color(1,.91f,.79f);
             s.key.range=5.4f;
@@ -289,7 +366,8 @@ namespace Ponyeo {
                 Destroy(caption.canvas.gameObject);
                 Destroy(s.key.gameObject);
                 for(int i=0;i<skins.Length;i++)if(skins[i])skins[i].SetPropertyBlock(previous[i]);
-                if(!LoungeSeen){Destroy(s.toy.gameObject);Destroy(s.bottle.gameObject);}
+                s.toy.localScale=Vector3.one;
+                if(!LoungeSeen){s.toy.position=s.ToySpot;Destroy(s.bottle.gameObject);}
                 matron.ResumeLounge(LoungeSeen);
                 lounge=null;
                 walk.speed=1;

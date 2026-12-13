@@ -10,6 +10,10 @@ namespace Ponyeo {
         const float optionsX=87,optionsY=177,rowStep=70;
         const float settingsStep=60,rowWidth=664,controlX=336,controlWidth=394;
         const float soundX=790,soundWidth=403,soundStep=105;
+        const int effectsOption=firstAudio+(int)SoundBus.Effects;
+        AudioSource effectPreview;
+        AudioClip previewSwing;
+        readonly System.Random previewRandom=new();
         static readonly int[] optionOrder={0,displayMode,1,2,3,4,5,7,8,9,10};
         static readonly string[] modeChoices={"창 모드","풀스크린","풀스크린 윈도우"};
         bool resolutionOpen;
@@ -37,7 +41,33 @@ namespace Ponyeo {
             GUI.DrawTextureWithTexCoords(dest,optionIcons,new Rect(r.x/1254,1-r.yMax/1254,r.width/1254,r.height/1254));
             GUI.color=Color.white;
         }
+        void PreviewEffect(){
+            if(!previewSwing)previewSwing=Resources.Load<AudioClip>("Foley/BarAirA");
+            bool pickup=previewRandom.Next(2)==0;
+            var clip=pickup?ItemPickupClip:previewSwing;
+            if(!clip)return;
+            if(!effectPreview){
+                effectPreview=gameObject.AddGameAudio(SoundBus.Effects);
+                effectPreview.playOnAwake=false;
+                effectPreview.spatialBlend=0;
+            }
+            effectPreview.Stop();
+            effectPreview.clip=clip;
+            effectPreview.volume=pickup?itemPickupGain:StrikeAudio.SwingGain;
+            effectPreview.Play();
+        }
+        void DrawEffectPreview(Rect area,bool focus){
+            var button=new Rect(area.xMax-207,area.y+10,116,36);
+            bool hover=GUI.enabled&&button.Contains(Event.current.mousePosition);
+            Color tint=hover?Color.white:focus?rose:quietText;
+            SafeRect(button,new Color(1,.5f,.48f,hover?.22f:.09f));
+            SafeRect(new Rect(button.x,button.yMax-1,button.width,1),hover?rose:silverRule);
+            OptionIcon(7,button.x+17,button.center.y,12,tint);
+            OptionText(new Rect(button.x+24,button.y,button.width-28,button.height),"미리듣기",optionChoice,tint);
+            if(GUI.Button(button,GUIContent.none,GUIStyle.none))PreviewEffect();
+        }
         void LeaveSettings(){
+            if(effectPreview)effectPreview.Stop();
             PlayerPrefs.Save();
             resolutionOpen=false;
             optionRow=0;
@@ -59,6 +89,7 @@ namespace Ponyeo {
                 if(enter)OpenResolutionList();
                 return;
             }
+            if(enter&&optionOrder[optionRow]==effectsOption){PreviewEffect();return;}
             int step=k.rightArrowKey.wasPressedThisFrame?1:k.leftArrowKey.wasPressedThisFrame?-1:0;
             if(step!=0)StepSetting(optionOrder[optionRow],step);
         }
@@ -120,6 +151,7 @@ namespace Ponyeo {
                 else if(row!=0&&i!=firstAudio&&optionRow!=row-1)SafeRect(new Rect(area.x,area.y,area.width,1),silverRule);
                 if(sound){
                     OptionText(new Rect(area.x+23,area.y+6,220,44),names[i],optionLabel,Color.white);
+                    if(i==effectsOption)DrawEffectPreview(area,focus);
                     OptionText(new Rect(area.xMax-87,area.y+6,78,44),values[i].ToString(),optionValue,rose);
                     OptionSlider(i,area.y+70,area.x+25,area.width-50);
                     continue;

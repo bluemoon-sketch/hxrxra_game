@@ -41,7 +41,7 @@ bone('TorchLens',(.724,-.067,1.405),(.724,-.067,1.44),'TorchGrip')
 bone('TorchAim',(.724,-.067,1.50),(.724,-.067,1.53),'TorchGrip')
 bpy.ops.object.mode_set(mode='OBJECT')
 # Classify polygons rather than allowing arm weights to drag long hair inward.
-img=bpy.data.images.load(ROOT+'/Assets/Horora/Source/shaded.png',check_existing=True);w,h=img.size
+img=bpy.data.images.load(ROOT+'/Tools/RigSource/shaded.png',check_existing=True);w,h=img.size
 pixels=np.empty(w*h*4,np.float32);img.pixels.foreach_get(pixels);pixels=pixels.reshape(h,w,4)
 uv=mesh.data.uv_layers.active.data
 labels=[]

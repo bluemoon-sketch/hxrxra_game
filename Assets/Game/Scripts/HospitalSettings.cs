@@ -13,7 +13,7 @@ namespace Ponyeo {
         static readonly FullScreenMode[] displayModes={FullScreenMode.Windowed,FullScreenMode.ExclusiveFullScreen,FullScreenMode.FullScreenWindow};
         static readonly string[] names={"해상도","그래픽 품질","프레임 제한","화면 밝기","마우스 감도","수직 동기화",
             "화면 모드","전체 음량","BGM","효과음","환경음"};
-        readonly int[] values={0,1,0,90,8,0,0,100,100,80,100};
+        readonly int[] values={0,1,0,90,12,0,1,100,30,40,30};
         readonly int[] count={1,4,2,101,19,2,3,101,101,101,101};
         bool VSync=>values[5]!=0;
         Vector2Int[] sizes;
@@ -39,10 +39,9 @@ namespace Ponyeo {
             sizes=Screen.resolutions.Where(r=>r.width>=1024&&r.height>=576).Select(r=>new Vector2Int(r.width,r.height))
                 .Append(current).Distinct().OrderBy(s=>s.x).ThenBy(s=>s.y).ToArray();
             count[0]=sizes.Length;
-            var selected=new Vector2Int(PlayerPrefs.GetInt(options+"width",current.x),PlayerPrefs.GetInt(options+"height",current.y));
+            var selected=new Vector2Int(PlayerPrefs.GetInt(options+"width",1600),PlayerPrefs.GetInt(options+"height",1024));
             values[0]=System.Array.IndexOf(sizes,selected);
             if(values[0]<0)values[0]=System.Array.IndexOf(sizes,current);
-            values[displayMode]=System.Array.IndexOf(displayModes,Screen.fullScreenMode);
             // Preserve the old exposure range and move its neutral point from 50 to 90.
             int legacy=Mathf.Clamp(PlayerPrefs.GetInt(options+"3",10),0,20);
             values[3]=legacy<=10?legacy*9:80+legacy;
@@ -108,6 +107,7 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(labSave,lab.Save);
             SaveRecords();
             PlayerPrefs.SetInt(pharmacyKey,PharmacyBroken?1:0);
+            PlayerPrefs.SetInt(peekKey,peekFinished?1:0);
             PlayerPrefs.SetInt(clinicCrossKey,clinicCross?1:0);
             PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);
             PlayerPrefs.SetInt(releasedKey,(int)releasedDoors);
@@ -178,6 +178,7 @@ namespace Ponyeo {
             chipState=(ChipState)Progress(chipKey,(int)ChipState.Identified);
             SetBowlFilled(Progress(bowlSave,1)==1);
             SetPharmacyBroken(Progress(pharmacyKey,1)==1);
+            peekFinished=PatientGimmickCleared||Progress(peekKey)==1;
             RefreshMapPickup();
             if(mode==EntryMode.NewGame){StartCoroutine(Establish());return;}
             if(mode==EntryMode.AfterCall||id==afterCallCheckpoint){

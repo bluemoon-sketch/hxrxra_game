@@ -11,13 +11,13 @@ def load(n):
         bpy.ops.import_scene.gltf(filepath=root+'ArtSource/Rodin/'+n+'.glb')
     bpy.context.window.scene=s
     return s,next(o for o in s.objects if o.type=='MESH')
-dims=dict(Washbasin=(.929,.568,.625),Toilet=(.461,.737,.847),Urinal=(.409,.347,.76),DrugShelf=(2.026,.735,2.27),WardSign=(2.021,.068,.44),Soap=(.154,.135,.283),LobbyBench=(2.42,.598,.887))
+dims=dict(Washbasin=(.929,.568,.625),Toilet=(.461,.737,.847),DrugShelf=(2.026,.735,2.27),Soap=(.154,.135,.283),LobbyBench=(2.42,.598,.887))
 # Telephone.fbx shares the fitted rotary base and handset atlas with ReceptionPhone.
 # Do not overwrite either part of the set with the original unsplit scan.
-dims.update(Reception=(3.024,.788,1.054),Terminal=(.508,.559,.483),Files=(1.67,.54,2.11),OfficeSeat=(.565,.565,.976),WallDoor=(.93,.117,2.325),EntryFrame=(3.045,.167,2.54))
+dims.update(Reception=(3.024,.788,1.054),Files=(1.67,.54,2.11),OfficeSeat=(.565,.565,.976),EntryFrame=(3.045,.167,2.54))
 dims.update(Privacy=(.532,.062,.974),Sash=(2.84,.161,1.48),WashPanel=(2.065,.066,2.078),Waste=(.315,.315,.521),
-            PharmacyCounter=(2.425,.667,1.047),Compound=(2.12,.73,1.393),PharmaCase=(1.18,.524,2.037),SignCase=(8.52,.274,1.39),Portico=(8.57,3.42,3.861),Cladding=(3.545,.115,1.127),
-            Stall=(.923,.101,1.84),Desk=(1.93,.884,.841),RecordsCart=(.842,.452,.981),MainDoor=(1.434,.19,2.32))
+            PharmacyCounter=(2.425,.667,1.047),Compound=(2.12,.73,1.393),PharmaCase=(1.18,.524,2.037),Portico=(8.57,3.42,3.861),Cladding=(3.545,.115,1.127),
+            Stall=(.923,.101,1.84),RecordsCart=(.842,.452,.981))
 dims.update(WardTorch=(.052,.052,.181),TallUrinal=(.419,.445,1.315),ScreenPanel=(2.065,.066,2.078),ClinicLeaf=(.93,.117,2.325),Marquee=(8.52,.271,1.39),PortalLeaf=(1.434,.19,2.32),MenPlate=(.361,.042,.361),WomenPlate=(.361,.042,.361),TwinLight=(1.39,.36,.115),ServicePipe=(.187,2.092,.442),IntakeHeader=(1.77,.076,.531),HideLocker=(.912,.774,2.08),
  WardBed=(1.069,2.167,1.11),Drape=(2.79,.145,2.165),IVStand=(.48,.48,2.05),
  DoctorDesk=(1.76,.857,.788),DoctorPC=(.593,.629,.495),BreakTable=(1.66,.776,.823),VisitorSeat=(.553,.54,.859),
@@ -111,17 +111,6 @@ for n,extent in dims.items():
                 v.co.x*=-1
                 if v.co.x>.46 and .96<v.co.z<1.38 and v.co.y>.02:v.co.z+=.028
             obj.data.flip_normals()
-        if n=='MainDoor':
-            # Cut away the opaque generated glazing on both sides, keeping the pull.
-            import bmesh
-            bm=bmesh.new();bm.from_mesh(obj.data)
-            for point,normal in [((.576,0,0),(1,0,0)),((-.542,0,0),(1,0,0)),((0,0,.116),(0,0,1)),((0,0,2.197),(0,0,1))]:
-                bmesh.ops.bisect_plane(bm,geom=list(bm.verts)+list(bm.edges)+list(bm.faces),plane_co=point,plane_no=normal,dist=.000001)
-            def pane(f):
-                x,y,z=f.calc_center_median()
-                return -.542<x<.576 and .116<z<2.197 and y<.040
-            bmesh.ops.delete(bm,geom=[f for f in bm.faces if pane(f)],context='FACES')
-            bm.to_mesh(obj.data);bm.free()
         if n=='EntryFrame':
             # Only the fixed exterior extrusion belongs to the wall.
             import bmesh

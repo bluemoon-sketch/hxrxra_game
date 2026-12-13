@@ -59,7 +59,6 @@ namespace Ponyeo {
             Play("Idle",.1f);
             if(threw){
                 restUntil=Time.time+5f;
-                outsideTime=0;
                 rushTimer=RushInterval;
             }
             path.Reset();

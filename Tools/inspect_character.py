@@ -1,7 +1,7 @@
 import bpy, json
 from mathutils import Vector
 old = list(bpy.data.objects)
-bpy.ops.import_scene.fbx(filepath='C:/Repos/hxrxra_game/Assets/Horora/Source/base_basic_shaded.fbx')
+bpy.ops.import_scene.fbx(filepath='C:/Repos/hxrxra_game/Tools/RigSource/base_basic_shaded.fbx')
 objs = [o for o in bpy.data.objects if o not in old]
 out=[]
 for o in objs:

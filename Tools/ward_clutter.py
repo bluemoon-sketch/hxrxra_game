@@ -84,7 +84,9 @@ for name, metres, resolution in [
     ('GuardKeys', .96, 1024), ('GuardTape', .26, 512), ('GuardClock', .36, 512),
     ('GuardFiles', .79, 512), ('GuardLog', .445, 1024),
     ('GuardPharmacy', .152, 512), ('GuardStorage', .155, 512), ('GuardInjection', .15, 512),
-    ('PowerSlider', 2.382, 1024), ('PowerPad', .372, 1024), ('GuardHooks', .19, 1024)
+    ('PowerSlider', 2.382, 1024), ('PowerPad', .372, 1024), ('GuardHooks', .19, 1024),
+    ('SqueakyDuck', .165, 1024), ('SqueakyPig', .147, 1024),
+    ('SqueakyWhale', .126, 1024), ('SqueakyFrog', .143, 1024)
 ]:
     if selection and name not in selection:
         continue

@@ -125,29 +125,13 @@ namespace Ponyeo {
             return light;
         }
         const uint FloorMask=2u,ActorMask=4u;
-        readonly List<(Renderer skin,Material[] original,ShadowCastingMode shadows,uint mask)> actors=new();
-        readonly Dictionary<Material,Material> finishes=new();
+        readonly List<(Renderer skin,ShadowCastingMode shadows,uint mask)> actors=new();
 
         public void LightCharacter(Transform visual){
-            var shader=Resources.Load<Shader>(path+"BedroomCharacter");
             foreach(var skin in visual.GetComponentsInChildren<SkinnedMeshRenderer>(true)){
-                var materials=skin.sharedMaterials;
-                bool changed=false;
-                for(int i=0;i<materials.Length;i++){
-                    var source=materials[i];
-                    if(!source||source.shader.name!="Horora/Character")continue;
-                    if(!finishes.TryGetValue(source,out var lit)){
-                        lit=new Material(source){shader=shader};
-                        lit.SetTexture("_BaseMap",source.GetTexture("_BaseMap"));
-                        finishes.Add(source,lit);
-                    }
-                    materials[i]=lit;
-                    changed=true;
-                }
-                if(!changed)continue;
-                actors.Add((skin,skin.sharedMaterials,skin.shadowCastingMode,skin.renderingLayerMask));
+                if(!System.Array.Exists(skin.sharedMaterials,m=>m&&m.shader.name=="Horora/Character"))continue;
+                actors.Add((skin,skin.shadowCastingMode,skin.renderingLayerMask));
                 skin.renderingLayerMask=ActorMask;
-                skin.sharedMaterials=materials;
                 skin.shadowCastingMode=ShadowCastingMode.TwoSided;
             }
         }
@@ -155,13 +139,10 @@ namespace Ponyeo {
         public void RestoreCharacter(){
             foreach(var actor in actors){
                 if(!actor.skin)continue;
-                actor.skin.sharedMaterials=actor.original;
                 actor.skin.shadowCastingMode=actor.shadows;
                 actor.skin.renderingLayerMask=actor.mask;
             }
-            foreach(var finish in finishes.Values)Object.Destroy(finish);
             actors.Clear();
-            finishes.Clear();
         }
 
         void CatCorner(){

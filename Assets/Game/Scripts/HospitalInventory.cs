@@ -19,9 +19,10 @@ namespace Ponyeo {
         [System.NonSerialized] GUIStyle itemTitle,itemBody;
 
         AudioClip itemPickup;
+        AudioClip ItemPickupClip=>itemPickup?itemPickup:itemPickup=Resources.Load<AudioClip>("Foley/ItemPickup");
+        const float itemPickupGain=.53f;
         void PlayItemPickup(){
-            if(!itemPickup)itemPickup=Resources.Load<AudioClip>("Foley/ItemPickup");
-            if(cues&&itemPickup)cues.PlayOneShot(itemPickup,.53f);
+            if(cues&&ItemPickupClip)cues.PlayOneShot(ItemPickupClip,itemPickupGain);
         }
 
         void CollectInventory(){

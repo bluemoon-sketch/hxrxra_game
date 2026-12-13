@@ -20,6 +20,8 @@ namespace Ponyeo {
 
         void StartAmbience(){
             AudioClip Clip(string name)=>Resources.Load<AudioClip>("WardAudio/"+name);
+            if(!player.view.TryGetComponent<HospitalLimiter>(out _))
+                player.view.gameObject.AddComponent<HospitalLimiter>();
             weather.Route(SoundBus.Ambience);
             cues.Route(SoundBus.Effects);
             phoneRing.Route(SoundBus.Effects);

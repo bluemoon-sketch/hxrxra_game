@@ -90,6 +90,21 @@ namespace Ponyeo {
             PlayerPrefs.Save();
         }
         [System.NonSerialized] GUIStyle keyText,actionLabel;
+        GUIStyle InteractionLabel(int size)=>new GUIStyle(style){
+            fontSize=size,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,
+            wordWrap=false,clipping=TextClipping.Overflow,
+            normal={textColor=Color.white},hover={textColor=Color.white}
+        };
+        // Fractional HUD scales can round a measured label down by a pixel.
+        // Leave room on both sides without shifting the key or changing the gap.
+        Rect InteractionTextRect(GUIStyle font,GUIContent text,Vector2 center,float gap,bool useBinding){
+            var size=font.CalcSize(text);
+            float width=Mathf.Ceil(size.x);
+            float left=center.x-(40+gap+width)*.5f;
+            DrawInteractionKey(new Rect(left,center.y-20,40,40),useBinding);
+            float height=Mathf.Max(40,Mathf.Ceil(size.y)+4);
+            return new Rect(left+40+gap-4,center.y-height*.5f,width+8,height);
+        }
         void DrawInteractionKey(Rect rect,bool useBinding){
             string key=useBinding?Binding(Key.E):"E";
             if(key=="E"){
@@ -102,11 +117,10 @@ namespace Ponyeo {
         bool DrawActionButton(string label){
             var button=new Rect(512,614,256,64);
             GUI.color=Color.white;
-            actionLabel??=new GUIStyle(style){fontSize=24,fontStyle=FontStyle.Bold};
-            float width=actionLabel.CalcSize(new GUIContent(label)).x;
-            float x=button.center.x-(width+60)*.5f;
-            DrawInteractionKey(new Rect(x,button.center.y-20,40,40),true);
-            GUI.Label(new Rect(x+60,button.y,width,button.height),label,actionLabel);
+            actionLabel??=InteractionLabel(24);
+            var text=new GUIContent(label);
+            var textRect=InteractionTextRect(actionLabel,text,button.center,20,true);
+            GUI.Label(textRect,text,actionLabel);
             return GUI.Button(button,GUIContent.none,GUIStyle.none);
         }
         // Interaction prompts take only the action. Never reveal the target before inspection.
@@ -127,16 +141,13 @@ namespace Ponyeo {
                 PromptAction.Close=>"닫기",
                 _=>throw new System.ArgumentOutOfRangeException(nameof(action))
             };
-            keyText??=new GUIStyle(style){
-                fontSize=26,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,
-                normal={textColor=Color.white},hover={textColor=Color.white}
-            };
-            float width=keyText.CalcSize(new GUIContent(label)).x;
-            var rect=new Rect(640-(width+50)*.5f,526,40,40);
-            DrawInteractionKey(rect,action!=PromptAction.Inspect);
-            var textRect=new Rect(rect.x+51,rect.y+2,width,40);
-            GUI.contentColor=Color.black;GUI.Label(textRect,label,keyText);
-            textRect.y-=2;textRect.x--;GUI.contentColor=Color.white;GUI.Label(textRect,label,keyText);
+            keyText??=InteractionLabel(26);
+            var text=new GUIContent(label);
+            var textRect=InteractionTextRect(keyText,text,new Vector2(640,546),10,action!=PromptAction.Inspect);
+            var shadow=textRect;
+            shadow.position+=new Vector2(1,2);
+            GUI.contentColor=Color.black;GUI.Label(shadow,text,keyText);
+            GUI.contentColor=Color.white;GUI.Label(textRect,text,keyText);
         }
         // Keep the prompt at the threshold. Only make room for the moving panel on use.
         IEnumerator StepClear(Vector3 away,float distance){

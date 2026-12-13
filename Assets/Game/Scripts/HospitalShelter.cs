@@ -97,6 +97,8 @@ namespace Ponyeo {
                 if(!enter)break;
                 yield return null;
                 Hidden=true;player.SetPlayerVisible(false);
+                foreach(var monster in floors[level].GetComponentsInChildren<WardMonster>())
+                    monster.CompleteShelterEntry();
                 float pan=0,tilt=8;
                 view.SetPositionAndRotation(unit.TransformPoint(0,1.725f,-.433f),outward*Quaternion.Euler(9,0,0));
                 if(witness&&witness.isActiveAndEnabled&&!witness.Stunned){

@@ -16,18 +16,16 @@ namespace Ponyeo {
         Vector3 takeoff; float landingUntil,shakeUntil,launchAt;
         bool loadingJump;
         public float yaw, pitch=12;
-        public float hp=100,rage,charge=180;
-        public int batteries=18;
+        public float hp=100;
         public bool lightOn=true;
         CharacterController motor;
-        float gravity, attackUntil, nextAttack, attackHitAt, invulnerableUntil, reloadAt, dodgeUntil;
+        float gravity, attackUntil, attackHitAt;
         bool hitPending,heavy;
         StrikeAudio strikes;
         void OnEnable(){
             strikes??=new StrikeAudio();
             if(hitPending)strikes.Begin(Tool,heavy);
         }
-        Vector3 dodgeDirection;
         Vector3 movement, movementSmooth;
         const float maxTravelYaw=30f;
         float travelYaw,turnSpeed,lensBlend;
@@ -35,8 +33,7 @@ namespace Ponyeo {
         internal float LateralBlend {get;private set;}
         internal float GlanceYaw=>Mathf.SmoothStep(-16f,16f,.5f+.5f*(LateralBlend+travelYaw/maxTravelYaw));
         string locomotion;
-        public bool Guarding => !tour && Mouse.current!=null && Mouse.current.rightButton.isPressed;
-        public bool Busy => Time.time<attackUntil || Time.time<staggerUntil || reloadAt>0 || Jumping || Time.time<landingUntil;
+        public bool Busy => Time.time<attackUntil || Time.time<staggerUntil || Jumping || Time.time<landingUntil;
         float standingHeight,crouchBlend;
         Vector3 standingCenter;
         public bool Crouched {get;private set;}
@@ -84,7 +81,7 @@ namespace Ponyeo {
             transform.rotation=Quaternion.Slerp(startRotation,Quaternion.Euler(0,goalYaw,0),u);
             if(u>=1)TurningBack=false;
         }
-        public void Teleport(Vector3 p){ResetCombo();LateralBlend=0;cameraDistance=-1;SetPlayerVisible(true);motor.enabled=false;Stance(false);TurningBack=waitForRelease=false;crouchBlend=0;transform.position=p;motor.enabled=true;gravity=0;movement=movementSmooth=Vector3.zero;yaw=travelYaw=turnSpeed=lensBlend=0;pitch=5;Jumping=hitPending=false;landingUntil=attackUntil=reloadAt=dodgeUntil=0;transform.rotation=Quaternion.identity;Animate("Idle",.04f);}
+        public void Teleport(Vector3 p){ResetCombo();LateralBlend=0;cameraDistance=-1;SetPlayerVisible(true);motor.enabled=false;Stance(false);TurningBack=waitForRelease=false;crouchBlend=0;transform.position=p;motor.enabled=true;gravity=0;movement=movementSmooth=Vector3.zero;yaw=travelYaw=turnSpeed=lensBlend=0;pitch=5;Jumping=hitPending=false;landingUntil=attackUntil=0;transform.rotation=Quaternion.identity;Animate("Idle",.04f);}
         Quaternion MovementFacing(Vector3 direction){
             // Lateral strides turn the legs in FootContact. Keep the torch and view facing forward.
             var facing=Quaternion.Euler(0,yaw,0);
@@ -112,10 +109,9 @@ namespace Ponyeo {
             }
         }
         public void Jump(Vector3 input,bool sprint){
-            if(Crouched||TurningBack||!motor.isGrounded||Busy||Time.time<dodgeUntil)return;
+            if(Crouched||TurningBack||!motor.isGrounded||Busy)return;
             takeoff=Vector3.ClampMagnitude(input,1)*1.21f*(sprint?runSpeed:walkSpeed);
             movement=takeoff;movementSmooth=Vector3.zero;
-            if(!tour&&takeoff.sqrMagnitude>.01f)transform.rotation=MovementFacing(takeoff);
             Jumping=loadingJump=true;launchAt=Time.time+.055f;Timed("Load",.055f,.016f);
         }
         public void Animate(string name,float fade=.18f){if(animationPlayer && animationPlayer[name]!=null){
@@ -136,7 +132,7 @@ namespace Ponyeo {
                 Animate(Crouched?"Crouch":"Idle",Time.timeScale==0?0:.08f);
         }
         public void UpdateGait(float actualSpeed,bool run,bool backwards=false){
-            if(Busy||Time.time<=dodgeUntil||!animationPlayer)return;
+            if(Busy||!animationPlayer)return;
             string clip=Crouched?(actualSpeed>.1f?"Sneak":"Crouch"):actualSpeed>.12f?(run&&actualSpeed>1.5f?"Run":"Walk"):"Idle";
             var state=animationPlayer[clip];
             if(state==null)return;
@@ -145,21 +141,17 @@ namespace Ponyeo {
             if(backwards && (clip is "Walk" or "Run" or "Sneak"))state.speed=-state.speed;
         }
         Vector2 ResolveTravel(bool left,bool right,float forward){
-            if(forward==0&&(Busy||TurningBack||waitForRelease||Time.time<dodgeUntil))return Vector2.zero;
+            if(forward==0&&(Busy||TurningBack||waitForRelease))return Vector2.zero;
             return new Vector2((right?1:0)-(left?1:0),forward);
         }
-        Vector2 ReadTravelInput(Keyboard k,Mouse m){
+        Vector2 ReadTravelInput(Mouse m){
             if(m!=null){
-                var look=m.delta.ReadValue()*(tour?tour.Sensitivity:1);
+                var look=m.delta.ReadValue()*tour.Sensitivity;
                 yaw+=look.x*.12f;
                 pitch=Mathf.Clamp(pitch-look.y*.10f,-25,55);
             }
-            if(tour){
-                int Axis(Key plus,Key minus)=>(tour.Held(plus)?1:0)-(tour.Held(minus)?1:0);
-                return ResolveTravel(tour.Held(Key.A),tour.Held(Key.D),Axis(Key.W,Key.S));
-            }
-            return ResolveTravel(k.aKey.isPressed||k.leftArrowKey.isPressed,k.dKey.isPressed||k.rightArrowKey.isPressed,
-                (k.wKey.isPressed||k.upArrowKey.isPressed?1:0)-(k.sKey.isPressed||k.downArrowKey.isPressed?1:0));
+            int Axis(Key plus,Key minus)=>(tour.Held(plus)?1:0)-(tour.Held(minus)?1:0);
+            return ResolveTravel(tour.Held(Key.A),tour.Held(Key.D),Axis(Key.W,Key.S));
         }
         Vector3 TravelDirection(Vector2 axes)=>Quaternion.Euler(0,yaw,0)*new Vector3(axes.x,0,axes.y).normalized;
         void SmoothTravel(Vector3 direction,float speed){
@@ -178,7 +170,7 @@ namespace Ponyeo {
         // Packing runs inside a sequence, so only free movement is enabled here.
         internal float MoveInRoom(){
             bool run=tour.Held(Key.LeftShift);
-            var axes=ReadTravelInput(Keyboard.current,Mouse.current);
+            var axes=ReadTravelInput(Mouse.current);
             var direction=TravelDirection(axes);
             FaceTravel(direction,Time.deltaTime);
             SmoothTravel(direction,run?runSpeed:walkSpeed);
@@ -188,35 +180,33 @@ namespace Ponyeo {
             return UpdateTravelGait(before,axes,run);
         }
         void Update(){
-            var g=AdventureGame.Instance;if(tour?tour.BlockInput:(!g||g.Paused))return;
+            if(!tour||tour.BlockInput)return;
             var k=Keyboard.current;var m=Mouse.current;if(k==null||m==null)return;
-            bool input=!tour||tour.ReadControls;
+            bool input=tour.ReadControls;
             if(TurningBack){FaceEntrance();input=false;}
-            if(input&&tour)SetCrouch(tour.Held(Key.LeftCtrl));
-            bool run=input&&!Crouched&&(tour?tour.Held(Key.LeftShift):k.leftShiftKey.isPressed||k.rightShiftKey.isPressed);
-            var axes=input?ReadTravelInput(k,m):Vector2.zero;
+            if(input)SetCrouch(tour.Held(Key.LeftCtrl));
+            bool run=input&&!Crouched&&tour.Held(Key.LeftShift);
+            var axes=input?ReadTravelInput(m):Vector2.zero;
             if(input&&waitForRelease){
                 if(axes.sqrMagnitude==0)waitForRelease=false;
                 else axes=Vector2.zero;
             }
             crouchBlend=Mathf.MoveTowards(crouchBlend,Crouched?1:0,Time.deltaTime*5);
             var direction=TravelDirection(axes);
-            if(input&&(tour?tour.Down(Key.Space):k.spaceKey.wasPressedThisFrame))Jump(direction,run);
-            if(!tour&&input&&k.ctrlKey.wasPressedThisFrame && Time.time>dodgeUntil+.6f && !Busy){dodgeUntil=Time.time+.28f;invulnerableUntil=Time.time+.18f;dodgeDirection=direction.sqrMagnitude>.01f?direction:transform.forward;Animate("Dodge");}
-            if(!Busy||tour&&Jumping)FaceTravel(Jumping?takeoff:direction,Time.deltaTime);
-            if(tour)UpdateCombo(k,input);
+            if(input&&tour.Down(Key.Space))Jump(direction,run);
+            if(!Busy||Jumping)FaceTravel(Jumping?takeoff:direction,Time.deltaTime);
+            UpdateCombo(k,input);
             if(input&&m.leftButton.wasPressedThisFrame) Attack(false);
-            if(input&&(tour?tour.Down(Key.Q):k.qKey.wasPressedThisFrame) && (tour||rage>=100)) Attack(true);
+            if(input&&tour.Down(Key.Q)) Attack(true);
             if(hitPending){
-                strikes.Swing(tour?tour.cues:g.audioSource,attackHitAt-Time.time);
+                strikes.Swing(tour.cues,attackHitAt-Time.time);
                 if(Time.time>=attackHitAt){
                     hitPending=false;
-                    if(tour)impactDue=true;
-                    else if(g.Strike(heavy))strikes.Impact(g.audioSource,true);
+                    impactDue=true;
                     shakeUntil=Time.time+(heavy?.14f:.06f);
                 }
             }
-            float speed=Busy?.35f:Crouched?.70f:(Guarding?.9f:(run?runSpeed:walkSpeed));
+            float speed=Busy?.35f:Crouched?.70f:(run?runSpeed:walkSpeed);
             if(Jumping&&loadingJump&&Time.time>=launchAt){
                 loadingJump=false;gravity=5.05f;
                 Timed(takeoff.sqrMagnitude>.01f?"Leap":"Jump",.455f,.025f);
@@ -226,7 +216,7 @@ namespace Ponyeo {
             float vertical=gravity+.5f*accel*Time.deltaTime;
             gravity+=accel*Time.deltaTime;
             SmoothTravel(direction,speed);
-            var velocity=Time.time<dodgeUntil?dodgeDirection*6.5f:movement;
+            var velocity=movement;
             if(Jumping)velocity=loadingJump?takeoff*.45f:takeoff;
             else if(Time.time<staggerUntil)velocity=recoil*(5.4f*(staggerUntil-Time.time));
             if(Time.time<attackUntil)velocity=transform.forward*Mathf.Max(0,1-Mathf.Abs(Time.time-attackHitAt+.032f)/.105f)*(heavy?3.35f:1.5f);
@@ -235,31 +225,11 @@ namespace Ponyeo {
             if((contact&CollisionFlags.Above)!=0)gravity=Mathf.Min(0,gravity);
             if(Jumping&&!loadingJump&&gravity<0&&motor.isGrounded){Jumping=false;landingUntil=Time.time+.10f;Timed("Land",.10f,.021f);}
             // LimitDrive can start a dialogue in the middle of this movement frame.
-            if(!tour||!tour.BlockInput)UpdateTravelGait(before,axes,run);
-            if(input&&(!tour||TorchEquipped)&&(tour?tour.Down(Key.F):k.fKey.wasPressedThisFrame))lightOn=!lightOn;
-            if(lightOn&&!tour)charge=Mathf.Max(0,charge-Time.deltaTime);
-            if(g&&k.rKey.wasPressedThisFrame && !Busy && AdventureRules.CanReplace(charge,batteries)){reloadAt=Time.time+1.2f;Animate("Interact");g.Toast("건전지 교체 중…");}
-            if(reloadAt>0 && Time.time>=reloadAt){batteries-=2;charge=180;reloadAt=0;g.Sound(620,.12f,.12f);}
-            flashlight.enabled=lightOn&&(!tour||!tour.BlockInput);if(!tour){flashlight.range=charge>0?17:4;flashlight.intensity=charge>0?32:2.5f;}
+            if(!tour.BlockInput)UpdateTravelGait(before,axes,run);
+            if(input&&TorchEquipped&&tour.Down(Key.F))lightOn=!lightOn;
+            flashlight.enabled=lightOn&&!tour.BlockInput;
         }
-        public void Attack(bool strong){
-            if(tour){QueueStrike();return;}
-            if(Crouched||TurningBack||Time.time<nextAttack || Busy||Time.time<dodgeUntil)return;
-            heavy=strong;if(strong)rage=0;
-            transform.rotation=Quaternion.Euler(0,yaw,0);
-            attackUntil=Time.time+(strong?1.05f:.6f);nextAttack=attackUntil;
-            attackHitAt=Time.time+(strong?.42f:.23f);hitPending=true;
-            strikes.Begin(0,strong);
-            if(strong)invulnerableUntil=attackUntil;
-            Animate(strong?"Heavy":"Punch",.06f);
-        }
-        public void Damage(float amount,Vector3 source){
-            if(Time.time<invulnerableUntil || AdventureGame.Instance.Paused)return;
-            if(Guarding && Vector3.Dot(transform.forward,(source-transform.position).normalized)>.3f)amount*=.3f;
-            hp=Mathf.Max(0,hp-amount);reloadAt=0;invulnerableUntil=Time.time+.7f;
-            Animate("Hit",.03f);AdventureGame.Instance.Hurt();
-            if(hp<=0)AdventureGame.Instance.Die();
-        }
+        public void Attack(bool strong)=>QueueStrike();
         float cameraDistance=-1,shoulder,clearTime;
         Vector3 previousTarget,previousArm;
         bool hidden;
@@ -387,26 +357,12 @@ namespace Ponyeo {
             beam.shadowBias=.1f;beam.shadowNormalBias=0;
         }
         void LateUpdate(){
-            if(tour&&!tour.InFlashback)SupportTorch();
-            if(!view||tour&&(tour.InSequence||tour.opening&&tour.opening.Active))return;
-            if(tour)PoseEquipment();
+            if(!tour)return;
+            if(!tour.InFlashback)SupportTorch();
+            if(!view||tour.InSequence||tour.opening&&tour.opening.Active)return;
+            PoseEquipment();
             PlaceCamera(Time.deltaTime);
-            if(tour){
-                if(TorchEquipped&&leftPalm)AimHospitalTorch();
-                return;
-            }
-            if(torchLens&&torchAim){
-                var beam=(torchAim.position-torchLens.position).normalized;
-                var aimPoint=view.transform.position+view.transform.forward*12;
-                var desiredBeam=(aimPoint-torchLens.position).normalized;
-                if(CameraFade>.5f){
-                    flashlight.transform.SetPositionAndRotation(view.transform.position,view.transform.rotation);
-                    return;
-                }
-                // Keep the emission at the actual glass and limit steering away from the modeled barrel.
-                beam=Vector3.RotateTowards(beam,desiredBeam,48*Mathf.Deg2Rad,0);
-                flashlight.transform.SetPositionAndRotation(torchLens.position,Quaternion.LookRotation(beam));
-            }else flashlight.transform.SetPositionAndRotation(view.transform.position+view.transform.right*.12f,view.transform.rotation);
+            if(TorchEquipped&&leftPalm)AimHospitalTorch();
         }
     }
 }

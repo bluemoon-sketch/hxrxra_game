@@ -475,8 +475,8 @@ public static class RodinSurfaceBake {
         for(int x=-94;x<94;x++){
             var p=new Vector2(Abs(x+.5f),row+.5f);
             int i=(height-1-row)*width+width/2+x;
-            // One small beauty mark under Horora's left eye (positive rig X).
-            if(x>0 && row>=237){
+            // One small beauty mark under Horora's right eye (negative rig X).
+            if(x<0 && row>=237){
                 var delta=p-new Vector2(67.5f,245.5f);
                 // A soft subpixel rim keeps the mark round in close shots.
                 float r2=delta.x*delta.x+1.21f*delta.y*delta.y;

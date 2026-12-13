@@ -162,10 +162,10 @@ def monsters():
   for v in o.data.vertices:v.co.z-=low;v.co*=scale
   o.data.update();export(n,[o]);o.hide_set(True)
 monsters()
-for n,extent in [('Pine',1),('Oak',1),('FernBank',1),('Thicket',1),('Wheelchair',1.08),('Surgical',2.11),('TheatreLight',1.57),('Monitor',1.49)]:
+for n,extent in [('Wheelchair',1.08),('Monitor',1.49)]:
  o=source(n)
  low=min(v.co.z for v in o.data.vertices)
- scale=extent/(max(o.dimensions) if n=='Surgical' else o.dimensions.z)
+ scale=extent/o.dimensions.z
  for v in o.data.vertices:v.co.z-=low;v.co*=scale
  o.data.update()
  print(n,tuple(round(i,2) for i in o.dimensions[:]),len(o.data.polygons))

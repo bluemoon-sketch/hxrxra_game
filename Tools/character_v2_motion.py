@@ -79,7 +79,7 @@ for name,(end,loop) in specs.items():
             p.keyframe_insert('rotation_quaternion',frame=f,group=p.name);p.keyframe_insert('location',frame=f,group=p.name)
     track=rig.animation_data.nla_tracks.new();track.name=name;track.strips.new(name,1,action);track.mute=True
 scene.render.fps=60;scene.frame_start=1;scene.frame_end=121;rig.animation_data.action=actions[0];scene.frame_set(1)
-os.makedirs(ROOT+'/Assets/Game/Art/CharacterV2',exist_ok=True)
+os.makedirs(ROOT+'/ArtSource',exist_ok=True)
 # Only this rig's actions are export candidates. Other workshop actions remain saved intact.
 others=[]
 for a in bpy.data.actions:
@@ -92,7 +92,7 @@ bpy.context.view_layer.objects.active=rig
 # NLA strips are the explicit eight export takes, preventing unrelated actions from leaking in.
 rig.animation_data.action=None
 for tr in rig.animation_data.nla_tracks:tr.mute=False
-bpy.ops.export_scene.fbx(filepath=ROOT+'/Assets/Game/Art/CharacterV2/Horora_V2.fbx',use_selection=True,object_types={'ARMATURE','MESH'},add_leaf_bones=False,bake_anim=True,bake_anim_use_all_actions=False,bake_anim_use_nla_strips=True,bake_anim_simplify_factor=0,axis_forward='-Z',axis_up='Y')
+bpy.ops.export_scene.fbx(filepath=ROOT+'/ArtSource/Horora_V2.fbx',use_selection=True,object_types={'ARMATURE','MESH'},add_leaf_bones=False,bake_anim=True,bake_anim_use_all_actions=False,bake_anim_use_nla_strips=True,bake_anim_simplify_factor=0,axis_forward='-Z',axis_up='Y')
 for tr in rig.animation_data.nla_tracks:tr.mute=True
 rig.animation_data.action=actions[0];scene.frame_set(1)
 for a,fake in others:a.use_fake_user=fake

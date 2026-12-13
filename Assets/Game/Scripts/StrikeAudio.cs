@@ -3,6 +3,7 @@ using UnityEngine;
 namespace Ponyeo {
     // Each layer alternates independently, so misses don't advance the impact variation.
     internal sealed class StrikeAudio {
+        internal const float SwingGain=.34f;
         sealed class Pair {
             readonly AudioClip a,b;
             bool second;
@@ -44,7 +45,7 @@ namespace Ponyeo {
         public void Swing(AudioSource source,float remaining){
             if(!pending||remaining>current.lead)return;
             pending=false;
-            current.air.Play(source,heavy?.42f:.34f);
+            current.air.Play(source,heavy?.42f:SwingGain);
         }
 
         public void Impact(AudioSource source,bool body){

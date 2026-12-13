@@ -46,18 +46,25 @@ for i in range(int(.52*rate),int(1.61*rate)):
     glass[i]+=low*(1+.62*sin(2*pi*(8*t-2.47*t*t)))*.63*(1.61-t)
 write('BottleRoll',glass)
 
-# The squeezed reed bends up sharply. Air rushing back makes a smaller answering chirp.
-toy=[0.]*int(rate*.89)
-for start,length,hz,gain in [(0,.452,925,1),(.49,.247,1270,.55)]:
-    phase=0
-    for i in range(int(rate*length)):
-        t=i/rate
-        x=t/length
-        phase+=2*pi*hz*(.8+.48*sin(pi*x**.61)+.04*sin(49*t)+.008*rand.uniform(-1,1))/rate
-        env=min(1,t/.019,(length-t)/.072)
-        reed=sin(phase+.46*sin(2*phase))+.37*sin(2*phase)+.11*sin(5*phase)
-        toy[int(start*rate)+i]=gain*env*(reed+.22*rand.uniform(-1,1))
-write('TeddySqueak',toy)
+# One breath out through a rubber squeaker, then a shorter chirp as it fills.
+# The first pulse and the release match the close-up step in LoungeStage.
+for name,hz,duration,bend,buzz in [
+    ('SqueakyDuck', 985,.43,.44,.38), ('SqueakyPig', 752,.36,.56,.58),
+    ('SqueakyWhale', 846,.49,.32,.26), ('SqueakyFrog', 1125,.31,.39,.47)
+]:
+    toy=[0.]*int(rate*.91)
+    for start,length,pitch,gain in [(0,duration,hz,1),(.49,.218,hz*1.31,.44)]:
+        phase=breath=0
+        for i in range(int(rate*length)):
+            t=i/rate
+            x=t/length
+            pressure=sin(pi*x**.65)
+            breath+=.32*(rand.uniform(-1,1)-breath)
+            phase+=2*pi*pitch*(.78+bend*pressure+.029*sin(51*t)+.017*breath)/rate
+            env=min(1,t/.018,(length-t)/.075)*(.76+.24*pressure)
+            reed=sin(phase+.24*sin(2*phase))+buzz*sin(2*phase)+.12*sin(3*phase)
+            toy[int(start*rate)+i]=gain*env*(reed+.28*breath)
+    write(name,toy)
 
 # Use the existing vocal takes and gate the gasp as the hand closes over the lips.
 gasp=read('PatientEscape/Gasp')

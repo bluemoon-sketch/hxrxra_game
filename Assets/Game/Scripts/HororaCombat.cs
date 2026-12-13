@@ -81,7 +81,7 @@ namespace Ponyeo {
             ShowEquipment(true);
         }
         void QueueStrike(){
-            if(tour.BlockInput||Crouched||TurningBack||Jumping||Time.time<landingUntil||Time.time<dodgeUntil)return;
+            if(tour.BlockInput||Crouched||TurningBack||Jumping||Time.time<landingUntil)return;
             if(Combo>0){
                 if(Combo<(Bar?3:2)&&Time.time>=started+.075f&&Time.time<attackUntil)buffered=true;
                 return;

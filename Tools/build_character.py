@@ -5,12 +5,11 @@ import bpy, math, os, json
 from mathutils import Vector
 import numpy as np
 ROOT='C:/Repos/hxrxra_game'
-OUT=ROOT+'/Assets/Game/Art/Character'
+OUT=ROOT+'/ArtSource'
 os.makedirs(OUT,exist_ok=True)
-os.makedirs(ROOT+'/ArtSource',exist_ok=True)
 scene=bpy.data.scenes.new('Horora_Rig_Workshop')
 bpy.context.window.scene=scene
-bpy.ops.import_scene.fbx(filepath=ROOT+'/Assets/Horora/Source/base_basic_shaded.fbx')
+bpy.ops.import_scene.fbx(filepath=ROOT+'/Tools/RigSource/base_basic_shaded.fbx')
 mesh=next(o for o in scene.objects if o.type=='MESH'); mesh.name='Horora_Skinned'
 bpy.context.view_layer.objects.active=mesh
 mesh.select_set(True)
@@ -45,7 +44,7 @@ for s,sg in [('L',1),('R',-1)]:
 bpy.ops.object.mode_set(mode='OBJECT')
 for name in bones: mesh.vertex_groups.new(name=name)
 # Texture samples separate pink locks from skin/ribbon without remeshing the face.
-img=bpy.data.images.load(ROOT+'/Assets/Horora/Source/shaded.png',check_existing=True)
+img=bpy.data.images.load(ROOT+'/Tools/RigSource/shaded.png',check_existing=True)
 w,h=img.size; pix=np.empty(w*h*4,dtype=np.float32); img.pixels.foreach_get(pix); pix=pix.reshape(h,w,4)
 uv=mesh.data.uv_layers.active.data
 colors=np.zeros((len(mesh.data.vertices),3),np.float32); counts=np.zeros(len(mesh.data.vertices))

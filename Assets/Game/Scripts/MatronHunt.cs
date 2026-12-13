@@ -19,7 +19,7 @@ namespace Ponyeo {
     public sealed partial class WardMonster {
         const float RushSpeed=7.2f,CoilTime=.68f,RushInterval=8f;
         const float AlertRange=9f;
-        float rushTimer,coil,rushLeft,brake,listen,outsideTime,restUntil;
+        float rushTimer,coil,rushLeft,brake,listen,restUntil;
         float MatronRunSpeed=>tour.player.runSpeed*.7f;
         internal bool IgnoresStrike=>voice==WardVoice.Matron&&(WindingUp||Charging||Biting);
         bool Resting=>Time.time<restUntil;
@@ -70,7 +70,7 @@ namespace Ponyeo {
         void ResetHunt(){
             ClearDoors();
             waypoint=0;
-            pushTime=listen=outsideTime=restUntil=0;
+            pushTime=listen=restUntil=0;
             CancelRush();
             rushTimer=RushInterval;
         }
@@ -92,17 +92,16 @@ namespace Ponyeo {
                 path.Reset();
                 Roar(true);
             }
-            outsideTime=0;
             Track(source);
         }
         bool SeesDuringHunt()=>Pursuing&&InAlertRange(tour.player.transform.position)
             &&InSight(tour.player.transform.position,tour.player.Crouched?.72f:1.02f,true);
 
-        void EndHunt(bool finishRush=false){
+        void EndHunt(){
             ClearDoors();
             Pursuing=false;
-            listen=outsideTime=idle=0;
-            if(!finishRush)CancelRush();
+            listen=idle=0;
+            CancelRush();
             rushTimer=RushInterval;
             path.Reset();
             for(int i=0;i<patrol.Length;i++)
@@ -113,10 +112,8 @@ namespace Ponyeo {
             rushTimer-=dt;
             var target=tour.player.transform.position;
             // Only initial detection needs sound. Occlusion, facing and gait cannot break a lock.
-            if(Pursuing){
-                if(InAlertRange(target))AlertMatron(target);
-                else if((outsideTime+=dt)>=5f)EndHunt(finishRush:true);
-            }else if(HeardRun())AlertMatron(target);
+            if(Pursuing)Track(target);
+            else if(HeardRun())AlertMatron(target);
         }
         bool InAlertRange(Vector3 p)=>Flat(p-transform.position).sqrMagnitude<=AlertRange*AlertRange;
         bool HeardRun(){

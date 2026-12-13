@@ -23,9 +23,10 @@ namespace Ponyeo {
         CharacterController body;
         WardPath path;
         Vector3 lastSeen;
-        int waypoint,sample;
+        const int PatientKnockdownHits=6;
+        int waypoint,sample,patientHits;
         bool left,attacking,contact;
-        float recover,search,cooldown,idle,preview,attackTime,downTime;
+        float recover,cooldown,idle,preview,attackTime,downTime;
         void Awake(){
             body=GetComponent<CharacterController>();clips=GetComponent<Animation>();
             home=transform.position;homeFacing=transform.rotation;
@@ -38,14 +39,14 @@ namespace Ponyeo {
         void OnEnable(){
             PrepareVoice();
             HP=maxHP;
-            matronHits=0;
+            matronHits=patientHits=0;
             if(voice==WardVoice.Matron)ResetHunt();
             else ClearDoors();
             Biting=false;
             body.enabled=!PharmacyActor;
             transform.Find("Hip").localRotation=Quaternion.identity;
             Pursuing=attacking=contact=false;
-            recover=search=cooldown=idle=0;preview=.7f;sample=0;
+            recover=cooldown=idle=0;preview=.7f;sample=0;
             path.Reset();Play("Idle",0,true);
         }
         void Play(string motion,float fade=.12f,bool restart=false){
@@ -73,6 +74,10 @@ namespace Ponyeo {
                     StartPush(tour?tour.player.transform.position:point);
                     pushed=true;
                 }
+            }else if(voice==WardVoice.WardPatient){
+                // Count accepted contacts, preserving attack strength for the reaction clip only.
+                if(++patientHits>=PatientKnockdownHits){KnockDown();return;}
+                HP=Mathf.CeilToInt(maxHP*(PatientKnockdownHits-patientHits)/(float)PatientKnockdownHits);
             }else{
                 HP=Mathf.Max(0,HP-damage);
                 if(HP==0){KnockDown();return;}
@@ -88,10 +93,12 @@ namespace Ponyeo {
             if(tour&&voice!=WardVoice.Matron)Track(tour.player.transform.position);
         }
         void KnockDown(){
-            ClearDoors();
+            // Only the patient's sixth hit breaks pursuit and cancels any queued door search.
+            if(voice==WardVoice.WardPatient)Pursuing=false;
+            if(!Pursuing)ClearDoors();
             HP=0;
-            Pursuing=attacking=contact=false;
-            recover=idle=search=0;
+            attacking=contact=false;
+            recover=idle=0;
             path.Reset();
             body.enabled=false;
             Play("Fall",.06f,true);
@@ -106,13 +113,14 @@ namespace Ponyeo {
                 downTime=clips["GetUp"].length;
                 return;
             }
+            patientHits=0;
             HP=maxHP;cooldown=.7f;preview=.8f;
             Play("Idle",.08f);
         }
         void Track(Vector3 p){
             if(!Pursuing&&sweep==Sweep.None)patrolOrigin=transform.position;
             sweep=Sweep.None;
-            lastSeen=p;search=2.1f;Pursuing=true;idle=0;
+            lastSeen=p;Pursuing=true;idle=0;
         }
         static Vector3 Flat(Vector3 p)=>new(p.x,0,p.z);
         void DoorClearance(){
@@ -173,14 +181,20 @@ namespace Ponyeo {
                 attacking=false;recover=pushTime=0;CancelRush();Play("Idle");return;
             }
             if(tour&&sweep!=Sweep.None&&(!tour.BlockInput||tour.Sheltering)&&SweepRoom(dt))return;
-            if(matron&&tour&&tour.Hidden){
-                if(Pursuing)EndHunt();
-                if(!Resting)FollowRoute(dt);
+            if(tour&&tour.Hidden&&!tour.LockerHunter){
+                if(Pursuing){
+                    // No closed door separated us. Keep pressure on the hiding place,
+                    // leaving the exit clear. Only actual witnesses can pull Horora out.
+                    var locker=tour.player.transform.position;
+                    var toward=Flat(locker-transform.position);
+                    if(!Resting&&toward.sqrMagnitude>2.1f*2.1f)MoveToward(locker,dt);
+                    else{Turn(toward,dt);Play("Idle");}
+                }else if(matron&&!Resting)FollowRoute(dt);
+                else Play("Idle");
                 return;
             }
             if(tour&&(tour.InSequence||tour.Hidden)){
                 if(matron){CancelRush();pushTime=0;}
-                else if(closedDoors.Count==0)Pursuing=false;
                 attacking=false;recover=0;path.Reset();Play("Idle");return;
             }
             if(tour&&tour.BlockInput)return;
@@ -204,12 +218,8 @@ namespace Ponyeo {
             float facing=Vector3.Dot(transform.forward,delta.normalized);
             bool visible=InSight(target,p.Crouched?.72f:1.02f,false);
             bool inReach=visible&&distance<=Reach&&Clear(target,.73f);
-            if(visible)Track(target);
-            else if(Pursuing&&(search-=dt)<=0){
-                Pursuing=false;path.Reset();
-                for(int i=0;i<patrol.Length;i++)
-                    if(Flat(patrol[i]-transform.position).sqrMagnitude<Flat(patrol[waypoint]-transform.position).sqrMagnitude)waypoint=i;
-            }
+            // Sight starts a pursuit and gates contact. Losing sight never ends a pursuit.
+            if(visible||Pursuing)Track(target);
             if(attacking){
                 attackTime+=dt;
                 if(!contact&&attackTime>=StrikeTime){

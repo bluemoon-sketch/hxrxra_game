@@ -56,6 +56,7 @@ namespace Ponyeo {
             UpdatePhoneCord();
             PrepareEntranceBoards();
             PrepareFirstFloor();
+            PrepareLoungeToys();
             PreparePatientEscape();
             PrepareClinicSafe();
             PrepareStaffBadge();
@@ -173,6 +174,7 @@ namespace Ponyeo {
                     UpdateSelectionOutline(roomSelection,roomSelection&&roomSelection==room.Computer?room.ComputerMask:default);
                 return;
             }
+            CheckLoungeToys();
             if(tumble!=null){tumble.Pose(tumbleTime);return;}
             if(parkReach>0){PoseParkPickup();return;}
             if(prying){PosePry();return;}
@@ -320,6 +322,7 @@ namespace Ponyeo {
             bool use=Down(Key.E)&&!player.Busy;
             canOpen=canClose=false;
             nearGuardKey=nearBadge=nearExamKey=nearLab=nearAppeal=false;
+            if(CheckClinicPeek(player.transform.position))return;
             if(CheckInjectionRoom(player.transform.position))return;
             if(CheckWashrooms()||CheckSujin(use))return;
             if(CheckMensMirror())return;

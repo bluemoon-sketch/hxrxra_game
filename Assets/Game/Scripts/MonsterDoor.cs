@@ -13,6 +13,30 @@ namespace Ponyeo {
         float sweepTime,scanTime;
         int scanIndex;
 
+        // Sample every pursuer on E, before the automatic walk to the locker.
+        // A monster may finish forcing the door while that animation plays.
+        internal void CheckShelterCover(Vector3 playerPoint){
+            coveredEntry=false;
+            if(!Pursuing)return;
+            foreach(var (door,side) in closedDoors){
+                if(!tour.CanMonsterOpen(door)||door.OpeningByMonster)continue;
+                var frame=door.transform;
+                if(frame.InverseTransformPoint(playerPoint).z*side<0&&
+                   frame.InverseTransformPoint(transform.position).z*side>0){
+                    coveredEntry=true;
+                    break;
+                }
+            }
+        }
+        internal void CompleteShelterEntry(){
+            if(!coveredEntry)return;
+            coveredEntry=false;
+            Pursuing=attacking=false;
+            idle=listen=0;
+            CancelRush();
+            // Keep any outstanding doors. The last one leads into the room search.
+        }
+
         internal void DoorClosed(HospitalDoor door,float playerSide){
             if(door.transform.InverseTransformPoint(transform.position).z*playerSide>=0)return;
             foreach(var entry in closedDoors)if(entry.door==door)return;
@@ -78,8 +102,7 @@ namespace Ponyeo {
                 if(door&&door.Open&&closedDoors.Count==0){
                     threshold=door.transform.position;
                     inward=-side*door.transform.forward;
-                    if(tour.Sheltering){
-                        Pursuing=false;
+                    if(coveredEntry||!Pursuing){
                         idle=listen=0;
                         // Clear both leaves before a wide monster tries to turn sideways.
                         float depth=ClearLane(inward,3f)-Flat(transform.position-threshold).magnitude;

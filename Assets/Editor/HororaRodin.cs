@@ -3,7 +3,6 @@ using System.Linq;
 using System.IO;
 using UnityEngine;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using Ponyeo;
 
 public static class HororaRodin {
@@ -32,13 +31,13 @@ public static class HororaRodin {
         var tex=(TextureImporter)AssetImporter.GetAtPath(Folder+"Horora_Color.png");
         tex.maxTextureSize=4096;tex.textureCompression=TextureImporterCompression.Uncompressed;
         tex.sRGBTexture=true;tex.mipMapsPreserveCoverage=false;tex.SaveAndReimport();
-        var mat=AssetDatabase.LoadAssetAtPath<Material>(Folder+"Horora.mat");
-        if(!mat){
-            mat=new Material(AssetDatabase.LoadAssetAtPath<Material>("Assets/Horora/Materials/Horora.mat"));
-            AssetDatabase.CreateAsset(mat,Folder+"Horora.mat");
-        }
         var characterShader=AssetDatabase.LoadAssetAtPath<Shader>(Folder+"HororaCharacter.shader");
         if(!characterShader)throw new InvalidOperationException("Missing Horora character shader");
+        var mat=AssetDatabase.LoadAssetAtPath<Material>(Folder+"Horora.mat");
+        if(!mat){
+            mat=new Material(characterShader);
+            AssetDatabase.CreateAsset(mat,Folder+"Horora.mat");
+        }
         mat.shader=characterShader;
         var color=AssetDatabase.LoadAssetAtPath<Texture2D>(tex.assetPath);
         mat.mainTexture=color;mat.SetTexture("_BaseMap",color);mat.SetTexture("_MainTex",color);
@@ -62,8 +61,11 @@ public static class HororaRodin {
             foreach(var skin in visual.GetComponentsInChildren<SkinnedMeshRenderer>()){
                 skin.gameObject.layer=9;skin.updateWhenOffscreen=true;
                 if(skin.name.StartsWith("Torch_"))skin.sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/Game/Materials/Torch_V2_"+(skin.name.Contains("Lens")?"Lens":"Dark")+".mat");
-                else if(skin.name.StartsWith("Skin_"))skin.sharedMaterial=tailor;
-                else skin.sharedMaterials=new[]{mat,skin.name.StartsWith("Tail_")?locks:face};
+                else {
+                    skin.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                    if(skin.name.StartsWith("Skin_"))skin.sharedMaterial=tailor;
+                    else skin.sharedMaterials=new[]{mat,skin.name.StartsWith("Tail_")?locks:face};
+                }
             }
             var anim=visual.GetComponent<Animation>()??visual.AddComponent<Animation>();
             anim.cullingType=AnimationCullingType.AlwaysAnimate;
@@ -156,15 +158,5 @@ public static class HororaRodin {
             UnityEngine.Object.DestroyImmediate(visual);UnityEngine.Object.DestroyImmediate(cam.gameObject);
             UnityEngine.Object.DestroyImmediate(sheet);UnityEngine.Object.DestroyImmediate(rt);
         }
-    }
-    [MenuItem("Horora/Character/Apply Rodin Twins")]
-    public static void Apply(){
-        var scene=EditorSceneManager.GetActiveScene();
-        if(EditorApplication.isPlaying||scene.path!="Assets/Scenes/Game/Adventure.unity"||scene.isDirty)throw new InvalidOperationException("Adventure needs to be saved first");
-        var p=UnityEngine.Object.FindAnyObjectByType<HororaPlayer>();
-        if(!Install(p)) throw new Exception("Prepare the character first");
-        EditorSceneManager.MarkSceneDirty(scene);
-        if(!EditorSceneManager.SaveScene(scene))throw new Exception("Scene save failed");
-        File.WriteAllText("Logs/rodin-scene.txt",p.visual.name+" "+p.animationPlayer.GetClipCount());
     }
 }

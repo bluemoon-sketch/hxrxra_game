@@ -89,7 +89,7 @@ public static class HaewolBuilder {
             }
             Surface(e.key,c,n is "Sea" or "Ivory" or "Loam" or "Teal"?Art+"Peeling.png":map==null?null:"Assets/Game/Art/Textures/"+map+".png",glow,n=="GlassDoor"?.31f:n=="Rain"?.285f:1);
         }
-        foreach(string n in names.Concat(new[]{"Sanatorium","Wheelchair","Surgical","TheatreLight","Monitor"}))Surface(n,Color.white,Art+n+".png");
+        foreach(string n in names.Concat(new[]{"Sanatorium","Wheelchair","Monitor"}))Surface(n,Color.white,Art+n+".png");
         foreach(string n in new[]{"Tile","Storm","Sanatorium","ForestFloor"}){
             var path=Art+n+".png";
             var tex=(TextureImporter)AssetImporter.GetAtPath(path);
@@ -101,9 +101,9 @@ public static class HaewolBuilder {
         Surface("HW_Litter",new Color(.34f,.232f,.13f),Art+"ForestFloor.png");
         Surface("HW_Sign",new Color(.115f,.174f,.19f),Art+"AgedSign.png");
         Surface("HW_Plate",Color.white,Art+"CounterSigns.png").SetFloat("_Smoothness",.236f);
-        foreach(string n in new[]{"Washbasin","Toilet","Urinal","DrugShelf","WardSign","Soap","LobbyBench","Reception","Terminal","Files","OfficeSeat","Telephone","WallDoor","EntryFrame","Privacy","Sash","WashPanel","Waste","PharmacyCounter","Compound","PharmaCase","SignCase","Portico","Cladding","Stall","Desk","RecordsCart","MainDoor"}){
+        foreach(string n in new[]{"Washbasin","Toilet","DrugShelf","Soap","LobbyBench","Reception","Files","OfficeSeat","Telephone","EntryFrame","Privacy","Sash","WashPanel","Waste","PharmacyCounter","Compound","PharmaCase","Portico","Cladding","Stall","RecordsCart"}){
             var fixture=Surface(n,n is "WashPanel" or "Stall"?new Color(.49f,.646f,.61f):n=="Cladding"?new Color(.76f,.802f,.77f):n=="LobbyBench"?new Color(.61f,.802f,.784f):Color.white,Art+n+".png");
-            fixture.SetFloat("_Smoothness",n is "Toilet" or "Washbasin" or "Urinal"?.39f:.176f);
+            fixture.SetFloat("_Smoothness",n is "Toilet" or "Washbasin"?.39f:.176f);
         }
         foreach(string n in Plan(0).fixtures.Concat(Plan(2).fixtures).Select(x=>x.name).Concat(new[]{"ExitCase","PryIron","Shears","WardTorch","StepsDoor","PortalLeaf","ClinicLeaf","Marquee"}).Distinct()){
             if(materials.ContainsKey(n))continue;
@@ -567,7 +567,7 @@ public static class HaewolBuilder {
         beam.shadows=LightShadows.Soft;beam.cullingMask=~(1<<9);player.flashlight=beam;
         RenderSettings.ambientMode=AmbientMode.Flat;tour.SetAtmosphere(false);
         EditorSceneManager.SaveScene(scene,Path);
-        EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(Path,true),new EditorBuildSettingsScene(Root+"Adventure.unity",true)};
+        EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(Path,true)};
         AssetDatabase.SaveAssets();
         File.WriteAllText(Log+"assembly.txt",DateTime.Now+" Haewol built");
     }

@@ -189,7 +189,10 @@ namespace Ponyeo {
         void ChooseTitle(int choice){
             titleChoice=choice;
             switch(choice){
-                case 0:startRequested=true;break;
+                case 0:
+                    if(PlayerPrefs.HasKey(checkpoint))OpenMenuPage(NewGamePrompt);
+                    else startRequested=true;
+                    break;
                 case 1:OpenMenuPage(LoadPrompt);break;
                 case 2:OpenMenuPage(3);break;
                 case 3:OpenMenuPage(QuitPrompt);break;

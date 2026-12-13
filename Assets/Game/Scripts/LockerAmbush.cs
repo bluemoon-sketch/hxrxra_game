@@ -10,6 +10,7 @@ namespace Ponyeo {
             WardMonster nearest=null;
             float best=float.PositiveInfinity;
             foreach(var m in floors[level].GetComponentsInChildren<WardMonster>()){
+                if(!Sheltering)m.CheckShelterCover(player.transform.position);
                 float d=(m.transform.position-player.transform.position).sqrMagnitude;
                 if(d>=best||!m.NoticedLockerEntry(this))continue;
                 best=d;nearest=m;
@@ -103,9 +104,6 @@ namespace Ponyeo {
 
         internal bool NoticedLockerEntry(HospitalTour scene){
             if(tour!=scene||!isActiveAndEnabled||showcase||Stunned||!body.enabled)return false;
-            // The second sample is taken after walking up to the locker. Keep the
-            // cover that was present when E was pressed, even if the door now swings.
-            if(!scene.Sheltering)coveredEntry=closedDoors.Count>0&&!closedDoors.Peek().door.OpeningByMonster;
             if(coveredEntry)return false;
             if(voice==WardVoice.Matron){
                 if(Pursuing)return SeesDuringHunt();
@@ -124,8 +122,8 @@ namespace Ponyeo {
             Track(mark);
         }
         internal void AbandonLocker(){
-            if(voice==WardVoice.Matron)EndHunt();
-            Pursuing=attacking=false;
+            // A blocked approach cancels the grab, not the pursuit.
+            attacking=false;
             lockerReach=0;
             path.Reset();
         }

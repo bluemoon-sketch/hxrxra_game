@@ -20,7 +20,7 @@ for action in actions:
             p.keyframe_insert('rotation_euler',frame=f);fore.keyframe_insert('rotation_euler',frame=f)
 rig.animation_data.action=next(a for a in actions if a.name=='Idle');scene.frame_set(1)
 bpy.ops.object.select_all(action='DESELECT');rig.select_set(True);mesh.select_set(True);bpy.context.view_layer.objects.active=rig
-bpy.ops.export_scene.fbx(filepath='C:/Repos/hxrxra_game/Assets/Game/Art/Character/Horora_Rig.fbx',use_selection=True,object_types={'ARMATURE','MESH'},add_leaf_bones=False,axis_forward='-Z',axis_up='Y',bake_anim=True,bake_anim_use_all_actions=True,bake_anim_use_nla_strips=False,bake_anim_simplify_factor=0)
+bpy.ops.export_scene.fbx(filepath='C:/Repos/hxrxra_game/ArtSource/Horora_Rig.fbx',use_selection=True,object_types={'ARMATURE','MESH'},add_leaf_bones=False,axis_forward='-Z',axis_up='Y',bake_anim=True,bake_anim_use_all_actions=True,bake_anim_use_nla_strips=False,bake_anim_simplify_factor=0)
 camera=bpy.data.objects.new('Rig_Preview_Camera',bpy.data.cameras.new('Rig_Preview_Camera'));scene.collection.objects.link(camera);camera.location=(0,-3.7,1.1);camera.rotation_euler=(Vector((0,0,.9))-camera.location).to_track_quat('-Z','Y').to_euler();camera.data.type='ORTHO';camera.data.ortho_scale=1.9;scene.camera=camera
 scene.render.engine='CYCLES';scene.cycles.samples=8;scene.render.resolution_x=640;scene.render.resolution_y=800;scene.render.resolution_percentage=100
 scene.world=bpy.data.worlds.new('Preview World');scene.world.color=(.07,.07,.07)

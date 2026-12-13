@@ -4,8 +4,8 @@ using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const int TitlePrompt=4,QuitPrompt=5,LoadPrompt=6;
-        bool MenuPromptOpen=>page is TitlePrompt or QuitPrompt or LoadPrompt;
+        const int TitlePrompt=4,QuitPrompt=5,LoadPrompt=6,NewGamePrompt=7;
+        bool MenuPromptOpen=>page is TitlePrompt or QuitPrompt or LoadPrompt or NewGamePrompt;
         static readonly (string label,int page)[] pauseEntries={
             ("불러오기",LoadPrompt),("설정",3),("조작 방법",1),("타이틀",TitlePrompt),("게임 종료",QuitPrompt)
         };
@@ -84,6 +84,10 @@ namespace Ponyeo {
         void FinishMenuPrompt(bool confirm){
             if(!confirm){Back();return;}
             switch(page){
+                case NewGamePrompt:
+                    page=0;
+                    startRequested=true;
+                    break;
                 case TitlePrompt:Restart(EntryMode.NewGame);break;
                 case QuitPrompt:Quit();break;
                 case LoadPrompt when PlayerPrefs.HasKey(checkpoint):
@@ -100,8 +104,9 @@ namespace Ponyeo {
         void DrawMenuPrompt(){
             PreparePauseArt();
             bool canConfirm=page!=LoadPrompt||PlayerPrefs.HasKey(checkpoint);
-            bool warning=page==LoadPrompt&&canConfirm&&!onTitle;
+            bool warning=page==NewGamePrompt||(page==LoadPrompt&&canConfirm&&!onTitle);
             var (icon,question)=page switch{
+                NewGamePrompt=>(0,"처음부터 시작할까요?"),
                 TitlePrompt=>(3,"타이틀 화면으로 돌아가시겠습니까?"),
                 QuitPrompt=>(4,"게임을 종료하시겠습니까?"),
                 _=>(0,canConfirm?"저장된 데이터를 불러올까요?":"저장된 데이터가 없습니다.")
@@ -115,7 +120,7 @@ namespace Ponyeo {
             SafeRect(new Rect(608,panel.y-1,64,3),rose);
             PauseIcon(icon,640,panel.y+47,36,Color.white);
             if(warning)OptionText(new Rect(panel.x,panel.y+79,panel.width,32),
-                "저장하지 않은 진행 내용이 사라집니다.",optionChoice,rose);
+                page==NewGamePrompt?"퀵 세이브가 존재합니다.":"저장하지 않은 진행 내용이 사라집니다.",optionChoice,rose);
             OptionText(new Rect(panel.x,panel.yMax-135,panel.width,40),question,optionValue,Color.white);
 
             var cancel=new Rect(446,panel.yMax-74,186,44);
