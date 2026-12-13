@@ -30,12 +30,13 @@ namespace Ponyeo {
                 requiresIntermediateTexture=true;
                 RenderPipelineManager.beginCameraRendering+=Enqueue;
             }
-            public void Set(float noise,float rush,float time,Vector3 eyes){
+            public void Set(float noise,float rush,float time,Vector3 eyes,float wave=0){
                 active=noise>0||rush>0;
                 if(!active||!fx)return;
                 var center=view.WorldToViewportPoint(eyes);
                 fx.SetVector("_Focus",new Vector4(center.x,center.y,noise,rush));
                 fx.SetFloat("_Tick",Mathf.Floor(time*32));
+                fx.SetFloat("_Wave",wave);
             }
             void Enqueue(ScriptableRenderContext context,Camera camera){
                 if(active&&camera==view&&fx)camera.GetUniversalAdditionalCameraData().scriptableRenderer.EnqueuePass(this);
@@ -315,6 +316,13 @@ namespace Ponyeo {
                     Twist(5,cant);
                     float push=Ease(t,4.15f,attackAt);
                     Shot(Vector3.Lerp(lens,closeLens,push),Vector3.Lerp(fullBody,stare,push),53-10*push);
+                    // Faster bursts as she closes in. Keep the eyes clear until the rush.
+                    float approach=t/attackAt;
+                    float beat=Mathf.Repeat(t*(1.10f+.38f*approach),1);
+                    float burst=Ease(beat,.035f,.09f)*(1-Ease(beat,.23f,.32f));
+                    float echo=Ease(beat,.37f,.41f)*(1-Ease(beat,.44f,.51f));
+                    float noise=(.57f+.4f*approach)*(burst+.46f*echo);
+                    sujinFx.Set(noise,0,t,Eyes());
                     yield return null;
                 }
                 var raised=shoulders[1].localRotation;

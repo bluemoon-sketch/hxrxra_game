@@ -13,8 +13,110 @@ namespace Ponyeo {
         int titleChoice;
         Vector2? lastTitleMouse;
 
+        // All changes are local to the title wait. The opening pan uses the original night lighting.
+        Light titleMoon;
+        const float windowOn=30,windowDuration=3;
+        float moonRest,nextStrike,flashAge,thunderAt;
+        Color fogRest;
+        Renderer titleFacade;
+        Material[] facadeRest;
+        Material windowGlow;
+        GameObject windowFigure;
+
+        void BeginTitleWeather(){
+            titleMoon=moon.GetComponent<Light>();
+            moonRest=titleMoon.intensity;
+            fogRest=RenderSettings.fogColor;
+            nextStrike=Random.Range(4.5f,7.5f);
+            flashAge=1;
+            thunderAt=float.PositiveInfinity;
+        }
+
+        void TitleWeather(float now,float dt){
+            if(now>=nextStrike){
+                flashAge=0;
+                thunderAt=now+Random.Range(.65f,1.45f);
+                nextStrike=now+Random.Range(11f,20f);
+                // Keep the one window reveal clear of lightning.
+                if(nextStrike>windowOn-2&&nextStrike<windowOn+windowDuration+1)
+                    nextStrike=windowOn+windowDuration+1.5f;
+            }
+            if(flashAge<.7f){
+                // One quick rise and a longer, soft decay in the clouds.
+                float glow=Mathf.SmoothStep(0,1,flashAge/.075f)*Mathf.Exp(-6.6f*Mathf.Max(0,flashAge-.075f));
+                flashAge+=dt;
+                if(flashAge>=.7f)glow=0;
+                titleMoon.intensity=moonRest+.47f*glow;
+                RenderSettings.fogColor=Color.Lerp(fogRest,new Color(.23f,.31f,.42f),glow);
+            }
+            if(now>=thunderAt){
+                thunderAt=float.PositiveInfinity;
+                if(detail&&thunder){
+                    detail.clip=thunder;
+                    detail.volume=.32f;
+                    detail.panStereo=Random.Range(-.5f,.5f);
+                    detail.pitch=Random.Range(.91f,1.04f);
+                    detail.Play();
+                }
+            }
+            float time=now-windowOn;
+            if(time>=0&&time<windowDuration){
+                if(!windowGlow)LightTitleWindow();
+                float power=Mathf.SmoothStep(0,1,time/.09f)*Mathf.SmoothStep(0,1,(windowDuration-time)/.12f);
+                windowGlow.SetFloat("_Light",power);
+            }else if(windowGlow)ClearTitleWindow();
+        }
+
+        void LightTitleWindow(){
+            titleFacade=grounds.transform.Find("Sanatorium").GetComponentInChildren<Renderer>();
+            facadeRest=titleFacade.sharedMaterials;
+            windowGlow=new Material(Resources.Load<Shader>("TitleWindow"));
+            windowGlow.SetTexture("_BaseMap",facadeRest[0].GetTexture("_BaseMap"));
+            titleFacade.sharedMaterials=new[]{facadeRest[0],windowGlow};
+
+            // The front windows are recesses in the facade. Keep the figure between glass and sill.
+            windowFigure=Instantiate(Resources.Load<GameObject>("WashroomSujin"),grounds.transform,false);
+            var pose=windowFigure.GetComponent<Animation>();
+            pose.Stop();
+            pose.clip.SampleAnimation(windowFigure,0);
+            pose.enabled=false;
+            var actor=windowFigure.transform;
+            actor.localPosition=new Vector3(-1.14f,8.36f,.092f);
+            actor.localRotation=Quaternion.Euler(0,180,0);
+            actor.localScale=new Vector3(1.06f,1.1f,.34f);
+            var skin=windowFigure.GetComponentInChildren<SkinnedMeshRenderer>();
+            skin.sharedMaterial=facadeRest[0];
+            var ink=new MaterialPropertyBlock();
+            ink.SetColor("_BaseColor",Color.black);
+            skin.SetPropertyBlock(ink);
+            skin.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        void ClearTitleWindow(){
+            if(titleFacade)titleFacade.sharedMaterials=facadeRest;
+            if(windowFigure)windowFigure.SetActive(false);
+            Destroy(windowFigure);
+            Destroy(windowGlow);
+            titleFacade=null;
+            windowFigure=null;
+            windowGlow=null;
+            facadeRest=null;
+        }
+
+        void EndTitleWeather(){
+            if(titleMoon){
+                titleMoon.intensity=moonRest;
+                RenderSettings.fogColor=fogRest;
+                titleMoon=null;
+            }
+            if(windowGlow)ClearTitleWindow();
+        }
+        void OnDisable(){
+            if(onTitle)EndTitleWeather();
+        }
         IEnumerator WaitForStart(){
             onTitle=true;
+            BeginTitleWeather();
             Cursor.lockState=CursorLockMode.None;
             Cursor.visible=true;
             titleFont=Font.CreateDynamicFontFromOSFont(new[]{"Batang","Noto Serif KR","Malgun Gothic"},82);
@@ -22,9 +124,11 @@ namespace Ponyeo {
             while(ReadControls&&!startRequested){
                 titleAge+=Time.deltaTime;
                 titleOpacity=Mathf.SmoothStep(0,1,titleAge/.9f);
+                TitleWeather(titleAge,Time.deltaTime);
                 AdvanceTitleIdle();
                 yield return null;
             }
+            EndTitleWeather();
             startRequested=true;
             Resume(false);
             while(titleOpacity>0||hopPhase!=0){

@@ -93,7 +93,7 @@ namespace Ponyeo {
             return GUI.Button(button,GUIContent.none,GUIStyle.none);
         }
         // Interaction prompts take only the action. Never reveal the target before inspection.
-        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pry, Pet, Broadcast }
+        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pry, Pet, Broadcast, Pose }
         void KeyPrompt(PromptAction action){
             string label=action switch{
                 PromptAction.Inspect=>"조사",
@@ -101,6 +101,7 @@ namespace Ponyeo {
                 PromptAction.Pickup=>"줍기",
                 PromptAction.Pet=>"쓰다듬기",
                 PromptAction.Broadcast=>"방송하기",
+                PromptAction.Pose=>"포즈잡기",
                 PromptAction.Hide=>"숨기",
                 PromptAction.Exit=>"나가기",
                 PromptAction.Open=>"열기",
@@ -254,6 +255,7 @@ namespace Ponyeo {
                 }
             }
             float swingSide=closing?door.Side:side;
+            bool firstVisit=!closing&&BeginLounge(door,side);
             var face=Quaternion.LookRotation(-side*door.transform.forward);
             var initial=body.rotation;
             player.ShowEquipment(false);
@@ -268,6 +270,7 @@ namespace Ponyeo {
                 yield return null;
             }
             door.Swing(closing?0:1,swingSide);
+            if(firstVisit)yield return LoungeEncounter();
             // Only a completed player close can put a door on the pursuit route.
             if(closing&&level==0&&CanMatronOpen(door)){
                 foreach(var actor in floors[0].GetComponentsInChildren<WardMonster>())

@@ -28,6 +28,10 @@ namespace Ponyeo {
             examWest=Door(8,21.12f);
             examNorth=Door(10.43f,24.45f);
             injectionWest=Door(8,27.75f);
+            loungeSouth=Door(2.92f,25.04f);
+            loungeNorth=Door(2.6f,30);
+            loungeWest=Door(-4.7f,27.55f);
+            matron=floor.GetComponentsInChildren<WardMonster>(true).Single(m=>m.voice==WardVoice.Matron&&!m.showcase);
             PrepareEastPassage(floor);
             ClinicalRooms.Furnish(floors);
             crawler=floor.GetComponentsInChildren<WardMonster>(true).Single(m=>m.voice==WardVoice.Crawler);
@@ -277,13 +281,15 @@ namespace Ponyeo {
         }
         void LateUpdate(){
             if(voice==WardVoice.Matron){
-                if(Biting)PoseBite();
+                if(inLoungeScene)PoseLounge();
+                else if(Biting)PoseBite();
                 else if(lockerReach>0)PoseLockerGrab();
                 else if(!showcase)PoseBlindHunt();
-                UpdateMatronVeil();
+                if(!inLoungeScene)UpdateMatronVeil();
                 return;
             }
             if(lockerReach>0){PoseLockerGrab();return;}
+            if(windowPose){PoseWindowStrike();return;}
             if(!pushedDoor)return;
             chestJoint.localRotation*=Quaternion.Euler(-24*snarl,0,0);
             headJoint.localRotation*=Quaternion.Euler(-23*snarl,6*snarl*Mathf.Sin(Time.time*37),0);
@@ -310,6 +316,8 @@ namespace Ponyeo {
         }
         internal void EndScare(){
             pushedDoor=null;
+            windowPose=false;
+            clips["Walk"].speed=1;
             clips["Run"].speed=throat.pitch=1;
             gameObject.SetActive(false);
         }

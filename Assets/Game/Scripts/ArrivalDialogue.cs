@@ -17,7 +17,11 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={0,3,1,2,3};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron }
+        static readonly (string speaker,string text,int face)[] loungeThoughts={
+            (Hero,"저 괴물, 앞을 보지 못하나 봐.",Worried),
+            (Hero,"다른 공포게임에서 했던 것처럼 몰래 움직인다면...",0)
+        };
         public Scene Current {get;private set;}
         const string Hero="호로라";
         // The first four expressions share a sheet. Additional portraits use a full texture.
@@ -182,96 +186,28 @@ namespace Ponyeo {
         float began;
         int finished=-1;
         HororaPlayer hero;
-        SkinnedMeshRenderer faceBody;
-        Material originalFace,dialogueFace;
-        Vector4 startMood,targetMood,currentMood;
-        float moodStart;
-
-        // Brow tilt, lid lift, mouth opening, lip curvature. Listening reactions
-        // belong to Horora even when Ponyeo's portrait is on the dialogue panel.
-        Vector4 Reaction(bool speaking,int cell){
-            var worried=new Vector4(.84f,-.12f,.05f,.91f);
-            var startled=new Vector4(.36f,1,.66f,.22f);
-            var determined=new Vector4(-.87f,-.29f,.01f,.58f);
-            if(Current==Scene.MobileCall){
-                return Line switch{
-                    0=>new Vector4(.04f,0,.18f,-.2f),
-                    1 or 3 or 5 or 8 or 13 or 14 or 15=>worried,
-                    2 or 4=>new Vector4(.87f,.13f,.35f,.66f),
-                    6 or 16=>startled,
-                    7=>new Vector4(.45f,1,.95f,.21f),
-                    9=>new Vector4(.75f,.48f,.24f,.68f),
-                    10=>new Vector4(-1,-.33f,.89f,.59f),
-                    11 or 17=>determined,
-                    12=>new Vector4(-.51f,.07f,.39f,.48f),
-                    _=>worried
-                };
-            }
-            if(Current==Scene.Call){
-                if(Line==1)return startled;
-                if(Line==8)return determined;
-                if(Line==2||Line==5)return new Vector4(.87f,.13f,.35f,.66f);
-            }
-            if(Current==Scene.GetReady&&Line==1)return determined;
-            if(Current==Scene.Broadcast&&Line==1)return determined;
-            if(!speaking)return cell==CallerSmile?determined:worried;
-            return cell switch{
-                Angry=>new Vector4(-1,-.33f,.84f,.57f),
-                Contempt=>new Vector4(-.68f,-.79f,.08f,.93f),
-                Worried=>worried,
-                Shy=>new Vector4(.63f,-.37f,.04f,-.4f),
-                2 when Current is Scene.PatientReaction or Scene.PawnPickup or Scene.PawnAfterBadge or Scene.BadgeAfterSujin=>startled,
-                2=>new Vector4(.76f,.12f,.24f,.67f),
-                3=>new Vector4(.12f,-.1f,.42f,-1),
-                1=>determined,
-                _=>new Vector4(.22f,0,.06f,.15f)
-            };
+        internal Text CreateExclamation(){
+            var root=new GameObject("Lounge voice",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));
+            root.transform.SetParent(transform,false);
+            var overlay=root.GetComponent<Canvas>();
+            overlay.renderMode=RenderMode.ScreenSpaceOverlay;
+            overlay.sortingOrder=16;
+            var scale=root.GetComponent<CanvasScaler>();
+            scale.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scale.referenceResolution=new Vector2(1600,900);
+            var caption=new GameObject("Caption",typeof(RectTransform),typeof(Text),typeof(Shadow)).GetComponent<Text>();
+            caption.transform.SetParent(root.transform,false);
+            caption.rectTransform.anchorMin=caption.rectTransform.anchorMax=new Vector2(.5f,.14f);
+            caption.rectTransform.sizeDelta=new Vector2(670,100);
+            caption.rectTransform.anchoredPosition=Vector2.zero;
+            caption.alignment=TextAnchor.MiddleCenter;
+            caption.font=speaker.font;
+            caption.fontSize=44;
+            caption.fontStyle=FontStyle.Bold;
+            caption.raycastTarget=false;
+            caption.GetComponent<Shadow>().effectDistance=new Vector2(3,-3);
+            return caption;
         }
-        void SetReaction(Vector4 mood){
-            if(!faceBody){
-                foreach(var skin in hero.visual.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-                    if(skin.name=="Twins_Body"){faceBody=skin;break;}
-            }
-            if(!faceBody)return;
-            if(!originalFace){
-                var slots=faceBody.sharedMaterials;
-                if(slots.Length<2||!slots[1])return;
-                if(!dialogueFace){
-                    var shader=Resources.Load<Shader>("DialogueFace");
-                    if(!shader||!shader.isSupported)return;
-                    dialogueFace=new Material(shader);
-                }
-                originalFace=slots[1];
-                dialogueFace.mainTexture=originalFace.mainTexture;
-                slots[1]=dialogueFace;
-                faceBody.sharedMaterials=slots;
-                currentMood=mood;
-            }
-            startMood=currentMood;
-            targetMood=mood;
-            moodStart=Time.unscaledTime;
-            PoseFace();
-        }
-        void PoseFace(){
-            if(!originalFace)return;
-            float elapsed=Time.unscaledTime-moodStart;
-            currentMood=Vector4.Lerp(startMood,targetMood,Mathf.SmoothStep(0,1,elapsed/.14f));
-            // Hold the initial gasp, then let the jaw settle while waiting for input.
-            if(targetMood.z>.5f){
-                float settle=Mathf.SmoothStep(0,1,(elapsed-.45f)/.7f);
-                currentMood.z=Mathf.Lerp(currentMood.z,targetMood.y>0?.28f:.08f,settle);
-            }
-            dialogueFace.SetVector("_Mood",currentMood);
-            dialogueFace.SetVector("_BrowAxis",hero.transform.up+hero.transform.forward*.38f);
-        }
-        void RestoreFace(){
-            if(faceBody&&originalFace){
-                var slots=faceBody.sharedMaterials;
-                if(slots.Length>1&&slots[1]==dialogueFace){slots[1]=originalFace;faceBody.sharedMaterials=slots;}
-            }
-            originalFace=null;
-        }
-
         public void Begin(HororaPlayer player,Scene scene=Scene.Entrance){
             player.StopLocomotion();
             Current=scene;
@@ -333,6 +269,7 @@ namespace Ponyeo {
         }
 #endif
         int Count=>Current switch{
+            Scene.Matron=>loungeThoughts.Length,
             Scene.MobileCall=>mobileCall.Length,
             Scene.GetReady=>getReady.Length,
             Scene.PackBar=>packBar.Length,
@@ -371,6 +308,7 @@ namespace Ponyeo {
         }
         void Display(){
             var (name,text,cell)=Current switch{
+                Scene.Matron=>loungeThoughts[Line],
                 Scene.MobileCall=>mobileCall[Line],
                 Scene.GetReady=>getReady[Line],
                 Scene.PackBar=>packBar[Line],
@@ -407,7 +345,6 @@ namespace Ponyeo {
                 _=>(Hero,lines[Line],faces[Line])
             };
             speaker.text=name;
-            SetReaction(Reaction(name==Hero,cell));
             SetSpeakerColors(name==Hero);
             portrait.enabled=name==Hero||name=="포녀";
             var expression=cell switch{
@@ -427,19 +364,16 @@ namespace Ponyeo {
             portrait.texture=expression?expression:sheet;
             portrait.uvRect=expression?new Rect(0,0,1,1):new Rect(cell%2*.5f+.002f,cell<2?.506f:.006f,.496f,.492f);
             dialogue.text=text;
-            prompt.text="E";
+            prompt.text=Current==Scene.Matron?"":"E";
         }
         public void Next(){
             if(!Active)return;
             if(++Line<Count){Display();return;}
             finished=Time.frameCount;canvas.gameObject.SetActive(false);
-            // The camera stays on Horora as she hangs up, then GetReady follows.
-            if(Current!=Scene.MobileCall)RestoreFace();
             if(Current==Scene.TurnBack)hero.flashlight.enabled=hero.lightOn;
         }
         public void Frame(bool input=true){
             if(!Active)return;
-            PoseFace();
             float time=Time.unscaledTime-began;
             group.alpha=Mathf.SmoothStep(0,1,time/.36f);
             if(Current==Scene.Entrance){
@@ -448,14 +382,12 @@ namespace Ponyeo {
                 hero.view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(new Vector3(stand.x*.65f,1.47f,-.7f)-eye));
             }
             var k=Keyboard.current;var m=Mouse.current;
-            if(!input||time<=.36f)return;
+            if(!input||time<=.36f||Current==Scene.Matron)return;
             bool advance=k!=null&&(k.eKey.wasPressedThisFrame||hero.tour.Down(Key.E)||
                 k.spaceKey.wasPressedThisFrame||k.enterKey.wasPressedThisFrame);
             if(advance||m!=null&&m.leftButton.wasPressedThisFrame)Next();
         }
         void OnDestroy(){
-            RestoreFace();
-            if(dialogueFace)Destroy(dialogueFace);
             if(font)Destroy(font);
         }
     }

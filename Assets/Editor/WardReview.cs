@@ -274,6 +274,32 @@ public static class WardReview {
         check("Five uninterrupted seconds outside ends the hunt",!matron.Pursuing&&roar&&!roar.isPlaying);
         var door=t.doors.Single(d=>d.gameObject.activeInHierarchy&&
             Vector3.Distance(d.transform.position,new Vector3(2.92f,.026f,25.04f))<.05f);
+        var entrance=door.transform.position-Vector3.forward*.94f;
+        p.Teleport(entrance);
+        p.PlaceCamera(1);
+        door.Swing(0,-1);
+        Physics.SyncTransforms();
+        t.CheckDoors(true);
+        int introFrames=0;
+        bool turnedAway=false,firstLine=false,secondLine=false,charged=false,earlyAlert=false;
+        while(t.InSequence&&introFrames<930){
+            yield return null;
+            introFrames++;
+            if(introFrames==63)turnedAway=Vector3.Dot(matron.transform.forward,Vector3.forward)>.9f;
+            if(introFrames>60&&introFrames<690)earlyAlert|=matron.Pursuing;
+            charged|=matron.Motion=="Run"&&matron.transform.forward.x>.95f;
+            if(t.opening.Active&&t.opening.Current==ArrivalDialogue.Scene.Matron){
+                firstLine|=t.opening.Line==0;
+                secondLine|=t.opening.Line==1;
+            }
+        }
+        check($"Lounge opening and automatic sequence ({introFrames} frames)",introFrames>=600&&introFrames<=900&&door.Open&&t.LoungeSeen);
+        check("Nurse faces away, charges the bottle and does not alert early",turnedAway&&charged&&!earlyAlert);
+        check("Both thoughts advance before the toy squeaks",firstLine&&secondLine&&!t.opening.Active);
+        check("Lounge releases controls into a live pursuit",!t.BlockInput&&matron.Pursuing&&motor.enabled&&
+            matron.GetComponent<CharacterController>().enabled&&p.lightOn==p.flashlight.enabled);
+        for(int i=0;i<8;i++)yield return null;
+        check("Pursuit survives scripted handoff",matron.Pursuing&&matron.Motion=="Run");
         Place(matron,2f);
         var frame=door.transform;
         door.Swing(1,-1);

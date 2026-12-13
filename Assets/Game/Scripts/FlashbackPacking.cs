@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        enum HomeTarget { None=-1, Cutters, Bar, Torch, Cheese, Display, Fridge, Door, Mochi, Computer }
+        enum HomeTarget { None=-1, Cutters, Bar, Torch, Cheese, Display, Fridge, Door, Mochi, Computer, Mirror }
         readonly Renderer[] supplies=new Renderer[4];
         Renderer wallDisplay;
         Component roomSelection;
@@ -78,6 +78,10 @@ namespace Ponyeo {
             }
             Candidate(HomeTarget.Display,wallDisplay.bounds.center,1.17f);
             Candidate(HomeTarget.Mochi,room.Mochi,1.45f);
+            // Stay on the mirror side of the fridge and its open door.
+            var atMirror=room.Mirror.InverseTransformPoint(pos);
+            if(Mathf.Abs(atMirror.x)<.34f&&atMirror.z<0&&facing.x>.55f)
+                Candidate(HomeTarget.Mirror,room.Mirror.position+Vector3.up*1.13f,1.19f);
             if(HasSlot(0)){
                 float x=Mathf.Clamp(bedroom.InverseTransformPoint(pos).x,-1.22f,.12f);
                 Candidate(HomeTarget.Computer,bedroom.TransformPoint(x,1.12f,1.4f),1.45f);
@@ -110,6 +114,7 @@ namespace Ponyeo {
                     HomeTarget.Display=>wallDisplay.GetComponent<MeshFilter>(),
                     HomeTarget.Mochi=>room.MochiSkin,
                     HomeTarget.Computer=>room.Computer,
+                    HomeTarget.Mirror=>room.MirrorFrame,
                     _=>null
                 };
                 roomPrompt=target switch{
@@ -117,6 +122,7 @@ namespace Ponyeo {
                     HomeTarget.Display=>PromptAction.Inspect,
                     HomeTarget.Mochi=>PromptAction.Pet,
                     HomeTarget.Computer=>PromptAction.Broadcast,
+                    HomeTarget.Mirror=>PromptAction.Pose,
                     HomeTarget.Door or HomeTarget.Fridge=>PromptAction.Open,
                     _=>PromptAction.Pickup
                 };
@@ -131,8 +137,20 @@ namespace Ponyeo {
                     player.PlaceCamera(1);
                     continue;
                 }
-                if(target==HomeTarget.Mochi){
-                    yield return PetMochi();
+                if(target is HomeTarget.Mochi or HomeTarget.Mirror){
+                    int tool=player.Tool;
+                    bool torch=player.TorchEquipped,lit=player.lightOn;
+                    float lens=player.view.fieldOfView;
+                    StowRoomEquipment();
+                    player.SetPlayerVisible(true);
+                    if(target==HomeTarget.Mirror)yield return PoseAtMirror();
+                    else yield return PetMochi();
+                    player.view.fieldOfView=lens;
+                    if(tool!=0)player.ToggleEquipment(tool);
+                    if(torch){
+                        player.ToggleEquipment(0);
+                        player.flashlight.enabled=player.lightOn=lit;
+                    }
                     player.PlaceCamera(1);
                     continue;
                 }
@@ -159,6 +177,81 @@ namespace Ponyeo {
                 player.PlaceCamera(1);
             }
         }
+        enum MirrorPose { Peace, Flower, Wave }
+        MirrorPose mirrorPose;
+        float mirrorPoseTime=-1;
+        IEnumerator PoseAtMirror(){
+            var body=player.transform;
+            var mirror=room.Mirror;
+            var start=body.position;
+            var turn=body.rotation;
+            var stop=mirror.position-mirror.forward*.78f;
+            stop.y=start.y;
+            float distance=Vector3.Distance(start,stop);
+            if(distance>.12f)player.Animate("Walk",.1f);
+            yield return Shot(Mathf.Max(.24f,distance/1.35f),u=>{
+                body.SetPositionAndRotation(Vector3.Lerp(start,stop,Mathf.SmoothStep(0,1,u)),
+                    Quaternion.Slerp(turn,mirror.rotation,Mathf.SmoothStep(0,1,u)));
+            });
+            player.Animate("Idle",.12f);
+            // Look into the real glass from just ahead of the character.
+            var view=player.view;
+            view.transform.SetPositionAndRotation(mirror.position+Vector3.up*1.25f-mirror.forward*.41f,mirror.rotation);
+            yield return Shot(2.45f,u=>{
+                mirrorPoseTime=u;
+                view.fieldOfView=Mathf.Lerp(49,43,Mathf.SmoothStep(0,1,u*2));
+            });
+            mirrorPoseTime=-1;
+            mirrorPose=mirrorPose==MirrorPose.Wave?MirrorPose.Peace:mirrorPose+1;
+            player.yaw=mirror.eulerAngles.y;
+        }
+
+        void PoseForReflection(){
+            var body=player.transform;
+            float u=mirrorPoseTime;
+            float weight=Phase(u,0,.22f)*(1-Phase(u,.81f,1));
+            if(weight<=0)return;
+            bool flower=mirrorPose==MirrorPose.Flower,waving=mirrorPose==MirrorPose.Wave;
+            float wave=waving?Mathf.Sin(u*28)*.36f:0;
+            float tilt=flower?6:waving?-11:12;
+            chest.rotation=Quaternion.AngleAxis(weight*(flower?0:waving?10:-9),body.up)*chest.rotation;
+            head.rotation=Quaternion.AngleAxis(weight*tilt,body.forward)*head.rotation;
+            var localHead=body.InverseTransformPoint(head.position);
+            var wrist=localHead+(flower?new Vector3(.055f,-.174f,.145f):
+                waving?new Vector3(.25f,-.074f+.014f*wave,.21f):new Vector3(.16f,-.14f,.166f));
+            var along=body.TransformDirection(flower?.63f:waving?.14f+wave:.18f,1,flower?-.17f:.04f).normalized;
+            var basis=Quaternion.LookRotation((index.position+little.position)*.5f-hand.position,index.position-little.position);
+            var palm=Quaternion.LookRotation(along,flower?body.forward:-body.right);
+            var turn=palm*Quaternion.Inverse(basis)*hand.rotation;
+            var arc=Mathf.Sin(weight*Mathf.PI);
+            var goal=Vector3.Lerp(hand.position,body.TransformPoint(wrist),weight)+body.forward*(.19f*arc);
+            PoseRightArm(goal,Quaternion.Slerp(hand.rotation,turn,weight),body.TransformDirection(.38f,-1,.14f));
+            AlignRightWrist(arc,weight);
+            for(int i=0;i<player.gripJoints.Length;i++){
+                var finger=player.gripJoints[i];
+                bool curl=mirrorPose==MirrorPose.Peace&&i>=4;
+                finger.localRotation=Quaternion.Slerp(finger.localRotation,curl?player.closedGrip[i]:Quaternion.identity,weight);
+            }
+            if(mirrorPose==MirrorPose.Peace){
+                var normal=Vector3.Cross(along,-body.right).normalized;
+                index.rotation=Quaternion.AngleAxis(12*weight,normal)*index.rotation;
+                var middle=player.gripJoints[2];
+                middle.rotation=Quaternion.AngleAxis(-12*weight,normal)*middle.rotation;
+            }
+            if(!flower)return;
+            // The left hand uses the relaxed blend shape on the flashlight rig.
+            var left=player.leftPalm;
+            var fingers=body.TransformDirection(-.63f,1,-.17f).normalized;
+            var thumb=body.forward;
+            var grip=Quaternion.LookRotation(player.torchAim.position-player.torchLens.position,player.torchLens.position-left.position);
+            var cup=Quaternion.LookRotation(thumb,.060f*fingers+.027f*Vector3.Cross(fingers,thumb));
+            var leftGoal=body.TransformPoint(localHead+new Vector3(-.055f,-.174f,.145f));
+            SolveArm(player.leftShoulder,player.leftElbow,left,
+                Vector3.Lerp(left.position,leftGoal,weight)+body.forward*(.19f*arc),
+                Quaternion.Slerp(left.rotation,cup*Quaternion.Inverse(grip)*left.rotation,weight),body.TransformDirection(-.38f,-1,.14f));
+            player.AlignLeftWrist();
+        }
+
         float mochiTime=-1;
         partial void PoseMochi(float seconds);
         IEnumerator PetMochi(){
@@ -168,11 +261,6 @@ namespace Ponyeo {
             var stand=bedroom.TransformPoint(-.95f,.012f,-1.19f);
             const float yaw=-134;
             var facing=Quaternion.Euler(0,yaw,0);
-            int tool=player.Tool;
-            bool torch=player.TorchEquipped,lit=player.lightOn;
-            float lens=player.view.fieldOfView;
-            StowRoomEquipment();
-            player.SetPlayerVisible(true);
             room.SettleMochi();
             float distance=Vector3.Distance(start,stand);
             if(distance>.1f)player.Animate("Walk",.1f);
@@ -200,15 +288,9 @@ namespace Ponyeo {
             opening.Begin(player,ArrivalDialogue.Scene.PetMochi);
             while(opening.BlocksInput)yield return null;
             RoomSound("Flashback/MochiTrillMeow",.65f);
-            player.view.fieldOfView=lens;
             // Frame Mochi beside the ponytail when the shoulder camera returns.
             player.yaw=yaw-16;
             player.pitch=22;
-            if(tool!=0)player.ToggleEquipment(tool);
-            if(torch){
-                player.ToggleEquipment(0);
-                player.flashlight.enabled=player.lightOn=lit;
-            }
         }
         IEnumerator StowSupply(int i){
             var item=supplies[i];
@@ -301,6 +383,7 @@ namespace Ponyeo {
             else if(holdingMobile)PoseMobile();
             else player.PoseFreeArm();
             if(mochiTime>=0)PoseMochi(mochiTime);
+            if(mirrorPoseTime>=0)PoseForReflection();
             if(usingEquipment&&player.Tool!=0)player.FitToolToHand();
             if(grabbing<=0)return;
             var body=player.transform;

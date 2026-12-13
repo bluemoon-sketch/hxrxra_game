@@ -173,20 +173,23 @@ public static class RodinSurfaceBake {
         float a=Abs(x),u=Clamp01(a/110);
         float root=y+58;
         float value=.695f-.115f*u*u-.102f*Exp(-Pow(root/11,2)-Pow(x/20,2));
-        for(int j=0;j<5;j++){
-            float arc=-67+6*j+(.27f*j-.59f)*a+(1.11f-.17f*j)*u*a;
-            float d=y-arc;
-            float strength=Ramp(0,14+j*2,a)*Ramp(112,71,a);
-            float highlight=.09f*Exp(-Pow((d+5+1.5f*Sin(.053f*a+j))/3.8f,2));
-            float groove=.076f*Exp(-d*d/27)+.147f*Exp(-d*d/1.5f);
-            value+=strength*(highlight-groove);
-        }
+        // Follow one broad sweep into each tie, softening the inner fold
+        // before it meets the shine. Keep the fine edges at the temples.
+        float sweep=y+50+.29f*a-.0089f*a*a;
+        float weight=Ramp(0,16,a)*Ramp(108,67,a);
+        value+=weight*(.065f*Exp(-Pow((sweep+8)/7,2))
+            -.080f*Exp(-sweep*sweep/34)-.092f*Exp(-sweep*sweep/2));
+        float fold=y+32-.03f*a-.0065f*a*a;
+        value+=Ramp(0,12,a)*Ramp(76,26,a)*(.045f*Exp(-Pow((fold+7)/6,2))
+            -.068f*Exp(-fold*fold/22)-.037f*Exp(-fold*fold/2));
         float part=x-1.8f*Sin(root/12);
         value-=.125f*Exp(-part*part/4)*Ramp(-8,8,root)*Ramp(77,25,root);
         float rear=root-59+.34f*a-.005f*a*a;
         value-=.115f*Exp(-rear*rear/8)*Ramp(81,23,a);
         value+=.061f*Exp(-Pow((rear+6)/5,2));
+        float width=Ramp(-11,26,root);
         float shine=Ramp(13,5,Abs(a-54+5*Sin(.17f*root)+2*Cos(.38f*root)));
+        shine=Lerp(.60f*Exp(-Pow((a-51+6*Sin(.12f*root))/12,2)),shine,width);
         return Rose(value+.143f*shine*Ramp(-44,12,root));
     }
 

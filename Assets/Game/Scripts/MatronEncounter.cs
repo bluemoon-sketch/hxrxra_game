@@ -1,0 +1,345 @@
+using System.Collections;
+using System.Linq;
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+namespace Ponyeo {
+    // A local stage at each threshold. X points at the uninterrupted side wall,
+    // Z points into the lounge. The desk leaves less depth at the west entrance.
+    sealed class LoungeStage {
+        public const float Tap=10.2f,Crash=13.45f,Squeak=22.14f,Alert=23.68f,End=25.36f;
+        public float time=-1;
+        public readonly Vector3 origin,forward,side,start,stop,wall;
+        public readonly float mirror,depth;
+        public readonly Quaternion facing;
+        public Transform bottle,toy,foot,shin,thigh;
+        public Light key;
+        public LoungeStage(Transform door,Vector3 inward,bool west,bool north){
+            origin=door.position;
+            origin.y=.014f;
+            forward=inward;
+            facing=Quaternion.LookRotation(inward);
+            mirror=north?-1:1;
+            side=Vector3.Cross(Vector3.up,inward)*mirror;
+            depth=west?1.9f:2.11f;
+            start=At(-.21f,0,west?2.52f:3.56f);
+            stop=At(-.33f,0,depth);
+            wall=At((west?2.51f:north?2.1f:1.78f)-.46f,0,depth);
+        }
+        public Vector3 At(float x,float y,float z)=>origin+Offset(x,y,z);
+        public Vector3 Offset(float x,float y,float z)=>side*x+Vector3.up*y+forward*z;
+        public float Ease(float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,time));
+        public float Pulse(float a,float b,float c,float d)=>Ease(a,b)*(1-Ease(c,d));
+        public float Jolt(float at){
+            float u=Max(0,time-at);
+            return Sin(53*u)*Exp(-u*8);
+        }
+        public Vector3 Hero=>At(-.31f+.3f*Ease(20.95f,22.2f),0,
+            1.21f-.79f*Ease(6.86f,9.59f)+.27f*Ease(20.98f,22.36f)-.14f*Ease(22.7f,23.2f));
+        public Vector3 ToySpot=>At(.1f*mirror,.002f,.92f);
+        public void Props(){
+            float t=Max(0,time-Tap);
+            float u=Clamp01(t/1.61f);
+            float roll=1-(1-u)*(1-u);
+            var a=stop+Offset(.265f,0,-.17f);
+            var b=wall+Offset(.245f,0,-.26f);
+            // Successively shorter free flights, with each landing voiced in BottleRoll.
+            float Hop(float from,float to)=>4.905f*Max(0,(t-from)*(to-t));
+            float hop=Hop(0,.236f)+Hop(.236f,.402f)+Hop(.402f,.514f)+Hop(.514f,.586f);
+            var centre=Vector3.Lerp(a,b,roll)+Vector3.up*(.047f+hop)
+                +forward*(.034f*Sin(roll*PI));
+            var axis=Quaternion.AngleAxis(7*Sin(roll*PI*3),Vector3.up)*forward;
+            var spin=Quaternion.AngleAxis(mirror*Rad2Deg*Vector3.Distance(a,b)*roll/.049f,axis);
+            var tilt=Quaternion.AngleAxis(6*Exp(-t*2)*Sin(t*26),side);
+            var rotation=tilt*spin*facing*Quaternion.Euler(90,0,0);
+            bottle.SetPositionAndRotation(centre-rotation*Vector3.up*.095f,rotation);
+            float squash=Pulse(22.035f,22.17f,22.55f,22.86f);
+            float rebound=Jolt(22.86f);
+            toy.localScale=new Vector3(1+.21f*squash,1-.75f*squash+.14f*rebound,1+.14f*squash)*.61f;
+            toy.position=ToySpot+side*(.092f*Ease(22.55f,22.85f));
+        }
+    }
+
+    public sealed partial class WardMonster {
+        LoungeStage stage;
+        bool inLoungeScene=>stage!=null;
+        internal void TakeMark(LoungeStage scene){
+            stage=scene;
+            ResetHunt();
+            Pursuing=false;
+            recover=idle=0;
+            body.enabled=false;
+            BindUpperBody();
+            throat.Stop();
+            QuietRoar();
+            transform.SetPositionAndRotation(scene.start,scene.facing);
+            Play("Idle",0,true);
+        }
+        internal void PerformLounge(){
+            var s=stage;
+            float t=s.time;
+            var walk=Vector3.Lerp(s.start,s.stop,s.Ease(6.19f,10.17f));
+            float drive=s.Ease(12.95f,LoungeStage.Crash);
+            float slam=s.Pulse(13.4f,13.46f,13.52f,14.18f);
+            var at=Vector3.Lerp(walk,s.wall,drive)+s.side*(.098f*slam-.17f*s.Ease(13.51f,14.2f));
+            float yaw=180*s.Ease(4.97f,6.39f)-90*s.Ease(11.74f,12.68f);
+            var turn=Quaternion.AngleAxis(yaw*s.mirror,Vector3.up)*s.facing;
+            var target=tour.player.transform.position-at;
+            target.y=0;
+            transform.SetPositionAndRotation(at,Quaternion.Slerp(turn,Quaternion.LookRotation(target),s.Ease(23.74f,24.45f)));
+            if(t>=12.95f&&t<LoungeStage.Crash){
+                Play("Run",.046f);
+                clips["Run"].speed=1.73f;
+            }else if(t>=6.19f&&t<10.18f){
+                Play("Walk",.18f);
+                clips["Walk"].speed=Clamp(Vector3.Distance(s.start,s.stop)/3.53f,.31f,.65f);
+            }else Play("Idle",.09f);
+            if(!Pursuing&&t>=LoungeStage.Alert)AlertMatron(tour.player.transform.position);
+        }
+        void PoseLounge(){
+            var s=stage;
+            float t=s.time;
+            float turn=s.Pulse(4.27f,5.04f,5.11f,6.26f);
+            float hear=s.Pulse(10.28f,10.55f,11.82f,12.57f);
+            float wind=s.Pulse(12.09f,12.91f,12.95f,13.22f);
+            float dash=s.Pulse(12.91f,13.16f,13.46f,13.62f);
+            float stun=s.Pulse(13.43f,13.55f,21.97f,23.57f);
+            float snap=s.Pulse(23.23f,23.66f,23.73f,24.41f);
+            float cry=s.Pulse(5.5f,6.11f,6.23f,7.36f)+s.Pulse(23.66f,24.22f,24.61f,25.42f);
+            float flinch=s.Jolt(LoungeStage.Crash);
+            float lean=Sin(t*2.85f);
+            chestJoint.localRotation*=Quaternion.Euler(9+3*lean+29*wind+14*dash+24*stun-17*cry+26*flinch,
+                s.mirror*(26*turn-14*hear+19*snap),7-12*stun);
+            headJoint.localRotation*=Quaternion.Euler(-4+20*wind+6*cry+21*stun-28*flinch,
+                s.mirror*(74*turn-60*hear+71*snap),13+19*turn-17*hear+6*lean);
+            for(int i=0;i<2;i++){
+                float sign=i==0?1:-1;
+                var hand=transform.TransformPoint(sign*.26f,1.19f+sign*.23f+.09f*lean,.54f+.14f*sign);
+                hand=Vector3.Lerp(hand,transform.TransformPoint(sign*.41f,1.16f,-.21f),wind);
+                hand=Vector3.Lerp(hand,transform.TransformPoint(sign*.21f,1.39f,.72f),dash);
+                hand=Vector3.Lerp(hand,s.wall+s.Offset(.35f,i==0?1.56f:1.27f,.27f*sign),stun);
+                Grip(i,hand,.92f);
+            }
+            if(veil)veil.SetFloat("_Glow",.68f+2.24f*Max(cry,dash)+.6f*(hear+snap));
+        }
+        internal void ResumeLounge(bool completed){
+            stage=null;
+            if(!completed){transform.SetPositionAndRotation(home,homeFacing);EndHunt();}
+            body.enabled=true;
+            path.Reset();
+            listen=0;
+            rushTimer=RushInterval;
+            Play("Idle",.1f);
+        }
+    }
+
+    public sealed partial class HospitalTour {
+        const string loungeKey=checkpoint+".lounge";
+        public bool LoungeSeen {get;private set;}
+        HospitalDoor loungeSouth,loungeNorth,loungeWest;
+        WardMonster matron;
+        LoungeStage lounge;
+        bool BeginLounge(HospitalDoor door,float side){
+            if(!Entered||LoungeSeen||level!=0||!matron||!matron.isActiveAndEnabled)return false;
+            bool north=door==loungeNorth,west=door==loungeWest;
+            if(!north&&!west&&door!=loungeSouth)return false;
+            var inward=north?Vector3.back:west?Vector3.right:Vector3.forward;
+            if(Vector3.Dot(inward,door.transform.forward)*side>=0)return false;
+            lounge=new LoungeStage(door.transform,inward,west,north);
+            matron.TakeMark(lounge);
+            return true;
+        }
+        void PoseLoungePlayer(){
+            var s=lounge;
+            if(s.time<0)return;
+            float cover=s.Pulse(2.48f,2.93f,14.9f,16.27f);
+            float startle=s.Pulse(22.51f,22.78f,23.02f,23.72f);
+            var body=player.transform;
+            float glance=s.Pulse(1.27f,1.63f,2.97f,4.1f);
+            float watch=s.Pulse(10.5f,11.9f,19.84f,21.36f);
+            chest.rotation=Quaternion.AngleAxis(-7*cover-19*startle,body.right)*chest.rotation;
+            head.rotation=Quaternion.AngleAxis(s.mirror*(-17*glance+19*watch),Vector3.up)
+                *Quaternion.AngleAxis(5*cover-19*startle+31*s.Pulse(22.12f,22.46f,22.52f,22.75f),body.right)*head.rotation;
+            if(cover>0){
+                var basis=Quaternion.LookRotation((index.position+little.position)*.5f-hand.position,index.position-little.position);
+                var palm=Quaternion.LookRotation(body.TransformDirection(-1,.28f,0),body.up);
+                var mouth=head.position+body.TransformDirection(.079f,-.006f,.153f);
+                var goal=Vector3.Lerp(hand.position,mouth,cover)+body.forward*(.21f*Sin(PI*cover));
+                PoseRightArm(goal,Quaternion.Slerp(hand.rotation,palm*Quaternion.Inverse(basis)*hand.rotation,cover),
+                    body.TransformDirection(.56f,-1,-.2f));
+            }
+            if(startle>0){
+                arm.rotation=Quaternion.AngleAxis(-67*startle,body.right)*arm.rotation;
+                elbow.rotation=Quaternion.AngleAxis(-45*startle,body.right)*elbow.rotation;
+            }
+            float lift=s.Pulse(21.12f,21.74f,21.81f,22.16f);
+            float step=s.Pulse(21.1f,22.03f,22.55f,23.12f);
+            if(step>0){
+                var ankle=s.ToySpot+body.TransformDirection(0,.128f+.196f*lift,-.085f);
+                SolveArm(s.thigh,s.shin,s.foot,Vector3.Lerp(s.foot.position,ankle,step),s.foot.rotation,body.forward);
+            }
+        }
+
+        static readonly (float at,string clip,float gain)[] loungeSounds={
+            (2.4f,"Foley/LoungeGasp",.88f),
+            (5.65f,"WardAudio/MatronRoarB",.81f),
+            (LoungeStage.Tap,"Foley/BottleRoll",.97f),
+            (12.18f,"WardAudio/MatronRush",.87f),
+            (LoungeStage.Crash,"Foley/WallHitB",1f),
+            (13.51f,"PatientEscape/Landing",.62f),
+            (LoungeStage.Squeak,"Foley/TeddySqueak",.87f),
+            (22.64f,"Foley/LoungeYelp",.94f)
+        };
+
+        IEnumerator LoungeEncounter(){
+            var s=lounge;
+            var view=player.view;
+            float wide=view.fieldOfView;
+            var body=player.transform;
+            var entry=body.position;
+            var motor=player.GetComponent<CharacterController>();
+            bool controlled=motor.enabled;
+            var walk=player.animationPlayer["Walk"];
+            var clips=loungeSounds.Select(x=>Resources.Load<AudioClip>(x.clip)).ToArray();
+            var parent=floors[0].transform;
+            s.foot=player.visual.GetComponentsInChildren<Transform>().First(b=>b.name=="Foot.R");
+            s.shin=s.foot.parent;s.thigh=s.shin.parent;
+            s.bottle=WardProp.Place(parent,"AmberJar",Vector3.zero,0,1,false,Vector3.one);
+            s.toy=WardProp.Place(parent,"TornTeddy",s.ToySpot,s.facing.eulerAngles.y+32*s.mirror,.61f,false,Vector3.one);
+            s.key=new GameObject("Lounge spill").AddComponent<Light>();
+            s.key.color=new Color(1,.91f,.79f);
+            s.key.range=5.4f;
+            var caption=opening.CreateExclamation();
+            player.SetPlayerVisible(true);
+            player.flashlight.enabled=false;
+            motor.enabled=false;
+            int cue=0;
+            bool thinking=false,second=false,done=false;
+            try{
+                for(float t=0;t<LoungeStage.End;t+=Time.deltaTime){
+                    s.time=t;
+                    while(cue<clips.Length&&t>=loungeSounds[cue].at){
+                        if(clips[cue])cues.PlayOneShot(clips[cue],loungeSounds[cue].gain);
+                        cue++;
+                    }
+                    if(t>=14.65f&&!thinking){
+                        thinking=true;
+                        opening.Begin(player,ArrivalDialogue.Scene.Matron);
+                    }
+                    if(t>=17.43f&&!second){second=true;opening.Next();}
+                    if(t>=20.99f&&!done){done=true;opening.Next();}
+                    caption.text=t is >=2.45f and <3.31f?"허업!":t is >=22.15f and <22.67f?"빼애애액":
+                        t is >=22.67f and <23.58f?"꺄라라락!":"";
+                    float advance=s.Ease(0,2.13f);
+                    body.position=Vector3.Lerp(entry,s.Hero,advance);
+                    float look=-12*s.Pulse(1.29f,1.75f,10.47f,11.83f)+27*s.Pulse(10.91f,12.22f,20.27f,21.5f)
+                        +33*s.Ease(22.99f,23.95f);
+                    body.rotation=Quaternion.AngleAxis(look*s.mirror,Vector3.up)*s.facing;
+                    bool retreat=t is >=6.86f and <9.59f;
+                    string motion=t<2.05f||retreat?"Walk":"Idle";
+                    if(!player.animationPlayer.IsPlaying(motion)){
+                        player.Animate(motion,.14f);
+                        walk.normalizedTime=retreat?1:0;
+                        walk.speed=retreat?-.39f:Clamp(Vector3.Distance(entry,s.Hero)/2.21f,.47f,1.06f);
+                    }
+                    s.Props();
+                    matron.PerformLounge();
+                    LoungeCamera(s);
+                    yield return null;
+                }
+                LoungeSeen=true;
+                if(ReadControls){PlayerPrefs.SetInt(loungeKey,1);PlayerPrefs.Save();}
+            }finally{
+                if(opening.Active&&opening.Current==ArrivalDialogue.Scene.Matron)
+                    while(opening.Active)opening.Next();
+                Destroy(caption.canvas.gameObject);
+                Destroy(s.key.gameObject);
+                if(!LoungeSeen){Destroy(s.toy.gameObject);Destroy(s.bottle.gameObject);}
+                matron.ResumeLounge(LoungeSeen);
+                lounge=null;
+                walk.speed=1;
+                motor.enabled=controlled;
+                player.yaw=body.eulerAngles.y;player.pitch=6;
+                player.SetPlayerVisible(true);
+                view.fieldOfView=wide;
+                player.flashlight.enabled=player.lightOn;
+                Physics.SyncTransforms();
+                player.PlaceCamera(1);
+            }
+        }
+
+        void LoungeCamera(LoungeStage s){
+            float t=s.time;
+            var view=player.view;
+            var cam=view.transform;
+            var hero=player.transform.position;
+            var monster=matron.transform.position;
+            var face=hero+Vector3.up*1.473f;
+            var eyes=monster+Vector3.up*1.74f;
+            Vector3 at,aim;
+            float lens;
+            if(t<2.35f){
+                float enter=s.Ease(0,2.3f);
+                at=hero+s.Offset(.52f+.29f*enter,1.64f,-1.28f+.51f*enter);
+                aim=Vector3.Lerp(s.At(.12f,1.32f,2.2f),eyes-Vector3.up*.32f,s.Ease(.74f,1.67f));
+                lens=56-14*enter;
+            }else if(t<4.19f){
+                float gasp=s.Ease(2.35f,2.93f);
+                at=face+s.Offset(.1f,.086f,.99f-.23f*gasp);
+                aim=face+Vector3.up*.021f;
+                lens=39-6*gasp;
+            }else if(t<6.56f){
+                float turn=s.Ease(4.18f,6.14f);
+                at=eyes+s.Offset(.74f-.34f*turn,.04f,-1.25f+.14f*turn);
+                aim=eyes-Vector3.up*.08f;
+                lens=45-9*turn;
+            }else if(t<9.63f){
+                float away=s.Ease(6.56f,9.63f);
+                at=s.At(1.41f,1.4f-.27f*away,1.81f-.31f*away);
+                aim=Vector3.Lerp(hero,monster,.48f)+Vector3.up*1.27f;
+                lens=57;
+            }else if(t<12.07f){
+                var jar=s.bottle.position+s.bottle.up*.095f;
+                float pan=s.Ease(10.08f,11.98f);
+                at=jar+s.Offset(.23f-.48f*pan,.19f+.12f*pan,-.65f-.26f*pan);
+                aim=jar+s.Offset(-.07f,.044f,0);
+                lens=35+8*pan;
+            }else if(t<14.65f){
+                float follow=s.Ease(12.81f,13.59f);
+                float kick=s.Jolt(LoungeStage.Crash);
+                at=s.At(-.55f+.43f*follow,1.17f+.1f*kick,1.04f-.14f*follow);
+                aim=monster+s.Offset(.18f*follow,1.27f+.04f*kick,0);
+                lens=72+6*s.Pulse(12.58f,13.1f,13.62f,14.54f);
+            }else if(t<21.21f){
+                float creep=s.Ease(14.65f,21.2f);
+                at=face+s.Offset(.85f-.22f*creep,.068f,1.12f-.21f*creep);
+                aim=face+s.Offset(.13f,-.079f,0);
+                lens=37;
+            }else if(t<22.67f){
+                at=s.ToySpot+s.Offset(.45f,.245f,.51f);
+                aim=s.ToySpot+Vector3.up*.094f;
+                lens=41-6*s.Ease(21.31f,22.17f);
+            }else if(t<23.64f){
+                float jolt=s.Jolt(22.68f);
+                at=face+s.Offset(.3f,.096f+jolt*.05f,.91f+.16f*s.Ease(22.67f,23.35f));
+                aim=face;
+                lens=39;
+            }else{
+                float snap=s.Ease(23.64f,24.25f);
+                at=eyes+s.Offset(-1.02f+.33f*snap,-.14f,-.84f);
+                aim=eyes-Vector3.up*.09f;
+                lens=48-14*snap+9*s.Ease(24.69f,25.36f);
+            }
+            at.y+=.006f*Sin(2.7f*t);
+            cam.SetPositionAndRotation(at,Quaternion.LookRotation(aim-at)*Quaternion.Euler(0,0,4*s.Jolt(LoungeStage.Crash)));
+            view.fieldOfView=lens;
+            var key=s.key;
+            key.transform.position=at+s.Offset(-.12f,.24f,.02f);
+            if(t<2.35f)key.transform.position=eyes+s.Offset(.46f,.26f,-1.17f);
+            if(t>=6.56f&&t<9.63f)key.transform.position=s.At(.45f,2.09f,1.73f);
+            key.intensity=Clamp((aim-at).sqrMagnitude*.91f,.55f,7f);
+            if(t<2.35f)key.intensity=1.7f;
+            if(t>=6.56f&&t<9.63f)key.intensity=2.2f;
+        }
+    }
+}

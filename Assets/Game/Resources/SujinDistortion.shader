@@ -12,6 +12,7 @@ Shader "Hidden/Horora/SujinDistortion" {
 
             float4 _Focus; // eye midpoint, interference, radial blur
             float _Tick;
+            float _Wave;
             float Hash(float2 p) {
                 float3 n=frac(float3(p.xyx)*float3(.1031,.1030,.0973));
                 n+=dot(n,n.yzx+33.33);
@@ -26,6 +27,12 @@ Shader "Hidden/Horora/SujinDistortion" {
                 float2 center=_Focus.xy;
                 float2 radial=uv-center;
                 float radius=length(radial*float2(_ScreenParams.x/_ScreenParams.y,1));
+                // Refract the image at the advancing pressure front of the glass strike.
+                if(_Wave>0){
+                    float d=(radius-_Wave*1.12)/.078;
+                    float pulse=exp(-d*d)*saturate(1-_Wave);
+                    uv+=radial/max(.05,radius)*(.102*d*pulse);
+                }
                 half4 color=SampleScene(uv);
                 if(_Focus.w>0){
                     // Radial trails with a brief diagonal smear at peak impact.

@@ -12,6 +12,8 @@ namespace Ponyeo {
         Animation mochiIdle;
         public SkinnedMeshRenderer MochiSkin {get;private set;}
         public MeshFilter Computer {get;}
+        public MeshFilter MirrorFrame {get;}
+        public Transform Mirror {get;}
         public Matrix4x4 ComputerMask {get;}
         public Vector3 Mochi=>mochiIdle.transform.position+Vector3.up*.13f;
         public Vector3 Torch=>new(-1.28f,.774f,1.28f);
@@ -43,10 +45,11 @@ namespace Ponyeo {
             Place("Rack",new Vector3(-1.962f,.87f,-.15f),-90);
             var bag=Place("HororaPack",new Vector3(-1.835f,0,.514f),-84);
             Solid(bag,new Vector3(0,.19f,0),new Vector3(.285f,.38f,.194f));
-            var mirror=Place("DressingMirror",new Vector3(1.951f,.105f,-1.651f),90);
-            var frame=mirror.GetComponentInChildren<MeshRenderer>();
+            Mirror=Place("DressingMirror",new Vector3(1.951f,.105f,-1.651f),90);
+            var frame=Mirror.GetComponentInChildren<MeshRenderer>();
+            MirrorFrame=frame.GetComponent<MeshFilter>();
             frame.sharedMaterials=new[]{frame.sharedMaterial,Resources.Load<Material>(path+"Mat/DressingGlass")};
-            mirror.gameObject.AddComponent<DressingMirror>().Bind(view,frame);
+            Mirror.gameObject.AddComponent<DressingMirror>().Bind(view,frame);
             var fridge=Place("Chiller",new Vector3(1.63f,0,-.94f),90);
             Solid(fridge,new Vector3(0,.54f,0),new Vector3(.68f,1.08f,.72f));
             cooler=Place("CoolerLeaf",new Vector3(1.291f,0,-1.21f),180,"Chiller");

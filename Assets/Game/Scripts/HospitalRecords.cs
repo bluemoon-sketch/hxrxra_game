@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         // Save stable IDs in discovery order, independently of puzzle completion.
-        enum RecordId { Letter, Reagents, Study }
+        enum RecordId { Letter, Reagents, Study, Appeal }
         const string recordsKey=checkpoint+".records";
         readonly List<RecordId> records=new();
         bool recordsTab,recordLetterOpen;
@@ -41,6 +41,7 @@ namespace Ponyeo {
             RecordId.Letter=>"박정호의 편지",
             RecordId.Reagents=>labTitles[0],
             RecordId.Study=>labTitles[1],
+            RecordId.Appeal=>"서종현의 이메일 사본",
             _=>throw new System.ArgumentOutOfRangeException(nameof(id))
         };
 
@@ -48,6 +49,7 @@ namespace Ponyeo {
             if(records.Count==0)return;
             var id=records[selectedRecord];
             if(id==RecordId.Letter)recordLetterOpen=true;
+            else if(id==RecordId.Appeal)appealOpen=true;
             else ReadLabSheet(id==RecordId.Reagents?0:1);
         }
 
@@ -119,6 +121,7 @@ namespace Ponyeo {
             if(e.type!=EventType.Repaint)return;
             var id=records[selectedRecord];
             if(id==RecordId.Letter)GUI.DrawTexture(preview,letter,ScaleMode.ScaleToFit);
+            else if(id==RecordId.Appeal)GUI.DrawTexture(preview,appealArt,ScaleMode.ScaleToFit);
             else{
                 var previous=GUI.matrix;
                 GUI.matrix=previous*Matrix4x4.TRS(preview.position,Quaternion.identity,Vector3.one*(preview.width/800));

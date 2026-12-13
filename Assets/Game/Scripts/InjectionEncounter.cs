@@ -2,12 +2,43 @@ using System.Collections;
 using UnityEngine;
 
 namespace Ponyeo {
+    public sealed partial class WardMonster {
+        bool windowPose;
+        float ramLoad,thrust,recoil,gaze;
+        internal void Backpedal(){
+            Play("Walk",.08f,true);
+            clips["Walk"].normalizedTime=1;
+            clips["Walk"].speed=-1.26f;
+        }
+        internal void WindUp(float load,float drive,float rebound,float look){
+            windowPose=true;
+            ramLoad=load;
+            thrust=drive;
+            recoil=rebound;
+            gaze=look;
+        }
+        // Add to the animated gait after sampling, keeping the claws low as the back arches.
+        void PoseWindowStrike(){
+            chestJoint.localRotation*=Quaternion.Euler(17*ramLoad-24*thrust-17*recoil-12*gaze,9*ramLoad-5*thrust,6*ramLoad-9*recoil);
+            headJoint.localRotation*=Quaternion.Euler(-32*ramLoad-13*thrust+26*recoil-19*gaze,-10*ramLoad,11*recoil-7*gaze);
+            for(int i=0;i<2;i++){
+                float sign=i==0?1:-1;
+                shoulders[i].localRotation*=Quaternion.Euler(-13*ramLoad-10*thrust+17*recoil,
+                    sign*(14*ramLoad+7*thrust),sign*(15*ramLoad+9*recoil));
+                elbows[i].localRotation*=Quaternion.Euler(35*ramLoad+22*thrust,0,sign*(20*ramLoad-13*thrust+12*recoil));
+                wrists[i].localRotation*=Quaternion.Euler(-23*ramLoad+18*thrust,0,0);
+            }
+        }
+    }
+
     public sealed partial class HospitalTour {
         const string parkBadgeKey=checkpoint+".park117";
         public bool HasParkBadge {get;private set;}
-        Texture2D parkArt;
-        Material parkPrint;
-        Transform medicineChest,parkCard;
+        Texture2D parkArt,appealArt;
+        Material parkPrint,appealPrint;
+        Transform medicineChest,parkCard,appealSheet,elm;
+        GameObject appealGlow;
+        bool nearAppeal,appealOpen;
         readonly Transform[] trays=new Transform[4];
         GameObject parkGlow;
         float parkReach,parkLift;
@@ -18,6 +49,21 @@ namespace Ponyeo {
         static readonly int fracture=Shader.PropertyToID("_InjectionFracture");
 
         void PrepareInjectionRoom(){
+            var gardens=GameObject.Find("Window gardens");
+            // The original exterior terrain ends at the portico. Continue it beneath the east grove.
+            var bank=grounds.transform.Find("Banks");
+            var mud=bank?bank.Find("Banks_Mud"):null;
+            if(mud&&gardens){
+                var soil=Instantiate(mud,gardens.transform,false);
+                soil.gameObject.layer=13;
+                soil.SetPositionAndRotation(new Vector3(15.98f,.009f,27.5f),Quaternion.Euler(0,-90,0)*mud.rotation);
+                soil.localScale=Vector3.Scale(soil.localScale,new Vector3(.52f,.52f,.18f));
+            }
+            if(gardens)foreach(Transform plant in gardens.transform){
+                if(Mathf.Abs(plant.position.z-26.56f)>.05f||plant.position.x<0)continue;
+                if(plant.name=="Elm")elm=plant;
+                if(plant.name=="Bracken")plant.position+=Vector3.back*1.52f;
+            }
             medicineChest=floors[0].transform.Find("Clinical furnishings/SupplyTrolley");
             var original=medicineChest.GetComponentInChildren<MeshRenderer>();
             var model=Instantiate(Resources.Load<GameObject>("WardClutter/Models/SlidingTrolley"),medicineChest,false);
@@ -36,11 +82,27 @@ namespace Ponyeo {
             card.GetComponent<MeshRenderer>().sharedMaterial=parkPrint;
             card.layer=11;
             parkGlow=PickupSparkle(parkCard,parkCard.position,false);
+            appealArt=Resources.Load<Texture2D>("StaffBadge/Appeal");
+            appealPrint=new Material(badgePrint);
+            appealPrint.SetTexture("_BaseMap",appealArt);
+            // The front of the laminated card uses the left half of its atlas.
+            appealPrint.SetTextureScale("_BaseMap",new Vector2(2,1));
+            appealPrint.SetFloat("_Smoothness",.07f);
+            appealSheet=new GameObject("Seo's printed email").transform;
+            appealSheet.SetParent(medicineChest,false);
+            appealSheet.localRotation=Quaternion.Euler(90,185,0);
+            var paper=Instantiate(badgeModel.gameObject,appealSheet,false);
+            paper.layer=11;
+            // Apply A4 dimensions outside the FBX axis conversion.
+            appealSheet.localScale=new Vector3(2.5f,2.357f,.17f);
+            paper.GetComponent<MeshRenderer>().sharedMaterial=appealPrint;
+            appealGlow=PickupSparkle(medicineChest,appealSheet.position,false);
         }
 
         void ReleaseInjectionRoom(){
             Shader.SetGlobalFloat(fracture,0);
             if(parkPrint)Destroy(parkPrint);
+            if(appealPrint)Destroy(appealPrint);
         }
         static float Phase(float t,float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
         void SlideChest(float t){
@@ -54,7 +116,9 @@ namespace Ponyeo {
                 float open=Phase(dt,0,.34f)+.065f*Mathf.Sin(dt*23)*Mathf.Exp(-dt*5);
                 trays[i].position=medicineChest.TransformPoint(0,0,extensions[i]*open);
             }
-            parkCard.localPosition=new Vector3(.025f,.681f,.111f+trays[3].localPosition.z);
+            appealSheet.localPosition=new Vector3(-.009f,.678f,.045f+trays[3].localPosition.z);
+            appealGlow.transform.position=appealSheet.position+Vector3.up*mapSparkle.transform.localPosition.y;
+            parkCard.localPosition=new Vector3(.025f,.682f,.111f+trays[3].localPosition.z);
             parkCard.localRotation=Quaternion.Euler(90,174,0);
         }
         void RestoreInjectionRoom(bool done){
@@ -62,7 +126,33 @@ namespace Ponyeo {
             SlideChest(done?6:0);
             parkCard.gameObject.SetActive(!done);
             parkGlow.SetActive(false);
+            nearAppeal=appealOpen=false;
+            bool pending=!records.Contains(RecordId.Appeal);
+            appealSheet.gameObject.SetActive(pending);
+            appealGlow.SetActive(done&&pending);
             Shader.SetGlobalFloat(fracture,done?1:0);
+        }
+        bool TryAppeal(bool use){
+            if(!HasParkBadge||level!=0||!appealSheet.gameObject.activeInHierarchy||BlockInput||player.Busy)return false;
+            var delta=appealSheet.position-player.transform.position;
+            delta.y=0;
+            if(delta.sqrMagnitude>1.4f*1.4f||Vector3.Dot(player.view.transform.forward,delta.normalized)<.15f)return false;
+            nearAppeal=!use;
+            if(use){
+                player.StopLocomotion();
+                appealOpen=true;
+                Resume(true);
+            }
+            return true;
+        }
+        void CloseAppeal(){
+            appealOpen=false;
+            resumeFrame=Time.frameCount;
+            if(InventoryOpen)return;
+            RegisterRecord(RecordId.Appeal);
+            appealSheet.gameObject.SetActive(false);
+            appealGlow.SetActive(false);
+            Resume(false);
         }
         bool CheckInjectionRoom(Vector3 pos){
             if(HasParkBadge||!Entered||level!=0||BlockInput||player.Busy||Hidden)return false;
@@ -75,13 +165,13 @@ namespace Ponyeo {
         void PoseParkPickup(){
             var body=player.transform;
             float bend=parkReach*(1-parkLift);
-            chest.rotation=Quaternion.AngleAxis(27*bend,body.right)*chest.rotation;
+            chest.rotation=Quaternion.AngleAxis(36*bend,body.right)*chest.rotation;
             head.rotation=Quaternion.AngleAxis(parkReach*18,body.right)*head.rotation;
             var target=Vector3.Lerp(parkRest,body.TransformPoint(.085f,1.21f,.343f),parkLift);
             var angle=body.rotation*Quaternion.Euler(90-61*parkLift,-6,0);
             var palm=Quaternion.LookRotation(angle*Vector3.up,angle*Vector3.left);
             var basis=Quaternion.LookRotation((index.position+little.position)*.5f-hand.position,index.position-little.position);
-            var wrist=palm*new Vector3(.037f,0,-.151f)+Vector3.up*.012f;
+            var wrist=palm*new Vector3(.047f,0,-.166f)+Vector3.up*.012f;
             float arc=Mathf.Sin(Mathf.PI*parkReach);
             PoseRightArm(Vector3.Lerp(hand.position,target+wrist,parkReach)+Vector3.up*(.22f*arc),
                 Quaternion.Slerp(hand.rotation,palm*Quaternion.Inverse(basis)*hand.rotation,parkReach),
@@ -91,7 +181,7 @@ namespace Ponyeo {
                 var finger=player.gripJoints[i];
                 finger.localRotation=Quaternion.Slerp(finger.localRotation,player.closedGrip[i],parkReach*(i>=8?.62f:.24f));
             }
-            if(parkLift>0)parkCard.SetPositionAndRotation(hand.position-wrist,angle);
+            if(parkLift>0)parkCard.SetPositionAndRotation(Vector3.Lerp(parkRest,hand.position-wrist,Phase(parkLift,0,.19f)),angle);
         }
 
         IEnumerator InjectionEncounter(){
@@ -105,6 +195,7 @@ namespace Ponyeo {
             var monster=crawler.transform;
             var oldPos=monster.position;
             var oldRot=monster.rotation;
+            var elmRest=elm?elm.rotation:Quaternion.identity;
             var outside=new GameObject("Injection window audio").AddComponent<AudioSource>();
             outside.transform.position=new Vector3(16.2f,1.6f,26.9f);
             outside.spatialBlend=.66f;
@@ -148,7 +239,7 @@ namespace Ponyeo {
                     }
                     float u=Phase(t,.08f,1.56f);
                     body.rotation=Quaternion.Slerp(turn,Quaternion.LookRotation(Vector3.ProjectOnPlane(glass-start,Vector3.up)),Phase(t,.13f,.97f));
-                    var shoulder=start+new Vector3(-.64f,1.54f,-.30f);
+                    var shoulder=start+new Vector3(-.76f,1.59f,.01f);
                     cam.position=Vector3.Lerp(first,shoulder,u);
                     cam.rotation=Quaternion.Slerp(look,Quaternion.LookRotation(glass-shoulder),u);
                     view.fieldOfView=Mathf.Lerp(fov,49,u);
@@ -169,7 +260,7 @@ namespace Ponyeo {
                     var point=Vector3.Lerp(start,bend,u/k)+Vector3.Lerp(Vector3.zero,windowStand-bend,(u-k)/(1-k));
                     var walk=Vector3.Slerp((bend-start).normalized,(windowStand-bend).normalized,Phase(u,k-.1f,k+.11f));
                     body.SetPositionAndRotation(point,Quaternion.Slerp(Quaternion.LookRotation(walk),facing,Phase(u,.77f,1)));
-                    Shot(new Vector3(16.91f-.38f*u,1.76f,26.86f),body.position+Vector3.up*1.39f,40+9*u);
+                    Shot(new Vector3(16.91f-.38f*u,1.76f,27.03f),body.position+Vector3.up*1.39f,40+9*u);
                     Beam(body.position+Vector3.up*1.24f,glass+Vector3.down*.38f,wasOn?2.5f:0);
                     yield return null;
                 }
@@ -177,71 +268,106 @@ namespace Ponyeo {
                 player.UpdateGait(0,false);
                 player.SetPlayerVisible(false);
                 var eyePos=new Vector3(15.56f,1.64f,26.87f);
-                var tree=new Vector3(20.86f,.04f,27.38f);
-                var slamFacing=Quaternion.Euler(0,171,0);
+                var tree=new Vector3(20.84f,0,27.08f);
+                var slamFacing=Quaternion.Euler(0,164,0);
                 monster.SetPositionAndRotation(tree,slamFacing);
                 crawler.BeginScare();
                 crawler.RoarAtDoor();
-                spill.transform.position=new Vector3(19.52f,2.42f,27.24f);
+                outside.transform.position=new Vector3(19.74f,1.96f,27.18f);
                 spill.intensity=2.7f;
-                // A slow recoil, a much shorter blow and a dead stop against the trunk.
-                int blows=0;
-                for(float t=0;t<3.1f;t+=Time.deltaTime){
-                    float phase=t%1.05f;
-                    float hit=Phase(phase,.39f,.56f);
-                    float back=Phase(phase,0,.39f)-hit;
-                    float jolt=Mathf.Max(0,phase-.56f);
-                    if(blows<3&&t>=.56f+blows*1.05f){
-                        outside.pitch=.81f+blows++*.055f;
-                        outside.PlayOneShot(thud,.77f);
-                        outside.PlayOneShot(pharmacyImpact,.5f);
+                var growl=Resources.Load<AudioClip>("WardAudio/CrawlerIdleB");
+                var impact=Resources.Load<AudioClip>("WardAudio/CrawlerImpact");
+                var away=-(slamFacing*Vector3.forward);
+                // Two distinct beats. Step back, compress, spring, then buckle against the bark.
+                for(int blow=0;blow<2;blow++){
+                    float launch=blow==0?.99f:1.37f;
+                    float strike=launch+.19f;
+                    float stride=blow==0?.77f:1.09f;
+                    bool planted=false,hit=false;
+                    crawler.Backpedal();
+                    for(float t=0;t<strike+.54f;t+=Time.deltaTime){
+                        if(!planted&&t>=.54f){
+                            planted=true;
+                            crawler.RoarAtDoor();
+                            outside.pitch=.89f-.08f*blow;
+                            outside.PlayOneShot(growl,.43f);
+                        }
+                        if(!hit&&t>=strike){
+                            hit=true;
+                            outside.pitch=.94f-.09f*blow;
+                            outside.PlayOneShot(thud,.98f);
+                            outside.PlayOneShot(impact,.86f);
+                            outside.PlayOneShot(pharmacyImpact,.66f);
+                        }
+                        float jolt=Mathf.Max(0,t-strike);
+                        float snap=Mathf.InverseLerp(launch,strike,t);
+                        float coil=Phase(t,.42f,launch-.13f)*(1-Phase(snap,0,.56f));
+                        float drive=Phase(snap,0,.88f)*(1-Phase(jolt,0,.09f));
+                        float recoil=Phase(jolt,0,.09f)*(1-Phase(jolt,.09f,.49f));
+                        float vibration=Mathf.Sin(jolt*38)*Mathf.Exp(-jolt*8);
+                        float pull=stride*Phase(t,0,.64f)*(1-snap*snap)+.21f*recoil;
+                        monster.position=tree+away*pull+Vector3.up*(-.102f*coil+.026f*drive+.036f*vibration);
+                        crawler.WindUp(coil,drive,recoil,0);
+                        if(elm)elm.rotation=Quaternion.AngleAxis(-3.8f*vibration,monster.right)*elmRest;
+                        var aim=tree+new Vector3(0,.58f,.22f+.19f*pull+.042f*vibration);
+                        Shot(eyePos,aim,(blow==0?43-14*Phase(t,0,1.63f):29-4*Phase(t,0,1.4f))+3*vibration,1.9f*vibration);
+                        Beam(eyePos,aim,16);
+                        yield return null;
                     }
-                    monster.position=tree+new Vector3(0,.14f*back,.63f*back+.09f*Mathf.Sin(jolt*34)*Mathf.Exp(-jolt*8));
-                    monster.rotation=slamFacing*Quaternion.AngleAxis(-17*back+7*hit,Vector3.right);
-                    var aim=tree+new Vector3(0,.52f,.04f);
-                    Shot(eyePos,aim,47-21*Phase(t,0,2.64f),.44f*Mathf.Sin(jolt*50)*Mathf.Exp(-9*jolt));
-                    Beam(eyePos,aim,15);
-                    yield return null;
                 }
+                if(elm)elm.rotation=elmRest;
                 opening.Begin(player,ArrivalDialogue.Scene.WindowCrawler);
                 player.SetPlayerVisible(false);
                 while(opening.BlocksInput)yield return null;
                 var ready=monster.rotation;
                 var toward=Quaternion.LookRotation(Vector3.ProjectOnPlane(eyePos-tree,Vector3.up));
                 outside.pitch=1;
-                outside.PlayOneShot(Resources.Load<AudioClip>("WardAudio/CrawlerIdleB"),.68f);
+                outside.PlayOneShot(growl,.68f);
                 for(float t=0;t<1.28f;t+=Time.deltaTime){
                     monster.rotation=Quaternion.Slerp(ready,toward,Phase(t,.05f,.42f));
-                    Shot(eyePos,tree+Vector3.up*.48f,26-6*Phase(t,0,1.25f));
+                    float crouch=Phase(t,.74f,1.22f);
+                    monster.position=tree+Vector3.down*.13f*crouch;
+                    crawler.WindUp(crouch,0,0,Phase(t,.01f,.29f));
+                    Shot(eyePos,tree+Vector3.up*.56f,26-6*Phase(t,0,1.25f));
                     yield return null;
                 }
                 crawler.BeginScare();
                 outside.PlayOneShot(pharmacyRoar,.83f);
                 cues.PlayOneShot(rush,.76f);
-                var contact=glass+new Vector3(.49f,-.43f,0);
+                sujinFx=new SujinDistortion(view);
+                var contact=glass+new Vector3(.54f,-.61f,0);
                 const float dash=.87f;
                 for(float t=0;t<dash;t+=Time.deltaTime){
                     float u=t/dash;
                     float spring=Mathf.InverseLerp(.58f,1,u);
                     var pos=Vector3.Lerp(tree,contact,.63f*u+.37f*u*u);
-                    pos.y=Mathf.Lerp(tree.y,contact.y,1-(1-spring)*(1-spring));
-                    monster.SetPositionAndRotation(pos,toward*Quaternion.Euler(-13*Mathf.Sin(spring*Mathf.PI),0,0));
-                    var target=pos+Vector3.up*.48f;
+                    float loaded=1-Phase(u,0,.14f);
+                    pos.y=Mathf.Lerp(tree.y,contact.y,1-(1-spring)*(1-spring))-.13f*loaded;
+                    monster.SetPositionAndRotation(pos,toward*Quaternion.Euler(-11*spring,0,0));
+                    crawler.WindUp(loaded,.37f*Phase(spring,0,.7f),0,1);
+                    var target=pos+Vector3.up*.57f;
                     Shot(eyePos,target,20+46*u*u);
-                    Beam(eyePos,target,Mathf.Lerp(14,.76f,u));
+                    Beam(eyePos,target,Mathf.Lerp(14,.5f,u));
+                    sujinFx.Set(0,.62f*Phase(u,.77f,1),t,target);
                     yield return null;
                 }
-                monster.position=contact;
+                monster.SetPositionAndRotation(contact,toward*Quaternion.Euler(-11,0,0));
                 crawler.RoarAtDoor();
                 cues.PlayOneShot(fractureSound,1);
                 cues.PlayOneShot(pharmacyImpact,.95f);
-                for(float t=0;t<.26f;t+=Time.deltaTime){
+                cues.PlayOneShot(impact,.85f);
+                for(float t=0;t<.43f;t+=Time.deltaTime){
                     Shader.SetGlobalFloat(fracture,Mathf.Min(1,.3f+t*9));
-                    var shock=Mathf.Exp(-9*t);
-                    Shot(eyePos+new Vector3(-.33f*Phase(t,0,.26f),.074f*shock*Mathf.Sin(87*t),.048f*shock*Mathf.Cos(113*t)),
-                        glass,71,shock*8*Mathf.Cos(t*66));
+                    var shock=Mathf.Exp(-8*Mathf.Max(0,t-.056f));
+                    crawler.WindUp(0,.37f*(1-Phase(t,0,.16f)),.21f*Phase(t,0,.08f),1);
+                    Shot(eyePos+new Vector3(-.39f*Phase(t,0,.25f),.058f*shock*Mathf.Sin(73*t),.041f*shock*Mathf.Cos(97*t)),
+                        glass,69+13*shock,shock*12*Mathf.Cos(t*66));
+                    cam.rotation*=Quaternion.Euler(5.4f*Mathf.Cos(84*t)*shock,4.6f*Mathf.Sin(69*t)*shock,0);
+                    sujinFx.Set(0,1-Phase(t,.065f,.43f),t,glass,Mathf.Clamp01(.04f+t*3.2f));
+                    Beam(cam.position,glass,.31f);
                     yield return null;
                 }
+                ReleaseSujinFx();
                 Shader.SetGlobalFloat(fracture,1);
                 player.SetPlayerVisible(true);
                 spill.transform.position=new Vector3(14.85f,1.75f,25.93f);
@@ -280,7 +406,7 @@ namespace Ponyeo {
                 tumble=null;
                 SlideChest(6);
                 parkRest=parkCard.position;
-                var pickup=new Vector3(parkRest.x+.14f,.013f,parkRest.z+.41f);
+                var pickup=new Vector3(parkRest.x+.14f,.013f,parkRest.z+.36f);
                 var approach=Quaternion.LookRotation(pickup-seat);
                 var south=Quaternion.Euler(0,180,0);
                 var from=body.rotation;
@@ -306,6 +432,7 @@ namespace Ponyeo {
                 }
                 // The card is in her hand. Show its front before the first line.
                 HasParkBadge=true;
+                appealGlow.SetActive(true);
                 if(ReadControls){PlayerPrefs.SetInt(parkBadgeKey,1);PlayerPrefs.Save();}
                 opening.Begin(player,ArrivalDialogue.Scene.ParkBadge);
                 while(opening.BlocksInput){
@@ -320,7 +447,15 @@ namespace Ponyeo {
                     if(t>.19f)parkCard.gameObject.SetActive(false);
                     yield return null;
                 }
+                for(float t=0;t<1.05f;t+=Time.deltaTime){
+                    var at=appealSheet.position;
+                    Shot(at+new Vector3(-.14f,.59f,.26f),at,43-5*Phase(t,0,1));
+                    Beam(cam.position,at,.46f);
+                    yield return null;
+                }
             }finally{
+                ReleaseSujinFx();
+                if(elm)elm.rotation=elmRest;
                 tumble=null;
                 parkReach=parkLift=0;
                 if(crawler.gameObject.activeSelf)crawler.EndScare();
@@ -330,7 +465,7 @@ namespace Ponyeo {
                 player.Teleport(exit);
                 player.yaw=180;
                 body.rotation=Quaternion.Euler(0,180,0);
-                player.pitch=18;
+                player.pitch=36;
                 player.ShowEquipment(true);
                 beam.intensity=brightness;
                 beam.enabled=wasOn;

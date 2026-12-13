@@ -136,6 +136,7 @@ namespace Ponyeo {
                 &&Clear(target,height);
         }
         void Update(){
+            if(inLoungeScene)return;
             float dt=Time.deltaTime;
             if(PharmacyActor){
                 if(dt<=0&&!voicePaused){throat.Pause();voicePaused=true;}

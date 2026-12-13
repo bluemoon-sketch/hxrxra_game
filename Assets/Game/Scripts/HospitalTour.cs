@@ -162,6 +162,7 @@ namespace Ponyeo {
         }
         // Match the animated arm to the rotating bar, using the actual imported finger bases.
         void LateUpdate(){
+            if(lounge!=null){PoseLoungePlayer();return;}
             if(onTitle){PoseTitleIdle();return;}
             if(inspectingItem)RenderItemView();
             if(InFlashback){
@@ -300,6 +301,10 @@ namespace Ponyeo {
                 }
                 return;
             }
+            if(appealOpen){
+                if(k.escapeKey.wasPressedThisFrame)CloseAppeal();
+                return;
+            }
             if(labView!=LabView.None){UpdateLabView(k);return;}
             if(ReadControls&&HandleCheats(k))return;
             if(opening&&opening.BlocksInput){opening.Frame(ReadControls);return;}
@@ -311,7 +316,7 @@ namespace Ponyeo {
             CheckHallBlocks();
             bool use=Down(Key.E)&&!player.Busy;
             canOpen=canClose=false;
-            nearBadge=nearExamKey=nearLab=false;
+            nearBadge=nearExamKey=nearLab=nearAppeal=false;
             if(CheckInjectionRoom(player.transform.position))return;
             if(CheckWashrooms()||CheckSujin(use))return;
             if(CheckMensMirror())return;
@@ -320,6 +325,7 @@ namespace Ponyeo {
             if(TryStaffBadge(use||k.eKey.wasPressedThisFrame))return;
             if(TryRustyExamKey(use))return;
             if(TryLab(use))return;
+            if(TryAppeal(use))return;
             if(TryClinicSafe(use||k.eKey.wasPressedThisFrame))return;
             if(TryLocker(use))return;
             CheckDoors(use);
@@ -343,6 +349,12 @@ namespace Ponyeo {
                 return;
             }
             if(inspectingItem){DrawItemView();return;}
+            if(appealOpen){
+                SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
+                GUI.DrawTexture(new Rect(350,12,580,696),appealArt,ScaleMode.ScaleToFit);
+                DrawSafeExit();
+                return;
+            }
             if(labView!=LabView.None){DrawLabView();return;}
             if(InventoryOpen){DrawInventory();return;}
             if(mapOpen){DrawFloorMap();return;}
@@ -356,7 +368,7 @@ namespace Ponyeo {
             else if(Time.time<mapNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{firstFloorMapName} 획득    [{Binding(Key.M)}] 지도 열기",style);
             else if(Time.time<quickSaveUntil)GUI.Label(new Rect(440,58,400,36),"퀵 세이브 완료",style);
             if(nearPawn)KeyPrompt(PromptAction.Pickup);
-            else if(nearChip||nearMap||nearSafe||nearBadge||nearExamKey||nearLab)KeyPrompt(PromptAction.Inspect);
+            else if(nearChip||nearMap||nearSafe||nearBadge||nearExamKey||nearLab||nearAppeal)KeyPrompt(PromptAction.Inspect);
             else if(nearLocker)KeyPrompt(PromptAction.Hide);
             else if(canOpen&&Boarded(lastDoor))KeyPrompt(CanPry?PromptAction.Pry:PromptAction.Inspect);
             else if(canOpen)KeyPrompt(knownLock?PromptAction.Locked:canClose?PromptAction.Close:
