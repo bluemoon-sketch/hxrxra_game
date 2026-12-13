@@ -11,7 +11,7 @@ namespace Ponyeo {
             float best=float.PositiveInfinity;
             foreach(var m in floors[level].GetComponentsInChildren<WardMonster>()){
                 float d=(m.transform.position-player.transform.position).sqrMagnitude;
-                if(d>=best||!m.SawLockerEntry(this))continue;
+                if(d>=best||!m.NoticedLockerEntry(this))continue;
                 best=d;nearest=m;
             }
             return nearest;
@@ -101,14 +101,15 @@ namespace Ponyeo {
         Vector3 lockerGrip;
         float lockerReach;
 
-        internal bool SawLockerEntry(HospitalTour scene){
-            return tour==scene&&isActiveAndEnabled&&!showcase&&!Stunned&&recover<=0&&body.enabled
-                &&(voice==WardVoice.Matron||voice==WardVoice.WardPatient&&scene.PatientGimmickCleared)
-                &&InSight(scene.player.transform.position,1.02f,true);
+        internal bool NoticedLockerEntry(HospitalTour scene){
+            if(tour!=scene||!isActiveAndEnabled||showcase||Stunned||recover>0||!body.enabled)return false;
+            if(voice==WardVoice.Matron)return HeardRun()||Time.time-lastFootfall<.42f
+                &&Flat(scene.player.transform.position-lastSeen).sqrMagnitude<.81f&&Clear(scene.player.transform.position,1);
+            return voice==WardVoice.WardPatient&&scene.PatientGimmickCleared&&InSight(scene.player.transform.position,1.02f,true);
         }
 
         internal void Investigate(Vector3 mark){
-            closeTime=0;
+            if(voice==WardVoice.Matron)CancelRush();
             path.Reset();
             attacking=contact=false;
             Track(mark);

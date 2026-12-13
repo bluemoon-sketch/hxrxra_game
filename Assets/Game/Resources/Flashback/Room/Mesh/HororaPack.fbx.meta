@@ -3,9 +3,24 @@ guid: 92c6be1da4475688a947c7c4c82947ad
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: model
+    second: {fileID: 2100000, guid: 11b124c589445b2c8f34ec334b8410e1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: HororaPatch
+    second: {fileID: 2100000, guid: 2b44fcb1dfa15149a680ca616fef29ef, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: HororaZip
+    second: {fileID: 2100000, guid: 27f18b21abc35df3b6775649424063c6, type: 2}
   materials:
-    materialImportMode: 0
+    materialImportMode: 2
     materialName: 0
     materialSearch: 1
     materialLocation: 1

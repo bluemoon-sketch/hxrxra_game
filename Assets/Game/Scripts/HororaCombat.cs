@@ -214,11 +214,11 @@ namespace Ponyeo {
             return true;
         }
         internal void AimHospitalTorch(){
-            // Move the source to the lens on a diagonal, keeping the camera heading.
+            // Only pose the arm here. PlaceCamera owns the light's origin and direction
+            // so a diagonal stride doesn't shorten the cone between camera and wall.
             float turn=Mathf.SmoothStep(0,1,lensBlend);
             var cam=view.transform;
-            var aim=cam.rotation;
-            var direction=aim*Vector3.forward;
+            var direction=cam.forward;
             var goal=Vector3.Lerp(cam.position,leftElbow.position,turn)+direction*6f;
             void AimJoint(Transform joint){
                 var pivot=joint.position;
@@ -233,14 +233,6 @@ namespace Ponyeo {
             if(aiming)AimJoint(leftElbow);
             // After moving the grip, recover convergence on the same camera point.
             if(ClearTorchFromHair()&&aiming&&turn<1)AimJoint(leftPalm);
-            if(turn==0)return;
-            var origin=Vector3.Lerp(cam.position,torchLens.position,turn);
-            // Keep the emitting point on the player's side of a nearby wall.
-            var center=transform.position+Vector3.up*(1.42f-.35f*Mathf.SmoothStep(0,1,crouchBlend));
-            var path=origin-center;
-            if(Physics.SphereCast(center,.045f,path.normalized,out var hit,path.magnitude,1,QueryTriggerInteraction.Ignore))
-                origin=center+path.normalized*Mathf.Max(0,hit.distance-.01f);
-            flashlight.transform.SetPositionAndRotation(origin,aim);
         }
         internal Vector3 FitToolToHand(){
             Vector3 grip=(knuckle.position+pinky.position)*.5f;
@@ -288,7 +280,10 @@ namespace Ponyeo {
                 if(Physics.Raycast(origin,transform.forward,out var hit,radius,~(1<<9),QueryTriggerInteraction.Ignore)||
                    Physics.SphereCast(origin,radius,transform.forward,out hit,Bar?1.53f:Kicking?1.18f:.88f,~(1<<9),QueryTriggerInteraction.Ignore)){
                     var target=hit.collider.GetComponentInParent<IStrikeTarget>();
+                    if(target is WardMonster immune&&immune.IgnoresStrike)return;
                     target?.Hit(damage,hit.point);
+                    if(target is not WardMonster monster||monster.voice!=WardVoice.Matron)
+                        tour.ReportImpact(hit.point);
                     strikes.Impact(tour.cues,target!=null);
                     if(hit.rigidbody&&!hit.rigidbody.isKinematic)hit.rigidbody.AddForceAtPosition(transform.forward*(damage*.06f),hit.point,ForceMode.Impulse);
                     point=hit.point-transform.forward*.034f;

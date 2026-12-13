@@ -11,7 +11,7 @@ namespace Ponyeo {
         [Min(0)] public float stunSeconds=5;
         public int HP {get;private set;}
         public bool Stunned=>Motion=="Fall"||Motion=="GetUp";
-        const float Reach=1.62f,RunSpeed=2.58f,MatronPace=.51f;
+        const float Reach=1.62f,RunSpeed=2.58f;
         static readonly string[] Samples={"HitLeft","HitRight","HitHeavy","Attack","Fall"};
         [Tooltip("World-space patrol points. Leave empty to guard the spawn position.")]
         public Vector3[] patrol=System.Array.Empty<Vector3>();
@@ -29,6 +29,7 @@ namespace Ponyeo {
         void Awake(){
             body=GetComponent<CharacterController>();clips=GetComponent<Animation>();
             home=transform.position;homeFacing=transform.rotation;
+            if(voice==WardVoice.Matron&&!showcase&&patrol.Length==0)SetLoungePatrol();
             standingHeight=body.height;
             path=new WardPath(body.radius,voice==WardVoice.Warden?2.26f:body.height);
             clips.cullingType=AnimationCullingType.AlwaysAnimate;
@@ -37,7 +38,7 @@ namespace Ponyeo {
             PrepareVoice();
             HP=maxHP;
             matronHits=0;
-            closeTime=pushTime=windup=0;
+            if(voice==WardVoice.Matron)ResetHunt();
             Biting=false;
             body.enabled=!PharmacyActor;
             transform.Find("Hip").localRotation=Quaternion.identity;
@@ -57,10 +58,12 @@ namespace Ponyeo {
             clips.CrossFade(motion,fade);
         }
         public void Hit(int damage,Vector3 point){
-            if(damage<=0||!isActiveAndEnabled||Stunned||tour&&tour.BlockInput||PharmacyActor)return;
+            if(damage<=0||!isActiveAndEnabled||Stunned||IgnoresStrike||tour&&tour.BlockInput||PharmacyActor)return;
             bool pushed=false;
             if(voice==WardVoice.Matron){
-                if(++matronHits==5){
+                CancelRush();
+                if(tour&&!showcase)AlertMatron(tour.player.transform.position);
+                if(++matronHits==3){
                     matronHits=0;
                     StartPush(tour?tour.player.transform.position:point);
                     pushed=true;
@@ -74,11 +77,10 @@ namespace Ponyeo {
             string clip=heavy?"HitHeavy":left?"HitLeft":"HitRight";
             attacking=false;
             recover=clips[clip].length;
-            if(pushed)recover=Mathf.Max(recover,.9f);
-            else if(pushTime>0)recover=Mathf.Max(recover,pushTime);
+            if(pushTime>0)recover=Mathf.Max(recover,pushTime);
             cooldown=recover+.24f;
             Play(clip,.034f,true);
-            if(tour)Track(tour.player.transform.position);
+            if(tour&&voice!=WardVoice.Matron)Track(tour.player.transform.position);
         }
         void KnockDown(){
             HP=0;
@@ -151,20 +153,31 @@ namespace Ponyeo {
             }
             DoorClearance();
             if(Biting||tour&&tour.LockerHunter==this)return;
+            bool matron=voice==WardVoice.Matron;
+            if(matron&&tour&&tour.Hidden){
+                if(Pursuing)EndHunt();
+                if(!Resting)FollowRoute(dt);
+                return;
+            }
             if(tour&&(tour.InSequence||tour.Hidden)){
-                closeTime=pushTime=0;
-                Pursuing=attacking=false;recover=0;path.Reset();Play("Idle");return;
+                if(matron){CancelRush();pushTime=0;}
+                else Pursuing=false;
+                attacking=false;recover=0;path.Reset();Play("Idle");return;
             }
             if(tour&&tour.BlockInput)return;
             cooldown-=dt;
             if(pushTime>0)PushBack(dt);
-            bool matron=voice==WardVoice.Matron;
+            if(matron&&tour&&tour.Entered)UpdateAlert(dt);
             if(recover>0){
                 recover-=dt;
                 if(recover<=0)Play("Idle",.08f);
-                else if(!matron)return;
+                else return;
             }
             if(!tour)return;
+            if(matron){
+                if(!HuntByEar(dt))FollowRoute(dt);
+                return;
+            }
             var p=tour.player;
             Vector3 target=p.transform.position;
             var delta=Flat(target-transform.position);
@@ -172,15 +185,6 @@ namespace Ponyeo {
             float facing=Vector3.Dot(transform.forward,delta.normalized);
             bool visible=InSight(target,p.Crouched?.72f:1.02f,false);
             bool inReach=visible&&distance<=Reach&&Clear(target,.73f);
-            if(matron){
-                // A flinch delays the grab but only knockback or losing reach resets the clock.
-                closeTime=inReach&&pushTime<=0?closeTime+dt:0;
-                if(recover>0)return;
-                if(closeTime>=5&&!p.Jumping&&facing>.89f){
-                    tour.StartCoroutine(tour.MatronBite(this));
-                    return;
-                }
-            }
             if(visible)Track(target);
             else if(Pursuing&&(search-=dt)<=0){
                 Pursuing=false;path.Reset();
@@ -201,11 +205,14 @@ namespace Ponyeo {
             }
             if(inReach&&distance<=1.28f){
                 Turn(delta,dt);
-                if(!matron&&cooldown<=0&&facing>.89f){
+                if(cooldown<=0&&facing>.89f){
                     attacking=true;contact=false;attackTime=0;Play("Attack",.085f,true);
                 }else Play("Idle");
                 return;
             }
+            FollowRoute(dt);
+        }
+        void FollowRoute(float dt){
             if(idle>0){idle-=dt;Play("Idle");return;}
             Vector3 goal=Pursuing?lastSeen:patrol.Length==0?home:patrol[waypoint];
             // Line up the wide shoulders with the narrow double doors before turning.
@@ -213,7 +220,7 @@ namespace Ponyeo {
             if(Flat(goal-transform.position).magnitude<arrival){
                 if(!Pursuing){
                     if(patrol.Length==0)transform.rotation=Quaternion.RotateTowards(transform.rotation,homeFacing,148*dt);
-                    else{waypoint=(waypoint+1)%patrol.Length;idle=.38f;}
+                    else{waypoint=(waypoint+1)%patrol.Length;idle=voice==WardVoice.Matron?1.1f:.38f;}
                 }
                 Play("Idle");return;
             }
@@ -223,8 +230,9 @@ namespace Ponyeo {
         void MoveToward(Vector3 goal,float dt){
             Vector3 step=Flat(path.Next(transform.position,goal)-transform.position);
             Turn(step,dt);
-            float pace=voice==WardVoice.Matron?MatronPace:1f;
-            float speed=(ducking?.9f:Pursuing?RunSpeed:.92f)*pace;
+            float baseSpeed=ducking?.9f:Pursuing?RunSpeed:.92f;
+            float speed=voice==WardVoice.Matron&&tour?
+                (Pursuing?MatronRunSpeed:tour.player.walkSpeed*.7f):baseSpeed;
             float alignment=Mathf.Clamp01(Vector3.Dot(transform.forward,step.normalized));
             var start=transform.position;
             body.Move(Vector3.ClampMagnitude(step,speed*alignment*dt)+Vector3.down*(2*dt));
@@ -233,7 +241,7 @@ namespace Ponyeo {
             else{
                 string gait=ducking?"DuckWalk":Pursuing?"Run":"Walk";
                 Play(gait);
-                clips[Motion].speed=pace*Mathf.Clamp(rate,.33f,1.1f);
+                clips[Motion].speed=speed/baseSpeed*Mathf.Clamp(rate,.33f,1.1f);
             }
         }
         void Turn(Vector3 dir,float dt){

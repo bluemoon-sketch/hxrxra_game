@@ -71,6 +71,7 @@ namespace Ponyeo {
         void OnDestroy(){
             if(titleFont)Destroy(titleFont);
             if(pulseInk)Destroy(pulseInk);
+            if(biteInk)Destroy(biteInk);
             if(boardTimber)Destroy(boardTimber);
             wreck?.Release();
             patientActor?.Release();
@@ -319,6 +320,7 @@ namespace Ponyeo {
             CheckDoors(use);
         }
         void OnGUI(){
+            if(!paused&&!onTitle)DrawBiteBlood();
             if(!cheatsOpen&&whisper>0){DrawWhisper();return;}
             if(!cheatsOpen&&yelpScale>0){DrawYelp();return;}
             if(!InFlashback&&!onTitle&&!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe)||opening&&opening.Active))return;

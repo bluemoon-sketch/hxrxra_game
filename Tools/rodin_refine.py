@@ -190,27 +190,28 @@ def lock(trim,knots,mirror,light=0):
 
 def temple_locks(trim):
     for s in [-1,1]:
-        # Split tendrils behind the cheek. Leave daylight between the ends.
-        lock(trim,[(102,35,1478,5,3),(105,34,1430,15,12),(97,36,1397,17,15),
-            (88,38,1370,14,11),(78,44,1344,8,7),(66,51,1328,4,3),
-            (52,57,1317,.22,.16)],s,.076)
-        lock(trim,[(112,36,1444,4,2),(112,40,1406,9,6),(106,43,1380,6,4),
-            (102,45,1352,3,2),(96,49,1337,1.8,1),(88,53,1329,.2,.14)],s,.064)
-        # Curve under the cheekbone and finish the curl nearly horizontally.
-        lock(trim,[(58,81,1587,5,3),(77,94,1558,14,8),(91,100,1527,16,10),
-            (105,90,1482,17,11),(110,81,1446,18,12),(105,78,1422,17,12),
-            (96,81,1406,14,9),(85,86,1396,9,5),(74,90,1390,5,2.7),
-            (64,94,1388,.25,.18)],s)
-        lock(trim,[(78,65,1573,4,3),(98,81,1539,12,8),(112,79,1513,11,8),
-            (121,71,1474,14,10),(123,63,1441,13,9),(118,62,1417,8,6),
-            (104,66,1400,.24,.2)],s,-.02)
+        # Sweep the long underlayer forward from behind the ear.
+        lock(trim,[(103,23,1478,5,3),(110,24,1434,14,11),(105,26,1407,16,13),
+            (94,31,1370,12,10),(83,42,1344,7,6),(70,55,1327,3.6,3),
+            (58,68,1317,.22,.16)],s,.065)
+        lock(trim,[(111,22,1444,4,2),(112,24,1406,8,6),(104,30,1374,6,4),
+            (96,32,1358,3,2),(84,37,1341,.2,.14)],s,.012)
+        # Stagger the cheek tips in depth as well as height. The shorter
+        # curl clears the eye and tapers into the fuller outer lock.
+        lock(trim,[(54,80,1591,5,3),(76,96,1558,13,9),(92,101,1527,16,11),
+            (106,94,1482,18,14),(110,81,1448,18,12),(105,79,1428,17,11),
+            (96,83,1411,12,8),(85,89,1403,7,5),(73,95,1400,.23,.18)],s,.018)
+        lock(trim,[(74,63,1583,4,3),(97,78,1547,13,9),(110,79,1514,16,11),
+            (120,72,1475,17,13),(122,64,1445,15,13),(118,64,1424,14,11),
+            (109,68,1408,10,8),(94,76,1397,7,5),(79,83,1391,4,3),
+            (66,95,1389,.25,.18)],s,-.025)
         lock(trim,[(66,93,1576,4,4),(83,94,1530,8,5),(93,90,1495,6,5),(93,89,1465,6,5),
             (91,91,1455,4,3),(87,92,1441,.28,.2)],s,.017)
-        lock(trim,[(96,49,1490,6,3),(111,58,1450,18,11),(108,63,1424,18,12),
-            (98,68,1401,15,9),(87,73,1390,10,6),(73,81,1382,.24,.22)],s,-.092)
-        # Thin outer flick, tucked into the temple at the root.
-        lock(trim,[(107,57,1510,3,2),(127,53,1476,7,5),(137,50,1450,5,4),
-            (139,47,1427,3,2),(134,47,1409,1.8,1),(124,50,1399,.25,.15)],s,.01)
+        lock(trim,[(96,48,1510,6,3),(118,53,1472,17,11),(122,48,1447,16,12),
+            (115,48,1422,13,10),(104,56,1404,8,6),(92,67,1396,.24,.22)],s,-.084)
+        # A fine wisp tracing the ear rather than a thick clump behind it.
+        lock(trim,[(113,47,1527,3,2),(130,42,1498,6,5),(139,35,1476,5,4),
+            (142,29,1452,3.5,3),(140,29,1432,2,2),(131,34,1414,.25,.15)],s,.025)
 
 def comb_lines(trim,body,portrait):
     # Trace the visible surface from crown to tips. The contours stay on the
@@ -256,8 +257,8 @@ def comb_lines(trim,body,portrait):
     for s in (-1,1):
         line(s,[(1610,46),(1585,60),(1556,71),(1528,76),(1504,78),(1479,79),(1458,81)],.91,.34)
         line(s,[(1607,42),(1590,50),(1570,56),(1530,61),(1498,67),(1463,70),(1440,68)],.85,.39)
-        line(s,[(1572,44),(1554,48),(1526,53),(1490,58),(1444,62),(1414,58),(1398,50)],.88,.34)
-        line(s,[(1579,35),(1542,42),(1510,45),(1465,53),(1428,56),(1407,52),(1393,43)],1.02,.29)
+        line(s,[(1572,44),(1554,48),(1526,53),(1490,58),(1444,62),(1414,57),(1394,42)],.88,.34)
+        line(s,[(1579,35),(1542,42),(1510,45),(1465,53),(1428,52),(1410,46),(1401,37)],1.02,.29)
         line(s,[(1579,31),(1547,34),(1512,36),(1490,37),(1469,40)],.85,.28)
         line(s,[(1552,22),(1523,22),(1501,24),(1482,27),(1472,29)],.61,.31)
         line(s,[(1568,10),(1543,11),(1511,11),(1487,12),(1470,12),(1458,10)],.64,.35)
@@ -346,6 +347,11 @@ def cut_mask(body):
     vx,vy,vz=p.T
     bump=np.exp(-((np.abs(vx)-43)/8.5)**2-((vy-26)/19)**2-((vz-1330)/13)**2)
     p[:,2]-=7.5*bump
+    # Ease the steep break above the fringe without moving the brow
+    # anchors or the facial shell. Round the centre of the crown in profile.
+    blend=np.clip((vz-1510)/28,0,1)*np.clip((1640-vz)/35,0,1)*np.clip((-vy-52)/72,0,1)
+    vy+=blend*(4+5*np.exp(-(vx/17)**2))*np.exp(-((vz-1529)/51)**2)
+    scalp=mathutils.bvhtree.BVHTree.FromPolygons(p,f)
     lengths=np.array([len(q) for q in f])
     ids=np.concatenate(f)
     starts=np.r_[0,np.cumsum(lengths)[:-1]]
@@ -374,6 +380,7 @@ def cut_mask(body):
         o=child(body,'LayerElement'+layer)
         write(o,key,np.asarray(child(o,key).props[0])[corners])
     write(child(body,'LayerElementMaterial'),'Materials',material_ids(body)[keep])
+    return scalp
 
 class Portrait(Trim):
     def project(self,x,d,z,u,v):
@@ -465,8 +472,12 @@ def fringe(mesh,scalp):
                 if z>1489:
                     hit=scalp.ray_cast(Vector((x,-190,z)),Vector((0,1,0)))[0]
                     if hit:
-                        w=ease((z-1489)/53)
+                        w=ease((z-1489)/45)
                         depth+=(-hit.y+1-5.5*ease((z-1521)/15)-depth)*w
+                        depth-=1.8*math.sin(math.pi*w)*math.exp(-(x/44)**2)
+                # A rounded leading edge blends into the scalp near the part.
+                blend=ease((z-1455)/32)*ease((1548-z)/22)*math.exp(-(x/29)**2)
+                depth+=(148-.006*(z-1513)**2-.011*x*x-depth)*blend
                 row.append(mesh.project(x,depth,z,u-340,v))
             mesh.join(prev,row,False)
             prev=row
@@ -499,6 +510,130 @@ def tail_seams(part,atlas):
     set_uv(part,uv.reshape(-1,2))
 
 
+def close_armholes(root,body):
+    # Reuse the shirt's skinned boundary vertices. A separate cover attached
+    # only to the upper arm would pull away when the arm is raised.
+    p=coords(body)
+    faces=polys(body)
+    edges=np.stack([np.concatenate(faces),np.concatenate([np.roll(q,-1) for q in faces])],axis=1)
+    _,ix,count=np.unique(np.sort(edges,axis=1),axis=0,return_index=True,return_counts=True)
+    holes=edges[ix[count==1]]
+    uv=layer_uv(body)
+    # The old sleeve folds back inside the torso below the armhole.
+    # Relax this lip into the side panel, keeping the collar and bust fixed.
+    x,y,z=p.T
+    mask=(np.abs(x)>87)&(z>1095)&(z<1250)&(y>-54)&(y<80)
+    a,b=edges[mask[edges].all(axis=1)].T
+    src,dst=np.r_[a,b],np.r_[b,a]
+    sites,inv,degree=np.unique(src,return_inverse=True,return_counts=True)
+    falloff=np.clip((np.abs(x)-91)/17,0,1)*np.clip((z-1100)/24,0,1)*np.clip((1245-z)/36,0,1)
+    falloff*=np.clip((y+53)/26,0,1)*np.clip((79-y)/25,0,1)
+    for _ in range(34):
+        avg=np.stack([np.bincount(inv,weights=c[dst])/degree for c in p.T],axis=1)
+        p[sites]+=.52*falloff[sites,None]*(avg-p[sites])
+    new=[]
+    indices=[]
+    for side in [-1,1]:
+        x,y,z=p[holes[:,0]].T
+        rim=holes[(side*x>105)&(z>1110)&(z<1300)]
+        # Reverse the exposed edge, then ease out the sawteeth left by
+        # trimming the old sleeves. Preserve the original weight gradient.
+        links={b:a for a,b in rim}
+        loop=[next(iter(links))]
+        while links:loop.append(links.pop(loop[-1]))
+        assert loop.pop()==loop[0] and len(loop)==len(rim)
+        ring=p[loop]
+        for _ in range(5):
+            ring=.5*ring+.25*(np.roll(ring,1,axis=0)+np.roll(ring,-1,axis=0))
+        p[loop]=ring
+        center=ring.mean(axis=0)
+        center[0]=side*134
+        n=len(p)
+        p=np.vstack([p,center])
+        indices.append(n)
+        new.extend((a,b,n) for a,b in zip(loop,np.roll(loop,-1)))
+    # Two small cloth panels share a spare area in the colour atlas.
+    new=np.array(new)
+    corners=p[new.ravel()]
+    tex=(np.array([126,1792])+(corners[:,[1,2]]-[15,1205])*[1.2,1.1])/2048
+    set_uv(body,np.vstack([uv,tex]))
+    raw=np.array(child(body,'Vertices').props[0]).reshape(-1,3)
+    changed=np.any(p[:-2]!=raw*1000,axis=1)
+    raw[changed]=p[:-2][changed]*.001
+    write(body,'Vertices',np.vstack([raw,p[-2:]*.001]))
+    start=len(child(body,'PolygonVertexIndex').props[0])
+    write(body,'Edges',np.r_[child(body,'Edges').props[0],start+np.arange(len(new))*3+1])
+    encoded=new.copy()
+    encoded[:,2]^=-1
+    write(body,'PolygonVertexIndex',np.r_[child(body,'PolygonVertexIndex').props[0],encoded.ravel()])
+    write(child(body,'LayerElementMaterial'),'Materials',np.r_[material_ids(body),np.zeros(len(new))])
+    # Blend the new normals across the UV seam and the relaxed rows.
+    normals=child(body,'LayerElementNormal')
+    ns=child(normals,'Normals').props[0]
+    ix=np.r_[child(normals,'NormalsIndex').props[0],np.zeros(new.size,dtype=int)]
+    ids=np.r_[edges[:,0],new.ravel()]
+    select=np.r_[changed,True,True][ids]
+    mesh=bpy.data.meshes.new('Armholes')
+    mesh.from_pydata(p.tolist(),[],faces+new.tolist(),shade_flat=False)
+    mesh.update()
+    verts,lookup=np.unique(ids[select],return_inverse=True)
+    ix[select]=len(ns)//3+lookup
+    write(normals,'NormalsIndex',ix)
+    write(normals,'Normals',np.r_[ns,np.array([mesh.vertices[i].normal[:] for i in verts]).ravel()])
+    bpy.data.meshes.remove(mesh)
+    parents={c.props[1]:c.props[2] for c in child(root,'Connections').elems if c.props[0]==b'OO'}
+    clusters={q.props[1].split(b'\0')[0]:q for q in child(root,'Objects').elems
+              if q.props[2]==b'Cluster' and parents.get(parents.get(q.props[0]))==body.props[0]}
+    chest=clusters[b'Chest']
+    # Fade the upper-arm influence into the chest over the *whole* armhole,
+    # including the adjacent shirt. Otherwise the old cut puckers when lifted.
+    transfer=np.zeros(len(p))
+    for name in (b'UpperArm.L',b'UpperArm.R'):
+        arm=clusters[name]
+        ids=np.array(child(arm,'Indexes').props[0])
+        weight=np.array(child(arm,'Weights').props[0])
+        x,y,z=p[ids].T
+        t=np.clip((z-1180)/95,0,1)
+        t=t*t*(3-2*t)
+        transfer[ids]+=weight*(1-t)
+        write(arm,'Weights',weight*t)
+    torso=np.array(child(chest,'Indexes').props[0])
+    assert np.isclose(transfer.sum(),transfer[torso].sum())
+    write(chest,'Weights',np.array(child(chest,'Weights').props[0])+transfer[torso])
+    write(chest,'Indexes',np.r_[child(chest,'Indexes').props[0],indices])
+    write(chest,'Weights',np.r_[child(chest,'Weights').props[0],1.,1.])
+
+def line_sleeves(tailor):
+    # The return at the hem reverses the loft tangent. Keep the last
+    # outward frame through the turn so opposite sides never cross.
+    p=coords(tailor)
+    ids=np.concatenate(polys(tailor))
+    uv=layer_uv(tailor)
+    for start in (0,1368):
+        rings=p[start:start+640].reshape(16,40,3)
+        centers=rings.mean(axis=1)
+        frame=rings[10]-centers[10]
+        for k,r in enumerate([68,62,57,24],12):
+            rings[k]=centers[k]+frame*(r/64)
+            mask=(ids>=start+40*k)&(ids<start+40*(k+1))
+            j=(ids[mask]-start)%40
+            uv[mask,0]=[.78,.51,.345,.245][k-12]+.04*np.cos(j*math.tau/40)
+    write(tailor,'Vertices',p*.001)
+    set_uv(tailor,uv)
+    # Smooth shading through the turned edge, retaining the grip normals.
+    mesh=bpy.data.meshes.new('Cuff')
+    mesh.from_pydata(p.tolist(),[],polys(tailor),shade_flat=False)
+    mesh.update()
+    layer=child(tailor,'LayerElementNormal')
+    normals=child(layer,'Normals').props[0]
+    ix=np.array(child(layer,'NormalsIndex').props[0])
+    inside=((ids>=440)&(ids<640))|((ids>=1808)&(ids<2008))
+    verts,lookup=np.unique(ids[inside],return_inverse=True)
+    ix[inside]=len(normals)//3+lookup
+    write(layer,'NormalsIndex',ix)
+    write(layer,'Normals',np.r_[normals,np.array([mesh.vertices[i].normal[:] for i in verts]).ravel()])
+    bpy.data.meshes.remove(mesh)
+
 def finish(source,dest):
     assert os.path.abspath(source)!=os.path.abspath(dest)
     root,ver=parse_fbx.parse(source)
@@ -514,8 +649,7 @@ def finish(source,dest):
 
     swatches=[Samples(os.path.join(os.path.dirname(source),'Horora_'+n+'.png')) for n in ['Color','Face']]
     join_roots(body,trim,swatches)
-    scalp=mathutils.bvhtree.BVHTree.FromPolygons(coords(body),polys(body))
-    cut_mask(body)
+    scalp=cut_mask(body)
     portrait=Portrait()
     face_shell(portrait)
     portrait.fringe_start=len(portrait.p)
@@ -537,6 +671,8 @@ def finish(source,dest):
     uv[seam,0]=.5+122/992
     set_uv(body,uv)
     for side in ['L','R']:tail_seams(part('Tail_'+side),swatches[0])
+    close_armholes(root,body)
+    line_sleeves(tailor)
     trim.commit(root,tailor)
     encode_bin.write(dest,serialize(root),ver)
 

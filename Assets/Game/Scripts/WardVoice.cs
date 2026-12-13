@@ -8,6 +8,7 @@ namespace Ponyeo {
         AudioSource throat;
         AudioClip[] moans,attacks;
         AudioClip contactSound;
+        AudioClip rattle,rushCry;
         int lastMoan=-1,nextAttack;
         float nextMoan;
         bool fading,voicePaused;
@@ -31,7 +32,20 @@ namespace Ponyeo {
                 contactSound=Clip("Impact");
             }
             nextMoan=Random.Range(.2f,.55f);
+            if(voice==WardVoice.Matron&&!showcase){
+                rattle=Resources.Load<AudioClip>("WardAudio/MatronRattle");
+                rushCry=Resources.Load<AudioClip>("WardAudio/MatronRush");
+                contactSound=Resources.Load<AudioClip>("WardAudio/MatronBite");
+            }
             voicePaused=fading=false;
+        }
+        void MatronCry(bool rush){
+            fading=false;
+            throat.clip=rush?rushCry:rattle;
+            throat.pitch=rush?1:Random.Range(.83f,1.08f);
+            throat.volume=rush?.76f:.53f;
+            throat.Play();
+            nextMoan=Random.Range(4.2f,7.3f);
         }
         void OnDisable(){
             if(throat)throat.Stop();
@@ -81,7 +95,10 @@ namespace Ponyeo {
             if(tour.BlockInput&&!tour.Hidden&&(tour.Entered||tour.opening&&tour.opening.Active))return;
             if(Motion is not ("Idle" or "Walk" or "Crouch" or "DuckWalk"))return;
             nextMoan-=dt;
-            if(nextMoan<=0&&!throat.isPlaying)Vocalize(false);
+            if(nextMoan<=0&&!throat.isPlaying){
+                if(voice==WardVoice.Matron&&Random.value<.65f)MatronCry(false);
+                else Vocalize(false);
+            }
         }
     }
 }

@@ -139,6 +139,10 @@ public static class RodinSurfaceBake {
 
             var v=p[j]*100000;
             float h=v.z-1400,side=Abs(v.x);
+            if(v.z>1020 && v.z<1280 && (-v.y>28 || side>93) && side<140){
+                data[j]=Vector3.forward;
+                continue;
+            }
             if(v.y>0 && h>-74){
                 data[j]=new Vector3(uv[j].x,uv[j].y,1);
                 continue;
@@ -172,6 +176,24 @@ public static class RodinSurfaceBake {
         Bake("Horora_Color.png",source,mesh,data,
             (pos,d,c)=>{
                 float z=pos.z;
+                if(z<1285){
+                    float depth=-pos.y,side=Abs(pos.x);
+                    // The loops and tails stand proud of the blouse. Separate them
+                    // by their depth, even along the pale inner fold of the ribbon.
+                    float edge=118-13*Ramp(1164,1200,z)-4*Ramp(57,75,side)+2*Ramp(1162,1142,z)*Ramp(37,49,side);
+                    if(z>1040 && z<1225 && depth>(side<29 ? 110 : edge)){
+                        float fold=Ramp(1150,1190,z)*Ramp(35,8,side);
+                        var red=Color.Lerp(new Color(.65f,.17f,.245f),new Color(.48f,.08f,.13f),fold);
+                        return Color.Lerp(c,red,Max(Ramp(.27f,.46f,c.g),Ramp(.51f,.25f,c.r-c.g)*Ramp(.17f,.39f,c.r)));
+                    }
+                    float seam=Ramp(88,104,side)*Ramp(1075,1115,z)*Ramp(1265,1235,z)*Ramp(60,34,depth);
+                    float occlusion=Ramp(1110,1210,z)*Ramp(77,15,Abs(pos.y-15));
+                    c=Color.Lerp(c,Color.Lerp(new Color(.884f,.797f,.80f),new Color(.831f,.729f,.74f),occlusion),seam);
+                    float panel=Ramp(1034,1064,z)*Ramp(1260,1244,z)*Ramp(105,78,side)*Ramp(33,54,depth);
+                    float bleed=Max(Ramp(.1f,.26f,c.r-c.g),Ramp(.87f,.59f,c.g));
+                    float shadow=Ramp(1095,1160,z)*Ramp(1238,1190,z);
+                    return Color.Lerp(c,Color.Lerp(new Color(.975f,.927f,.93f),new Color(.893f,.814f,.822f),shadow),panel*Max(bleed,Ramp(1215,1230,z)*Ramp(1247,1238,z)*Ramp(43,24,side)));
+                }
                 // Restrict the contrast lift to the combed hair behind the head.
                 if(pos.y>8 && z>1355){
                     float u=d.x,v=d.y;

@@ -33,7 +33,7 @@ namespace Ponyeo {
         }
         public void ExitLocker(){if(Hidden)leaveLocker=true;}
         IEnumerator Shelter(Transform unit){
-            // Remember only a direct sighting while Horora is still outside.
+            // Sample sight or audible running before the shelter takes over movement.
             var witness=LockerWitness();
             InSequence=true;nearLocker=null;leaveLocker=false;
             var motor=player.GetComponent<CharacterController>();

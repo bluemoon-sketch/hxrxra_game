@@ -29,42 +29,27 @@ namespace Ponyeo {
         }
         void LateUpdate(){
             if(Time.deltaTime<=0)return;
-            float stride=player.SideStride;
-            bool side=stride!=0;
-            float run=player.SideRun;
+            float lateral=player.LateralBlend;
             float bodyTurn=player.TravelYaw;
-            bool homeStep=(side||run!=0||bodyTurn!=0)&&player.tour.InFlashback;
+            bool homeStep=(lateral!=0||bodyTurn!=0)&&player.tour.InFlashback;
             if(!motor.isGrounded||player.Busy||(player.tour.InSequence&&!homeStep)||!player.enabled){
                 pelvis=0;foreach(var leg in legs)leg.correction=0;return;
             }
-            // Cancel only the diagonal body turn, preserving the clip's own head motion.
-            float headTurn=-bodyTurn;
-            if(run!=0){
-                // Turn the legs before sampling the feet. The chest retains 38 degrees
-                // of yaw. Let the head follow partway without moving the torch arm.
-                hips.rotation=Quaternion.AngleAxis(88*run,Vector3.up)*hips.rotation;
-                spine.rotation=Quaternion.AngleAxis(-26*run,Vector3.up)*spine.rotation;
-                chest.rotation=Quaternion.AngleAxis(-24*run,Vector3.up)*chest.rotation;
-                float glance=Mathf.SmoothStep(-16f,16f,(run+1f)*.5f);
-                headTurn+=glance-38*run;
+            // Use the same leg direction for walking and running. Limit the combined
+            // turn when switching between a diagonal and a lateral stride.
+            if(lateral!=0){
+                float legTurn=Mathf.Clamp(bodyTurn+88f*lateral,-88f,88f)-bodyTurn;
+                hips.rotation=Quaternion.AngleAxis(legTurn,Vector3.up)*hips.rotation;
+                spine.rotation=Quaternion.AngleAxis(62f*lateral-legTurn,Vector3.up)*spine.rotation;
+                chest.rotation=Quaternion.AngleAxis(-24f*lateral,Vector3.up)*chest.rotation;
             }
+            // Preserve the clip's head motion and keep the glance independent of the torch.
+            float headTurn=player.GlanceYaw-bodyTurn-38f*lateral;
             if(headTurn!=0)head.rotation=Quaternion.AngleAxis(headTurn,Vector3.up)*head.rotation;
             float blend=1-Mathf.Exp(-26*Time.deltaTime);
             float low=0;
-            float phase=player.SidePhase;
-            float weight=side?Mathf.Sin(Mathf.PI*phase):0;
-            var right=Quaternion.Euler(0,player.yaw,0)*Vector3.right;
             foreach(var leg in legs){
                 Vector3 ankle=leg.ankle.position;
-                if(side){
-                    // Lead with the outside foot, then close the stance. Subtract the
-                    // root's travel so the supporting shoe stays planted in the world.
-                    bool lead=(stride>0)==(leg==legs[1]);
-                    float swing=Mathf.Clamp01(phase*2-(lead?0:1));
-                    float offset=Mathf.SmoothStep(0,1,swing)-player.SideProgress;
-                    float lift=Mathf.Sin(swing*Mathf.PI);
-                    ankle+=right*(stride*offset)+Vector3.up*(.052f*lift*lift);
-                }
                 float sole=transform.position.y+.09f;
                 float contact=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.012f,.092f,ankle.y-sole));
                 float dy=0;
@@ -79,10 +64,9 @@ namespace Ponyeo {
                 leg.target=ankle+Vector3.up*leg.correction;
             }
             pelvis=Mathf.Lerp(pelvis,low,blend);
-            hips.position+=Vector3.up*(pelvis-.036f*weight*weight);
-            if(side)hips.position-=right*(stride*.065f*Mathf.Sin(phase*2*Mathf.PI));
+            hips.position+=Vector3.up*pelvis;
             foreach(var leg in legs){
-                if(!side&&Mathf.Abs(leg.correction-pelvis)<.0005f)continue;
+                if(Mathf.Abs(leg.correction-pelvis)<.0005f)continue;
                 var rotation=leg.ankle.rotation;
                 var a=leg.thigh.position;var b=leg.shin.position;var c=leg.ankle.position;
                 float upper=Vector3.Distance(a,b),lower=Vector3.Distance(b,c);

@@ -7,6 +7,7 @@ namespace Ponyeo {
     internal sealed class HororaTumble {
         readonly Transform root,hips,spine,head;
         readonly Limb leftLeg,rightLeg,leftArm,rightArm;
+        readonly bool thrown;
 
         readonly struct Limb {
             readonly Transform top,joint,end;
@@ -31,7 +32,8 @@ namespace Ponyeo {
             }
         }
 
-        public HororaTumble(HororaPlayer player){
+        public HororaTumble(HororaPlayer player,bool thrown=false){
+            this.thrown=thrown;
             root=player.transform;
             var rig=player.visual.GetComponentsInChildren<Transform>();
             Transform Bone(string name)=>rig.First(b=>b.name==name);
@@ -51,23 +53,28 @@ namespace Ponyeo {
             float tuck=Ease(1.4f,1.99f);
             float rise=Ease(1.93f,2.84f);
             float recoil=Ease(0,.22f)*(1-sit);
+            float flight=thrown?Mathf.Clamp01(time/.45f):0;
+            float lift=1.24f*flight*(1-flight);
             var seat=Vector3.Lerp(new Vector3(0,.865f,0),new Vector3(.03f,.145f,-.38f),fall);
+            seat.y+=lift;
             seat+=new Vector3(0,.027f,-.03f)*impact;
             seat=Vector3.Lerp(seat,new Vector3(.08f,.275f,-.16f),tuck);
             seat=Vector3.Lerp(seat,new Vector3(0,.865f,0),rise);
             hips.position=Vector3.Lerp(hips.position,root.TransformPoint(seat),weight);
-            float lean=-37*recoil-13*impact-14*sit+54*tuck-40*rise;
+            float lean=-37*recoil-13*impact-14*sit+54*tuck-40*rise-32*lift;
+            if(thrown)spine.rotation=Quaternion.AngleAxis(42*lift+11*impact,root.forward)*spine.rotation;
             spine.rotation=Quaternion.AngleAxis(lean,root.right)*spine.rotation;
             head.rotation=Quaternion.AngleAxis(-.68f*lean+16*impact,root.right)*head.rotation;
 
             // Let one heel skid, then draw both feet underneath her before pushing off.
             float slide=Ease(.14f,.5f)*(1-tuck);
-            leftLeg.Reach(root,new Vector3(-.15f,.086f+.088f*impact,.1f+.21f*slide),new Vector3(-.32f,.5f,1),weight,true);
-            rightLeg.Reach(root,new Vector3(.15f,.086f,-.08f+.17f*slide),new Vector3(.43f,.5f,1),weight,true);
+            leftLeg.Reach(root,new Vector3(-.15f,.086f+.088f*impact+1.58f*lift,.1f+.21f*slide+lift),new Vector3(-.32f,.5f,1),weight,true);
+            rightLeg.Reach(root,new Vector3(.15f,.086f+lift,-.08f+.17f*slide+.82f*lift),new Vector3(.43f,.5f,1),weight,true);
             var brace=new Vector3(.32f,.055f,-.59f);
             var hand=Vector3.Lerp(new Vector3(.42f,1.4f,.19f),brace,Ease(.12f,.49f));
             hand=Vector3.Lerp(hand,new Vector3(.32f,.19f,.13f),Ease(1.46f,1.99f));
             hand=Vector3.Lerp(hand,new Vector3(.22f,.88f,.075f),rise);
+            hand+=new Vector3(.65f,1.86f,.3f)*lift;
             rightArm.Reach(root,hand,new Vector3(.56f,-.32f,-1),weight);
             leftArm.Reach(root,seat+new Vector3(-.22f,.62f-.28f*sit+.08f*rise,.24f),new Vector3(-.6f,-1,-.1f),weight);
         }

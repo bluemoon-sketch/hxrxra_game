@@ -6,7 +6,7 @@ namespace Ponyeo {
         const float PushDuration=.42f;
         const float GripDistance=.64f,ApproachTime=.45f;
         int matronHits;
-        float closeTime,pushTime,biteTime,windup;
+        float pushTime,biteTime;
         Vector3 pushDir;
         Transform otherShoulder;
         public bool Biting {get;private set;}
@@ -15,7 +15,7 @@ namespace Ponyeo {
             pushDir=Flat(transform.position-source).normalized;
             if(pushDir==Vector3.zero)pushDir=-transform.forward;
             pushTime=PushDuration;
-            closeTime=0;
+            restUntil=Mathf.Max(restUntil,Time.time+PushDuration+2f);
             path.Reset();
         }
         void PushBack(float dt){
@@ -29,17 +29,17 @@ namespace Ponyeo {
             BindUpperBody();
             otherShoulder=rightShoulder;
             Biting=true;
-            biteTime=closeTime=0;
+            biteTime=listen=0;
             path.Reset();
             var delta=Flat(tour.player.transform.position-transform.position);
-            transform.rotation=Quaternion.LookRotation(delta);
+            if(delta.sqrMagnitude>.0001f)transform.rotation=Quaternion.LookRotation(delta);
             if(delta.magnitude>.78f){
                 Play("Run",.07f);
-                clips["Run"].speed=MatronPace;
+                clips["Run"].speed=MatronRunSpeed/RunSpeed;
             }else Play("Idle",.07f);
             Vocalize(true);
             // Give the slower approach enough time to reach the shoulders at maximum range.
-            return Mathf.Max(0,(delta.magnitude-GripDistance)/(RunSpeed*MatronPace)-ApproachTime);
+            return Mathf.Max(0,(delta.magnitude-GripDistance)/MatronRunSpeed-ApproachTime);
         }
 
         internal bool HoldPlayer(float time){
@@ -48,41 +48,39 @@ namespace Ponyeo {
             var delta=Flat(target-transform.position);
             if(!Clear(target,.73f))return false;
             if(time<ApproachTime&&delta.magnitude>GripDistance+.01f){
-                body.Move(delta.normalized*Mathf.Min(delta.magnitude-GripDistance,Time.deltaTime*RunSpeed*MatronPace));
+                body.Move(delta.normalized*Mathf.Min(delta.magnitude-GripDistance,Time.deltaTime*MatronRunSpeed));
             }else Play("Idle",.09f);
             return time<ApproachTime||delta.magnitude<.89f;
         }
+        internal void PoseThrow(float time)=>biteTime=1.28f+time;
         internal void BiteContact()=>tour.player.WardDamage(contactSound);
-        internal void ReleasePlayer(){
+        internal void ReleasePlayer(bool threw){
             Biting=false;
             Play("Idle",.1f);
-            Track(tour.player.transform.position);
+            if(threw){
+                restUntil=Time.time+5f;
+                quietTime=0;
+                rushTimer=RushInterval;
+            }
+            path.Reset();
         }
 
-        void PoseWarning(){
-            BindUpperBody();
-            windup=Mathf.SmoothStep(0,1,(closeTime-3.2f)/1.8f);
-            LeanIn(windup);
-        }
-        void LeanIn(float weight){
-            chestJoint.localRotation*=Quaternion.Euler(10*weight,0,0);
-            headJoint.localRotation*=Quaternion.Euler(-14*weight,0,23*weight);
-            for(int i=0;i<2;i++){
-                var target=shoulders[i].position+transform.forward*.52f-Vector3.up*.14f;
-                Grip(i,target,(i==0?.78f:.54f)*weight);
-            }
-        }
-        // Layer the grip and two short pulls over the animated step and breathing.
+        // Clamp both shoulders, tear sideways twice, wind back and shove with both arms.
         void PoseBite(){
             float Ease(float start,float duration)=>Mathf.SmoothStep(0,1,(biteTime-start)/duration);
-            if(windup>0&&biteTime<.36f)LeanIn(windup*(1-Ease(.04f,.32f)));
-            float hold=Ease(.04f,.32f)*(1-Ease(1.17f,.31f));
-            float snap=Ease(.46f,.19f)*(1-Ease(1.02f,.33f));
-            float tug=Ease(.77f,.13f)*(1-Ease(.91f,.14f));
-            chestJoint.localRotation*=Quaternion.Euler(18*hold+34*snap-9*tug,-12*snap+8*tug,4*hold);
-            headJoint.localRotation*=Quaternion.Euler(-21*hold+16*snap,-13*snap,14*snap-24*tug);
-            Grip(0,tour.player.leftShoulder.position,hold);
-            Grip(1,otherShoulder.position,hold);
+            float hold=Ease(0,.24f)*(1-Ease(1.27f,.13f));
+            float snap=Ease(.37f,.16f)*(1-Ease(.95f,.24f));
+            float tug=Ease(.6f,.1f)*(1-Ease(.71f,.11f))-.82f*Ease(.81f,.08f)*(1-Ease(.9f,.12f));
+            float load=Ease(.95f,.21f)*(1-Ease(1.16f,.13f));
+            float thrust=Ease(1.16f,.14f)*(1-Ease(1.47f,.55f));
+            chestJoint.localRotation*=Quaternion.Euler(18*hold+36*snap-8*tug-24*load+26*thrust,
+                -12*snap+17*tug-19*load+10*thrust,4*hold+9*tug);
+            headJoint.localRotation*=Quaternion.Euler(-21*hold+16*snap+11*load-14*thrust,-13*snap,14*snap-28*tug);
+            for(int i=0;i<2;i++){
+                var shoulder=i==0?tour.player.leftShoulder:otherShoulder;
+                var push=shoulders[i].position+transform.forward*.7f+Vector3.up*.08f;
+                Grip(i,Vector3.Lerp(shoulder.position,push,thrust),Mathf.Max(hold,thrust));
+            }
         }
     }
 
@@ -97,10 +95,63 @@ namespace Ponyeo {
             flashlight.enabled=false;
             Animate(Crouched?"Crouch":"Idle",.09f);
         }
-        internal void Struggle()=>Timed("Hit",.75f,.045f);
+        internal void Struggle()=>Timed("Hit",.68f,.035f);
+
+        // Leave room for the upper body to land, even when the grab started beside a wall.
+        internal Vector3 ThrowPath(Vector3 forward){
+            Vector3 best=Vector3.zero;
+            float r=motor.radius+.045f;
+            foreach(float angle in new[]{0f,38f,-38f,73f,-73f,93f,-93f}){
+                var dir=Quaternion.AngleAxis(angle,Vector3.up)*forward;
+                var from=transform.position;
+                float length=2.65f;
+                if(Physics.CapsuleCast(from+Vector3.up*(r+.06f),from+Vector3.up*1.49f,r,dir,out var hit,
+                    length+.65f,1,QueryTriggerInteraction.Ignore))length=Mathf.Max(0,hit.distance-.65f);
+                if(length>best.magnitude)best=dir*length;
+                if(length>=2.25f)break;
+            }
+            return best;
+        }
+        internal void SlideAfterThrow(Vector3 step){
+            motor.Move(step+Vector3.down*(Time.deltaTime*2));
+            gravity=-2;
+        }
     }
 
     public sealed partial class HospitalTour {
+        Material biteInk;
+        float bloodAt=float.NegativeInfinity;
+        public bool BloodOnScreen=>Time.time-bloodAt<3.45f;
+
+        void DrawBiteBlood(){
+            if(!BloodOnScreen||Event.current.type!=EventType.Repaint)return;
+            if(!biteInk)biteInk=new Material(Resources.Load<Shader>("MatronBlood"));
+            biteInk.SetFloat("_Age",Time.time-bloodAt);
+            biteInk.SetFloat("_Aspect",(float)Screen.width/Mathf.Max(1,Screen.height));
+            biteInk.SetFloat("_Seed",Mathf.Repeat(bloodAt,1));
+            Graphics.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture,biteInk);
+        }
+
+        // Pick a side with sight lines to the entire arc, including the seated landing.
+        static Vector3 ThrowCamera(Vector3 start,Vector3 travel,Quaternion facing,Vector3 previousSide){
+            Vector3 best=previousSide;
+            float bestScore=float.NegativeInfinity;
+            for(int i=0;i<12;i++){
+                var side=facing*Quaternion.Euler(0,i*30,0)*Vector3.right;
+                float room=2.35f;
+                for(int j=0;j<=4;j++){
+                    float u=j*.25f;
+                    var focus=start+travel*Mathf.Min(1,u*1.3f)+Vector3.up*(j==4?1.05f:1.05f-.54f*u);
+                    var dir=(side+Vector3.up*.41f).normalized;
+                    if(Physics.SphereCast(focus,.19f,dir,out var hit,room,1,QueryTriggerInteraction.Ignore))
+                        room=hit.distance;
+                }
+                float score=room-.66f*Mathf.Abs(Vector3.Dot(side,facing*Vector3.forward))+.12f*Vector3.Dot(side,previousSide);
+                if(score>bestScore){bestScore=score;best=side;}
+            }
+            return best;
+        }
+
         internal IEnumerator MatronBite(WardMonster hunter){
             InSequence=true;
             player.PrepareForBite();
@@ -112,8 +163,8 @@ namespace Ponyeo {
             var view=player.view.transform;
             var fill=new GameObject("Matron close-up").AddComponent<Light>();
             fill.color=new Color(.65f,.78f,1f);
-            fill.range=3;
-            fill.intensity=.87f;
+            fill.range=3.75f;
+            fill.intensity=4.2f;
             var focus=victim.position+Vector3.up*1.45f-hunter.transform.forward*.27f;
             float Room(Vector3 dir)=>Physics.SphereCast(focus,.15f,dir,out var hit,1.55f,1,QueryTriggerInteraction.Ignore)
                 ?Mathf.Max(.12f,hit.distance-.04f):1.55f;
@@ -123,29 +174,64 @@ namespace Ponyeo {
             float room=Room(offset);
             bool contact=false;
             try{
-                for(float t=-approachDelay;t<1.5f;t+=Time.deltaTime){
+                for(float t=-approachDelay;t<1.28f;t+=Time.deltaTime){
                     if(!hunter||!hunter.isActiveAndEnabled||!hunter.HoldPlayer(t))break;
                     victim.rotation=Quaternion.Slerp(from,face,Mathf.SmoothStep(0,1,t/.3f));
-                    if(!contact&&t>=.65f){
+                    if(!contact&&t>=.53f){
+                        bloodAt=Time.time;
                         contact=true;
                         hunter.BiteContact();
                         player.Struggle();
                     }
-                    float snap=Mathf.SmoothStep(0,1,(t-.45f)/.22f)*(1-Mathf.SmoothStep(0,1,(t-.97f)/.45f));
-                    float shake=contact?.032f*Mathf.Sin((t-.65f)*86)*Mathf.Clamp01(1-(t-.65f)/.37f):0;
+                    float snap=Mathf.SmoothStep(0,1,(t-.35f)/.18f)*(1-Mathf.SmoothStep(0,1,(t-.93f)/.29f));
+                    float shake=contact?.057f*Mathf.Sin((t-.53f)*86)*Mathf.Clamp01(1-(t-.53f)/.53f):0;
                     view.position=focus+offset*(room*(1-.22f*snap));
                     view.LookAt(focus+Vector3.up*(.07f-.10f*snap+shake));
                     fill.transform.position=view.position+Vector3.up*.35f;
                     yield return null;
                 }
+                if(!contact||!hunter||!hunter.isActiveAndEnabled)yield break;
+                var path=player.ThrowPath(hunter.transform.forward);
+                var thrownFacing=path.sqrMagnitude>.001f?Quaternion.LookRotation(-path):face;
+                var throwSide=ThrowCamera(victim.position,path,thrownFacing,side);
+                player.Animate("Idle",.06f);
+                tumble=new HororaTumble(player,true);
+                float previous=0;
+                bool landed=false;
+                for(float t=0;t<2.18f;t+=Time.deltaTime){
+                    if(!hunter||!hunter.isActiveAndEnabled)break;
+                    hunter.PoseThrow(t);
+                    float travel=Mathf.Clamp01(t/.59f);
+                    float fraction=travel*(1.32f-.32f*travel);
+                    if(previous<1)player.SlideAfterThrow(path*(fraction-previous));
+                    previous=fraction;
+                    victim.rotation=Quaternion.Slerp(face,thrownFacing,Mathf.SmoothStep(0,1,t/.22f));
+                    tumbleTime=t<.48f?t:.48f+(t-.48f)*1.56f;
+                    if(!landed&&t>=.44f){
+                        landed=true;
+                        cues.PlayOneShot(Resources.Load<AudioClip>("Foley/HororaTumble"),.87f);
+                    }
+                    float jolt=landed?Mathf.Sin((t-.44f)*74)*Mathf.Exp(-10*(t-.44f)):0;
+                    float low=Mathf.SmoothStep(0,1,t/.47f)*(1-Mathf.SmoothStep(0,1,(t-1.23f)/.8f));
+                    focus=victim.position+Vector3.up*(1.05f-.59f*low);
+                    var armVector=(throwSide+Vector3.up*.41f).normalized*(2.34f-.24f*low);
+                    float distance=armVector.magnitude;
+                    if(Physics.SphereCast(focus,.15f,armVector.normalized,out var wall,distance,1,QueryTriggerInteraction.Ignore))
+                        distance=Mathf.Max(.16f,wall.distance-.04f);
+                    view.position=focus+armVector.normalized*distance;
+                    view.LookAt(focus+Vector3.up*(.088f*jolt));
+                    view.Rotate(0,0,7*low+5*jolt);
+                    fill.transform.position=Vector3.Lerp(view.position,focus,.25f)+Vector3.up*.4f;
+                    yield return null;
+                }
             }finally{
+                tumble=null;
                 Destroy(fill.gameObject);
-                if(hunter)hunter.ReleasePlayer();
+                if(hunter)hunter.ReleasePlayer(contact);
                 player.ShowEquipment(true);
                 player.flashlight.enabled=player.lightOn;
                 InSequence=false;
-                if(contact&&hunter)player.WardRecoil(hunter.transform.position);
-                else player.Animate("Idle",.1f);
+                player.Animate("Idle",.1f);
                 player.PlaceCamera(1);
             }
         }

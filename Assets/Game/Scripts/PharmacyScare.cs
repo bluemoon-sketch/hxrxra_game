@@ -278,8 +278,7 @@ namespace Ponyeo {
         void LateUpdate(){
             if(Biting){PoseBite();return;}
             if(lockerReach>0){PoseLockerGrab();return;}
-            if(closeTime>3.2f&&Motion=="Idle"){PoseWarning();return;}
-            windup=0;
+            if(voice==WardVoice.Matron&&!showcase){PoseBlindHunt();return;}
             if(!pushedDoor)return;
             chestJoint.localRotation*=Quaternion.Euler(-24*snarl,0,0);
             headJoint.localRotation*=Quaternion.Euler(-23*snarl,6*snarl*Mathf.Sin(Time.time*37),0);
