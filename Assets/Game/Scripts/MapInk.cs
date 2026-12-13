@@ -4,7 +4,7 @@ namespace Ponyeo {
     // Pen paths in plan pixels, with rounded joins and a lighter touch at either end.
     // Rasterize once, so the ink stays still as the map repaints at different resolutions.
     static class MapInk {
-        public static readonly Texture2D Cross,Padlock,Hatching;
+        public static readonly Texture2D Cross,Padlock,Hatching,Check;
         static readonly Color32 ink=new(171,36,39,255);
         static readonly Color32 paper=new(255,244,213,255);
 
@@ -15,6 +15,11 @@ namespace Ponyeo {
             x.Line(ink,6, 45,5, 36,13, 17,32, 5,48);
             x.Line(ink,2, 47,9, 31,22, 9,47);
             Cross=x.Finish("Map - crossed out");
+
+            var check=new Pen(52,48);
+            check.Line(ink,5.4f, 4,23, 10,27, 17,39, 24,29, 36,14, 49,4);
+            check.Line(ink,2, 6,27, 16,43, 33,19, 44,9);
+            Check=check.Finish("Map - cleared");
 
             var l=new Pen(52,54);
             // A little uninked paper masks the printed door line inside the lock.

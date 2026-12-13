@@ -86,7 +86,14 @@ namespace Ponyeo {
             switch(page){
                 case TitlePrompt:Restart(EntryMode.NewGame);break;
                 case QuitPrompt:Quit();break;
-                case LoadPrompt when PlayerPrefs.HasKey(checkpoint):Restart(EntryMode.Load);break;
+                case LoadPrompt when PlayerPrefs.HasKey(checkpoint):
+                    if(onTitle){
+                        // Let the title and its music fade together before reloading the scene.
+                        page=0;
+                        loadFromTitle=true;
+                        startRequested=true;
+                    }else Restart(EntryMode.Load);
+                    break;
                 default:Back();break;
             }
         }

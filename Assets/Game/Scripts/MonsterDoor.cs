@@ -36,7 +36,7 @@ namespace Ponyeo {
         void BeginPounding(){
             QuietRoar();
             if(!pounding){
-                pounding=gameObject.AddComponent<AudioSource>();
+                pounding=gameObject.AddGameAudio();
                 pounding.playOnAwake=false;
                 pounding.spatialBlend=.88f;
                 pounding.rolloffMode=AudioRolloffMode.Linear;

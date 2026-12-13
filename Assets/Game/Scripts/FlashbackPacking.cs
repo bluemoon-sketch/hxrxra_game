@@ -177,7 +177,7 @@ namespace Ponyeo {
                 player.PlaceCamera(1);
             }
         }
-        enum MirrorPose { Peace, Flower, Wave }
+        enum MirrorPose { Peace, Wave }
         MirrorPose mirrorPose;
         float mirrorPoseTime=-1;
         IEnumerator PoseAtMirror(){
@@ -205,7 +205,7 @@ namespace Ponyeo {
             });
             mirrorPoseTime=-1;
             reflection.CloseUp=false;
-            mirrorPose=mirrorPose==MirrorPose.Wave?MirrorPose.Peace:mirrorPose+1;
+            mirrorPose=mirrorPose==MirrorPose.Peace?MirrorPose.Wave:MirrorPose.Peace;
             player.yaw=mirror.eulerAngles.y;
         }
 
@@ -214,17 +214,16 @@ namespace Ponyeo {
             float u=mirrorPoseTime;
             float weight=Phase(u,0,.22f)*(1-Phase(u,.81f,1));
             if(weight<=0)return;
-            bool flower=mirrorPose==MirrorPose.Flower,waving=mirrorPose==MirrorPose.Wave;
+            bool waving=mirrorPose==MirrorPose.Wave;
             float wave=waving?Mathf.Sin(u*28)*.36f:0;
-            float tilt=flower?6:waving?-11:12;
-            chest.rotation=Quaternion.AngleAxis(weight*(flower?0:waving?10:-9),body.up)*chest.rotation;
+            float tilt=waving?-11:12;
+            chest.rotation=Quaternion.AngleAxis(weight*(waving?10:-9),body.up)*chest.rotation;
             head.rotation=Quaternion.AngleAxis(weight*tilt,body.forward)*head.rotation;
             var localHead=body.InverseTransformPoint(head.position);
-            var wrist=localHead+(flower?new Vector3(.046f,-.068f,.145f):
-                waving?new Vector3(.25f,-.035f+.014f*wave,.21f):new Vector3(.143f,-.076f,.166f));
-            var along=body.TransformDirection(flower?.63f:waving?.14f+wave:.18f,1,flower?-.17f:.04f).normalized;
+            var wrist=localHead+(waving?new Vector3(.25f,-.035f+.014f*wave,.21f):new Vector3(.143f,-.076f,.166f));
+            var along=body.TransformDirection(waving?.14f+wave:.18f,1,.04f).normalized;
             var basis=Quaternion.LookRotation((index.position+little.position)*.5f-hand.position,index.position-little.position);
-            var palm=Quaternion.LookRotation(along,flower?body.forward:-body.right);
+            var palm=Quaternion.LookRotation(along,-body.right);
             var turn=palm*Quaternion.Inverse(basis)*hand.rotation;
             var arc=Mathf.Sin(weight*Mathf.PI);
             var goal=Vector3.Lerp(hand.position,body.TransformPoint(wrist),weight)+body.forward*(.19f*arc);
@@ -241,18 +240,6 @@ namespace Ponyeo {
                 var middle=player.gripJoints[2];
                 middle.rotation=Quaternion.AngleAxis(-12*weight,normal)*middle.rotation;
             }
-            if(!flower)return;
-            // The left hand uses the relaxed blend shape on the flashlight rig.
-            var left=player.leftPalm;
-            var fingers=body.TransformDirection(-.63f,1,-.17f).normalized;
-            var thumb=body.forward;
-            var grip=Quaternion.LookRotation(player.torchAim.position-player.torchLens.position,player.torchLens.position-left.position);
-            var cup=Quaternion.LookRotation(thumb,.060f*fingers+.027f*Vector3.Cross(fingers,thumb));
-            var leftGoal=body.TransformPoint(localHead+new Vector3(-.046f,-.068f,.145f));
-            SolveArm(player.leftShoulder,player.leftElbow,left,
-                Vector3.Lerp(left.position,leftGoal,weight)+body.forward*(.19f*arc),
-                Quaternion.Slerp(left.rotation,cup*Quaternion.Inverse(grip)*left.rotation,weight),body.TransformDirection(-.38f,-1,.14f));
-            player.AlignLeftWrist();
         }
 
         float mochiTime=-1;

@@ -8,7 +8,9 @@ namespace Ponyeo {
         static readonly string[] titleLetters={"명","숙","종","합","병","원"};
         Font titleFont;
         [System.NonSerialized] GUIStyle titleType,titleOption;
-        bool onTitle,startRequested;
+        bool onTitle,startRequested,loadFromTitle;
+        const float titleMusicGain=.47f;
+        AudioSource titleMusic;
         float titleAge,titleOpacity;
         int titleChoice;
         Vector2? lastTitleMouse;
@@ -16,7 +18,10 @@ namespace Ponyeo {
         // All changes are local to the title wait. The opening pan uses the original night lighting.
         Light titleMoon;
         const float firstWindow=10,secondWindow=firstWindow+25,windowDuration=3;
+        const float windowPeak=.13f;
         float moonRest,nextStrike,flashAge,thunderAt;
+        AudioClip[] titleThunder;
+        int nextRoll;
         Color fogRest;
         Renderer titleFacade;
         Material[] facadeRest;
@@ -30,12 +35,17 @@ namespace Ponyeo {
             nextStrike=Random.Range(4.5f,7.5f);
             flashAge=1;
             thunderAt=float.PositiveInfinity;
+            titleThunder=new[]{
+                Resources.Load<AudioClip>("WardAudio/TitleThunder1"),
+                Resources.Load<AudioClip>("WardAudio/TitleThunder2")
+            };
+            nextRoll=Random.Range(0,titleThunder.Length);
         }
 
         void TitleWeather(float now,float dt){
             if(now>=nextStrike){
                 flashAge=0;
-                thunderAt=now+Random.Range(.65f,1.45f);
+                thunderAt=now+Random.Range(.4f,.85f);
                 nextStrike=now+Random.Range(11f,20f);
                 // Leave both glimpses clear of lightning and its delayed thunder.
                 float reveal=nextStrike<firstWindow+windowDuration+1?firstWindow:secondWindow;
@@ -52,22 +62,19 @@ namespace Ponyeo {
             }
             if(now>=thunderAt){
                 thunderAt=float.PositiveInfinity;
-                if(detail&&thunder){
-                    detail.clip=thunder;
-                    detail.volume=.32f;
-                    detail.panStereo=Random.Range(-.5f,.5f);
-                    detail.pitch=Random.Range(.91f,1.04f);
-                    detail.Play();
-                }
+                // Layer the roll over the rain, following its outdoor gain without restarting the loop.
+                var roll=titleThunder[nextRoll];
+                nextRoll=(nextRoll+1)%titleThunder.Length;
+                if(roll)weather.PlayOneShot(roll,.86f);
             }
             float time=now-(now<secondWindow?firstWindow:secondWindow);
             if(time>=0&&time<windowDuration){
                 if(!windowGlow)LightTitleWindow();
-                float fade=Mathf.SmoothStep(0,1,time/.15f)*Mathf.SmoothStep(0,1,(windowDuration-time)/.18f);
+                float fade=Mathf.SmoothStep(0,1,time/.55f)*Mathf.SmoothStep(0,1,(windowDuration-time)/.38f);
                 // Brief, uneven dips in the fluorescent tube, never a full blackout.
                 float Dip(float center,float width)=>Mathf.SmoothStep(1,0,Mathf.Abs(time-center)/width);
-                float power=.46f-.11f*Dip(.36f,.11f)-.06f*Dip(.62f,.08f)-.09f*Dip(2.15f,.16f);
-                windowGlow.SetFloat("_Light",fade*power);
+                float power=1-.14f*Dip(.36f,.11f)-.09f*Dip(.62f,.08f)-.12f*Dip(2.15f,.16f);
+                windowGlow.SetFloat("_Light",windowPeak*fade*power);
             }else if(windowGlow)ClearTitleWindow();
         }
 
@@ -108,6 +115,7 @@ namespace Ponyeo {
         }
 
         void EndTitleWeather(){
+            thunderAt=float.PositiveInfinity;
             if(titleMoon){
                 titleMoon.intensity=moonRest;
                 RenderSettings.fogColor=fogRest;
@@ -115,12 +123,31 @@ namespace Ponyeo {
             }
             if(windowGlow)ClearTitleWindow();
         }
+        void StartTitleMusic(){
+            var clip=Resources.Load<AudioClip>("WardAudio/TitleMusic");
+            if(!clip)return;
+            titleMusic=gameObject.AddGameAudio(SoundBus.BGM);
+            titleMusic.playOnAwake=false;
+            titleMusic.spatialBlend=0;
+            titleMusic.loop=true;
+            titleMusic.volume=titleMusicGain;
+            titleMusic.clip=clip;
+            titleMusic.Play();
+        }
+        void StopTitleMusic(){
+            if(!titleMusic)return;
+            titleMusic.Stop();
+            Destroy(titleMusic);
+            titleMusic=null;
+        }
         void OnDisable(){
+            StopTitleMusic();
             if(onTitle)EndTitleWeather();
         }
         IEnumerator WaitForStart(){
             onTitle=true;
             BeginTitleWeather();
+            if(ReadControls&&!startRequested)StartTitleMusic();
             Cursor.lockState=CursorLockMode.None;
             Cursor.visible=true;
             titleFont=Font.CreateDynamicFontFromOSFont(new[]{"Batang","Noto Serif KR","Malgun Gothic"},82);
@@ -138,9 +165,11 @@ namespace Ponyeo {
             while(titleOpacity>0||hopPhase!=0){
                 titleAge+=Time.deltaTime;
                 titleOpacity=Mathf.MoveTowards(titleOpacity,0,Time.deltaTime*4);
+                if(titleMusic)titleMusic.volume=titleMusicGain*titleOpacity;
                 if(hopPhase!=0)AdvanceTitleIdle();
                 yield return null;
             }
+            StopTitleMusic();
             onTitle=false;
         }
 

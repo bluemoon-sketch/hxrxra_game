@@ -63,6 +63,7 @@ namespace Ponyeo {
             PrepareRustyExamKey();
             PrepareDispensaryLab();
             PrepareWardClutter();
+            PrepareGuardOffice();
             StartEntry();
         }
         void Resume(bool pause){
@@ -153,6 +154,7 @@ namespace Ponyeo {
             var startRotation=Quaternion.Euler(-18,0,0);
             cam.SetPositionAndRotation(start,startRotation);
             yield return WaitForStart();
+            if(loadFromTitle){Restart(EntryMode.Load);yield break;}
             for(float t=0;t<2.65f;t+=Time.deltaTime){
                 float k=Mathf.SmoothStep(0,1,t/2.65f);
                 cam.SetPositionAndRotation(Vector3.Lerp(start,end,k),Quaternion.Slerp(startRotation,rotation,k));
@@ -292,6 +294,7 @@ namespace Ponyeo {
             for(int i=0;i<rain.Length;i++)rain[i].localPosition=new Vector3(rain[i].localPosition.x,Mathf.Repeat(11-Time.time*9.8f,11)-(i%2)*11,rain[i].localPosition.z);
             if(k==null)return;
             if(onTitle){TitleInput(k);return;}
+            if(powerPadOpen){UpdatePowerPad(k);return;}
             if(inspectingItem){UpdateItemView(k);return;}
             if(InFlashback){
                 if(opening.BlocksInput)opening.Frame(ReadControls);
@@ -316,13 +319,14 @@ namespace Ponyeo {
             CheckHallBlocks();
             bool use=Down(Key.E)&&!player.Busy;
             canOpen=canClose=false;
-            nearBadge=nearExamKey=nearLab=nearAppeal=false;
+            nearGuardKey=nearBadge=nearExamKey=nearLab=nearAppeal=false;
             if(CheckInjectionRoom(player.transform.position))return;
             if(CheckWashrooms()||CheckSujin(use))return;
             if(CheckMensMirror())return;
             if(TryBloodChip(use||k.eKey.wasPressedThisFrame))return;
             if(TryMapPickup(use||k.eKey.wasPressedThisFrame))return;
             if(TryStaffBadge(use||k.eKey.wasPressedThisFrame))return;
+            if(TryGuardKey(use||k.eKey.wasPressedThisFrame))return;
             if(TryRustyExamKey(use))return;
             if(TryLab(use))return;
             if(TryAppeal(use))return;
@@ -348,6 +352,7 @@ namespace Ponyeo {
                 if(page==0)DrawTitle();else Menu();
                 return;
             }
+            if(powerPadOpen){DrawPowerPad();return;}
             if(inspectingItem){DrawItemView();return;}
             if(appealOpen){
                 SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
@@ -368,7 +373,7 @@ namespace Ponyeo {
             else if(Time.time<mapNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{firstFloorMapName} 획득    [{Binding(Key.M)}] 지도 열기",style);
             else if(Time.time<quickSaveUntil)GUI.Label(new Rect(440,58,400,36),"퀵 세이브 완료",style);
             if(nearPawn)KeyPrompt(PromptAction.Pickup);
-            else if(nearChip||nearMap||nearSafe||nearBadge||nearExamKey||nearLab||nearAppeal)KeyPrompt(PromptAction.Inspect);
+            else if(nearChip||nearMap||nearSafe||nearBadge||nearGuardKey||nearExamKey||nearLab||nearAppeal)KeyPrompt(PromptAction.Inspect);
             else if(nearLocker)KeyPrompt(PromptAction.Hide);
             else if(canOpen&&Boarded(lastDoor))KeyPrompt(CanPry?PromptAction.Pry:PromptAction.Inspect);
             else if(canOpen)KeyPrompt(knownLock?PromptAction.Locked:canClose?PromptAction.Close:

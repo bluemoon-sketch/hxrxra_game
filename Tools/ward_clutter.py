@@ -78,7 +78,13 @@ for name, metres, resolution in [
     ('WeighScale', 1.18, 512), ('DressingCart', 1.11, 1024), ('Sterilizer', .61, 512),
     ('UtilitySink', 1.30, 1024), ('InfusionChair', 1.32, 1024), ('SupplyTrolley', 1.03, 1024),
     ('SharpsBin', .24, 512), ('MedicineCart', 1.16, 1024), ('PanScale', .31, 1024),
-    ('AmberJar', .19, 512), ('LabPapers', .304, 1024), ('LabBasin', .28, 1024)
+    ('AmberJar', .19, 512), ('LabPapers', .304, 1024), ('LabBasin', .28, 1024),
+    ('GuardCCTV', 1.32, 2048), ('GuardRoster', 1.22, 1024), ('GuardDesk', .765, 1024),
+    ('GuardSwitcher', .47, 1024), ('GuardFan', .42, 512), ('GuardRadio', .29, 512),
+    ('GuardKeys', .96, 1024), ('GuardTape', .26, 512), ('GuardClock', .36, 512),
+    ('GuardFiles', .79, 512), ('GuardLog', .445, 1024),
+    ('GuardPharmacy', .152, 512), ('GuardStorage', .155, 512), ('GuardInjection', .15, 512),
+    ('PowerSlider', 2.382, 1024), ('PowerPad', .372, 1024), ('GuardHooks', .19, 1024)
 ]:
     if selection and name not in selection:
         continue
@@ -94,7 +100,7 @@ for name, metres, resolution in [
     obj.data.materials.clear()
     obj.name = obj.data.name = name
     obj.data.transform(obj.matrix_world)
-    if name == 'LabPapers':
+    if name in {'LabPapers', 'GuardLog'}:
         obj.data.transform(Matrix.Rotation(-1.57079632679, 4, 'X'))
     obj.parent = None
     obj.matrix_world = Matrix.Identity(4)
@@ -102,8 +108,12 @@ for name, metres, resolution in [
               for f in (min, max)]
     origin = Vector(((lo.x+hi.x)/2, (lo.y+hi.y)/2, lo.z))
     # Horizontal office supplies are sized by their longest edge, rather than thickness.
-    span = max(hi - lo) if name in {'CashLedger', 'AddingMachine', 'EnamelCup', 'ChartSorter', 'StampPad', 'ExamCouch', 'PanScale', 'LabPapers', 'LabBasin'} else hi.z-lo.z
+    span = max(hi - lo) if name in {'CashLedger', 'AddingMachine', 'EnamelCup', 'ChartSorter', 'StampPad', 'ExamCouch', 'PanScale', 'LabPapers', 'LabBasin', 'GuardSwitcher', 'GuardTape', 'GuardLog'} else hi.z-lo.z
     obj.data.transform(Matrix.Scale(metres/span, 4) @ Matrix.Translation(-origin))
+    # Fit the steel door skins inside the existing wall pockets and frame.
+    if name == 'PowerSlider':
+        size = (hi - lo) * (metres / span)
+        obj.data.transform(Matrix.Diagonal((.784 / size.x, .133 / size.y, 1, 1)))
     if name == 'MedicineCart':
         reshelve(obj.data)
     obj.data.update()

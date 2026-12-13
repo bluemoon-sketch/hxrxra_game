@@ -116,7 +116,7 @@ namespace Ponyeo {
                 surface.GetPropertyBlock(props);
                 props.SetFloat("_FloorY",floor.position.y);
                 surface.SetPropertyBlock(props);
-                sobs=ghost.AddComponent<AudioSource>();
+                sobs=ghost.AddGameAudio();
                 sobs.playOnAwake=false;
                 sobs.clip=Resources.Load<AudioClip>("Foley/SujinSobs");
                 sobs.loop=true;
@@ -231,6 +231,7 @@ namespace Ponyeo {
                 sobs.loop=false;
                 sobs.spatialBlend=0;
                 sobs.volume=1;
+                sobs.Route(SoundBus.BGM);
                 sobs.clip=Resources.Load<AudioClip>("Foley/SujinPulse");
                 var lunge=Resources.Load<AudioClip>("Foley/SujinLunge");
                 sujinYelp=Resources.Load<Texture2D>("HororaArarak");

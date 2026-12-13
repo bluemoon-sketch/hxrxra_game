@@ -1,0 +1,132 @@
+using UnityEngine;
+
+namespace Ponyeo {
+    public sealed partial class HospitalTour {
+        const DoorLock guardDoors = DoorLock.Dispensary | DoorLock.Storage | DoorLock.InjectionWest;
+        static readonly (string model, string label, ItemView view, DoorLock door)[] guardKeys = {
+            ("GuardPharmacy", "약국 열쇠", ItemView.PharmacyKey, DoorLock.Dispensary),
+            ("GuardStorage", "창고 열쇠", ItemView.StorageKey, DoorLock.Storage),
+            ("GuardInjection", "주사실 열쇠", ItemView.InjectionKey, DoorLock.InjectionWest)
+        };
+        readonly MeshRenderer[] hangingKeys = new MeshRenderer[guardKeys.Length];
+        bool nearGuardKey;
+
+        void PrepareGuardOffice() {
+            var floor = floors[0].transform;
+            Transform seat = null, locker = null;
+            foreach (Transform item in floor) {
+                var p = item.localPosition;
+                if (p.x <= -16 || p.x >= -8 || p.z <= 24 || p.z >= 30) continue;
+                if (item.name is "DoctorDesk" or "DoctorPC" or "Telephone") item.gameObject.SetActive(false);
+                if (item.name == "OfficeSeat") seat = item;
+                if (item.name == "HideLocker") locker = item;
+            }
+            // Furniture colliders in the original kit are attached to a common root.
+            foreach (var box in floor.Find("Collision").GetComponents<BoxCollider>()) {
+                var p = box.center;
+                if (Mathf.Abs(p.x + 11.69f) < .1f && p.z > 27.7f && p.z < 28.9f) box.enabled = false;
+            }
+            var second = Instantiate(locker, floor, false);
+            second.name = "Guard locker";
+            second.localPosition += Vector3.left * .96f;
+            var shell = second.gameObject.AddComponent<BoxCollider>();
+            shell.size = new Vector3(.912f,2.08f,.774f);
+            shell.center = Vector3.up * 1.038f;
+            System.Array.Resize(ref lockers, lockers.Length + 1);
+            lockers[^1] = second;
+
+            var office = new GameObject("Guard office").transform;
+            office.SetParent(floor, false);
+            Transform Put(string id, float x, float y, float z, float yaw=0, bool solid=false, float scale=1) =>
+                WardProp.Place(office,id,new Vector3(x,y,z),yaw,scale,solid,new Vector3(.98f,1,.97f));
+            void Chair(float x, float z, float yaw) {
+                var chair = Instantiate(seat,office,false);
+                chair.name = "Guard chair";
+                chair.localPosition = new Vector3(x,0,z);
+                chair.localRotation = Quaternion.Euler(0,yaw,0);
+                var box = chair.gameObject.AddComponent<BoxCollider>();
+                box.center = new Vector3(0,.39f,.035f);
+                box.size = new Vector3(.5f,.78f,.5f);
+            }
+            // Watch station on the south wall, clear of the original document rack.
+            Put("GuardCCTV",-11.91f,.98f,24.57f,solid:true);
+            Put("GuardDesk",-11.91f,.002f,25.43f,solid:true);
+            Put("GuardSwitcher",-11.72f,.766f,25.62f,3);
+            Put("GuardRadio",-11.28f,.766f,25.39f,17);
+            Put("GuardTape",-12.51f,.766f,25.47f,-12);
+            Put("GuardTape",-12.31f,.766f,25.19f,8);
+            Put("EnamelCup",-11.13f,.766f,25.76f,40);
+            Chair(-11.9f,26.41f,-19);
+            Put("GuardFiles",-10.59f,.002f,24.59f,solid:true);
+            Put("ChartSorter",-10.58f,.79f,24.69f,4);
+            Put("GuardClock",-11.91f,2.53f,24.126f);
+            var board = Put("GuardRoster",-9.36f,1.32f,24.18f);
+            // The front half of the existing card UVs fits the square roster artwork.
+            var mount = new GameObject("Schedule mount").transform;
+            mount.SetParent(board,false);
+            mount.localPosition = new Vector3(0,.615f,.052f);
+            mount.localScale = new Vector3(1.065f/.084f,1.056f/.126f,.12f);
+            var schedule = Instantiate(badgeModel.gameObject,mount,false);
+            schedule.layer = 11;
+            schedule.name = "Night watch schedule";
+            var sheet = schedule.GetComponent<MeshRenderer>();
+            schedule.transform.localRotation = Quaternion.Euler(0,180,0)*schedule.transform.localRotation;
+            var print = new MaterialPropertyBlock();
+            print.SetTexture("_BaseMap",Resources.Load<Texture2D>("WardClutter/GuardSchedule"));
+            print.SetVector("_BaseMap_ST",new Vector4(2,1,0,0));
+            sheet.sharedMaterial = badgePrint;
+            sheet.SetPropertyBlock(print);
+            board.localScale = new Vector3(1.42f,1,1);
+            // Window-side records desk. Keep a clear lane between the two doors.
+            Put("GuardDesk",-15.17f,.002f,26.54f,90,true);
+            Put("GuardLog",-14.95f,.766f,26.47f,83);
+            Put("GuardFan",-15.35f,.766f,27.18f,115);
+            Put("StampPad",-14.94f,.766f,26.90f,68);
+            Put("CashLedger",-15.22f,.766f,25.93f,80);
+            Chair(-14.18f,26.68f,104);
+            seat.gameObject.SetActive(false);
+            Put("SmallSack",-15.43f,.002f,27.92f,11,true);
+            Put("GuardKeys",-11.85f,1.48f,29.868f,180);
+            Put("GuardHooks",-11.85f,1.21f,29.835f,180);
+            for (int i=0;i<guardKeys.Length;i++) {
+                var hook = Put(guardKeys[i].model,-11.85f+(i-1)*.248f,1.148f,29.82f,180);
+                hangingKeys[i] = hook.GetComponentInChildren<MeshRenderer>();
+                var spark = PickupSparkle(hook,hook.position+Vector3.back*.025f);
+                spark.transform.localScale *= .4f;
+                var glow=spark.GetComponentInChildren<Light>(true);
+                if(glow)glow.enabled=false;
+            }
+        }
+
+        void RestoreGuardKeys() {
+            for (int i=0;i<guardKeys.Length;i++)
+                hangingKeys[i].transform.parent.gameObject.SetActive((releasedDoors & guardKeys[i].door)==0);
+        }
+
+        bool TryGuardKey(bool use) {
+            if (!Entered || level!=0 || BlockInput || player.Busy || (releasedDoors & guardDoors)==guardDoors) return false;
+            int selected=-1;
+            float best=1.48f*1.48f;
+            var from=player.transform.position+Vector3.up*1.25f;
+            for(int i=0;i<hangingKeys.Length;i++) {
+                var model=hangingKeys[i];
+                if(!model.gameObject.activeInHierarchy)continue;
+                var to=model.bounds.center;
+                var delta=to-from;
+                float score=delta.sqrMagnitude;
+                if(score>best || delta.z<=0 || Vector3.Dot(player.view.transform.forward,delta.normalized)<.32f)continue;
+                if(Physics.Linecast(from,to,1,QueryTriggerInteraction.Ignore))continue;
+                selected=i;
+                best=score;
+            }
+            if(selected<0)return false;
+            nearGuardKey=!use;
+            if(use){
+                hangingKeys[selected].transform.parent.gameObject.SetActive(false);
+                Resume(true);
+                BeginItemView(guardKeys[selected].view);
+            }
+            return true;
+        }
+    }
+}

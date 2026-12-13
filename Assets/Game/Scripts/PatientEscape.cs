@@ -64,7 +64,7 @@ namespace Ponyeo {
             float wide=view.fieldOfView,beam=lamp.intensity;
             player.UpdateGait(0,false);player.Animate("Idle",.12f);
             bool torchOn=lamp.enabled&&player.lightOn;
-            patientSound=gameObject.AddComponent<AudioSource>();
+            patientSound=gameObject.AddGameAudio();
             patientSound.playOnAwake=false;
             var clips=escapeSounds.Select(s=>Resources.Load<AudioClip>("PatientEscape/"+s.name)??Resources.Load<AudioClip>(s.fallback)).ToArray();
             int cue=0;

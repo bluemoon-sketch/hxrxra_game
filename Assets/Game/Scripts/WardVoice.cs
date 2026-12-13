@@ -19,7 +19,7 @@ namespace Ponyeo {
 
         void PrepareVoice(){
             if(!throat){
-                throat=gameObject.AddComponent<AudioSource>();
+                throat=gameObject.AddGameAudio();
                 throat.playOnAwake=false;
                 throat.spatialBlend=1;
                 throat.dopplerLevel=0;
@@ -43,7 +43,7 @@ namespace Ponyeo {
                 if(!alertVoice){
                     roar=Resources.Load<AudioClip>("WardAudio/MatronRoarA");
                     answer=Resources.Load<AudioClip>("WardAudio/MatronRoarB");
-                    alertVoice=gameObject.AddComponent<AudioSource>();
+                    alertVoice=gameObject.AddGameAudio();
                     alertVoice.playOnAwake=false;
                     alertVoice.spatialBlend=.72f;
                     alertVoice.rolloffMode=AudioRolloffMode.Linear;

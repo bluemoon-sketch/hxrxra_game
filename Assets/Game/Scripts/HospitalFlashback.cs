@@ -70,7 +70,7 @@ namespace Ponyeo {
             bedroom.position=new Vector3(150,0,0);
             room=new FlashbackRoom(bedroom,view);
             room.LightCharacter(player.visual);
-            mobileAudio=bedroom.gameObject.AddComponent<AudioSource>();
+            mobileAudio=bedroom.gameObject.AddGameAudio();
             mobileAudio.spatialBlend=0;
             mobileAudio.playOnAwake=false;
             RenderSettings.fog=false;

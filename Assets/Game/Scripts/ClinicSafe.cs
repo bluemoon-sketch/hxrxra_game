@@ -287,14 +287,18 @@ namespace Ponyeo {
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
             return new Vector2(640,360)+new Vector2(p.x-Screen.width*.5f,Screen.height*.5f-p.y)/scale;
         }
-        void ReadPin(Keyboard k){
+        static char ReadPadKey(Keyboard k,System.Func<int,Rect> rect){
             char button=' ';
             if(k.backspaceKey.wasPressedThisFrame)button='←';
             if(k.deleteKey.wasPressedThisFrame)button='C';
             for(int i=0;i<10;i++)
                 if(k[numberKeys[i]].wasPressedThisFrame||k[Key.Numpad0+i].wasPressedThisFrame)button=(char)('0'+i);
             if(Mouse.current!=null&&Mouse.current.leftButton.wasPressedThisFrame)
-                for(int i=0;i<padKeys.Length;i++)if(PadButton(i).Contains(PadPointer()))button=padKeys[i];
+                for(int i=0;i<padKeys.Length;i++)if(rect(i).Contains(PadPointer()))button=padKeys[i];
+            return button;
+        }
+        void ReadPin(Keyboard k){
+            char button=ReadPadKey(k,PadButton);
             if(button==' ')return;
             cues.PlayOneShot(padClick,.20f);
             wrongUntil=0;

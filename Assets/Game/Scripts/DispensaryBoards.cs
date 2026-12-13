@@ -105,7 +105,7 @@ namespace Ponyeo {
             player.SetCrouch(false);
             player.SetPlayerVisible(true);
             prying=true;
-            prySound=door.gameObject.AddComponent<AudioSource>();
+            prySound=door.gameObject.AddGameAudio();
             prySound.playOnAwake=false;
             var tap=Resources.Load<AudioClip>("Foley/ClangB");
             var rip=Resources.Load<AudioClip>("PatientEscape/Splinters");

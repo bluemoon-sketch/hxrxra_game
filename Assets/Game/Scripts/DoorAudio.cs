@@ -26,7 +26,8 @@ namespace Ponyeo {
         readonly AudioClip lockerExit=Resources.Load<AudioClip>("Doors/LockerExit");
 
         public void Interior(AudioSource source,HospitalDoor door,bool closing){
-            if(door.stair!=0)fireOpen.Play(source,.60f);
+            if(door.Sliding)source.PlayOneShot(Resources.Load<AudioClip>(closing?"Doors/PowerClose":"Doors/PowerOpen"),.73f);
+            else if(door.stair!=0)fireOpen.Play(source,.60f);
             else if(door.stall)(closing?stallClose:stallOpen).Play(source,.51f);
             else (closing?clinicClose:clinicOpen).Play(source,.62f);
         }

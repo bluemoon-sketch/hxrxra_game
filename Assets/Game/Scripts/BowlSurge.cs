@@ -70,7 +70,7 @@ namespace Ponyeo {
             // Two drain gurgles and a short silence before the first upwelling.
             const float lead=1.39f,duration=4.43f;
             pool.Pose(0);
-            bowlSound=pool.gameObject.AddComponent<AudioSource>();
+            bowlSound=pool.gameObject.AddGameAudio();
             bowlSound.playOnAwake=false;
             bowlSound.clip=Resources.Load<AudioClip>("Foley/BowlSurge");
             bowlSound.volume=.86f;

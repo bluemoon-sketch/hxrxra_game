@@ -167,11 +167,12 @@ namespace Ponyeo {
         Texture2D floorPlan;
         [System.NonSerialized] GUIStyle mapText;
 
-        // Save bit order is append-only. The last two are the ends of the east passage.
+        // Save bit order is append-only. Append the transverse staff corridor after the two east blocks.
         const float passageSouth=19.78f,passageNorth=25.11f;
+        const int staffBlock=5;
         static readonly Vector2[] hallBlocks={
             new(6.35f,14.408f),new(-6.35f,15.086f),new(-6.35f,24.692f),
-            new(6.35f,passageSouth),new(6.35f,passageNorth)
+            new(6.35f,passageSouth),new(6.35f,passageNorth),new(4.15f,32.175f)
         };
         void PrepareEastPassage(Transform floor){
             // Always present, including before the map is picked up and after a checkpoint.
@@ -201,6 +202,22 @@ namespace Ponyeo {
             Obstruction("Evacuation screens",passageNorth,1.88f);
             Place("FoldingScreen",6.35f,25.53f,180);
             Place("LobbyBench",6.43f,24.56f,2);
+
+            // A double bank of records closes the staff hall, leaving the east route clear.
+            var staff=hallBlocks[staffBlock];
+            var block=new GameObject("Staff corridor records").transform;
+            block.SetParent(floor,false);
+            block.localPosition=new Vector3(staff.x,1.84f,staff.y);
+            block.gameObject.AddComponent<BoxCollider>().size=new Vector3(.82f,3.76f,4.36f);
+            Place("SupplyRack",staff.x,31.14f,90);
+            Place("SupplyRack",staff.x,33.21f,-90);
+            // The previous east patrol point is now behind a floor-to-ceiling obstruction.
+            foreach(var monster in floor.GetComponentsInChildren<WardMonster>(true)){
+                if(monster.voice!=WardVoice.WardPatient||monster.showcase)continue;
+                var turn=floor.TransformPoint(2.72f,.012f,32.16f);
+                var west=floor.TransformPoint(-6.24f,.012f,32.16f);
+                monster.patrol=new[]{west,floor.TransformPoint(-6.24f,.012f,26.57f),west,turn};
+            }
         }
 
         const string hallKey=checkpoint+".knownHallBlocks";
@@ -222,8 +239,11 @@ namespace Ponyeo {
                 if((knownHallBlocks&bit)!=0)continue;
                 var block=hallBlocks[i];
                 // Stay between the two corridor walls. Allow approaches from either end.
-                float dz=block.y-pos.z;
-                if(Mathf.Abs(pos.x-block.x)>1.65f||Mathf.Abs(dz)>2.8f||Mathf.Sign(dz)*look.z<.45f)continue;
+                bool across=i==staffBlock;
+                float distance=across?block.x-pos.x:block.y-pos.z;
+                float offset=across?block.y-pos.z:block.x-pos.x;
+                if(Mathf.Abs(offset)>(across?2.17f:1.65f)||Mathf.Abs(distance)>2.8f||
+                   Mathf.Sign(distance)*(across?look.x:look.z)<.45f)continue;
                 knownHallBlocks|=bit;
                 if(ReadControls){PlayerPrefs.SetInt(hallKey,knownHallBlocks);PlayerPrefs.Save();}
             }
@@ -264,6 +284,13 @@ namespace Ponyeo {
                 if(delta.sqrMagnitude<36*36)center=here+delta.normalized*36;
                 Stamp(mark,center,52,54);
             }
+            for(int i=0;i<roomCenters.Length;i++){
+                if(!RoomCleared(i))continue;
+                var room=roomCenters[i];
+                var check=PlanPoint(room.x,room.y)+new Vector2(57,-38);
+                if((check-here).sqrMagnitude<42*42)check.x-=114;
+                Stamp(MapInk.Check,check,34,31);
+            }
             if(PharmacyBroken)DoorMark(pharmacy,MapInk.Cross);
             if(clinicCross)DoorMark(clinicEntrance,MapInk.Cross);
             if((knownLocks&DoorLock.Emergency)!=0)DoorMark(emergencyLink,MapInk.Padlock);
@@ -276,13 +303,37 @@ namespace Ponyeo {
             if((knownLocks&DoorLock.Dispensary)!=0)DoorMark(dispensaryLink,MapInk.Padlock);
             if((knownLocks&DoorLock.Generator)!=0)DoorMark(generatorDoor,MapInk.Padlock);
             if((knownLocks&DoorLock.Electrical)!=0)DoorMark(electricalDoor,MapInk.Padlock);
+            if((knownLocks&DoorLock.Storage)!=0)DoorMark(storageDoor,MapInk.Padlock);
+            if((knownLocks&DoorLock.Upstairs)!=0)Stamp(MapInk.Padlock,PlanPoint(1,42),52,54);
             if((knownLocks&DoorLock.StorageLink)!=0)DoorMark(storageLink,MapInk.Padlock);
             for(int i=0;i<hallBlocks.Length;i++){
                 if((knownHallBlocks&(1<<i))==0)continue;
                 var block=hallBlocks[i];
-                Stamp(MapInk.Hatching,PlanPoint(block.x,block.y),88,36);
+                var point=PlanPoint(block.x,block.y);
+                var saved=GUI.matrix;
+                if(i==staffBlock)GUIUtility.RotateAroundPivot(90,start+point*scale);
+                Stamp(MapInk.Hatching,point,i==staffBlock?115:88,36);
+                GUI.matrix=saved;
             }
         }
+
+        // Derive the ink from saved puzzle outcomes. Empty rooms never auto-complete.
+        bool RoomCleared(int room)=>room switch{
+            0=>Entered&&HasStaffBadge&&HasMap,
+            1=>markedPane!=0&&BowlFilled&&chipState==ChipState.Identified,
+            2=>pawnLocation==pawnInBag,
+            3=>safeState>=SafeState.CarryingKey&&records.Contains(RecordId.Letter),
+            4=>PatientGimmickCleared,
+            5=>(releasedDoors&guardDoors)==guardDoors,
+            6=>PharmacyBroken,
+            7=>lab.Complete,
+            8=>HasRustyExamKey||lab.Complete,
+            9=>HasParkBadge&&records.Contains(RecordId.Appeal),
+            10=>(releasedDoors&(DoorLock.TreatmentWest|DoorLock.TreatmentSouth))==(DoorLock.TreatmentWest|DoorLock.TreatmentSouth),
+            11=>LoungeSeen,
+            15=>(releasedDoors&DoorLock.StorageLink)!=0,
+            _=>false
+        };
 
         void DrawFloorMap(){
             if(Event.current.type!=EventType.Repaint)return;

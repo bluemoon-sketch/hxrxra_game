@@ -64,9 +64,10 @@ namespace Ponyeo {
             if(!InventoryOpen)player.StopLocomotion();
             rotatingItem=kind;
             inspectingItem=true;
-            if(kind is ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.RustyExamKey or ItemView.CleanExamKey or ItemView.Cheese){
+            int key=System.Array.FindIndex(guardKeys,k=>k.view==kind);
+            if(key>=0||kind is ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.RustyExamKey or ItemView.CleanExamKey or ItemView.Cheese){
                 // Read the imported mesh even when unequipped. Ignore the player's hand pose.
-                var part=kind switch{
+                var part=key>=0?hangingKeys[key]:kind switch{
                     ItemView.Cheese=>Resources.Load<GameObject>("Cheese/Wedge").GetComponentInChildren<MeshRenderer>(),
                     ItemView.EmergencyKey=>keyMesh.GetComponent<MeshRenderer>(),
                     ItemView.RustyExamKey=>rustyKeyModel,
@@ -98,34 +99,38 @@ namespace Ponyeo {
             badgeAngles=Vector2.zero;
             badgeDirty=true;
         }
-        void UpdateItemView(Keyboard keyboard){
-            if(keyboard.escapeKey.wasPressedThisFrame){
-                inspectingItem=false;
-                ReleaseBadgeImage();
-                resumeFrame=Time.frameCount;
-                if(InventoryOpen)return;
-                Resume(false);
-                if(rotatingItem==ItemView.Chip){
-                    FinishBloodChipPickup();
-                }else if(rotatingItem==ItemView.Pawn){
-                    SavePawn(pawnInBag);
-                    PlayItemPickup();
-                    pickedPawn=true;
-                    chipNoticeUntil=Time.time+2.2f;
-                    opening.Begin(player,badgeBeforeSujin?ArrivalDialogue.Scene.PawnAfterBadge:ArrivalDialogue.Scene.PawnPickup);
-                }else if(rotatingItem==ItemView.RustyExamKey){
-                    SetRustyExamKey(true);
-                    PlayItemPickup();
-                    if(ReadControls){PlayerPrefs.SetInt(examKeySave,1);PlayerPrefs.Save();}
-                    opening.Begin(player,ArrivalDialogue.Scene.RustyExamKey);
-                }else if(rotatingItem==ItemView.Badge){
-                    SetStaffBadge(true);
-                    PlayItemPickup();
-                    if(ReadControls){PlayerPrefs.SetInt(badgeKey,1);PlayerPrefs.Save();}
-                    opening.Begin(player,pawnLocation!=0?ArrivalDialogue.Scene.BadgeAfterSujin:ArrivalDialogue.Scene.StaffBadge);
-                }
-                return;
+        void CloseItemView(){
+            inspectingItem=false;
+            ReleaseBadgeImage();
+            resumeFrame=Time.frameCount;
+            if(InventoryOpen)return;
+            Resume(false);
+            int key=System.Array.FindIndex(guardKeys,k=>k.view==rotatingItem);
+            if(key>=0){
+                ReleaseDoor(guardKeys[key].door,guardKeyCheckpoint);
+                PlayItemPickup();
+            }else if(rotatingItem==ItemView.Chip){
+                FinishBloodChipPickup();
+            }else if(rotatingItem==ItemView.Pawn){
+                SavePawn(pawnInBag);
+                PlayItemPickup();
+                pickedPawn=true;
+                chipNoticeUntil=Time.time+2.2f;
+                opening.Begin(player,badgeBeforeSujin?ArrivalDialogue.Scene.PawnAfterBadge:ArrivalDialogue.Scene.PawnPickup);
+            }else if(rotatingItem==ItemView.RustyExamKey){
+                SetRustyExamKey(true);
+                PlayItemPickup();
+                if(ReadControls){PlayerPrefs.SetInt(examKeySave,1);PlayerPrefs.Save();}
+                opening.Begin(player,ArrivalDialogue.Scene.RustyExamKey);
+            }else if(rotatingItem==ItemView.Badge){
+                SetStaffBadge(true);
+                PlayItemPickup();
+                if(ReadControls){PlayerPrefs.SetInt(badgeKey,1);PlayerPrefs.Save();}
+                opening.Begin(player,pawnLocation!=0?ArrivalDialogue.Scene.BadgeAfterSujin:ArrivalDialogue.Scene.StaffBadge);
             }
+        }
+        void UpdateItemView(Keyboard keyboard){
+            if(keyboard.escapeKey.wasPressedThisFrame){CloseItemView();return;}
             if(rotatingItem==ItemView.Cheese&&InventoryOpen&&(keyboard.eKey.wasPressedThisFrame||Down(Key.E))){
                 EatCheese();
                 return;
@@ -182,6 +187,8 @@ namespace Ponyeo {
                 GUI.DrawTexture(uiBounds,Texture2D.whiteTexture);
                 GUI.color=Color.white;
                 GUI.DrawTexture(new Rect(336,56,608,608),badgeImage);
+                foreach(var key in guardKeys)
+                    if(key.view==rotatingItem)SafeText(new Rect(370,30,540,46),key.label,26,Color.white);
             }
             DrawSafeExit();
             float center=InventoryOpen?393:640;

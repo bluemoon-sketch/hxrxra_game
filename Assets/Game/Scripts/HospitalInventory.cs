@@ -8,7 +8,7 @@ namespace Ponyeo {
         Texture2D inventorySlots;
         RenderTexture pawnIcon;
         const int inventoryColumns=6,itemsPerPage=inventoryColumns*4;
-        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge }
+        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge, PharmacyKey, StorageKey, InjectionKey }
         const string cheeseKey=checkpoint+".cheese";
         const int startingCheese=20,cheeseHealing=50;
         int cheeseCount=startingCheese;
@@ -27,6 +27,9 @@ namespace Ponyeo {
         void CollectInventory(){
             inventory.Clear();
             var full=new Rect(0,0,1,1);
+            foreach(var key in guardKeys)
+                if((releasedDoors&key.door)!=0)
+                    inventory.Add((key.label,Resources.Load<Texture2D>("WardClutter/"+key.model+"Icon"),full,key.view));
             if(HasRustyExamKey)
                 inventory.Add(("두껍게 녹슨 열쇠",Resources.Load<Texture2D>("ExamKey/InventoryKey"),full,ItemView.RustyExamKey));
             if(lab.Complete)
@@ -157,6 +160,9 @@ namespace Ponyeo {
         void DrawInventoryInfo(){
             var item=inventory[selectedItem];
             string description=item.view switch{
+                ItemView.PharmacyKey=>"조제실과 약국 사이의 문에 맞는 열쇠야.",
+                ItemView.StorageKey=>"직원 통로 끝에 있는 창고 열쇠야.",
+                ItemView.InjectionKey=>"주사실 옆문을 여는 열쇠야.",
                 ItemView.Cheese=>"내 삶의 원동력, 인생의 동반자! 치즈야.\n가장 좋아하는 음식 중 하나라구.",
                 ItemView.CleanExamKey=>"두꺼운 녹이 벗겨진 열쇠야.\n숫자 2가 선명하게 보여.",
                 ItemView.RustyExamKey=>"\"2\" 라고 적힌걸 보니, 제2 진료실의 열쇠 같다.\n녹이 많이 슬어서 그냥 사용했다간\n부러질 것 같아.",

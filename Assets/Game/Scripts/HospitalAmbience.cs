@@ -11,7 +11,7 @@ namespace Ponyeo {
         bool wasInside;
 
         AudioSource AmbienceSource(){
-            var source=gameObject.AddComponent<AudioSource>();
+            var source=gameObject.AddGameAudio(SoundBus.Ambience);
             source.playOnAwake=false;
             source.spatialBlend=0;
             source.priority=180;
@@ -20,6 +20,9 @@ namespace Ponyeo {
 
         void StartAmbience(){
             AudioClip Clip(string name)=>Resources.Load<AudioClip>("WardAudio/"+name);
+            weather.Route(SoundBus.Ambience);
+            cues.Route(SoundBus.Effects);
+            phoneRing.Route(SoundBus.Effects);
             weather.clip=Clip("Courtyard");
             weather.volume=.58f;
             weather.loop=true;

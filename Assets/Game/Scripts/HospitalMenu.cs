@@ -39,6 +39,7 @@ namespace Ponyeo {
         }
         public bool Down(Key action)=>Keyboard.current[keys[Array.IndexOf(defaults,action)]].wasPressedThisFrame;
         void Back(){
+            if(page==3&&resolutionOpen){resolutionOpen=false;return;}
             if(page==3)LeaveSettings();
             if(waiting>=0)waiting=-1;
             else if(page==2)page=1;
@@ -148,7 +149,8 @@ namespace Ponyeo {
                 if(Action(new Rect(87,202,440,55),"01     원무과  ·  통화 직후","1F"))Restart(EntryMode.AfterCall);
                 if(Action(new Rect(87,271,440,55),"02     응급실  ·  연출 직후","1F"))Restart(EntryMode.AfterEmergency);
                 if(Action(new Rect(87,340,440,55),"03     제2 진료실 열쇠 획득 직후","1F"))Restart(EntryMode.AfterExamKey);
-                Label(87,408,"선택한 지점으로 이동하고 기존 저장 기록을 덮어씁니다.",caption,Color.white);
+                if(Action(new Rect(87,409,440,55),"04     관리실 열쇠 3개 획득 직후","1F"))Restart(EntryMode.AfterGuardKeys);
+                Label(87,477,"선택한 지점으로 이동하고 기존 저장 기록을 덮어씁니다.",caption,Color.white);
                 Label(87,590,"TAB  /  ESC     게임으로 돌아가기",caption,rose);
                 return;
             }

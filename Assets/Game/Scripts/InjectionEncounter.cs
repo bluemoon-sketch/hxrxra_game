@@ -196,17 +196,25 @@ namespace Ponyeo {
             var oldPos=monster.position;
             var oldRot=monster.rotation;
             var elmRest=elm?elm.rotation:Quaternion.identity;
-            var outside=new GameObject("Injection window audio").AddComponent<AudioSource>();
+            var outside=new GameObject("Injection window audio").AddGameAudio();
             outside.transform.position=new Vector3(16.2f,1.6f,26.9f);
             outside.spatialBlend=.66f;
             outside.minDistance=5;
+            // Let each growl trail over the next hit without inheriting its pitch.
+            var voice=outside.gameObject.AddGameAudio();
+            voice.spatialBlend=outside.spatialBlend;
+            voice.minDistance=outside.minDistance;
+            voice.dopplerLevel=outside.dopplerLevel=0;
+            var growlA=Resources.Load<AudioClip>("WardAudio/CrawlerIdleA");
+            var growlC=Resources.Load<AudioClip>("WardAudio/CrawlerIdleC");
+            var impact=Resources.Load<AudioClip>("WardAudio/CrawlerImpact");
             var spill=outside.gameObject.AddComponent<Light>();
             spill.color=new Color(.61f,.75f,1);
             spill.range=6;
             spill.intensity=.85f;
             var thud=Resources.Load<AudioClip>("Foley/HeavyHitB");
-            var fractureSound=Resources.Load<AudioClip>("Foley/WindowFracture");
-            var rush=Resources.Load<AudioClip>("PatientEscape/Rush");
+            var fractureSound=Resources.Load<AudioClip>("Foley/WindowShatter");
+            var rush=Resources.Load<AudioClip>("Foley/WindowRush");
             var fall=Resources.Load<AudioClip>("Foley/HororaTumble");
             var roll=Resources.Load<AudioClip>("WardAudio/Trolley");
             var clank=Resources.Load<AudioClip>("PatientEscape/Rail");
@@ -231,6 +239,7 @@ namespace Ponyeo {
                 var start=body.position;
                 var glass=new Vector3(15.80f,1.62f,26.87f);
                 int knocks=0;
+                voice.PlayOneShot(growlC,.48f);
                 for(float t=0;t<1.98f;t+=Time.deltaTime){
                     if(knocks<3&&t>=knocks*.68f){
                         outside.pitch=1-.065f*knocks++;
@@ -253,9 +262,26 @@ namespace Ponyeo {
                 float distance=Vector3.Distance(start,bend)+Vector3.Distance(bend,windowStand);
                 float duration=distance/1.37f;
                 player.UpdateGait(1.37f,false);
-                outside.pitch=1;
+                // Entry from either door gives a different walk length. Land the final
+                // thud just before the cut and let the last snarl carry into the tree shot.
+                float beatGap=(duration-.21f)/Mathf.Max(1,Mathf.RoundToInt(duration/.78f));
+                float callGap=(duration-.92f)/Mathf.Max(1,Mathf.RoundToInt((duration-.92f)/1.75f));
+                float nextBeat=.07f,nextCall=0;
+                bool high=true,firstGrowl=true;
                 for(float t=0;t<duration;t+=Time.deltaTime){
                     float u=t/duration;
+                    if(t>=nextBeat){
+                        outside.pitch=high?.94f:.83f;
+                        outside.PlayOneShot(thud,Mathf.Lerp(.68f,.9f,u));
+                        outside.PlayOneShot(impact,.57f);
+                        high=!high;
+                        nextBeat+=beatGap;
+                    }
+                    if(t>=nextCall){
+                        voice.PlayOneShot(firstGrowl?growlA:growlC,Mathf.Lerp(.52f,.72f,u));
+                        firstGrowl=!firstGrowl;
+                        nextCall+=Mathf.Max(1.35f,callGap);
+                    }
                     float k=Vector3.Distance(start,bend)/distance;
                     var point=Vector3.Lerp(start,bend,u/k)+Vector3.Lerp(Vector3.zero,windowStand-bend,(u-k)/(1-k));
                     var walk=Vector3.Slerp((bend-start).normalized,(windowStand-bend).normalized,Phase(u,k-.1f,k+.11f));
@@ -276,7 +302,6 @@ namespace Ponyeo {
                 outside.transform.position=new Vector3(19.74f,1.96f,27.18f);
                 spill.intensity=2.7f;
                 var growl=Resources.Load<AudioClip>("WardAudio/CrawlerIdleB");
-                var impact=Resources.Load<AudioClip>("WardAudio/CrawlerImpact");
                 var away=-(slamFacing*Vector3.forward);
                 // Two distinct beats. Step back, compress, spring, then buckle against the bark.
                 for(int blow=0;blow<2;blow++){
@@ -332,8 +357,8 @@ namespace Ponyeo {
                     yield return null;
                 }
                 crawler.BeginScare();
-                outside.PlayOneShot(pharmacyRoar,.83f);
-                cues.PlayOneShot(rush,.76f);
+                // The rush includes the roar and a long room tail. Trigger glass on contact.
+                cues.PlayOneShot(rush,1);
                 sujinFx=new SujinDistortion(view);
                 var contact=glass+new Vector3(.54f,-.61f,0);
                 const float dash=.87f;
@@ -354,8 +379,6 @@ namespace Ponyeo {
                 monster.SetPositionAndRotation(contact,toward*Quaternion.Euler(-11,0,0));
                 crawler.RoarAtDoor();
                 cues.PlayOneShot(fractureSound,1);
-                cues.PlayOneShot(pharmacyImpact,.95f);
-                cues.PlayOneShot(impact,.85f);
                 for(float t=0;t<.43f;t+=Time.deltaTime){
                     Shader.SetGlobalFloat(fracture,Mathf.Min(1,.3f+t*9));
                     var shock=Mathf.Exp(-8*Mathf.Max(0,t-.056f));
@@ -373,9 +396,12 @@ namespace Ponyeo {
                 spill.transform.position=new Vector3(14.85f,1.75f,25.93f);
                 spill.intensity=1.04f;
                 tumble=new HororaTumble(player);
-                bool landed=false,bumped=false,opened=false;
+                bool landed=false,bumped=false;
+                parkCard.gameObject.SetActive(false);
+                appealSheet.gameObject.SetActive(false);
                 var seat=new Vector3(14.99f,.013f,26.32f);
-                for(float t=0;t<3.1f;t+=Time.deltaTime){
+                const float seated=1.48f;
+                for(float t=0;t<seated;t+=Time.deltaTime){
                     tumbleTime=t;
                     float skid=Phase(t,0,.54f);
                     body.SetPositionAndRotation(Vector3.Lerp(windowStand,seat,skid),Quaternion.Euler(0,90-56*skid,0));
@@ -393,27 +419,55 @@ namespace Ponyeo {
                         cues.PlayOneShot(slide,.68f);
                     }
                     SlideChest(t);
-                    if(!opened&&t>1.31f){opened=true;parkGlow.SetActive(true);}
                     float shock=Mathf.Max(0,t-.92f);
                     float shake=Mathf.Sin(61*shock)*Mathf.Exp(-9*shock);
-                    float focus=Phase(t,.54f,1.51f);
-                    var at=Vector3.Lerp(body.position+Vector3.up*(.93f-.34f*skid),parkCard.position+Vector3.up*.05f,focus);
-                    var eye=Vector3.Lerp(new Vector3(13.1f,1.42f,26.24f),new Vector3(13.91f,1.33f,25.98f),focus);
-                    Shot(eye,at,58-21*focus,3*shake);
+                    var at=body.position+Vector3.up*(.93f-.27f*skid)-Vector3.forward*(.39f*skid);
+                    var eye=new Vector3(13.1f,1.42f-.38f*skid,26.24f);
+                    Shot(eye,at,58,3*shake);
                     Beam(eye,at,.56f);
                     yield return null;
                 }
-                tumble=null;
                 SlideChest(6);
+                // Stay seated facing the window until the player finishes all three lines.
+                tumbleTime=seated;
+                var reactionEye=new Vector3(15.46f,1.16f,27.36f);
+                var reactionAim=seat+new Vector3(-.17f,.73f,-.31f);
+                Shot(reactionEye,reactionAim,43);
+                Beam(reactionEye,reactionAim,.31f);
+                opening.Begin(player,ArrivalDialogue.Scene.WindowFall);
+                while(opening.BlocksInput)yield return null;
+                for(float t=seated;t<3.1f;t+=Time.deltaTime){
+                    tumbleTime=t;
+                    var rise=Phase(t,1.87f,2.97f);
+                    var eye=reactionEye+new Vector3(-.08f,.43f,.45f)*rise;
+                    var at=Vector3.Lerp(reactionAim,seat+Vector3.up*1.32f,rise);
+                    Shot(eye,at,43+9*rise);
+                    Beam(eye,at,.31f);
+                    yield return null;
+                }
+                tumble=null;
+                // The open tray enters the side shot before Horora finishes turning.
+                appealSheet.gameObject.SetActive(true);
+                parkCard.gameObject.SetActive(true);
                 parkRest=parkCard.position;
                 var pickup=new Vector3(parkRest.x+.14f,.013f,parkRest.z+.36f);
                 var approach=Quaternion.LookRotation(pickup-seat);
                 var south=Quaternion.Euler(0,180,0);
                 var from=body.rotation;
+                for(float t=0;t<1.68f;t+=Time.deltaTime){
+                    body.rotation=Quaternion.Slerp(from,approach,Phase(t,0,.75f));
+                    if(t>=.59f&&!parkGlow.activeSelf)parkGlow.SetActive(true);
+                    float focus=Phase(t,.46f,1.27f);
+                    var eye=Vector3.Lerp(new Vector3(13.2f,1.51f,26.64f),new Vector3(13.91f,1.33f,25.98f),focus);
+                    var at=Vector3.Lerp(seat+Vector3.up*1.24f,parkRest+Vector3.up*.05f,focus);
+                    Shot(eye,at,53-16*focus);
+                    Beam(eye,at,.56f);
+                    yield return null;
+                }
                 for(float t=0;t<1.23f;t+=Time.deltaTime){
                     float u=Phase(t,.15f,.97f);
                     player.UpdateGait(t>.12f&&t<.97f?1.04f:0,false);
-                    var rot=Quaternion.Slerp(Quaternion.Slerp(from,approach,Phase(t,0,.32f)),south,Phase(t,.67f,1.08f));
+                    var rot=Quaternion.Slerp(approach,south,Phase(t,.67f,1.08f));
                     body.SetPositionAndRotation(Vector3.Lerp(seat,pickup,u),rot);
                     Shot(new Vector3(13.48f,1.34f,25.4f),Vector3.Lerp(parkRest,body.position+Vector3.up*1.02f,.55f),54);
                     yield return null;

@@ -32,11 +32,13 @@ namespace Ponyeo {
             electricalDoor=Door(6.6f,34.35f);
             storageLink=Door(10,39.3f);
             storageLink.heldOpen=false;
-            storageLink.Swing(0,1);
+            PreparePowerDoor();
             // Start open into the rooms, but allow the player to shut each behind them.
             Door(-8,26.57f).Swing(1,1);
             Door(-4.9f,34.35f).Swing(1,-1);
-            Door(13.61f,34.35f).Swing(1,-1);
+            storageDoor=Door(13.61f,34.35f);
+            storageDoor.heldOpen=false;
+            storageDoor.Swing(0,1);
             loungeSouth=Door(2.92f,25.04f);
             loungeNorth=Door(2.6f,30);
             loungeWest=Door(-4.7f,27.55f);
@@ -116,7 +118,7 @@ namespace Ponyeo {
             body.rotation=Quaternion.Euler(0,90,0);
             player.ShowEquipment(false);
             player.flashlight.enabled=player.lightOn;
-            pharmacySound=pharmacy.gameObject.AddComponent<AudioSource>();
+            pharmacySound=pharmacy.gameObject.AddGameAudio();
             pharmacySound.playOnAwake=false;
             pharmacySound.spatialBlend=.42f;
             pharmacySound.minDistance=4;

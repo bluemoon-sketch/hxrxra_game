@@ -83,10 +83,13 @@ public static class WardReview {
             yield return null;
         }
         Check("Patient absent through the reception call",!m.gameObject.activeSelf&&!m.Pursuing&&!m.GetComponent<AudioSource>());
-        Check("Office, linen and storage start open and can be closed",
-            new[]{Door(-8,26.57f),Door(-4.9f,34.35f),Door(13.61f,34.35f)}.All(d=>d.Open&&!d.heldOpen));
-        Check("Generator, electrical and storage link start closed",
-            new[]{Door(-12.9f,34.35f),Door(6.6f,34.35f),passage}.All(d=>!d.Open&&!d.heldOpen));
+        Check("Office and linen start open and can be closed",
+            new[]{Door(-8,26.57f),Door(-4.9f,34.35f)}.All(d=>d.Open&&!d.heldOpen));
+        Check("Generator, electrical, storage entrance and storage link start closed",
+            new[]{Door(-12.9f,34.35f),Door(6.6f,34.35f),Door(13.61f,34.35f),passage}.All(d=>!d.Open&&!d.heldOpen));
+        Check("Guard office has two hiding lockers",t.lockers.Count(u=>u.parent==t.floors[0].transform&&
+            u.localPosition.x< -8&&u.localPosition.z>29&&u.localPosition.z<30)==2);
+        Check("Staff corridor barricade",Physics.Linecast(new Vector3(2.4f,2.4f,32.16f),new Vector3(6,2.4f,32.16f),1));
         Check("Matron in nurses' lounge",Vector3.Distance(matron.transform.position,new Vector3(1.22f,0,27.21f))<.15f);
         Check("Pharmacy empty after call",!crawler.gameObject.activeSelf&&!crawler.Pursuing);
         var reception=p.transform.position;
@@ -124,13 +127,13 @@ public static class WardReview {
             var guard=warden.transform.position;
             if(i%90==0)File.AppendAllText(Log,$"Patrol {i}: {patient} / {guard} {warden.Motion}\n");
             west|=Vector3.Distance(patient,new Vector3(-6.24f,0,26.57f))<.28f;
-            east|=Vector3.Distance(patient,new Vector3(6.24f,0,27.75f))<.28f;
+            east|=Vector3.Distance(patient,new Vector3(2.72f,0,32.16f))<.28f;
             inPower&=guard.x<10&&guard.z>34.35f;
             nearLink|=guard.x>8.3f;
             back|=nearLink&&guard.x<7;
             if(west&&east&&back&&Mathf.Abs(patient.x)<.08f&&patrolStops>=matron.patrol.Length)break;
         }
-        Check("Office via staff corridor to injection room",west&&east);
+        Check("Office to the west side of the staff barricade",west&&east);
         Check("Warden patrol stays on the electrical side of the locked link",back&&inPower);
         Check("No pursuit from reception",monsters.All(x=>!x.Pursuing));
         // Start the patient encounter in the straight corridor even if the nurse takes a detour.

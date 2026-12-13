@@ -1,7 +1,7 @@
 Shader "Horora/Title Window" {
     Properties {
         _BaseMap ("Facade", 2D) = "white" {}
-        _Light ("Room light", Range(0,1)) = 1
+        _Light ("Room light", Range(0,1)) = 0
     }
     SubShader {
         Tags { "Queue"="Transparent-50" "RenderPipeline"="UniversalPipeline" }

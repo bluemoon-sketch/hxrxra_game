@@ -9,14 +9,16 @@ namespace Ponyeo {
         public int stair;
         public bool stall;
         public bool heldOpen;
+        internal bool Sliding {get;set;}
         void OnEnable(){if(heldOpen)Swing(1,1);}
         public float Side{get;private set;}
         public bool Open {get;private set;}
         internal bool OpeningByMonster {get;private set;}
         internal IEnumerator PushOpen(float side){
             OpeningByMonster=true;
-            for(float t=0;t<.46f;t+=Time.deltaTime){
-                Swing(t/.46f,side);
+            float duration=Sliding?1.29f:.46f;
+            for(float t=0;t<duration;t+=Time.deltaTime){
+                Swing(t/duration,side);
                 yield return null;
             }
             Swing(1,side);
@@ -30,6 +32,12 @@ namespace Ponyeo {
         public void Swing(float t,float side){
             if(heldOpen){t=1;side=1;}
             Side=side;
+            if(Sliding){
+                float travel=(1+Mathf.SmoothStep(0,1,t))*span*.5f;
+                for(int i=0;i<hinges.Length;i++)hinges[i].localPosition=Vector3.right*(i==0?-travel:travel);
+                Open=t>=1;
+                return;
+            }
             float angle=side*89f*Mathf.SmoothStep(0,1,t);
             for(int i=0;i<hinges.Length;i++)hinges[i].localRotation=Quaternion.Euler(0,i==0?angle:-angle,0);
             Open=t>=1;
@@ -49,14 +57,15 @@ namespace Ponyeo {
         [System.Flags] enum DoorLock {
             None=0, Emergency=1, Reception=2, TreatmentWest=4, TreatmentSouth=8,
             ExamWest=16, ExamNorth=32, Dispensary=64, DispensaryBoards=128, InjectionWest=256,
-            Generator=512, Electrical=1024, StorageLink=2048
+            Generator=512, Electrical=1024, StorageLink=2048, Storage=4096, Upstairs=8192
         }
         HospitalDoor treatmentWest,treatmentSouth,examWest,examNorth,injectionWest;
-        HospitalDoor generatorDoor,electricalDoor,storageLink;
+        HospitalDoor generatorDoor,electricalDoor,storageLink,storageDoor;
         internal HospitalDoor PlayerDoor {get;private set;}
         const string releasedKey=checkpoint+".releasedDoors";
         DoorLock knownLocks,releasedDoors;
         DoorLock LockFor(HospitalDoor door){
+            if(door.stair>0 && door.transform.parent==floors[0].transform)return DoorLock.Upstairs;
             if(door==emergencyLink)return DoorLock.Emergency;
             if(door==receptionExit)return DoorLock.Reception;
             if(door==treatmentWest)return DoorLock.TreatmentWest;
@@ -67,12 +76,14 @@ namespace Ponyeo {
             if(door==dispensaryLink)return DoorLock.Dispensary;
             if(door==generatorDoor)return DoorLock.Generator;
             if(door==electricalDoor)return DoorLock.Electrical;
+            if(door==storageDoor)return DoorLock.Storage;
             if(door==storageLink)return DoorLock.StorageLink;
             return DoorLock.None;
         }
-        void ReleaseDoor(DoorLock key){
+        void ReleaseDoor(DoorLock key,int? saveAt=null){
             releasedDoors|=key;
             knownLocks&=~key;
+            if(saveAt.HasValue){SaveEntry(saveAt.Value);return;}
             if(!ReadControls)return;
             PlayerPrefs.SetInt(releasedKey,(int)releasedDoors);
             PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);
@@ -218,6 +229,10 @@ namespace Ponyeo {
                     knownLocks|=key;
                     if(ReadControls){PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);PlayerPrefs.Save();}
                 }
+                if(key==DoorLock.StorageLink && choice.transform.InverseTransformPoint(pos).z>0){
+                    OpenPowerPad();
+                    return;
+                }
                 StartCoroutine(TryHandle(ArrivalDialogue.Scene.LockedDoor));
                 return;
             }
@@ -253,7 +268,7 @@ namespace Ponyeo {
             bool closing=door.Open;
             float side=closing&&z==0?door.Side:Mathf.Sign(z);
             if(closing){
-                float needed=.40f+(side==door.Side?0:door.span/door.hinges.Length);
+                float needed=.40f+(door.Sliding||side==door.Side?0:door.span/door.hinges.Length);
                 if(Mathf.Abs(z)<needed){
                     var away=side*door.transform.forward;
                     yield return StepClear(away,needed-Mathf.Abs(z));
@@ -267,10 +282,11 @@ namespace Ponyeo {
             player.ShowEquipment(false);
             player.Animate("Interact",.07f);
             doorAudio.Interior(cues,door,closing);
-            for(float t=0;t<.864f;t+=Time.deltaTime){
+            float travelTime=door.Sliding?1.08f:.65f;
+            for(float t=0;t<.214f+travelTime;t+=Time.deltaTime){
                 float u=Mathf.SmoothStep(0,1,t/.26f);
                 body.rotation=Quaternion.Slerp(initial,face,u);
-                float progress=Mathf.Clamp01((t-.21f)/.65f);
+                float progress=Mathf.Clamp01((t-.21f)/travelTime);
                 door.Swing(closing?1-progress:progress,swingSide);
                 player.PlaceCamera(Time.deltaTime);
                 yield return null;

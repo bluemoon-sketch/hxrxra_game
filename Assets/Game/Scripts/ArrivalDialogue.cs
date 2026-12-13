@@ -17,7 +17,7 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={0,3,1,2,3};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall }
         static readonly (string speaker,string text,int face)[] loungeThoughts={
             (Hero,"저 괴물, 앞을 보지 못하나 봐.",Worried),
             (Hero,"다른 공포게임에서 했던 것처럼 몰래 움직인다면...",0)
@@ -78,7 +78,7 @@ namespace Ponyeo {
         };
         static readonly (string speaker,string text,int face)[] ring={
             (Hero,"마치 약속한 듯이 전화가 울리네?",0),
-            (Hero,"익숙한 공겜 클리셰잖아... 창의력을 발휘해 줘.",1),
+            (Hero,"뭐야, 익숙한 공겜 클리셰잖아? 좀더 창의력을 발휘해 보라구.",1),
             (Hero,"...받아볼까?",0)
         };
         static readonly (string speaker,string text,int face)[] call={
@@ -100,6 +100,11 @@ namespace Ponyeo {
         static readonly (string speaker,string text,int face)[] mapPickup={
             (Hero,"와 갓겜, 지도가 있어!",3),
             (Hero,"길치에게 지도 없는 탐험을 시키는 개발자가 있다?\n바하로 깨살이지.",1)
+        };
+        static readonly (string speaker,string text,int face)[] windowFall={
+            (Hero,"난나나... 머리야!",Worried),
+            (Hero,"도대체 왜 그러시는 거에요!",Angry),
+            (Hero,"그런데 잠깐... 뒤에 뭔가가?",2)
         };
         static readonly (string speaker,string text,int face)[] parkBadge={
             (Hero,"그... 편지에 있었던 박정호 맞지?",2),
@@ -284,6 +289,7 @@ namespace Ponyeo {
             Scene.BadgeAfterSujin=>badgeAfterSujin.Length,
             Scene.StaffBadge=>staffBadge.Length,
             Scene.WindowCrawler=>1,
+            Scene.WindowFall=>windowFall.Length,
             Scene.ParkBadge=>parkBadge.Length,
             Scene.RustyExamKey=>rustyExamKey.Length,
             Scene.LabNotes=>labNotes.Length,
@@ -328,6 +334,7 @@ namespace Ponyeo {
                 Scene.MapPickup=>mapPickup[Line],
                 Scene.StaffBadge=>staffBadge[Line],
                 Scene.WindowCrawler=>(Hero,"아까 그자식아냐!",Angry),
+                Scene.WindowFall=>windowFall[Line],
                 Scene.ParkBadge=>parkBadge[Line],
                 Scene.RustyExamKey=>rustyExamKey[Line],
                 Scene.LabNotes=>labNotes[Line],

@@ -8,9 +8,13 @@ namespace Ponyeo {
     public sealed partial class HospitalTour {
         const string options="Myeongsuk.settings.",checkpoint="Myeongsuk.entry";
         // Keep the original indices stable for existing preferences.
-        static readonly string[] names={"해상도","그래픽 품질","프레임 제한","화면 밝기","마우스 감도","수직 동기화"};
-        readonly int[] values={0,1,0,10,8,0};
-        readonly int[] count={1,4,2,21,19,2};
+        const int displayMode=6,firstAudio=7;
+        const string brightnessKey=options+"brightness";
+        static readonly FullScreenMode[] displayModes={FullScreenMode.Windowed,FullScreenMode.ExclusiveFullScreen,FullScreenMode.FullScreenWindow};
+        static readonly string[] names={"해상도","그래픽 품질","프레임 제한","화면 밝기","마우스 감도","수직 동기화",
+            "화면 모드","전체 음량","BGM","효과음","환경음"};
+        readonly int[] values={0,1,0,90,8,0,0,100,100,80,100};
+        readonly int[] count={1,4,2,101,19,2,3,101,101,101,101};
         bool VSync=>values[5]!=0;
         Vector2Int[] sizes;
         ColorAdjustments exposure;
@@ -38,15 +42,23 @@ namespace Ponyeo {
             var selected=new Vector2Int(PlayerPrefs.GetInt(options+"width",current.x),PlayerPrefs.GetInt(options+"height",current.y));
             values[0]=System.Array.IndexOf(sizes,selected);
             if(values[0]<0)values[0]=System.Array.IndexOf(sizes,current);
-            for(int i=1;i<values.Length;i++)values[i]=Mathf.Clamp(PlayerPrefs.GetInt(options+i,values[i]),0,count[i]-1);
-            ApplyOptions(sizes[values[0]]!=current);
+            values[displayMode]=System.Array.IndexOf(displayModes,Screen.fullScreenMode);
+            // Preserve the old exposure range and move its neutral point from 50 to 90.
+            int legacy=Mathf.Clamp(PlayerPrefs.GetInt(options+"3",10),0,20);
+            values[3]=legacy<=10?legacy*9:80+legacy;
+            for(int i=1;i<values.Length;i++){
+                string key=i==3?brightnessKey:options+i;
+                values[i]=Mathf.Clamp(PlayerPrefs.GetInt(key,values[i]),0,count[i]-1);
+                if(i>=firstAudio)HospitalAudio.SetVolume((SoundBus)(i-firstAudio),values[i]);
+            }
+            ApplyOptions(sizes[values[0]]!=current||displayModes[values[displayMode]]!=Screen.fullScreenMode);
         }
         void ReleaseOptions(){
             if(pipeline){QualitySettings.renderPipeline=previous;Destroy(pipeline);}
             QualitySettings.vSyncCount=oldVsync;Application.targetFrameRate=oldLimit;
         }
         void Brightness(){
-            float adjustment=(values[3]-10)*.1f;
+            float adjustment=(values[3]-90)/(values[3]<=90?90f:10f);
             // Lift shadow detail without overexposing the flashlight's hot spot.
             if(exposure)exposure.postExposure.Override((inside?-.86f:0)+adjustment*(adjustment>0?.65f:1.5f));
             var dim=inside?new Color(.069f,.089f,.115f):new Color(.018f,.023f,.037f);
@@ -55,20 +67,21 @@ namespace Ponyeo {
         }
         void SetOption(int i,int value){
             if(i==2&&VSync)return;
-            value=i is 3 or 4?Mathf.Clamp(value,0,count[i]-1):(value+count[i])%count[i];
+            value=i is 3 or 4||i>=firstAudio?Mathf.Clamp(value,0,count[i]-1):(value+count[i])%count[i];
             if(values[i]==value)return;
             values[i]=value;
             if(i==0){
                 PlayerPrefs.SetInt(options+"width",sizes[values[0]].x);
                 PlayerPrefs.SetInt(options+"height",sizes[values[0]].y);
-            }else PlayerPrefs.SetInt(options+i,values[i]);
+            }else PlayerPrefs.SetInt(i==3?brightnessKey:options+i,values[i]);
             // Apply slider input live and flush preferences once on exit.
-            if(i==3)Brightness();
-            else if(i!=4)ApplyOptions(i==0);
+            if(i>=firstAudio)HospitalAudio.SetVolume((SoundBus)(i-firstAudio),value);
+            else if(i==3)Brightness();
+            else if(i!=4)ApplyOptions(i==0||i==displayMode);
         }
         void ApplyOptions(bool resize){
             var size=sizes[values[0]];
-            if(resize)Screen.SetResolution(size.x,size.y,Screen.fullScreenMode);
+            if(resize)Screen.SetResolution(size.x,size.y,displayModes[values[displayMode]]);
             QualitySettings.vSyncCount=VSync?1:0;
             Application.targetFrameRate=VSync?-1:values[2]==0?60:30;
             if(pipeline){
@@ -78,11 +91,11 @@ namespace Ponyeo {
             Brightness();
         }
         // 0..7 encode the four floors and their two entry directions.
-        const int afterCallCheckpoint=8,afterEmergencyCheckpoint=9,afterExamKeyCheckpoint=10;
+        const int afterCallCheckpoint=8,afterEmergencyCheckpoint=9,afterExamKeyCheckpoint=10,guardKeyCheckpoint=11;
         const string patientKey=checkpoint+".patientGimmick";
         const string washroomKey=checkpoint+".washrooms";
         const string mirrorKey=checkpoint+".mirror7131";
-        enum EntryMode { NewGame, Load, AfterCall, AfterEmergency, AfterExamKey }
+        enum EntryMode { NewGame, Load, AfterCall, AfterEmergency, AfterExamKey, AfterGuardKeys }
         static EntryMode nextEntry;
         float quickSaveUntil;
         void SaveEntry(int id){
@@ -109,7 +122,7 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(patientKey,PatientGimmickCleared?1:0);
             PlayerPrefs.SetInt(loungeKey,LoungeSeen?1:0);
             PlayerPrefs.SetInt(checkpoint,id);PlayerPrefs.Save();
-            if(id is afterCallCheckpoint or afterEmergencyCheckpoint or afterExamKeyCheckpoint)quickSaveUntil=Time.time+2f;
+            if(id is afterCallCheckpoint or afterEmergencyCheckpoint or afterExamKeyCheckpoint or guardKeyCheckpoint)quickSaveUntil=Time.time+2f;
         }
         void Restart(EntryMode mode){
             nextEntry=mode;
@@ -122,13 +135,14 @@ namespace Ponyeo {
             if(mode==EntryMode.NewGame)Time.timeScale=1;
             else Resume(false);
             // Only the cheat seeds progress. Loading the checkpoint keeps subsequent discoveries.
-            bool examSkip=mode==EntryMode.AfterExamKey;
+            bool guardSkip=mode==EntryMode.AfterGuardKeys;
+            bool examSkip=mode==EntryMode.AfterExamKey||guardSkip;
             int Progress(string key,int afterEmergency=0)=>mode switch{
                 EntryMode.Load=>PlayerPrefs.GetInt(key,0),
-                EntryMode.AfterEmergency or EntryMode.AfterExamKey=>afterEmergency,
+                EntryMode.AfterEmergency or EntryMode.AfterExamKey or EntryMode.AfterGuardKeys=>afterEmergency,
                 _=>0
             };
-            int id=examSkip?afterExamKeyCheckpoint:Progress(checkpoint,afterEmergencyCheckpoint);
+            int id=guardSkip?guardKeyCheckpoint:examSkip?afterExamKeyCheckpoint:Progress(checkpoint,afterEmergencyCheckpoint);
             cheeseCount=mode==EntryMode.Load?Mathf.Clamp(PlayerPrefs.GetInt(cheeseKey,startingCheese),0,startingCheese):startingCheese;
             // The reception checkpoint predates the escape, even in saves with a stale flag.
             SetPatientGimmick(id!=afterCallCheckpoint&&Progress(patientKey,1)==1);
@@ -148,8 +162,10 @@ namespace Ponyeo {
             knownLocks=(DoorLock)Progress(knownLocksKey,(int)DoorLock.Reception);
             releasedDoors=(DoorLock)Progress(releasedKey);
             if(examSkip)releasedDoors|=DoorLock.DispensaryBoards;
+            if(guardSkip)releasedDoors|=guardDoors;
             if(lab.Complete)releasedDoors|=examKeyDoors;
             knownLocks&=~releasedDoors;
+            RestoreGuardKeys();
             RestoreDispensaryBoards();
             clinicCross=Progress(clinicCrossKey)==1;
             // Only the three original obstructions are known at the emergency skip.
@@ -168,10 +184,12 @@ namespace Ponyeo {
                 FinishReceptionCall(mode==EntryMode.AfterCall);
                 return;
             }
-            if(id is afterEmergencyCheckpoint or afterExamKeyCheckpoint){
+            if(id is afterEmergencyCheckpoint or afterExamKeyCheckpoint or guardKeyCheckpoint){
                 // The patient breaks the corridor exit. The clinic connecting door stays open.
-                emergencyLink.Swing(1,-1);
-                if(id==afterExamKeyCheckpoint){
+                if(PatientGimmickCleared)emergencyLink.Swing(1,-1);
+                if(id==guardKeyCheckpoint){
+                    EnterFirstFloor(new Vector3(-11.85f,.025f,28.65f),0,10);
+                }else if(id==afterExamKeyCheckpoint){
                     dispensaryEntrance.Swing(1,1);
                     var bench=labProps[basin].parent;
                     EnterFirstFloor(bench.TransformPoint(.13f,.025f,-1.24f),bench.eulerAngles.y,12);

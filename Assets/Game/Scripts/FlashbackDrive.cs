@@ -86,7 +86,7 @@ namespace Ponyeo {
             dash=Place(Source("Dash",4),4,Vector3.zero);
             finishes[4].SetTexture("_DialPrint",Resources.Load<Texture2D>(dir+"DialPrint"));
             Instruments();
-            motor=gameObject.AddComponent<AudioSource>();
+            motor=gameObject.AddGameAudio(SoundBus.Ambience);
             motor.playOnAwake=false;
             motor.spatialBlend=0;
             motor.volume=.52f;

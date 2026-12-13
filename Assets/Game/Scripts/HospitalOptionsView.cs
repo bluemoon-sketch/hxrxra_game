@@ -7,8 +7,16 @@ namespace Ponyeo {
         [System.NonSerialized] GUIStyle optionLabel,optionValue,optionChoice,optionThumb;
         int optionRow;
         Vector2? optionMouse;
-        const float optionsX=87,optionsY=177,rowStep=70,rowWidth=721;
-        const float controlX=391,controlWidth=389;
+        const float optionsX=87,optionsY=177,rowStep=70;
+        const float settingsStep=60,rowWidth=664,controlX=336,controlWidth=394;
+        const float soundX=790,soundWidth=403,soundStep=105;
+        static readonly int[] optionOrder={0,displayMode,1,2,3,4,5,7,8,9,10};
+        static readonly string[] modeChoices={"창 모드","풀스크린","풀스크린 윈도우"};
+        bool resolutionOpen;
+        int resolutionChoice;
+        float resolutionScroll;
+        const float resolutionStep=42;
+        int visibleSizes=>Mathf.Min(8,sizes.Length);
         static readonly Color quietText=new(.68f,.75f,.8f);
         static readonly Color silverRule=new(.65f,.75f,.8f,.25f);
         static readonly string[] qualityChoices={"최상","상","중","하"};
@@ -31,17 +39,28 @@ namespace Ponyeo {
         }
         void LeaveSettings(){
             PlayerPrefs.Save();
+            resolutionOpen=false;
             optionRow=0;
             optionMouse=null;
         }
         void SettingKeys(Keyboard k){
             int move=k.downArrowKey.wasPressedThisFrame?1:k.upArrowKey.wasPressedThisFrame?-1:0;
+            bool enter=k.enterKey.wasPressedThisFrame||k.numpadEnterKey.wasPressedThisFrame||k.spaceKey.wasPressedThisFrame;
+            if(resolutionOpen){
+                if(move!=0)HighlightResolution(resolutionChoice+move);
+                if(enter)ChooseResolution(resolutionChoice);
+                return;
+            }
             if(move!=0){
-                optionRow=(optionRow+move+names.Length)%names.Length;
-                if(optionRow==2&&VSync)optionRow+=move;
+                do optionRow=(optionRow+move+optionOrder.Length)%optionOrder.Length;
+                while(optionOrder[optionRow]==2&&VSync);
+            }
+            if(optionRow==0){
+                if(enter)OpenResolutionList();
+                return;
             }
             int step=k.rightArrowKey.wasPressedThisFrame?1:k.leftArrowKey.wasPressedThisFrame?-1:0;
-            if(step!=0)StepSetting(optionRow,step);
+            if(step!=0)StepSetting(optionOrder[optionRow],step);
         }
         void StepSetting(int i,int step){
             // The saved quality and FPS indices go from highest to lowest.
@@ -77,45 +96,110 @@ namespace Ponyeo {
             PrepareMenuArt();
             var e=Event.current;
             var mouse=e.mousePosition;
-            int hover=Mathf.FloorToInt((mouse.y-optionsY)/rowStep);
-            if(mouse.x<optionsX||mouse.x>optionsX+rowWidth||hover<0||hover>=names.Length)hover=-1;
-            if(hover>=0&&GUIUtility.hotControl==0&&(e.type==EventType.MouseDown||optionMouse.HasValue&&optionMouse.Value!=mouse))
-                optionRow=hover;
+            bool moved=optionMouse.HasValue&&optionMouse.Value!=mouse;
             optionMouse=mouse;
-            if(hover>=0&&e.type==EventType.ScrollWheel&&e.delta.y!=0){
-                optionRow=hover;
-                StepSetting(hover,e.delta.y<0?1:-1);
-                e.Use();
-            }
-            for(int i=0;i<names.Length;i++){
-                float cy=optionsY+(i+.5f)*rowStep;
-                bool focus=optionRow==i,locked=i==2&&VSync;
-                if(focus)DrawMenuFocus(new Rect(optionsX,cy-32,rowWidth,64));
-                else if(i!=0&&optionRow!=i-1)SafeRect(new Rect(optionsX,cy-rowStep/2,rowWidth,1),silverRule);
-                OptionIcon(i,125,cy,30,locked?Color.gray:focus?Color.white:quietText);
-                OptionText(new Rect(160,cy-27,224,54),names[i],optionLabel,locked?Color.gray:Color.white);
+            bool enabled=GUI.enabled;
+            GUI.enabled=enabled&&!resolutionOpen;
+            OptionText(new Rect(soundX+12,109,soundWidth-24,52),"사운드",title,Color.white);
+            for(int row=0;row<optionOrder.Length;row++){
+                int i=optionOrder[row];
+                bool sound=i>=firstAudio,locked=i==2&&VSync;
+                var area=sound?new Rect(soundX,optionsY+(i-firstAudio)*soundStep,soundWidth,soundStep):
+                    new Rect(optionsX,optionsY+row*settingsStep,rowWidth,settingsStep);
+                if(!resolutionOpen&&area.Contains(mouse)&&GUIUtility.hotControl==0){
+                    if(e.type==EventType.MouseDown||moved)optionRow=row;
+                    if(e.type==EventType.ScrollWheel&&e.delta.y!=0){
+                        optionRow=row;
+                        if(i!=0)StepSetting(i,e.delta.y<0?1:-1);
+                        e.Use();
+                    }
+                }
+                bool focus=optionRow==row;
+                if(sound)SafeRect(area,new Color(.015f,.032f,.047f,.65f));
+                if(focus)DrawMenuFocus(new Rect(area.x,area.y+2,area.width,area.height-4));
+                else if(row!=0&&i!=firstAudio&&optionRow!=row-1)SafeRect(new Rect(area.x,area.y,area.width,1),silverRule);
+                if(sound){
+                    OptionText(new Rect(area.x+23,area.y+6,220,44),names[i],optionLabel,Color.white);
+                    OptionText(new Rect(area.xMax-87,area.y+6,78,44),values[i].ToString(),optionValue,rose);
+                    OptionSlider(i,area.y+70,area.x+25,area.width-50);
+                    continue;
+                }
+                float cy=area.center.y;
+                OptionIcon(i==displayMode?0:i,123,cy,28,locked?Color.gray:focus?Color.white:quietText);
+                OptionText(new Rect(154,cy-25,178,50),names[i],optionLabel,locked?Color.gray:Color.white);
                 if(locked)OptionText(new Rect(controlX,cy-24,controlWidth,48),"화면 주사율",optionChoice,quietText);
                 else if(i==0)ResolutionPicker(cy);
-                else if(i is 3 or 4)OptionSlider(i,cy);
-                else OptionSegments(i,cy,i==1?qualityChoices:i==2?frameChoices:syncChoices);
+                else if(i is 3 or 4)OptionSlider(i,cy,controlX+14,controlWidth-102);
+                else OptionSegments(i,cy,i switch{1=>qualityChoices,2=>frameChoices,displayMode=>modeChoices,_=>syncChoices});
             }
             DrawMenuBack();
+            GUI.enabled=enabled;
+            if(resolutionOpen)DrawResolutionList(moved);
+        }
+        string ResolutionLabel(int i)=>$"{sizes[i].x} × {sizes[i].y}";
+        void HighlightResolution(int index){
+            resolutionChoice=Mathf.Clamp(index,0,sizes.Length-1);
+            resolutionScroll=Mathf.Clamp(resolutionScroll,(resolutionChoice+1-visibleSizes)*resolutionStep,resolutionChoice*resolutionStep);
+        }
+        void OpenResolutionList(){
+            optionRow=0;
+            resolutionOpen=true;
+            resolutionScroll=0;
+            HighlightResolution(values[0]);
+        }
+        void ChooseResolution(int index){
+            resolutionOpen=false;
+            SetOption(0,index);
         }
         void ResolutionPicker(float y){
-            var size=sizes[values[0]];
-            OptionText(new Rect(controlX,y-24,controlWidth,48),$"{size.x} × {size.y}",optionValue,rose);
-            for(int sign=-1;sign<=1;sign+=2){
-                var arrow=new Rect(sign<0?controlX:controlX+controlWidth-54,y-25,54,50);
-                bool over=arrow.Contains(Event.current.mousePosition);
-                OptionIcon(sign<0?6:7,arrow.center.x,y,19,count[0]==1?Color.gray:over?rose:Color.white);
-                if(GUI.Button(arrow,GUIContent.none,GUIStyle.none))StepSetting(0,sign);
+            var field=new Rect(controlX+3,y-21,controlWidth-6,42);
+            SafeRect(field,new Color(.38f,.52f,.59f,.12f));
+            SafeRect(new Rect(field.x,field.yMax-1,field.width,1),resolutionOpen?rose:silverRule);
+            OptionText(field,ResolutionLabel(values[0]),optionValue,rose);
+            var pivot=new Vector2(field.xMax-24,y);
+            var matrix=GUI.matrix;
+            GUIUtility.RotateAroundPivot(resolutionOpen?-90:90,pivot);
+            OptionIcon(7,pivot.x,pivot.y,16,Color.white);
+            GUI.matrix=matrix;
+            if(GUI.Button(field,GUIContent.none,GUIStyle.none))OpenResolutionList();
+        }
+        void DrawResolutionList(bool moved){
+            var e=Event.current;
+            var rect=new Rect(controlX+3,optionsY+settingsStep-6,controlWidth-6,visibleSizes*resolutionStep);
+            if(e.type==EventType.MouseDown&&!rect.Contains(e.mousePosition)){
+                resolutionOpen=false;
+                e.Use();
+                return;
             }
+            if(e.type==EventType.ScrollWheel){
+                resolutionScroll=Mathf.Clamp(resolutionScroll+e.delta.y*resolutionStep/3,0,(sizes.Length-visibleSizes)*resolutionStep);
+                e.Use();
+            }
+            SafeRect(rect,new Color(.038f,.065f,.086f,1));
+            SafeRect(new Rect(rect.x,rect.y,rect.width,1),rose);
+            float height=sizes.Length*resolutionStep;
+            resolutionScroll=DrawPageScroll(new Rect(rect.xMax-29,rect.y,28,rect.height),resolutionScroll,height);
+            GUI.BeginGroup(rect);
+            for(int j=0;j<sizes.Length;j++){
+                var r=new Rect(0,j*resolutionStep-resolutionScroll,rect.width-(height>rect.height?30:0),resolutionStep);
+                if(moved&&GUIUtility.hotControl==0&&r.Contains(e.mousePosition)&&rect.height>e.mousePosition.y&&e.mousePosition.y>=0)
+                    resolutionChoice=j;
+                if(j==resolutionChoice)DrawMenuFocus(r);
+                if(j==values[0])SafeRect(new Rect(0,r.y+8,3,r.height-16),rose);
+                OptionText(r,ResolutionLabel(j),optionChoice,j==values[0]?rose:j==resolutionChoice?Color.white:quietText);
+                if(GUI.Button(r,GUIContent.none,GUIStyle.none))ChooseResolution(j);
+            }
+            GUI.EndGroup();
         }
         void OptionSegments(int i,float y,string[] labels){
             float span=controlWidth/labels.Length;
             for(int j=0;j<labels.Length;j++){
-                int index=i==5?j:labels.Length-1-j;
+                int index=i is 1 or 2?labels.Length-1-j:j;
                 var segment=new Rect(controlX+j*span+3,y-20,span-6,40);
+                if(i==displayMode){
+                    segment.x=controlX+3+(j==0?0:j==1?99:219);
+                    segment.width=j==0?93:j==1?114:controlWidth-225;
+                }
                 bool chosen=values[i]==index,over=segment.Contains(Event.current.mousePosition);
                 if(chosen||over)SafeRect(segment,chosen?new Color(1,.5f,.48f,.13f):new Color(.6f,.75f,.8f,.10f));
                 SafeRect(new Rect(segment.x,y+19,segment.width,chosen?2:1),chosen?rose:silverRule);
@@ -123,8 +207,7 @@ namespace Ponyeo {
                 if(GUI.Button(segment,GUIContent.none,GUIStyle.none))SetOption(i,index);
             }
         }
-        void OptionSlider(int i,float y){
-            const float start=controlX+14, length=controlWidth-102;
+        void OptionSlider(int i,float y,float start,float length){
             int max=count[i]-1;
             var hit=new Rect(start-10,y-19,length+20,38);
             float value=GUI.HorizontalSlider(hit,values[i],0,max,GUIStyle.none,optionThumb);
@@ -133,7 +216,8 @@ namespace Ponyeo {
             SafeRect(new Rect(start,y-1,length,2),new Color(.29f,.35f,.39f));
             SafeRect(new Rect(start,y-1,fill,2),rose);
             OptionIcon(8,start+fill,y,19,hit.Contains(Event.current.mousePosition)?Color.white:rose);
-            string text=i==3?(values[i]*5).ToString():Sensitivity.ToString("0.0");
+            if(i>=firstAudio)return;
+            string text=i==3?values[i].ToString():Sensitivity.ToString("0.0");
             OptionText(new Rect(start+length+18,y-24,70,48),text,optionValue,rose);
         }
     }

@@ -40,7 +40,7 @@ namespace Ponyeo {
             var mask=view.cullingMask;
             var facing=Quaternion.Euler(0,180,0);
             var stand=new Vector3(WashroomMirror.PaneX(pane),origin.y,1.32f);
-            var sound=gameObject.AddComponent<AudioSource>();
+            var sound=gameObject.AddGameAudio();
             sound.playOnAwake=false;
             sound.spatialBlend=0;
             var focus=Resources.Load<AudioClip>("MirrorAudio/Focus");
