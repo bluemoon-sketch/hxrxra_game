@@ -308,6 +308,11 @@ namespace Ponyeo {
             float baseSpeed=ducking?.9f:running?RunSpeed:.92f;
             float speed=voice==WardVoice.Matron&&tour?
                 (running?MatronRunSpeed:tour.player.walkSpeed*.7f):baseSpeed;
+            if(ReturningToPatrol){
+                speed*=ReturnSpeedMultiplier;
+                // Match the run stride to the faster return without speeding up the search.
+                if(!ducking){running=true;baseSpeed=RunSpeed;}
+            }
             float alignment=Mathf.Clamp01(Vector3.Dot(transform.forward,step.normalized));
             var start=transform.position;
             body.Move(Vector3.ClampMagnitude(step,speed*alignment*dt)+Vector3.down*(2*dt));
@@ -321,7 +326,7 @@ namespace Ponyeo {
         }
         void Turn(Vector3 dir,float dt){
             if(dir.sqrMagnitude>.0001f)
-                transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(dir),(Pursuing||sweep==Sweep.Approach?395:148)*dt);
+                transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(dir),(Pursuing||sweep==Sweep.Approach||ReturningToPatrol?395:148)*dt);
         }
     }
 }

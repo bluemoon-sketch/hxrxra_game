@@ -124,25 +124,15 @@ namespace Ponyeo {
             if(windowGlow)ClearTitleWindow();
         }
         void StartTitleMusic(){
-            var clip=Resources.Load<AudioClip>("WardAudio/TitleMusic");
-            if(!clip)return;
-            titleMusic=gameObject.AddGameAudio(SoundBus.BGM);
-            titleMusic.playOnAwake=false;
-            titleMusic.spatialBlend=0;
-            titleMusic.loop=true;
-            titleMusic.volume=titleMusicGain;
-            titleMusic.clip=clip;
-            titleMusic.Play();
+            titleMusic=MusicLoop(gameObject,"WardAudio/TitleMusic",titleMusicGain);
         }
-        void StopTitleMusic(){
-            if(!titleMusic)return;
-            titleMusic.Stop();
-            Destroy(titleMusic);
-            titleMusic=null;
-        }
+        void StopTitleMusic()=>StopMusic(ref titleMusic);
         void OnDisable(){
             StopTitleMusic();
             StopWardenMusic();
+            StopMusic(ref bedroomMusic);
+            StopMusic(ref chaseMusic);
+            chaseActive=false;
             if(onTitle)EndTitleWeather();
         }
         IEnumerator WaitForStart(){

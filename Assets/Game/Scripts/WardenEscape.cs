@@ -128,22 +128,11 @@ namespace Ponyeo {
 
         AudioSource wardenMusic;
         void StartWardenMusic(){
-            var clip=Resources.Load<AudioClip>("WardAudio/WardenBattle");
-            if(!clip||wardenMusic)return;
-            wardenMusic=gameObject.AddGameAudio(SoundBus.BGM);
-            wardenMusic.playOnAwake=false;
-            wardenMusic.spatialBlend=0;
-            wardenMusic.loop=true;
-            wardenMusic.volume=.4f;
-            wardenMusic.clip=clip;
-            wardenMusic.Play();
+            StopMusic(ref chaseMusic);
+            chaseActive=false;
+            if(!wardenMusic)wardenMusic=MusicLoop(gameObject,"WardAudio/WardenBattle",.4f);
         }
-        void StopWardenMusic(){
-            if(!wardenMusic)return;
-            wardenMusic.Stop();
-            Destroy(wardenMusic);
-            wardenMusic=null;
-        }
+        void StopWardenMusic()=>StopMusic(ref wardenMusic);
 
         void RestoreWarden(bool gone){
             wardenGone=gone;

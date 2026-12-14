@@ -397,11 +397,18 @@ public static class WardReview {
                 float elapsed=Time.time-begin;
                 check($"Hidden route door {expected:F1}s opened in {elapsed:F2}s",door.Open&&Mathf.Abs(elapsed-expected)<.15f&&!matron.Pursuing);
             }
-            float inside=0;
+            float inside=0,peakReturn=0;
             for(int i=0;i<1500&&Vector3.Distance(start,matron.transform.position)>.3f;i++){
-                if(matron.transform.position.x< -8)inside+=Time.deltaTime;
+                var previous=matron.transform.position;
+                if(previous.x< -8)inside+=Time.deltaTime;
                 yield return null;
+                if(inside>=10&&previous.x> -8){
+                    var move=Vector3.ProjectOnPlane(matron.transform.position-previous,Vector3.up);
+                    peakReturn=Mathf.Max(peakReturn,move.magnitude/Time.deltaTime);
+                }
             }
+            float ratio=peakReturn/(p.walkSpeed*.7f);
+            check($"Matron return speed {ratio:F2}x",Mathf.Abs(ratio-2.5f)<.03f);
             check($"Multi-room search and return ({inside:F1}s in office)",inside>=10&&t.Hidden&&!matron.Pursuing&&Vector3.Distance(start,matron.transform.position)<=.3f);
             matron.gameObject.SetActive(false);
             t.ExitLocker();

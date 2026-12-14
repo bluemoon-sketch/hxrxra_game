@@ -75,9 +75,9 @@ namespace Ponyeo {
         }
         void Resume(bool pause){
             Time.timeScale=pause?0f:1f;
-            if(wardenMusic){
-                if(pause)wardenMusic.Pause();else wardenMusic.UnPause();
-            }
+            PauseMusic(wardenMusic,pause);
+            PauseMusic(bedroomMusic,pause);
+            if(!ending)PauseMusic(chaseMusic,pause);
             paused=pause;Cursor.lockState=pause?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=pause;
         }
         void OnDestroy(){
@@ -180,6 +180,7 @@ namespace Ponyeo {
         }
         // Match the animated arm to the rotating bar, using the actual imported finger bases.
         void LateUpdate(){
+            UpdateChaseMusic();
             TrackPulseHealth();
             if(lounge!=null){PoseLoungePlayer();return;}
             if(onTitle){PoseTitleIdle();return;}

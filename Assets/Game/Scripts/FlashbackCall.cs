@@ -95,7 +95,9 @@ namespace Ponyeo {
             yield return TouchScreen(mobile.EndPoint,mobile.HangUp,"Disconnect");
             yield return new WaitForSeconds(.48f);
             mobile.ScreenOff();
+            bedroomMusic=MusicLoop(bedroom.gameObject,"Flashback/BedroomMusic",0);
             yield return Shot(.87f,u=>{
+                if(bedroomMusic)bedroomMusic.volume=bedroomGain*Mathf.SmoothStep(0,1,u);
                 mobileLift=1-Mathf.SmoothStep(0,1,u);
                 RoomCamera(new Vector3(.18f,1.50f,.81f),new Vector3(-.066f,1.27f,-.19f),39-5*u);
             });

@@ -359,6 +359,12 @@ namespace Ponyeo {
             player.Animate("Walk",.12f);
             yield return Shot(1.42f,u=>{
                 body.position=Vector3.Lerp(stand,bedroom.TransformPoint(.1f,.013f,-3.19f),u);
+                if(bedroomMusic){
+                    float z=bedroom.InverseTransformPoint(body.position).z;
+                    float progress=Mathf.InverseLerp(-1.52f,-2.04f,z);
+                    bedroomMusic.volume=bedroomGain*Mathf.SmoothStep(1,0,progress);
+                    if(progress>=1)StopMusic(ref bedroomMusic);
+                }
                 blackout=Mathf.SmoothStep(0,1,(u-.46f)/.54f);
             });
             Destroy(supplies[3].sharedMaterial);
