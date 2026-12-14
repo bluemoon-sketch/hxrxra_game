@@ -221,6 +221,7 @@ public static class WardReview {
             foreach(var pursuer in new[]{m,matron,warden})
                 foreach(var exit in new[]{LockerExit.DuringSearch,LockerExit.Returning,LockerExit.AfterReturn})
                     yield return DoorEscape(t,pursuer,Door(-8,26.57f),exit,Check);
+            yield return SideCorridor(t,m,Door(-4.9f,34.35f),Check);
             yield return DoorChain(t,matron,Door(2.92f,25.04f),Door(-4.7f,27.55f),Door(-8,26.57f),Check);
             yield return LockerChecks(t,matron,m,warden,Check);
             warden.enabled=false;
@@ -360,6 +361,25 @@ public static class WardReview {
         t.SetLevel(0,true);yield return null;
         check("Escaped Warden stays gone across floor changes",!guard.gameObject.activeInHierarchy);
     }
+    // The patient and Horora are on the same side of the door plane, separated by a wall.
+    static IEnumerator SideCorridor(HospitalTour t,WardMonster patient,HospitalDoor linen,System.Action<string,bool> check){
+        var p=t.player;
+        bool open=linen.Open;
+        float side=linen.Side;
+        linen.Swing(0,-1);
+        patient.gameObject.SetActive(false);
+        patient.transform.position=new Vector3(-.8f,.025f,38.78f);
+        patient.gameObject.SetActive(true);
+        p.Teleport(new Vector3(-4.62f,.025f,38.67f));
+        Physics.SyncTransforms();
+        patient.Hit(1,patient.transform.position);
+        bool Entered()=>linen.Open&&patient.transform.position.x< -2&&patient.transform.position.z>35.2f;
+        for(int i=0;i<440&&!Entered();i++)yield return null;
+        check("Patient routes around the linen wall through an already closed door",Entered()&&patient.Pursuing);
+        patient.gameObject.SetActive(false);
+        linen.Swing(open?1:0,side);
+    }
+
     static IEnumerator DoorChain(HospitalTour t,WardMonster matron,HospitalDoor south,HospitalDoor lounge,HospitalDoor office,System.Action<string,bool> check){
         var p=t.player;
         var start=new Vector3(2.96f,.026f,23.52f);

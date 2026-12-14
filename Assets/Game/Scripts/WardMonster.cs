@@ -298,11 +298,17 @@ namespace Ponyeo {
                 }
                 Play("Idle");return;
             }
-            MoveToward(goal,dt);
+            MoveToward(goal,dt,Pursuing);
         }
         float StrikeTime=>clips["Attack"].length*.505f;
-        void MoveToward(Vector3 goal,float dt){
-            Vector3 step=Flat(path.Next(transform.position,goal)-transform.position);
+        void MoveToward(Vector3 goal,float dt,bool seekDoors=false){
+            int queued=closedDoors.Count;
+            var next=path.Next(transform.position,goal,tour,seekDoors?closedDoors:null);
+            if(closedDoors.Count>queued){
+                CancelRush();
+                return;
+            }
+            Vector3 step=Flat(next-transform.position);
             Turn(step,dt);
             bool running=Pursuing||sweep==Sweep.Approach;
             float baseSpeed=ducking?.9f:running?RunSpeed:.92f;

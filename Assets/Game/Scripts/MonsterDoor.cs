@@ -24,8 +24,21 @@ namespace Ponyeo {
         internal void CheckShelterCover(){
             coveredEntry=false;
             if(!Pursuing)return;
-            // DoorClosed recorded each crossing. After a turn neither actor has to
-            // remain on the original side of an earlier door's infinite plane.
+            // Hiding can start before the next pursuit update has found a detour.
+            path.Reset();
+            if(closedDoors.Count==0){
+                path.Next(transform.position,tour.player.transform.position,tour,closedDoors);
+            }else{
+                // Check for an unrecorded last door beyond the known crossings.
+                var (last,side)=closedDoors[closedDoors.Count-1];
+                if(last&&tour.CanMonsterOpen(last)){
+                    var beyond=last.transform.position-last.transform.forward*side*.7f;
+                    var remaining=new List<(HospitalDoor door,float side)>();
+                    path.Next(beyond,tour.player.transform.position,tour,remaining);
+                    closedDoors.AddRange(remaining);
+                }
+            }
+            path.Reset();
             foreach(var entry in closedDoors){
                 if(!tour.CanMonsterOpen(entry.door)||entry.door.OpeningByMonster)continue;
                 coveredEntry=true;
@@ -100,7 +113,8 @@ namespace Ponyeo {
 
         void ApproachDoor(Vector3 point,float dt){
             var before=transform.position;
-            MoveToward(point,dt);
+            // A later door may be known while a door on the way to it was missed.
+            MoveToward(point,dt,true);
             if(Flat(transform.position-before).magnitude>dt*.1f)stalledAtDoor=0;
             else if(sweep==Sweep.Approach&&(stalledAtDoor+=dt)>4){
                 closedDoors.Clear();

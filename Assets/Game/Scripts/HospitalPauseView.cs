@@ -207,8 +207,8 @@ namespace Ponyeo {
                 if(edit&&GUI.Button(row,GUIContent.none,GUIStyle.none))waiting=i;
             }
             DrawMenuBack(waiting>=0?"취소":"뒤로");
-            float cheatLeft=DrawControlKey(optionsX+stride+width-12,654,"F1");
-            OptionText(new Rect(cheatLeft-160,638,151,32),"치트 / 단계 이동",controlLabel,quietText);
+            float escLeft=DrawControlKey(optionsX+stride+width-12,654,"ESC");
+            OptionText(new Rect(escLeft-151,638,142,32),"메뉴 열기 / 닫기",controlLabel,Color.white);
             var action=new Rect(316,628,191,52);
             var tint=action.Contains(mouse)?rose:Color.white;
             PauseIcon(edit?5:2,action.x+18,action.center.y,29,tint);

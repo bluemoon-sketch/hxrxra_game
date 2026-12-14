@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Ponyeo {
@@ -24,22 +25,67 @@ namespace Ponyeo {
             return delta.sqrMagnitude>.001f&&Physics.CapsuleCast(start+bottom,start+top,
                 Radius,delta.normalized,delta.magnitude,1,QueryTriggerInteraction.Ignore);
         }
-        public Vector3 Next(Vector3 start,Vector3 end){
+        static int CellAt(Vector3 p)=>Mathf.Clamp(Mathf.RoundToInt(p.z/Cell),1,Depth-2)*Width+
+            Mathf.Clamp(Mathf.RoundToInt(p.x/Cell)+40,1,Width-2);
+
+        // Extend the reachable area by one closed door at a time. Record the
+        // approach side from the route, even when the path goes around a corner.
+        readonly Dictionary<int,(HospitalDoor door,float side)> crossings=new();
+        void ExtendThroughDoors(HospitalTour tour,List<(HospitalDoor door,float side)> route,ref int tail){
+            foreach(var door in tour.doors){
+                if(!tour.CanMonsterOpen(door)||door.span<Radius*2)continue;
+                bool queued=false;
+                foreach(var entry in route)
+                    if(entry.door==door){queued=true;break;}
+                if(queued)continue;
+                var frame=door.transform;
+                var offset=frame.forward*(Radius+.32f);
+                int a=CellAt(frame.position-offset),b=CellAt(frame.position+offset);
+                float side=-1;
+                if(from[a]<0){(a,b)=(b,a);side=1;}
+                if(from[a]<0||from[b]!=-1)continue;
+                var p=World(b);
+                if(Physics.CheckCapsule(p+bottom,p+top,Radius,1,QueryTriggerInteraction.Ignore))continue;
+                from[b]=a;
+                crossings.Add(b,(door,side));
+                queue[tail++]=b;
+            }
+        }
+
+        // The player can stand closer to shelves than the monster's capsule allows.
+        static bool WithinReach(Vector3 cell,Vector3 goal,float distanceSquared)=>
+            distanceSquared<=1.2f*1.2f&&!Physics.Linecast(cell+Vector3.up,goal+Vector3.up,1,QueryTriggerInteraction.Ignore);
+
+        public Vector3 Next(Vector3 start,Vector3 end,HospitalTour tour=null,List<(HospitalDoor door,float side)> route=null){
             start.y=end.y=0;
             if(!Blocked(start,end)){Reset();return end;}
             if(Time.time<refresh)return next;
             refresh=Time.time+.32f;
             System.Array.Fill(from,-1);
-            int seed=Mathf.Clamp(Mathf.RoundToInt(start.z/Cell),1,Depth-2)*Width+
-                Mathf.Clamp(Mathf.RoundToInt(start.x/Cell)+40,1,Width-2);
+            int seed=CellAt(start);
             queue[0]=from[seed]=seed;
-            int best=seed,tail=1;
+            int best=seed,tail=1,head=0;
             float closest=(start-end).sqrMagnitude;
-            for(int head=0;head<tail;head++){
-                int i=queue[head];
+            crossings.Clear();
+            while(true){
+                if(head==tail){
+                    if(route==null||!tour||WithinReach(World(best),end,closest))break;
+                    ExtendThroughDoors(tour,route,ref tail);
+                    if(head==tail)break;
+                }
+                int i=queue[head++];
                 float dist=(World(i)-end).sqrMagnitude;
-                if(dist<closest){closest=dist;best=i;}
-                if(dist<Cell*Cell*.55f)break;
+                if(crossings.Count>0){
+                    // Only commit a route that actually reaches the target side.
+                    // Otherwise retain the best reachable cell from the open area.
+                    if(WithinReach(World(i),end,dist)){
+                        for(int j=i;j!=seed;j=from[j])
+                            if(crossings.TryGetValue(j,out var entry))route.Insert(0,entry);
+                        Reset();
+                        return start;
+                    }
+                }else if(dist<closest){closest=dist;best=i;}
+                if(crossings.Count==0&&dist<Cell*Cell*.55f)break;
                 foreach(int dir in Directions){
                     int j=i+dir;
                     if(j<Width||j>=Count-Width||j%Width==0||j%Width==Width-1||from[j]!=-1)continue;

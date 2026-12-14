@@ -143,7 +143,7 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(mapKey,HasMap?1:0);
             PlayerPrefs.SetInt(badgeKey,HasStaffBadge?1:0);
             PlayerPrefs.SetInt(parkBadgeKey,HasParkBadge?1:0);
-            PlayerPrefs.SetInt(cheeseKey,cheeseCount);
+            SaveCheese();
             PlayerPrefs.SetInt(examKeySave,HasRustyExamKey?1:0);
             PlayerPrefs.SetInt(labSave,lab.Save);
             SaveRecords();
@@ -201,7 +201,7 @@ namespace Ponyeo {
                 EntryMode.AfterExamKey=>afterExamKeyCheckpoint,
                 _=>Progress(checkpoint,afterEmergencyCheckpoint)
             };
-            cheeseCount=mode==EntryMode.Load?Mathf.Clamp(PlayerPrefs.GetInt(cheeseKey,startingCheese),0,startingCheese):startingCheese;
+            RestoreCheese(mode==EntryMode.Load?PlayerPrefs.GetInt(cheeseKey,startingCheese):startingCheese,Progress(linenCheeseKey));
             // The reception checkpoint predates the escape, even in saves with a stale flag.
             SetPatientGimmick(id!=afterCallCheckpoint&&Progress(patientKey,1)==1);
             LoungeSeen=guardSkip||Progress(loungeKey)==1;

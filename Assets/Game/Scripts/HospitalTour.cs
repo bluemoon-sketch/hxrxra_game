@@ -72,6 +72,7 @@ namespace Ponyeo {
             UpdatePhoneCord();
             PrepareEntranceBoards();
             PrepareFirstFloor();
+            PrepareLinenCheese();
             PrepareLoungeToys();
             PreparePatientEscape();
             PrepareClinicSafe();
@@ -392,7 +393,7 @@ namespace Ponyeo {
             CheckGeneratorEntry();
             bool use=Down(Key.E)&&!player.Busy&&!EatingCheese;
             canOpen=canClose=false;
-            nearReader=nearGeneratorFuse=nearPowerSwitch=nearSafe=nearGuardKey=nearBadge=nearExamKey=nearLab=nearSheet=false;
+            nearReader=nearGeneratorFuse=nearPowerSwitch=nearSafe=nearGuardKey=nearBadge=nearExamKey=nearLab=nearLinenCheese=nearSheet=false;
             selectedMedicine=null;
             if(CheckClinicPeek(player.transform.position))return;
             if(CheckInjectionRoom(player.transform.position))return;
@@ -405,6 +406,7 @@ namespace Ponyeo {
             if(TryRustyExamKey(use))return;
             if(TryLab(use))return;
             if(TryMedicine(use))return;
+            if(TryLinenCheese(use))return;
             if(TrySheet(RecordId.PharmacyNote,pharmacyNote,use))return;
             if(TrySheet(RecordId.DutyLog,dutySheet,use))return;
             if(TryGuardSchedule(use))return;
@@ -484,7 +486,8 @@ namespace Ponyeo {
             DrawCheeseBubble();
             player.DrawToolbelt(style,uiBounds);
             DrawQuickSave();
-            if(Time.time<readerNoticeUntil)GUI.Label(new Rect(390,58,500,36),"아무 효과가 없었다.",style);
+            if(Time.time<linenNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"치즈 {cheesePerLoad}개 획득",style);
+            else if(Time.time<readerNoticeUntil)GUI.Label(new Rect(390,58,500,36),"아무 효과가 없었다.",style);
             else if(Time.time<labNoticeUntil)GUI.Label(new Rect(390,58,500,36),"제2 진료실 열쇠 획득",style);
             else if(Time.time<chipNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{(pickedPawn?pawnName:ChipName)} 획득    [{Binding(Key.I)} / Tab] 인벤토리",style);
             else if(Time.time<mapNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{firstFloorMapName} 획득    [{Binding(Key.M)}] 지도 열기",style);
@@ -493,7 +496,7 @@ namespace Ponyeo {
                 DrawSelectionOutline();
                 KeyPrompt(nearPowerSwitch&&aimingFuses?PromptAction.UseFuse:PromptAction.Inspect);
             }
-            else if(nearPawn)KeyPrompt(PromptAction.Pickup);
+            else if(nearPawn||nearLinenCheese)KeyPrompt(PromptAction.Pickup);
             else if(nearChip||nearMap||nearSafe||nearBadge||nearGuardKey||nearExamKey||nearLab||nearSheet)KeyPrompt(PromptAction.Inspect);
             else if(nearLocker)KeyPrompt(PromptAction.Hide);
             else if(canOpen&&Boarded(lastDoor))KeyPrompt(CanPry?PromptAction.Pry:PromptAction.Inspect);

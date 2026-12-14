@@ -15,6 +15,107 @@ namespace Ponyeo {
         bool CanEatCheese=>!EatingCheese&&cheeseCount>0&&player.hp>0&&player.hp<100
             &&!player.Busy&&!player.TurningBack&&!InSequence;
 
+        const string linenCheeseKey=cheeseKey+".linen";
+        const int cheesePerLoad=3;
+        // Locations are save bits. Keep the four loose loads, table and shelf slots in order.
+        static readonly Vector3[] linenSpots={
+            new(-3.85f,.988f,38.48f),new(-6.38f,.644f,37.02f),
+            new(-6.37f,.407f,39.79f),new(-2.65f,.75f,35.18f),
+            new(-4.90f,.853f,41.29f),
+            new(-6.48f,.901f,41.32f),new(-7.385f,1.296f,40.38f),
+            new(-7.505f,.956f,38.12f),new(-2.335f,1.30f,36.38f)
+        };
+        readonly Transform[] linenCheese=new Transform[linenSpots.Length];
+        int collectedLinen;
+        bool nearLinenCheese;
+        float linenNoticeUntil;
+
+        Material CheeseFinish(){
+            if(!cheeseMaterial){
+                cheeseMaterial=new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                var gold=Resources.Load<Texture2D>("Cheese/Gold");
+                cheeseMaterial.SetTexture("_BaseMap",gold);
+                cheeseMaterial.SetFloat("_Smoothness",.26f);
+                cheeseMaterial.EnableKeyword("_EMISSION");
+                cheeseMaterial.SetTexture("_EmissionMap",gold);
+                cheeseMaterial.SetColor("_EmissionColor",new Color(.105f,.09f,.065f));
+            }
+            return cheeseMaterial;
+        }
+
+        void PrepareLinenCheese(){
+            var room=floors[0].transform.Find("Linen room");
+            var source=Resources.Load<GameObject>("Cheese/Wedge").GetComponentInChildren<MeshRenderer>();
+            var bounds=source.GetComponent<MeshFilter>().sharedMesh.bounds;
+            float scale=.109f/Mathf.Max(bounds.size.x,bounds.size.y,bounds.size.z);
+            for(int i=0;i<linenSpots.Length;i++){
+                var stash=linenCheese[i]=new GameObject("Linen cheese "+i).transform;
+                stash.SetParent(room,false);
+                stash.localPosition=linenSpots[i];
+                stash.localRotation=Quaternion.Euler(0,i==8?90:i is 6 or 7?-90:0,0);
+                for(int j=0;j<cheesePerLoad;j++){
+                    var piece=Instantiate(source,stash,false);
+                    piece.gameObject.layer=11;
+                    piece.sharedMaterial=CheeseFinish();
+                    var tr=piece.transform;
+                    tr.localRotation=Quaternion.Euler(0,j*28-23,0)*source.transform.localRotation;
+                    tr.localScale=Vector3.one*scale;
+                    tr.localPosition=new Vector3((j-1)*.088f,0,j==1?-.046f:0);
+                    tr.position+=Vector3.up*(stash.position.y-piece.bounds.min.y);
+                }
+                var glint=stash.position+Vector3.up*.042f;
+                if(i>=5)glint-=stash.forward*.16f;
+                var sparkle=PickupSparkle(stash,glint);
+                sparkle.transform.localScale*=.42f;
+            }
+        }
+
+        void RestoreCheese(int count,int collected){
+            cheeseCount=Mathf.Clamp(count,0,startingCheese+linenSpots.Length*cheesePerLoad);
+            collectedLinen=collected&((1<<linenSpots.Length)-1);
+            for(int i=0;i<linenCheese.Length;i++)
+                linenCheese[i].gameObject.SetActive((collectedLinen&(1<<i))==0);
+        }
+
+        void SaveCheese(){
+            PlayerPrefs.SetInt(cheeseKey,cheeseCount);
+            PlayerPrefs.SetInt(linenCheeseKey,collectedLinen);
+        }
+
+        bool TryLinenCheese(bool use){
+            if(!Entered||level!=0||BlockInput||player.Busy||EatingCheese)return false;
+            var p=player.transform.position;
+            if(p.z<34.5f||p.x< -8||p.x> -1.7f)return false;
+            var from=p+Vector3.up*1.18f;
+            var forward=Vector3.ProjectOnPlane(player.view.transform.forward,Vector3.up).normalized;
+            int best=-1;
+            float score=float.PositiveInfinity;
+            for(int i=0;i<linenCheese.Length;i++){
+                var stash=linenCheese[i];
+                if(!stash.gameObject.activeInHierarchy)continue;
+                var delta=Vector3.ProjectOnPlane(stash.position-from,Vector3.up);
+                if(delta.sqrMagnitude>1.5f*1.5f||Vector3.Dot(forward,delta.normalized)<.55f)continue;
+                float miss=Vector3.Cross(forward,delta).sqrMagnitude+.12f*delta.sqrMagnitude;
+                if(miss>=score)continue;
+                if(Physics.Linecast(from,stash.position+Vector3.up*.075f,out var hit,1,QueryTriggerInteraction.Ignore)
+                    &&hit.collider.bounds.SqrDistance(stash.position)>.01f)continue;
+                best=i;
+                score=miss;
+            }
+            if(best<0)return false;
+            nearLinenCheese=!use;
+            if(!use)return true;
+            bool first=collectedLinen==0;
+            collectedLinen|=1<<best;
+            linenCheese[best].gameObject.SetActive(false);
+            cheeseCount+=cheesePerLoad;
+            PlayItemPickup();
+            if(ReadControls){SaveCheese();PlayerPrefs.Save();}
+            linenNoticeUntil=Time.time+2f;
+            if(first)opening.Begin(player,ArrivalDialogue.Scene.LinenCheese);
+            return true;
+        }
+
         void EatCheese(){
             if(!CanEatCheese)return;
             cheeseBubbleUntil=0;
@@ -26,14 +127,7 @@ namespace Ponyeo {
                 var source=Resources.Load<GameObject>("Cheese/Wedge").GetComponentInChildren<MeshRenderer>();
                 var model=Instantiate(source,player.transform,false);
                 model.gameObject.layer=player.rightPalm.gameObject.layer;
-                cheeseMaterial=new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                var gold=Resources.Load<Texture2D>("Cheese/Gold");
-                cheeseMaterial.SetTexture("_BaseMap",gold);
-                cheeseMaterial.SetFloat("_Smoothness",.26f);
-                cheeseMaterial.EnableKeyword("_EMISSION");
-                cheeseMaterial.SetTexture("_EmissionMap",gold);
-                cheeseMaterial.SetColor("_EmissionColor",new Color(.105f,.09f,.065f));
-                model.sharedMaterial=cheeseMaterial;
+                model.sharedMaterial=CheeseFinish();
                 var bounds=model.GetComponent<MeshFilter>().sharedMesh.bounds;
                 wedgeCenter=bounds.center;
                 wedgeScale=.092f/Mathf.Max(bounds.size.x,bounds.size.y,bounds.size.z);
@@ -62,7 +156,7 @@ namespace Ponyeo {
             cheeseCount--;
             cheeseBubbleUntil=Time.time+cheeseBubbleDuration;
             if(ReadControls){
-                PlayerPrefs.SetInt(cheeseKey,cheeseCount);
+                SaveCheese();
                 PlayerPrefs.Save();
             }
         }

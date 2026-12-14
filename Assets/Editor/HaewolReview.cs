@@ -66,11 +66,17 @@ public static class HaewolReview {
         Check("Entrance proximity",t.AtEntrance());
         t.StartCoroutine(t.Enter());
         yield return new WaitForSeconds(.51f);
-        Check("Dialogue with four expressions",t.opening.sheet&&t.opening.Active&&t.BlockInput);
+        Check("Opening dialogue active",t.opening.sheet&&t.opening.Active&&t.BlockInput);
         var canvas=t.opening.canvas;
+        var portrait=canvas.GetComponentsInChildren<UnityEngine.UI.RawImage>().Single(image=>image.texture==t.opening.sheet);
+        var previousFace=portrait.uvRect;
         canvas.renderMode=RenderMode.ScreenSpaceCamera;canvas.worldCamera=p.view;canvas.planeDistance=.5f;
         for(int i=0;i<5;i++){
             Check("Opening "+(i+1),t.opening.Line==i&&t.BlockInput&&(p.view.cullingMask&(1<<9))!=0&&p.CameraFade==0);
+            // Hold the smile across the vlog joke and the serious look across the last two lines.
+            if(i>0)Check("Opening expression "+(i+1),portrait.texture==t.opening.sheet&&
+                (portrait.uvRect!=previousFace)==(i==1||i==3));
+            previousFace=portrait.uvRect;
             Canvas.ForceUpdateCanvases();yield return null;
             HaewolBuilder.Capture(p.view,"Dialogue"+(i+1),1440,810);
             t.opening.Next();

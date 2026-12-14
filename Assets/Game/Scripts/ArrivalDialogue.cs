@@ -16,187 +16,193 @@ namespace Ponyeo {
             "아냐, 안돼. 지금은 그럴 생각할때가 아냐.\n포녀를 구해야만 해.",
             "준비는 됐고... 그럼 가보자!"
         };
-        static readonly int[] faces={0,3,1,2,3};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys }
+        static readonly int[] faces={Curious,Smile,Smile,Serious,Serious};
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys, LinenCheese }
+        static readonly (string speaker,string text,int face)[] linenCheese={
+            (Hero,"아니, 이런 곳에 왜 치즈가...?",1),
+            (Hero,"세상에 나쁜 치즈는 없다! 라는 프로그램도 있잖아?\n챙겨, 챙겨.",3)
+        };
         static readonly (string speaker,string text,int face)[] guardSchedule={
-            (Hero,"불안하게 퓨즈 이야기가 있네.",Worried),
-            (Hero,"나중에 또 오기 귀찮으니 찍어두자.",0)
+            (Hero,"불안하게 퓨즈 이야기가 있네.",Serious),
+            (Hero,"나중에 또 오기 귀찮으니 찍어두자.",Serious)
         };
         static readonly (string speaker,string text,int face)[] wardenEscape={
             (Hero,"와나 깜짝이야... 무섭습니다.",Worried),
-            (Hero,"문 앞에서 기다리고 있는 건 반칙이라구.",Angry),
-            (Hero,"일단 괴물이 튀었으니깐\n전원 스위치를 가동해볼까...",0)
+            (Hero,"문 앞에서 기다리고 있는 건 반칙이라구.",Worried),
+            (Hero,"일단 괴물이 튀었으니깐\n전원 스위치를 가동해볼까...",Serious)
         };
         static readonly (string speaker,string text,int face)[] readerBeforeGuardKeys={
-            (Hero,"어라? 삑 소리조차 안 나네?",0),
-            (Hero,"이런 건 보통 관리실에 연락하면 되는데...",Worried),
-            (Hero,"...네, 호로라가 직접\n관리실 방문하러 가보겠습니다.",2)
+            (Hero,"어라? 삑 소리조차 안 나네?",Curious),
+            (Hero,"이런 건 보통 관리실에 연락하면 되는데...",Curious),
+            (Hero,"...네, 호로라가 직접\n관리실 방문하러 가보겠습니다.",Serious)
         };
         static readonly (string speaker,string text,int face)[] readerOffline={
-            (Hero,"사원증으로 통과하는 문 같아.\n그런데 전기가 들어오지 않나 봐.",Worried),
-            (Hero,"지도에 전기실이 있었던 것 같은데.",0)
+            (Hero,"사원증으로 통과하는 문 같아.\n그런데 전기가 들어오지 않나 봐.",Serious),
+            (Hero,"지도에 전기실이 있었던 것 같은데.",Serious)
         };
         static readonly (string speaker,string text,int face)[] fuseTrip={
-            (Hero,"또야... 퓨즈가 필요해.",Worried),
-            (Hero,"줄여서 또즈.",3)
+            (Hero,"또야... 퓨즈가 필요해.",Serious),
+            (Hero,"줄여서 또즈.",Serious)
         };
         static readonly (string speaker,string text,int face)[] loungeThoughts={
             (Hero,"저 괴물, 앞을 보지 못하나 봐.",Worried),
-            (Hero,"다른 공포게임에서 했던 것처럼 몰래 움직인다면...",0)
+            (Hero,"다른 공포게임에서 했던 것처럼 몰래 움직인다면...",Worried)
         };
         public Scene Current {get;private set;}
         const string Hero="호로라";
         // The first four expressions share a sheet. Additional portraits use a full texture.
+        // Keep the same face across a thought. Change it when Horora's reaction shifts.
+        const int Curious=0,Laugh=1,Serious=2,Smile=3;
         // Contempt는 남자 화장실 악취처럼 강한 혐오감이나 경멸을 드러내는 대사에만 사용한다.
         const int Contempt=4,Angry=5,Worried=6,Shy=7;
         const int CallerCalm=8,CallerSmile=9,CallerWorried=10,CallerSurprised=11;
         static readonly (string speaker,string text,int face)[] mobileCall={
-            (Hero,"여보세요? 포녀야?",0),
+            (Hero,"여보세요? 포녀야?",Curious),
             ("포녀","으...으응, 나야.... 포녀.",CallerWorried),
-            (Hero,"무슨 일이야, 목소리가 왜그래? 어디 아파?",2),
+            (Hero,"무슨 일이야, 목소리가 왜그래? 어디 아파?",Serious),
             ("포녀","그런거 같아. 머리가.... 윽.",CallerWorried),
-            (Hero,"잠깐, 너 괜찮은 거야? 혹시 119 불러줄까?",Worried),
+            (Hero,"잠깐, 너 괜찮은 거야? 혹시 119 불러줄까?",Serious),
             ("포녀","놀라지 말고 들어... 지금 이미 난 병원이야.",CallerCalm),
             ("포녀","지금 나, 납치됐어.",CallerWorried),
-            (Hero,"나, 납치!!? 병원에 납치? 무슨 말이야, 그게!",2),
+            (Hero,"나, 납치!!? 병원에 납치? 무슨 말이야, 그게!",Worried),
             ("포녀","그렇게 된 것 같아. 주변에 수술대가 보이고...\n약품이 든 선반이 보여.",CallerCalm),
             ("포녀","그리고 나 갇혀있어. 문이 열리지 않아.",CallerSurprised),
-            (Hero,"어디야, 거기! 당장 갈게.",Angry),
+            (Hero,"어디야, 거기! 당장 갈게.",Worried),
             ("포녀","\"명숙 종합병원\". 여기서 찾은 서류에\n그렇게 적혀 있어.",CallerCalm),
             (Hero,"당장 출발할테니깐 숨어 있어.",Worried),
             ("포녀","네가 있어서 다행이야... 고마워, 호로라.",CallerSmile),
             ("포녀","그런데, 조심해. 여기 폐병원 같아.",CallerWorried),
             ("포녀","모든 비품이나 장치가 낡아있고,\n바깥에도 사람의 발길이 닿은 흔적이 없어.",CallerCalm),
             ("포녀","창밖에도 나무랑 수풀만 보이고\n불빛조차 하나도 안보여.",CallerWorried),
-            (Hero,"폐병원이라구? 포녀, 너 도대체 무슨 일에 엮인거야...",2),
-            (Hero,"너무 걱정하지말고, 나만 믿고 기다려.\n곧 갈테니깐!",3)
+            (Hero,"폐병원이라구? 포녀, 너 도대체 무슨 일에 엮인거야...",Worried),
+            (Hero,"너무 걱정하지말고, 나만 믿고 기다려.\n곧 갈테니깐!",Smile)
         };
         static readonly (string speaker,string text,int face)[] getReady={
             (Hero,"내 소중한 친구, 포녀를?! 감히 누가...",Angry),
             (Hero,"딱 기다려, 내가 구해줄테니깐.",Angry),
-            (Hero,"그나저나 폐병원이라니.\n준비물부터 챙겨야겠어.",0)
+            (Hero,"그나저나 폐병원이라니.\n준비물부터 챙겨야겠어.",Serious)
         };
         static readonly (string speaker,string text,int face)[] packBar={
-            (Hero,"이건 깨살 1호, 빠루야.",3),
-            (Hero,"뜯거나 휘두르거나 박살내는 용도야.",0),
-            (Hero,"빠루 다루는 능력은 공포겜 스트리머의\n기본 소양이거든.",1)
+            (Hero,"이건 깨살 1호, 빠루야.",Smile),
+            (Hero,"뜯거나 휘두르거나 박살내는 용도야.",Smile),
+            (Hero,"빠루 다루는 능력은 공포겜 스트리머의\n기본 소양이거든.",Smile)
         };
         static readonly (string speaker,string text,int face)[] displayOnly={
-            (Hero,"이건 깨살 2호, 정글도야.",3),
-            (Hero,"폐가 탐험이랑은 어울리지 않아.",0),
-            (Hero,"언젠가 필요한 날이 올지도?",1)
+            (Hero,"이건 깨살 2호, 정글도야.",Curious),
+            (Hero,"폐가 탐험이랑은 어울리지 않아.",Curious),
+            (Hero,"언젠가 필요한 날이 올지도?",Curious)
         };
         static readonly (string speaker,string text,int face)[] packCutters={
-            (Hero,"이건 깨살 3호, 절단기야.",3),
-            (Hero,"자물쇠든 쇠사슬이든 잘라 버리는 용도.",0),
-            (Hero,"놀랍게도 공격 용으로 쓸 수도 있어.",1)
+            (Hero,"이건 깨살 3호, 절단기야.",Smile),
+            (Hero,"자물쇠든 쇠사슬이든 잘라 버리는 용도.",Smile),
+            (Hero,"놀랍게도 공격 용으로 쓸 수도 있어.",Smile)
         };
         static readonly (string speaker,string text,int face)[] packTorch={
-            (Hero,"손전등을 안 챙겨가서 벌 받는 자들을\n얼마나 봐온건지 감도 오지않아.",0),
-            (Hero,"물론 공포 게임에서 말이야.",1)
+            (Hero,"손전등을 안 챙겨가서 벌 받는 자들을\n얼마나 봐온건지 감도 오지않아.",Smile),
+            (Hero,"물론 공포 게임에서 말이야.",Smile)
         };
         static readonly (string speaker,string text,int face)[] broadcast={
-            (Hero,"평소라면 방송으로 생활비를 벌어야겠지만...\n지금은 아냐.",0),
-            (Hero,"친구 구출이 먼저라구!",3)
+            (Hero,"평소라면 방송으로 생활비를 벌어야겠지만...\n지금은 아냐.",Serious),
+            (Hero,"친구 구출이 먼저라구!",Serious)
         };
         static readonly (string speaker,string text,int face)[] ring={
-            (Hero,"마치 약속한 듯이 전화가 울리네?",0),
-            (Hero,"뭐야, 익숙한 공겜 클리셰잖아? 좀더 창의력을 발휘해 보라구.",1),
-            (Hero,"...받아볼까?",0)
+            (Hero,"마치 약속한 듯이 전화가 울리네?",Curious),
+            (Hero,"뭐야, 익숙한 공겜 클리셰잖아? 좀더 창의력을 발휘해 보라구.",Curious),
+            (Hero,"...받아볼까?",Curious)
         };
         static readonly (string speaker,string text,int face)[] call={
-            (Hero,"...여보세요?",0),
+            (Hero,"...여보세요?",Curious),
             ("???","호로라, 나야, 포녀.",2),
-            (Hero,"너 포녀 맞아...? 지금 전화 어떻게 한 거야?",2),
+            (Hero,"너 포녀 맞아...? 지금 전화 어떻게 한 거야?",Serious),
             ("포녀","창밖에서 뭔가 엄청난 속도로\n로라카 같은 게 달려오는 걸 봤어.",CallerSurprised)
         };
         static readonly (string speaker,string text,int face)[] callContinued={
             ("포녀","그리고 병원으로 다가오는 네가 보였구.",CallerCalm),
             ("포녀","여기 내선 전화기가 있어서,\n어떻게든 되라는 심정으로 원무과에 걸었지...",CallerCalm),
             ("포녀","다행히 받았네.",CallerSmile),
-            (Hero,"역시 내 친구야, 똑똑해.",3),
+            (Hero,"역시 내 친구야, 똑똑해.",Smile),
             ("포녀","칭찬할 때가 아냐... 나 완전히 감금됐다구.",CallerWorried),
             ("포녀","여기 창밖에서 본 높이로 봐선 3층인 것 같아.\n뛰어내릴 수도 없어.",CallerWorried),
             (Hero,"괜찮은 거지, 포녀...?",Worried),
             ("포녀","응, 아직은. 다친 데도 없어.",CallerCalm),
-            (Hero,"다행이야. 곧 구하러 갈게.\n3층이라구 했지? 조금만 기다려.",3),
+            (Hero,"다행이야. 곧 구하러 갈게.\n3층이라구 했지? 조금만 기다려.",Smile),
             ("포녀","고마워, 구해주러 와서.\n이대로 못 빠져나갈 줄...",CallerSmile),
             ("포녀","잠깐... 밖에서 무슨 소리가...! 끊을게!",CallerSurprised)
         };
         static readonly (string speaker,string text,int face)[] barricade={
             (Hero,"쒯... 입구가 막혔잖아?",Angry),
-            (Hero,"이 뭔 공포게임 같은 일이...",0),
-            (Hero,"포녀, 제발 무사해줘!",2)
+            (Hero,"이 뭔 공포게임 같은 일이...",Angry),
+            (Hero,"포녀, 제발 무사해줘!",Worried)
         };
         static readonly (string speaker,string text,int face)[] mapPickup={
-            (Hero,"와 갓겜, 지도가 있어!",3),
-            (Hero,"길치에게 지도 없는 탐험을 시키는 개발자가 있다?\n바하로 깨살이지.",1),
-            (Hero,"포녀는 3층이니깐, 일단 2층 입구가 목적지겠네.",0)
+            (Hero,"와 갓겜, 지도가 있어!",Smile),
+            (Hero,"길치에게 지도 없는 탐험을 시키는 개발자가 있다?\n바하로 깨살이지.",Smile),
+            (Hero,"포녀는 3층이니깐, 일단 2층 입구가 목적지겠네.",Curious)
         };
         static readonly (string speaker,string text,int face)[] windowFall={
-            (Hero,"난나나... 머리야!",Worried),
+            (Hero,"난나나... 머리야!",Angry),
             (Hero,"도대체 왜 그러시는 거에요!",Angry),
-            (Hero,"그런데 잠깐... 뒤에 뭔가가?",2)
+            (Hero,"그런데 잠깐... 뒤에 뭔가가?",Curious)
         };
         static readonly (string speaker,string text,int face)[] parkBadge={
-            (Hero,"그... 편지에 있었던 박정호 맞지?",2),
-            (Hero,"자금난 운운했던?",0),
+            (Hero,"그... 편지에 있었던 박정호 맞지?",Serious),
+            (Hero,"자금난 운운했던?",Serious),
             (Hero,"뭔가 밖의 그 괴물이랑 얼굴이 좀 닮았잖아...",Worried),
             (Hero,"찝찝하지만 일단 챙겨둬.",Worried)
         };
         static readonly (string speaker,string text,int face)[] staffBadge={
-            (Hero,"김수진이라... 예쁜 간호사 언니네.",3),
-            (Hero,"피가 묻어있어.",2),
+            (Hero,"김수진이라... 예쁜 간호사 언니네.",Smile),
+            (Hero,"피가 묻어있어.",Worried),
             (Hero,"무슨 일이 있었던 걸까...",Worried)
         };
         static readonly (string speaker,string text,int face)[] badgeAfterSujin={
             staffBadge[0],
-            (Hero,"잠깐... 아까 화장실에서 봤던 귀신 이름표가 분명?",0),
-            (Hero,"세상에나. 이 언니 귀신이었던거야?",2),
+            (Hero,"잠깐... 아까 화장실에서 봤던 귀신 이름표가 분명?",Worried),
+            (Hero,"세상에나. 이 언니 귀신이었던거야?",Worried),
             staffBadge[2]
         };
         static readonly (string speaker,string text,int face)[] labNotes={
-            (Hero,"오우, 공포게임에서 봤던 내용이야.",3),
-            (Hero,"녹을 제거할 수 있는 용액을 조제할 수 있겠어!",1),
-            (Hero,"일일이 기억할 수 없을것 같으니깐 챙겨두자...",0)
+            (Hero,"오우, 공포게임에서 봤던 내용이야.",Smile),
+            (Hero,"녹을 제거할 수 있는 용액을 조제할 수 있겠어!",Smile),
+            (Hero,"일일이 기억할 수 없을것 같으니깐 챙겨두자...",Smile)
         };
         static readonly (string speaker,string text,int face)[] labRetry={
-            (Hero,"어음... 잘못된 것 같아",0),
-            (Hero,"다시 해볼까?",2)
+            (Hero,"어음... 잘못된 것 같아",Serious),
+            (Hero,"다시 해볼까?",Serious)
         };
         static readonly (string speaker,string text,int face)[] rustyExamKey={
-            (Hero,"열쇠에 2라고 적혀 있어.",0),
-            (Hero,"아마 이 진료실의 문들을 여는 열쇠인가봐",1),
-            (Hero,"그런데, 녹이 슬어서 이대로 사용했다간...\n부러지고 말거야.",2),
-            (Hero,"뭔가, 좋은 방법이 없을까?",2)
+            (Hero,"열쇠에 2라고 적혀 있어.",Curious),
+            (Hero,"아마 이 진료실의 문들을 여는 열쇠인가봐",Curious),
+            (Hero,"그런데, 녹이 슬어서 이대로 사용했다간...\n부러지고 말거야.",Serious),
+            (Hero,"뭔가, 좋은 방법이 없을까?",Serious)
         };
         static readonly (string speaker,string text,int face)[] sujin={
-            (Hero,"저기... 누구세요?",2),
-            (Hero,"길을 좀 묻고싶은데, 괜찮으신가요...?",0)
+            (Hero,"저기... 누구세요?",Serious),
+            (Hero,"길을 좀 묻고싶은데, 괜찮으신가요...?",Serious)
         };
         static readonly (string speaker,string text,int face)[] pawnPickup={
-            (Hero,"와씨, 간 떨어질 뻔 했네... 귀, 귀신이었지, 방금?",2),
-            (Hero,"으음... 지금이라도 폰으로 촬영해?",0),
-            (Hero,"이 정도면 내 숙명의 라이벌 '비스트 미스트'\n제치는 것도 가능하겠는데...",3),
-            (Hero,"라고 할 뻔. 정신 차리고 포녀부터 구하러 가자.",1)
+            (Hero,"와씨, 간 떨어질 뻔 했네... 귀, 귀신이었지, 방금?",Worried),
+            (Hero,"으음... 지금이라도 폰으로 촬영해?",Smile),
+            (Hero,"이 정도면 내 숙명의 라이벌 '비스트 미스트'\n제치는 것도 가능하겠는데...",Smile),
+            (Hero,"라고 할 뻔. 정신 차리고 포녀부터 구하러 가자.",Serious)
         };
         static readonly (string speaker,string text,int face)[] pawnAfterBadge={
             pawnPickup[0],
-            (Hero,"귀신 이름표가 김수진이었지, 방금...?",0),
-            (Hero,"혹시 아까 주운 사원증의 간호사 언니?",2),
-            (Hero,"뭔가 있네, 이 병원. 뭔가 있어...",Worried)
+            (Hero,"귀신 이름표가 김수진이었지, 방금...?",Serious),
+            (Hero,"혹시 아까 주운 사원증의 간호사 언니?",Serious),
+            (Hero,"뭔가 있네, 이 병원. 뭔가 있어...",Serious)
         };
         static readonly (string speaker,string text,int face)[] mensRoomFirst={
-            (Hero,"아니, 습관처럼 남자 화장실 들어온거 아니냐구요?",2),
-            (Hero,"그냥 가까운데부터 온거 거든요?",Angry),
-            (Hero,"그런데 나, 누구한테 말하고 있는거지?",0)
+            (Hero,"아니, 습관처럼 남자 화장실 들어온거 아니냐구요?",Shy),
+            (Hero,"그냥 가까운데부터 온거 거든요?",Shy),
+            (Hero,"그런데 나, 누구한테 말하고 있는거지?",Curious)
         };
         static readonly (string speaker,string text,int face)[] lockedDoor={
-            (Hero,"어딘가 열쇠가 있을까?",0),
-            (Hero,"잠겨 있네.",1),
-            (Hero,"열리지 않아.",2),
-            (Hero,"쒯... 잠겼어.",2),
-            (Hero,"왜 안열리지?",0)
+            (Hero,"어딘가 열쇠가 있을까?",Serious),
+            (Hero,"잠겨 있네.",Serious),
+            (Hero,"열리지 않아.",Serious),
+            (Hero,"쒯... 잠겼어.",Serious),
+            (Hero,"왜 안열리지?",Serious)
         };
         static readonly string[] mochiLines={
             "우리 모찌 넘 귀여웡~",
@@ -306,6 +312,7 @@ namespace Ponyeo {
         }
 #endif
         int Count=>Current switch{
+            Scene.LinenCheese=>linenCheese.Length,
             Scene.GuardSchedule=>guardSchedule.Length,
             Scene.Matron=>loungeThoughts.Length,
             Scene.ReaderBeforeGuardKeys=>readerBeforeGuardKeys.Length,
@@ -352,6 +359,7 @@ namespace Ponyeo {
         }
         void Display(){
             var (name,text,cell)=Current switch{
+                Scene.LinenCheese=>linenCheese[Line],
                 Scene.GuardSchedule=>guardSchedule[Line],
                 Scene.Matron=>loungeThoughts[Line],
                 Scene.ReaderBeforeGuardKeys=>readerBeforeGuardKeys[Line],
@@ -365,8 +373,8 @@ namespace Ponyeo {
                 Scene.PackCutters=>packCutters[Line],
                 Scene.PackTorch=>packTorch[Line],
                 Scene.Broadcast=>broadcast[Line],
-                Scene.PackCheese=>(Hero,"치즈 없인 살아갈 수 없는 몸이라구. 잔뜩 챙기자!",3),
-                Scene.PetMochi=>(Hero,mochiLines[lastMochiLine],3),
+                Scene.PackCheese=>(Hero,"치즈 없인 살아갈 수 없는 몸이라구. 잔뜩 챙기자!",Smile),
+                Scene.PetMochi=>(Hero,mochiLines[lastMochiLine],Smile),
                 Scene.Sujin=>sujin[Line],
                 Scene.PawnPickup=>pawnPickup[Line],
                 Scene.PawnAfterBadge=>pawnAfterBadge[Line],
@@ -383,16 +391,16 @@ namespace Ponyeo {
                 Scene.RustyExamKey=>rustyExamKey[Line],
                 Scene.LabNotes=>labNotes[Line],
                 Scene.LabRetry=>labRetry[Line],
-                Scene.InspectBoards=>(Hero,"드디어 빠루의 위대함을 보여줄 때야.",1),
-                Scene.PryBoards=>(Hero,"빠루로 빠루게!!",3),
+                Scene.InspectBoards=>(Hero,"드디어 빠루의 위대함을 보여줄 때야.",Laugh),
+                Scene.PryBoards=>(Hero,"빠루로 빠루게!!",Smile),
                 Scene.MensRoomFirst=>mensRoomFirst[Line],
                 Scene.MensRoomAfterWomens=>(Hero,"으, 냄새... 남자들이란",Contempt),
-                Scene.BrokenHandle=>(Hero,"손잡이가 완전히 망가졌나봐, 열리지 않아",2),
-                Scene.ClinicBlocked=>(Hero,"끙... 뭔가 막고있는 것 같아.",2),
-                Scene.ClinicRetry=>(Hero,"막혀 있어서 열리지 않아.",2),
-                Scene.PatientReaction=>(Hero,"뭐야, 저 사람... 미쳤나봐...!!",2),
+                Scene.BrokenHandle=>(Hero,"손잡이가 완전히 망가졌나봐, 열리지 않아",Serious),
+                Scene.ClinicBlocked=>(Hero,"끙... 뭔가 막고있는 것 같아.",Serious),
+                Scene.ClinicRetry=>(Hero,"막혀 있어서 열리지 않아.",Serious),
+                Scene.PatientReaction=>(Hero,"뭐야, 저 사람... 미쳤나봐...!!",Serious),
                 Scene.LockedDoor=>lockedDoor[lastLockedLine],
-                Scene.TurnBack=>(Hero,"지금은 돌아갈 때가 아니야",2),
+                Scene.TurnBack=>(Hero,"지금은 돌아갈 때가 아니야",Serious),
                 _=>(Hero,lines[Line],faces[Line])
             };
             speaker.text=name;
