@@ -61,8 +61,8 @@ namespace Ponyeo {
             return hit&&Time.time>=nextContact;
         }
         internal void Play(float gain,float pitch){
-            int index=variation.Next(samples.Length-1);
-            if(index>=previousSample&&previousSample>=0)index++;
+            int index=variation.Next(previousSample<0?samples.Length:samples.Length-1);
+            if(previousSample>=0&&index>=previousSample)index++;
             previousSample=index;
             source.pitch=pitch*(.972f+.056f*(float)variation.NextDouble());
             source.PlayOneShot(samples[index],gain);
@@ -70,7 +70,7 @@ namespace Ponyeo {
         }
     }
     public partial class HororaPlayer {
-        readonly Footsteps footfalls=new();
+        Footsteps footfalls=new();
         void PlayerSteps(){
             if(!footfalls.Contact(transform.position,animationPlayer,Jumping?null:locomotion))return;
             bool sneak=locomotion=="Sneak",run=locomotion=="Run";
@@ -79,7 +79,7 @@ namespace Ponyeo {
         }
     }
     public sealed partial class WardMonster {
-        readonly Footsteps footfalls=new();
+        Footsteps footfalls=new();
         void MonsterSteps(){
             if(showcase||!tour||!tour.player||!footfalls.Contact(transform.position,clips,Motion))return;
             var target=tour.player.transform.position;

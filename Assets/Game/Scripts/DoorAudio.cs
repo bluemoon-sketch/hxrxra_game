@@ -20,7 +20,6 @@ namespace Ponyeo {
         readonly Takes clinicOpen=new("ClinicOpen",3),clinicClose=new("ClinicClose",3);
         readonly Takes stallOpen=new("StallOpen"),stallClose=new("StallClose");
         readonly Takes fireOpen=new("FireOpen"),fireClose=new("FireClose");
-        readonly Takes glassOpen=new("GlassOpen"),glassClose=new("GlassClose");
         readonly Takes lockerClose=new("LockerClose");
         readonly AudioClip lockerOpen=Resources.Load<AudioClip>("Doors/LockerOpen");
         readonly AudioClip lockerExit=Resources.Load<AudioClip>("Doors/LockerExit");
@@ -32,8 +31,6 @@ namespace Ponyeo {
             else (closing?clinicClose:clinicOpen).Play(source,.62f);
         }
         public void BehindOnStairs(AudioSource source)=>fireClose.Play(source,.27f);
-        public void Front(AudioSource source,bool closing)=>
-            (closing?glassClose:glassOpen).Play(source,.60f);
         public void OpenLocker(AudioSource source,bool exiting)=>
             source.PlayOneShot(exiting?lockerExit:lockerOpen,.52f);
         public void CloseLocker(AudioSource source)=>lockerClose.Play(source,.52f);

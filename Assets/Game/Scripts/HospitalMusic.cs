@@ -6,7 +6,7 @@ namespace Ponyeo {
         const float chaseGain=titleMusicGain*.8f;
         const float chaseFadeSeconds=4.5f;
         AudioSource bedroomMusic,chaseMusic;
-        WardMonster[] firstFloorActors;
+        [System.NonSerialized] WardMonster[] firstFloorActors;
         bool chaseActive;
         float chaseFrom,chaseElapsed;
 
