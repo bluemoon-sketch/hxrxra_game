@@ -130,15 +130,18 @@ namespace Ponyeo {
             pawnDrop.transform.SetParent(floor,false);
             pawnDrop.SetActive(true);
         }
-        void SavePawn(int location){
-            // Remember the encounter order even if the player leaves the chip on the floor.
-            if(location>0)badgeBeforeSujin=HasStaffBadge;
-            RestorePawn(location);
+        void TakePawn(){
+            if(pawnLocation!=level+1)return;
+            RestorePawn(pawnInBag);
             if(ReadControls){
                 PlayerPrefs.SetInt(sujinKey,pawnLocation);
                 PlayerPrefs.SetInt(badgeFirstKey,badgeBeforeSujin?1:0);
                 PlayerPrefs.Save();
             }
+            PlayItemPickup();
+            pickedPawn=true;
+            chipNoticeUntil=Time.time+2.2f;
+            opening.Begin(player,badgeBeforeSujin?ArrivalDialogue.Scene.PawnAfterBadge:ArrivalDialogue.Scene.PawnPickup);
         }
         bool TryPawn(Vector3 pos,bool use){
             if(pawnLocation!=level+1||player.Busy||pos.z>=7.56f&&pos.x< -11.74f)return false;

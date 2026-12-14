@@ -9,7 +9,31 @@ namespace Ponyeo {
         HospitalDoor pharmacy,dispensaryLink,clinicEntrance,emergencyLink,receptionExit;
         WardMonster crawler;
         AudioClip pharmacySlam,pharmacyImpact,pharmacyKnocks,pharmacyShock,pharmacyRoar,pharmacyShriek;
-        AudioSource pharmacySound;
+        AudioSource pharmacySound,distantKnocks;
+        float nextPharmacyKnock;
+        void UpdatePharmacyKnocks(float dt){
+            if(!entranceBoards.activeSelf||!inside||level!=0||PharmacyBroken||pharmacySound||paused){
+                if(distantKnocks&&distantKnocks.isPlaying)distantKnocks.Stop();
+                return;
+            }
+            if(!distantKnocks){
+                distantKnocks=pharmacy.gameObject.AddGameAudio(SoundBus.Ambience);
+                distantKnocks.playOnAwake=false;
+                distantKnocks.clip=pharmacyKnocks;
+                distantKnocks.spatialBlend=.8f;
+                distantKnocks.minDistance=3;
+                distantKnocks.maxDistance=20;
+                distantKnocks.rolloffMode=AudioRolloffMode.Linear;
+                distantKnocks.dopplerLevel=0;
+                nextPharmacyKnock=1.25f;
+            }
+            distantKnocks.volume=(Hidden?.09f:.16f)*roomGain;
+            nextPharmacyKnock-=dt;
+            if(nextPharmacyKnock>0||distantKnocks.isPlaying)return;
+            distantKnocks.pitch=Random.Range(.63f,.69f);
+            distantKnocks.Play();
+            nextPharmacyKnock=Random.Range(4.6f,5.5f);
+        }
 
         void PrepareFirstFloor(){
             var floor=floors[0].transform;
@@ -156,6 +180,7 @@ namespace Ponyeo {
 
         IEnumerator PharmacyScare(){
             InSequence=true;
+            if(distantKnocks)distantKnocks.Stop();
             var view=player.view;
             var cam=view.transform;
             float wide=view.fieldOfView;
@@ -302,6 +327,7 @@ namespace Ponyeo {
             shove=close;
         }
         void LateUpdate(){
+            MonsterSteps();
             if(pattern!=Pattern.None){PosePattern();return;}
             if(doorTime>=0){PosePounding();return;}
             if(voice==WardVoice.Matron){

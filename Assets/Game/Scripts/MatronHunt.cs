@@ -118,8 +118,11 @@ namespace Ponyeo {
         bool InAlertRange(Vector3 p)=>Flat(p-transform.position).sqrMagnitude<=AlertRange*AlertRange;
         bool HeardRun(){
             var p=tour.player;
-            return tour.Entered&&p.RunningAudibly&&InAlertRange(p.transform.position)
-                &&Clear(p.transform.position,1f);
+            var target=p.transform.position;
+            if(!tour.Entered||!p.RunningAudibly||!InAlertRange(target)||!Clear(target,1f))return false;
+            foreach(var door in tour.doors)
+                if(door&&door.BlocksSound(transform.position,target))return false;
+            return tour.SoundPathOpen(transform.position);
         }
         bool TouchingPlayer(){
             var p=tour.player;

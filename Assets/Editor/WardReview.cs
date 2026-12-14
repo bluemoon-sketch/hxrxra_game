@@ -221,6 +221,7 @@ public static class WardReview {
             foreach(var pursuer in new[]{m,matron,warden})
                 foreach(var exit in new[]{LockerExit.DuringSearch,LockerExit.Returning,LockerExit.AfterReturn})
                     yield return DoorEscape(t,pursuer,Door(-8,26.57f),exit,Check);
+            yield return DoorChain(t,matron,Door(2.92f,25.04f),Door(-4.7f,27.55f),Door(-8,26.57f),Check);
             yield return LockerChecks(t,matron,m,warden,Check);
             warden.enabled=false;
             warden.GetComponent<CharacterController>().enabled=false;
@@ -359,6 +360,56 @@ public static class WardReview {
         t.SetLevel(0,true);yield return null;
         check("Escaped Warden stays gone across floor changes",!guard.gameObject.activeInHierarchy);
     }
+    static IEnumerator DoorChain(HospitalTour t,WardMonster matron,HospitalDoor south,HospitalDoor lounge,HospitalDoor office,System.Action<string,bool> check){
+        var p=t.player;
+        var start=new Vector3(2.96f,.026f,23.52f);
+        matron.transform.SetPositionAndRotation(start,Quaternion.identity);
+        matron.gameObject.SetActive(true);
+        matron.Hit(1,start);
+        var route=new[]{south,lounge,office};
+        var original=route.Select(d=>(door:d,open:d.Open,side:d.Side)).ToArray();
+        foreach(var door in route){
+            door.Swing(1,door==south?1:-1);
+            p.Teleport(door.transform.position+(door==south?Vector3.forward:Vector3.left)*1.28f);
+            p.yaw=door==south?180:90;p.transform.rotation=Quaternion.Euler(0,p.yaw,0);p.PlaceCamera(1);
+            Physics.SyncTransforms();
+            t.CheckDoors(true);
+            for(int i=0;i<60&&t.InSequence;i++)yield return null;
+            check("Closed door on multi-room route "+door.transform.position,!door.Open&&matron.Pursuing);
+        }
+        var unit=t.lockers.First(l=>l.gameObject.activeInHierarchy&&Mathf.Abs(l.position.x+9.45f)<.02f);
+        p.Teleport(unit.TransformPoint(0,.025f,-1.05f));
+        p.yaw=unit.eulerAngles.y;p.transform.rotation=unit.rotation;p.PlaceCamera(1);
+        Physics.SyncTransforms();
+        bool entered=t.TryLocker(true);
+        check("Multi-room hiding releases target",entered&&!matron.Pursuing);
+        if(entered){
+            // The first door was already being forced when the player hid.
+            for(int i=0;i<90&&!south.Open;i++)yield return null;
+            check("Pending door opens and the route turns west",south.Open&&!matron.Pursuing);
+            foreach(var door in new[]{lounge,office}){
+                float expected=door==office?3:.5f;
+                var audio=matron.GetComponents<AudioSource>();
+                int frames=0;
+                while(!door.Open&&frames++<360&&!audio.Any(a=>a.loop&&a.clip&&a.clip.name=="PharmacyKnocks"))yield return null;
+                float begin=Time.time;
+                while(!door.Open&&Time.time-begin<5)yield return null;
+                float elapsed=Time.time-begin;
+                check($"Hidden route door {expected:F1}s opened in {elapsed:F2}s",door.Open&&Mathf.Abs(elapsed-expected)<.15f&&!matron.Pursuing);
+            }
+            float inside=0;
+            for(int i=0;i<1500&&Vector3.Distance(start,matron.transform.position)>.3f;i++){
+                if(matron.transform.position.x< -8)inside+=Time.deltaTime;
+                yield return null;
+            }
+            check($"Multi-room search and return ({inside:F1}s in office)",inside>=10&&t.Hidden&&!matron.Pursuing&&Vector3.Distance(start,matron.transform.position)<=.3f);
+            matron.gameObject.SetActive(false);
+            t.ExitLocker();
+            for(int i=0;i<120&&t.InSequence;i++)yield return null;
+        }
+        foreach(var saved in original)saved.door.Swing(saved.open?1:0,saved.side);
+        matron.gameObject.SetActive(false);
+    }
     static IEnumerator RoarChecks(HospitalTour t,WardMonster matron,HospitalDoor office,System.Action<string,bool> check){
         var p=t.player;
         bool wasOpen=office.Open;
@@ -370,6 +421,21 @@ public static class WardReview {
         }
         office.Swing(0,1);
         Place(-9.2f);
+        matron.transform.SetPositionAndRotation(new Vector3(-6.8f,.026f,26.57f),Quaternion.LookRotation(Vector3.left));
+        matron.gameObject.SetActive(true);
+        Physics.SyncTransforms();
+        p.enabled=false;
+        p.GetComponent<CharacterController>().Move(Vector3.down*.08f);
+        p.UpdateGait(2.75f,true);
+        for(int i=0;i<8;i++)yield return null;
+        check("Closed office blocks sprint detection",!matron.Pursuing);
+        office.Swing(1,1);Physics.SyncTransforms();
+        yield return null;
+        check("Open office passes sprint sound",matron.Pursuing);
+        p.UpdateGait(0,false);
+        p.enabled=true;
+        matron.gameObject.SetActive(false);
+        office.Swing(0,1);
         matron.transform.SetPositionAndRotation(new Vector3(-6.8f,.026f,26.57f),Quaternion.LookRotation(Vector3.left));
         matron.gameObject.SetActive(true);
         Physics.SyncTransforms();
@@ -521,7 +587,7 @@ public static class WardReview {
         var source=Knocks();
         check("Pounds only at the door without blocking player input",!door.Open&&!t.BlockInput&&
             door.Distance(matron.transform.position)<.75f&&source&&source.loop&&Mathf.Abs(2*source.clip.length/source.pitch-4.5f)<.01f&&
-            matron.GetComponent<AudioSource>().clip.name.StartsWith("MatronAttack"));
+            matron.GetComponents<AudioSource>().Any(a=>a.clip&&a.clip.name.StartsWith("MatronAttack")));
         var shut=door.hinges[0].localRotation;
         int ticks=0;
         while(ticks<150&&Quaternion.Angle(door.hinges[0].localRotation,shut)<.1f){ticks++;yield return null;}

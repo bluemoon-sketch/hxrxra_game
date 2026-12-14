@@ -117,11 +117,7 @@ namespace Ponyeo {
             }else if(rotatingItem==ItemView.Chip){
                 FinishBloodChipPickup();
             }else if(rotatingItem==ItemView.Pawn){
-                SavePawn(pawnInBag);
-                PlayItemPickup();
-                pickedPawn=true;
-                chipNoticeUntil=Time.time+2.2f;
-                opening.Begin(player,badgeBeforeSujin?ArrivalDialogue.Scene.PawnAfterBadge:ArrivalDialogue.Scene.PawnPickup);
+                TakePawn();
             }else if(rotatingItem==ItemView.RustyExamKey){
                 SetRustyExamKey(true);
                 PlayItemPickup();

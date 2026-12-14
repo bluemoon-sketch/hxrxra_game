@@ -18,6 +18,7 @@ namespace Ponyeo {
         bool fading,voicePaused;
 
         void PrepareVoice(){
+            if(!showcase)footfalls.Prepare(gameObject,voice.ToString(),true);
             if(!throat){
                 throat=gameObject.AddGameAudio();
                 throat.playOnAwake=false;
@@ -94,7 +95,7 @@ namespace Ponyeo {
             bool combat=Pursuing||Biting||attacking||doorTime>=0||throat.clip==attacks[0]||throat.clip==attacks[1];
             var (locked,behindWall,closed)=MatronVoiceObstacles();
             bool rush=rushCry&&throat.clip==rushCry;
-            bool blocked=closed||(behindWall&&tour&&!tour.RoarPathOpen(transform.position));
+            bool blocked=closed||(behindWall&&tour&&!tour.SoundPathOpen(transform.position));
             float gain=MatronRoarGain();
             throat.mute=rush?blocked:locked||(!combat&&behindWall);
             if(rush&&!fading)throat.volume=.56f*gain;
@@ -128,6 +129,7 @@ namespace Ponyeo {
             nextMoan=Random.Range(4.2f,7.3f);
         }
         void OnDisable(){
+            footfalls.Stop();
             StopPattern();
             ClearDoors();
             if(throat)throat.Stop();
@@ -199,7 +201,7 @@ namespace Ponyeo {
     public sealed partial class HospitalTour {
         // The direct ray may hit the wall beside the door. Follow open thresholds
         // between the first-floor map rooms and corridor without treating shelves as walls.
-        internal bool RoarPathOpen(Vector3 source){
+        internal bool SoundPathOpen(Vector3 source){
             if(level!=0||!player)return true;
             var floor=floors[0].transform;
             int Zone(Vector3 position){

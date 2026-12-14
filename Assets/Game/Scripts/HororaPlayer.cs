@@ -23,6 +23,7 @@ namespace Ponyeo {
         bool hitPending,heavy;
         StrikeAudio strikes;
         void OnEnable(){
+            footfalls.Prepare(gameObject,"Horora",false);
             strikes??=new StrikeAudio();
             if(hitPending)strikes.Begin(Tool,heavy);
         }
@@ -223,7 +224,7 @@ namespace Ponyeo {
             var before=transform.position;
             var contact=motor.Move(LimitDrive(LimitTorchApproach((velocity+Vector3.up*vertical)*Time.deltaTime)));
             if((contact&CollisionFlags.Above)!=0)gravity=Mathf.Min(0,gravity);
-            if(Jumping&&!loadingJump&&gravity<0&&motor.isGrounded){Jumping=false;landingUntil=Time.time+.10f;Timed("Land",.10f,.021f);}
+            if(Jumping&&!loadingJump&&gravity<0&&motor.isGrounded){Jumping=false;landingUntil=Time.time+.10f;Timed("Land",.10f,.021f);footfalls.Play(.41f,.88f);}
             // LimitDrive can start a dialogue in the middle of this movement frame.
             if(!tour.BlockInput)UpdateTravelGait(before,axes,run);
             if(input&&TorchEquipped&&tour.Down(Key.F))lightOn=!lightOn;
@@ -242,6 +243,7 @@ namespace Ponyeo {
             Shader.SetGlobalVector(FadeCamera,new Vector4(eye.x,eye.y,eye.z,amount));
         }
         void OnDisable(){
+            footfalls.Stop();
             if(CameraFade>0)Shader.SetGlobalVector(FadeCamera,Vector4.zero);
             CameraFade=0;
         }
@@ -358,6 +360,7 @@ namespace Ponyeo {
         }
         void LateUpdate(){
             if(!tour)return;
+            PlayerSteps();
             if(!tour.InFlashback&&!tour.InWardenThrow)SupportTorch();
             if(!view||tour.InSequence||tour.opening&&tour.opening.Active)return;
             PoseEquipment();

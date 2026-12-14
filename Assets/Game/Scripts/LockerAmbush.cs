@@ -10,7 +10,7 @@ namespace Ponyeo {
             WardMonster nearest=null;
             float best=float.PositiveInfinity;
             foreach(var m in floors[level].GetComponentsInChildren<WardMonster>()){
-                if(!Sheltering)m.CheckShelterCover(player.transform.position);
+                if(!Sheltering)m.CheckShelterCover();
                 float d=(m.transform.position-player.transform.position).sqrMagnitude;
                 if(d>=best||!m.NoticedLockerEntry(this))continue;
                 best=d;nearest=m;

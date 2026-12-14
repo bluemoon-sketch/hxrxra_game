@@ -383,7 +383,8 @@ namespace Ponyeo {
                     yield return null;
                 }
                 tumble=null;
-                SavePawn(level+1);
+                badgeBeforeSujin=HasStaffBadge;
+                RestorePawn(level+1);
                 var drop=pawnDrop.transform.position;
                 beam.intensity=brightness*.31f;
                 for(float t=0;t<.88f;t+=Time.deltaTime){
@@ -411,6 +412,7 @@ namespace Ponyeo {
                 resumeFrame=Time.frameCount;
                 InSequence=false;
             }
+            TakePawn();
         }
     }
 }

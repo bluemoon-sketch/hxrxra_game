@@ -142,7 +142,10 @@ namespace Ponyeo {
             Play("Idle",.08f);
         }
         void Track(Vector3 p){
-            if(!Pursuing&&sweep==Sweep.None)patrolOrigin=transform.position;
+            if(!Pursuing&&sweep==Sweep.None){
+                patrolOrigin=transform.position;
+                wayBack.Clear();
+            }
             sweep=Sweep.None;
             lastSeen=p;Pursuing=true;idle=0;
         }
@@ -210,7 +213,7 @@ namespace Ponyeo {
             if(Biting||tour&&tour.LockerHunter==this)return;
             bool matron=voice==WardVoice.Matron;
             if(tour&&closedDoors.Count>0){
-                if(tour.PlayerDoor==closedDoors.Peek().door)StopPounding();
+                if(tour.PlayerDoor==closedDoors[0].door)StopPounding();
                 else if(!tour.BlockInput||tour.Sheltering||tour.PlayerDoor){
                     if(FollowClosedDoors(dt))return;
                 }else StopPounding();
@@ -301,23 +304,24 @@ namespace Ponyeo {
         void MoveToward(Vector3 goal,float dt){
             Vector3 step=Flat(path.Next(transform.position,goal)-transform.position);
             Turn(step,dt);
-            float baseSpeed=ducking?.9f:Pursuing?RunSpeed:.92f;
+            bool running=Pursuing||sweep==Sweep.Approach;
+            float baseSpeed=ducking?.9f:running?RunSpeed:.92f;
             float speed=voice==WardVoice.Matron&&tour?
-                (Pursuing?MatronRunSpeed:tour.player.walkSpeed*.7f):baseSpeed;
+                (running?MatronRunSpeed:tour.player.walkSpeed*.7f):baseSpeed;
             float alignment=Mathf.Clamp01(Vector3.Dot(transform.forward,step.normalized));
             var start=transform.position;
             body.Move(Vector3.ClampMagnitude(step,speed*alignment*dt)+Vector3.down*(2*dt));
             float rate=Flat(transform.position-start).magnitude/(speed*dt);
             if(rate<.12f)Play("Idle");
             else{
-                string gait=ducking?"DuckWalk":Pursuing?"Run":"Walk";
+                string gait=ducking?"DuckWalk":running?"Run":"Walk";
                 Play(gait);
                 clips[Motion].speed=speed/baseSpeed*Mathf.Clamp(rate,.33f,1.1f);
             }
         }
         void Turn(Vector3 dir,float dt){
             if(dir.sqrMagnitude>.0001f)
-                transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(dir),(Pursuing?395:148)*dt);
+                transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(dir),(Pursuing||sweep==Sweep.Approach?395:148)*dt);
         }
     }
 }

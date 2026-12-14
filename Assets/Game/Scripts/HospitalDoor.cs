@@ -14,9 +14,9 @@ namespace Ponyeo {
         public float Side{get;private set;}
         public bool Open {get;private set;}
         internal bool OpeningByMonster {get;private set;}
-        internal IEnumerator PushOpen(float side){
+        internal float SwingDuration=>Sliding?1.29f:.46f;
+        internal IEnumerator PushOpen(float side,float duration){
             OpeningByMonster=true;
-            float duration=Sliding?1.29f:.46f;
             for(float t=0;t<duration;t+=Time.deltaTime){
                 Swing(t/duration,side);
                 yield return null;
@@ -41,6 +41,15 @@ namespace Ponyeo {
             float angle=side*89f*Mathf.SmoothStep(0,1,t);
             for(int i=0;i<hinges.Length;i++)hinges[i].localRotation=Quaternion.Euler(0,i==0?angle:-angle,0);
             Open=t>=1;
+        }
+        internal bool BlocksSound(Vector3 from,Vector3 to){
+            if(Open||heldOpen||!isActiveAndEnabled)return false;
+            var a=transform.InverseTransformPoint(from);
+            var b=transform.InverseTransformPoint(to);
+            if(a.z*b.z>0||Mathf.Approximately(a.z,b.z))return false;
+            // Cover the seam between double leaves and the gaps at the jambs.
+            float x=Mathf.Lerp(a.x,b.x,a.z/(a.z-b.z));
+            return Mathf.Abs(x)<=span*.5f+.06f;
         }
         public float Distance(Vector3 point){
             if(heldOpen)return float.PositiveInfinity;
@@ -272,9 +281,9 @@ namespace Ponyeo {
             &&door.stair==0&&!door.heldOpen&&!DoorLocked(door)
             &&(door!=emergencyLink||PatientGimmickCleared)
             &&(door!=secondStall||BowlFilled);
-        internal void PushDoor(HospitalDoor door,float side,AudioSource source){
+        internal void PushDoor(HospitalDoor door,float side,AudioSource source,float duration){
             doorAudio.Interior(source,door,false);
-            door.StartCoroutine(door.PushOpen(side));
+            door.StartCoroutine(door.PushOpen(side,duration));
         }
         IEnumerator OpenDoor(HospitalDoor door){
             PlayerDoor=door;InSequence=true;canOpen=false;
