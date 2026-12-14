@@ -12,6 +12,7 @@ namespace Ponyeo {
 
         readonly struct Limb {
             readonly Transform top,joint,end;
+            public Vector3 FootPosition(Transform root)=>root.InverseTransformPoint(end.position);
             public Limb(Transform a,Transform b,Transform c){top=a;joint=b;end=c;}
             public void Reach(Transform root,Vector3 goal,Vector3 pole,float weight,bool plantFoot=false){
                 var a=top.position;
@@ -58,11 +59,13 @@ namespace Ponyeo {
         }
         // Hold the soles on the tiles while she folds down over her right hand.
         public void BendForChip(float bend,float gaze){
-            hips.position=Vector3.Lerp(hips.position,root.TransformPoint(.015f,.345f,-.09f),bend);
-            spine.rotation=Quaternion.AngleAxis(59*bend,root.right)*spine.rotation;
-            head.rotation=Quaternion.AngleAxis(24*gaze-15*bend,root.right)*head.rotation;
-            leftLeg.Reach(root,new Vector3(-.14f,.086f,.08f),new Vector3(-.55f,.2f,1),bend,true);
-            rightLeg.Reach(root,new Vector3(.14f,.086f,-.065f),new Vector3(.54f,.2f,1),bend,true);
+            var left=Vector3.Lerp(leftLeg.FootPosition(root),new Vector3(-.14f,.086f,.08f),bend);
+            var right=Vector3.Lerp(rightLeg.FootPosition(root),new Vector3(.14f,.086f,-.065f),bend);
+            hips.position=Vector3.Lerp(hips.position,root.TransformPoint(.015f,.31f,-.09f),bend);
+            spine.rotation=Quaternion.AngleAxis(73*bend,root.right)*spine.rotation;
+            head.rotation=Quaternion.AngleAxis(24*gaze-25*bend,root.right)*head.rotation;
+            leftLeg.Reach(root,left,new Vector3(-.55f,.2f,1),1,true);
+            rightLeg.Reach(root,right,new Vector3(.54f,.2f,1),1,true);
             leftArm.Reach(root,new Vector3(-.32f,.51f,.41f),new Vector3(-.76f,-.4f,-.3f),bend);
         }
         public void Pose(float time,float recline=0){

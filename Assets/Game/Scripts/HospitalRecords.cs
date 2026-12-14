@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         // Save stable IDs in discovery order, independently of puzzle completion.
-        enum RecordId { Letter, Reagents, Study, Appeal, DutyLog, PharmacyNote, TrialReport }
+        enum RecordId { Letter, Reagents, Study, Appeal, DutyLog, PharmacyNote, TrialReport, GuardPhoto, MedicineMemo }
         Transform pharmacyNote;
         Texture2D pharmacyNoteArt;
         RecordId? openSheet;
@@ -55,6 +55,8 @@ namespace Ponyeo {
             RecordId.Study=>labTitles[1],
             RecordId.Appeal=>"서종현의 이메일 사본",
             RecordId.DutyLog=>"당직 일지",
+            RecordId.GuardPhoto=>"경비실 당직표 사진",
+            RecordId.MedicineMemo=>"약 이름이 적힌 쪽지",
             RecordId.PharmacyNote=>"약국 쪽지",
             RecordId.TrialReport=>"무단 임상시험 신고서",
             _=>throw new System.ArgumentOutOfRangeException(nameof(id))
@@ -91,6 +93,8 @@ namespace Ponyeo {
 
         Texture2D SheetArt(RecordId id)=>id switch{
             RecordId.DutyLog=>dutyArt,
+            RecordId.GuardPhoto=>rosterArt,
+            RecordId.MedicineMemo=>medicineMemo,
             RecordId.PharmacyNote=>pharmacyNoteArt,
             RecordId.TrialReport=>trialReport,
             RecordId.Appeal=>appealArt,
@@ -114,6 +118,10 @@ namespace Ponyeo {
             openSheet=null;
             resumeFrame=Time.frameCount;
             if(InventoryOpen)return;
+            if(id==RecordId.GuardPhoto){
+                Resume(false);
+                return;
+            }
             RegisterRecord(id);
             if(id is RecordId.DutyLog or RecordId.PharmacyNote){
                 var sheet=id==RecordId.DutyLog?dutySheet:pharmacyNote;

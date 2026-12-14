@@ -256,6 +256,7 @@ namespace Ponyeo {
                     OpenPowerPad();
                     return;
                 }
+                doorAudio.Locked(cues,choice);
                 StartCoroutine(TryHandle(ArrivalDialogue.Scene.LockedDoor));
                 return;
             }

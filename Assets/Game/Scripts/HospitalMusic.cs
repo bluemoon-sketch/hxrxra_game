@@ -39,7 +39,7 @@ namespace Ponyeo {
             firstFloorActors??=floors[0].GetComponentsInChildren<WardMonster>(true);
             foreach(var actor in firstFloorActors)
                 if(actor&&actor.isActiveAndEnabled&&!actor.showcase&&actor.voice!=WardVoice.Warden
-                    &&actor.Pursuing&&!actor.Stunned)return true;
+                    &&!actor.Stunned&&(actor.Pursuing||actor.SearchingForPlayer))return true;
             return false;
         }
         void UpdateChaseMusic(){

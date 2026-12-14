@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 namespace Ponyeo {
@@ -12,6 +13,9 @@ namespace Ponyeo {
         bool nearGuardKey;
         Transform dutySheet;
         Texture2D dutyArt;
+        Transform roster;
+        Texture2D rosterArt;
+        GameObject rosterSparkle;
 
         void PrepareGuardOffice() {
             var floor = floors[0].transform;
@@ -63,8 +67,9 @@ namespace Ponyeo {
             Put("ChartSorter",-10.58f,.79f,24.69f,4);
             Put("GuardClock",-11.91f,2.53f,24.126f);
             var board = Put("GuardRoster",-9.36f,1.32f,24.18f);
-            // The front half of the existing card UVs fits the square roster artwork.
+            // Share the front of the card mesh and the same artwork as the phone photo.
             var mount = new GameObject("Schedule mount").transform;
+            roster = mount;
             mount.SetParent(board,false);
             mount.localPosition = new Vector3(0,.615f,.052f);
             mount.localScale = new Vector3(1.065f/.084f,1.056f/.126f,.12f);
@@ -74,11 +79,14 @@ namespace Ponyeo {
             var sheet = schedule.GetComponent<MeshRenderer>();
             schedule.transform.localRotation = Quaternion.Euler(0,180,0)*schedule.transform.localRotation;
             var print = new MaterialPropertyBlock();
-            print.SetTexture("_BaseMap",Resources.Load<Texture2D>("WardClutter/GuardSchedule"));
+            rosterArt=Resources.Load<Texture2D>("WardClutter/GuardSchedule");
+            print.SetTexture("_BaseMap",rosterArt);
+            print.SetFloat("_Smoothness",.04f);
             print.SetVector("_BaseMap_ST",new Vector4(2,1,0,0));
             sheet.sharedMaterial = badgePrint;
             sheet.SetPropertyBlock(print);
             board.localScale = new Vector3(1.42f,1,1);
+            rosterSparkle=PickupSparkle(board,roster.position+new Vector3(-.49f,-.14f,.06f));
             // Window-side records desk. Keep a clear lane between the two doors.
             Put("GuardDesk",-15.17f,.002f,26.54f,90,true);
             Put("GuardLog",-15.38f,.766f,26.49f,83);
@@ -107,8 +115,82 @@ namespace Ponyeo {
         }
 
         void RestoreGuardKeys() {
+            rosterSparkle.SetActive(!records.Contains(RecordId.GuardPhoto));
             for (int i=0;i<guardKeys.Length;i++)
                 hangingKeys[i].transform.parent.gameObject.SetActive((releasedDoors & guardKeys[i].door)==0);
+        }
+
+        bool TryGuardSchedule(bool use){
+            if(!Entered||level!=0||BlockInput||player.Busy||player.TurningBack||!rosterSparkle.activeInHierarchy)return false;
+            var from=player.transform.position+Vector3.up*1.4f;
+            var delta=roster.position-from;
+            if(delta.z>=0||Mathf.Abs(delta.x)>1.08f||delta.sqrMagnitude>1.9f*1.9f||
+               player.view.transform.forward.z>-.36f||Physics.Linecast(from,roster.position,1,QueryTriggerInteraction.Ignore))return false;
+            nearSheet=!use;
+            if(use)StartCoroutine(InspectGuardSchedule());
+            return true;
+        }
+
+        IEnumerator InspectGuardSchedule(){
+            rosterSparkle.SetActive(false);
+            // Keep the notice above the dialogue bar and to the right of the portrait.
+            var focus=roster.position+new Vector3(.32f,-.36f,0);
+            yield return InspectCloseup(focus,Vector3.forward*1.88f,PhotographSchedule());
+            openSheet=RecordId.GuardPhoto;
+            Resume(true);
+        }
+
+        IEnumerator PhotographSchedule(){
+            opening.Begin(player,ArrivalDialogue.Scene.GuardSchedule);
+            player.SetPlayerVisible(false);
+            while(opening.BlocksInput)yield return null;
+
+            var body=player.transform;
+            var start=body.position;
+            var facing=body.rotation;
+            bool torch=player.TorchEquipped,lit=player.lightOn;
+            var lamp=player.flashlight;
+            var view=player.view;
+            try{
+                // Stage the shot in the clear space in front of the board, even from point blank.
+                var stand=roster.position+Vector3.forward*1.54f;
+                stand.y=start.y;
+                body.SetPositionAndRotation(stand,Quaternion.LookRotation(Vector3.back));
+                player.Animate("Idle",0);
+                if(torch)player.ToggleEquipment(0);
+                lamp.enabled=true;
+                lamp.transform.position=roster.position+new Vector3(.54f,-.18f,1.18f);
+                lamp.transform.LookAt(roster.position);
+                lamp.intensity=2.3f;
+                player.SetPlayerVisible(true);
+                mobile=FlashbackPhone.Create(floors[0].transform,rosterArt);
+                SetMobileGrip(true);
+                view.fieldOfView=53;
+                view.transform.position=body.TransformPoint(-.39f,1.49f,-.34f);
+                view.transform.LookAt(Vector3.Lerp(body.TransformPoint(0,1.31f,.36f),roster.position,.27f));
+                yield return Shot(.62f,u=>mobileLift=Mathf.SmoothStep(0,1,u));
+                yield return null;
+                PhoneCloseup(1);
+                touchPoint=mobile.transform.InverseTransformPoint(mobile.ShutterPoint);
+                yield return Shot(.34f,u=>screenTouch=Mathf.SmoothStep(0,1,u));
+                RegisterRecord(RecordId.GuardPhoto);
+                cues.PlayOneShot(padClick,.32f);
+                mobile.ScreenOff();
+                lamp.intensity=16;
+                yield return new WaitForSeconds(.08f);
+                lamp.intensity=2.3f;
+                yield return Shot(.30f,u=>screenTouch=1-Mathf.SmoothStep(0,1,u));
+            }finally{
+                screenTouch=mobileLift=0;
+                SetMobileGrip(false);
+                if(mobile)Destroy(mobile.gameObject);
+                mobile=null;
+                if(torch)player.ToggleEquipment(0);
+                player.lightOn=lit;
+                body.SetPositionAndRotation(start,facing);
+                player.UpdateGait(0,false);
+                rosterSparkle.SetActive(!records.Contains(RecordId.GuardPhoto));
+            }
         }
 
         bool TryGuardKey(bool use) {

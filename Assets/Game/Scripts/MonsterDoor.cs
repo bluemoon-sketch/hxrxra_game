@@ -13,6 +13,7 @@ namespace Ponyeo {
         enum Sweep { None, Approach, Enter, Search, Retrace, Exit, Return }
         Sweep sweep;
         const float ReturnSpeedMultiplier=2.5f;
+        internal bool SearchingForPlayer=>sweep is Sweep.Approach or Sweep.Enter or Sweep.Search;
         bool ReturningToPatrol=>sweep is Sweep.Retrace or Sweep.Exit or Sweep.Return;
         Vector3 patrolOrigin,threshold,inward,inside,scanPoint;
         float sweepTime,scanTime;

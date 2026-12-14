@@ -11,26 +11,17 @@ namespace Ponyeo {
     }
 
     public partial class HororaPlayer {
-        // Ordinary strikes sweep horizontally below the drawing. Check the same swing
-        // at shoulder height so the low folding table doesn't absorb a raised hit.
-        bool HitLinenStencil(float reach,out Vector3 point){
-            point=default;
+        void PlayLinenVoice(Vector3 contact){
             var voice=tour.linenVoice;
-            if(!voice||!voice.isActiveAndEnabled||tour.level!=0||pitch>12)return false;
-            var start=transform.position+Vector3.up*1.42f;
-            var delta=voice.transform.position-start;
-            if(delta.sqrMagnitude>reach*reach+1.5f||Mathf.Abs(delta.y)>.95f)return false;
-            var normal=voice.transform.forward;
-            float facing=Vector3.Dot(transform.forward,normal);
-            if(facing<.5f)return false;
-            float distance=Vector3.Dot(delta,normal)/facing;
-            if(distance<=0||distance>reach)return false;
-            point=start+transform.forward*distance+Vector3.up*delta.y;
-            var bounds=voice.GetComponent<SpriteRenderer>().bounds;
-            if(Mathf.Abs(point.x-bounds.center.x)>bounds.extents.x*.85f)return false;
-            if(Physics.Linecast(start,point-normal*.04f,~(1<<9),QueryTriggerInteraction.Ignore))return false;
-            voice.Play();
-            return true;
+            if(tour.level!=0||!voice||!voice.isActiveAndEnabled)return;
+            // The stencil sits 6 mm in front of the wall. Test the actual contact
+            // in the rotated sprite's coordinates, allowing for that surface gap.
+            var mark=voice.transform;
+            if(Mathf.Abs(Vector3.Dot(contact-mark.position,mark.forward))>.02f)return;
+            var local=mark.InverseTransformPoint(contact);
+            var bounds=voice.GetComponent<SpriteRenderer>().sprite.bounds;
+            local.z=bounds.center.z;
+            if(bounds.Contains(local))voice.Play();
         }
 
         public Texture2D toolbelt;
@@ -330,6 +321,71 @@ namespace Ponyeo {
             }
             return grip;
         }
+        readonly System.Collections.Generic.HashSet<IStrikeTarget> struckTargets=new();
+        readonly System.Collections.Generic.HashSet<Rigidbody> pushedBodies=new();
+
+        // Props can share the swing. Only solid partitions and door panels cut it short.
+        static bool BehindPartition(RaycastHit[] hits,Collider contact,Vector3 origin,Vector3 destination){
+            var path=destination-origin;
+            var ray=new Ray(origin,path);
+            foreach(var hit in hits){
+                if(hit.collider==contact||hit.collider is not BoxCollider box)continue;
+                var frame=box.transform;
+                bool door=frame.parent&&frame.parent.TryGetComponent<HospitalDoor>(out _);
+                if(!door&&(box.size.y<1.15f||Mathf.Min(box.size.x,box.size.z)>.28f||frame.name!="Collision"))continue;
+                if(box.Raycast(ray,out _,path.magnitude))return true;
+            }
+            return false;
+        }
+
+        void ResolveSwing(Vector3 origin,float radius,float reach,int damage,ref Vector3 point){
+            var forward=transform.forward;
+            var hits=Physics.SphereCastAll(origin,radius,forward,reach,~(1<<9),QueryTriggerInteraction.Ignore);
+            struckTargets.Clear();
+            pushedBodies.Clear();
+            float nearestBody=float.PositiveInfinity,nearestProp=float.PositiveInfinity;
+            bool struckMatron=false;
+            foreach(var hit in hits){
+                var collider=hit.collider;
+                if(!collider)continue;
+                var contact=hit.point;
+                // Initial overlaps have a zero hit point. Recover the front surface at close range.
+                if(hit.distance==0){
+                    contact=collider.Raycast(new Ray(origin,forward),out var near,radius)
+                        ?near.point:collider.ClosestPointOnBounds(origin);
+                    if(Vector3.Dot(collider.bounds.center-origin,forward)<0)continue;
+                }
+                var target=collider.GetComponentInParent<IStrikeTarget>();
+                if(target is WardMonster immune&&immune.IgnoresStrike)continue;
+                var body=hit.rigidbody;
+                var destination=target!=null||body?collider.bounds.center:contact;
+                if(BehindPartition(hits,collider,origin,destination))continue;
+                if(target!=null){
+                    if(struckTargets.Add(target))target.Hit(damage,contact);
+                    if(target is WardMonster monster&&monster.voice==WardVoice.Matron)struckMatron=true;
+                    if(hit.distance<nearestBody){
+                        nearestBody=hit.distance;
+                        point=contact;
+                    }
+                }else{
+                    PlayLinenVoice(contact);
+                    if(hit.distance<nearestProp){
+                        nearestProp=hit.distance;
+                        if(struckTargets.Count==0)point=contact;
+                    }
+                }
+                if(body&&!body.isKinematic&&pushedBodies.Add(body))
+                    body.AddForceAtPosition(forward*(damage*.06f),contact,ForceMode.Impulse);
+            }
+            bool hitBody=struckTargets.Count!=0;
+            bool hitProp=nearestProp<float.PositiveInfinity;
+            if(!hitBody&&!hitProp)return;
+            if(!struckMatron)tour.ReportImpact(point);
+            if(hitProp)strikes.Impact(tour.cues,false);
+            if(hitBody)strikes.Impact(tour.cues,true);
+            point-=forward*.034f;
+        }
+
         void PoseEquipment(){
             if(!crowbar)return;
             if(!TorchEquipped)PoseFreeArm();
@@ -344,23 +400,9 @@ namespace Ponyeo {
                 int damage=Bar?(Combo==3?55:32):Kicking?38:20;
                 float radius=Bar?.45f:.26f;
                 float reach=Bar?1.53f:Kicking?1.18f:.88f;
-                // SphereCast skips colliders already inside its initial volume at point-blank range.
-                if(HitLinenStencil(reach+radius+.09f,out var stencil)){
-                    point=stencil-transform.forward*.034f;
-                    tour.ReportImpact(stencil);
-                }else if(Physics.Raycast(origin,transform.forward,out var hit,radius,~(1<<9),QueryTriggerInteraction.Ignore)||
-                   Physics.SphereCast(origin,radius,transform.forward,out hit,reach,~(1<<9),QueryTriggerInteraction.Ignore)){
-                    var target=hit.collider.GetComponentInParent<IStrikeTarget>();
-                    if(target is WardMonster immune&&immune.IgnoresStrike)return;
-                    target?.Hit(damage,hit.point);
-                    if(target is not WardMonster monster||monster.voice!=WardVoice.Matron)
-                        tour.ReportImpact(hit.point);
-                    strikes.Impact(tour.cues,target!=null);
-                    // A scripted counter takes over the camera and stops PoseEquipment until release.
-                    if(tour.InSequence)return;
-                    if(hit.rigidbody&&!hit.rigidbody.isKinematic)hit.rigidbody.AddForceAtPosition(transform.forward*(damage*.06f),hit.point,ForceMode.Impulse);
-                    point=hit.point-transform.forward*.034f;
-                }
+                ResolveSwing(origin,radius,reach,damage,ref point);
+                // A scripted counter takes over the camera and stops PoseEquipment until release.
+                if(tour.InSequence)return;
                 burstTime=Time.time;
                 flash.transform.SetPositionAndRotation(point,view.transform.rotation*Quaternion.Euler(0,0,Impacts*137.51f));
                 flash.enabled=true;

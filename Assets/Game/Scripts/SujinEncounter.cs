@@ -137,7 +137,7 @@ namespace Ponyeo {
             var body=player.transform;
             tumble.BendForChip(pawnBend,pawnReach);
             var grip=Vector3.Lerp(pawnRest,body.TransformPoint(.12f,1.17f,.36f),pawnLift);
-            var tilt=body.rotation*Quaternion.Euler(24-62*pawnLift,0,0);
+            var tilt=body.rotation*Quaternion.Euler(43-81*pawnLift,0,0);
             var palm=Quaternion.LookRotation(tilt*Vector3.forward,tilt*Vector3.left);
             var basis=Quaternion.LookRotation((index.position+little.position)*.5f-hand.position,index.position-little.position);
             var offset=tilt*new Vector3(.02f,.017f,-.115f);
@@ -434,7 +434,7 @@ namespace Ponyeo {
                     pawnBend=Phase(t,.44f,1.25f)*(1-Phase(t,1.52f,2.35f));
                     pawnLift=Phase(t,1.4f,2.34f);
                     if(t>=1.19f&&pawnGlow.activeSelf)pawnGlow.SetActive(false);
-                    var at=Vector3.Lerp(body.position+Vector3.up*.78f,drop+Vector3.up*.45f,pawnBend);
+                    var at=Vector3.Lerp(body.position+Vector3.up*.84f,drop+Vector3.up*.45f,pawnBend);
                     var pickupLens=eyePickup-Vector3.up*(.34f*pawnBend);
                     Shot(pickupLens,at+Vector3.up*(pawnLift*.23f),53-10*pawnBend-8*pawnLift);
                     beam.transform.SetPositionAndRotation(cam.position,cam.rotation);

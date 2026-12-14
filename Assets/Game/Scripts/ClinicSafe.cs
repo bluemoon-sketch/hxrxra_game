@@ -158,6 +158,7 @@ namespace Ponyeo {
             float visibleHeight=panel.localScale.y*.126f*Mathf.Max(720,1280/cam.aspect)/screen.height;
             float distance=visibleHeight/(2*Mathf.Tan(39*.5f*Mathf.Deg2Rad));
             var eye=panel.position-panel.forward*(distance+.012f);
+            eye+=panel.right*((640-screen.center.x)*panel.localScale.x*.084f/screen.width);
             var pos=Vector3.Lerp(target.TransformPoint(0,.215f,-.84f),eye,u);
             cam.transform.SetPositionAndRotation(pos,target.rotation);
             player.flashlight.transform.SetPositionAndRotation(pos,target.rotation);
@@ -182,6 +183,7 @@ namespace Ponyeo {
                     yield return null;
                 }
                 VaultCamera(.84f,39,Vector2.zero);
+                if(inTrialSafe)RegisterRecord(RecordId.MedicineMemo);
                 if(VaultLocked){
                     for(float t=0;t<.26f;t+=Time.deltaTime){
                         FocusSafePanel(Mathf.SmoothStep(0,1,t/.26f));
@@ -383,18 +385,29 @@ namespace Ponyeo {
             GUI.color=ink;GUI.Label(rect,message,style);GUI.color=Color.white;
             style.fontSize=old;
         }
-        void DrawEscapeKey(Rect key){
+        void DrawEscapeKey(Rect key)=>DrawKeycap(key,"ESC");
+        void DrawKeycap(Rect key,string label){
             GUI.DrawTexture(key,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,Color.white,0,6);
             GUI.DrawTexture(new Rect(key.x+2,key.y+2,key.width-4,key.height-4),Texture2D.whiteTexture,
                 ScaleMode.StretchToFill,true,0,new Color(.08f,.09f,.1f),0,4);
-            SafeText(key,"ESC",19,Color.white);
+            SafeText(key,label,19,Color.white);
         }
-        void DrawSafeExit(){
-            var panel=new Rect(uiBounds.xMax-190,uiBounds.yMin+22,166,54);
+        void DrawSafeExit(string alternate=null,string label="나가기"){
+            float extra=0;
+            if(alternate!=null){
+                int old=style.fontSize;style.fontSize=19;
+                extra=Mathf.Max(36,Mathf.Ceil(style.CalcSize(new GUIContent(alternate)).x)+14)+26;
+                style.fontSize=old;
+            }
+            var panel=new Rect(uiBounds.xMax-190-extra,uiBounds.yMin+22,166+extra,54);
             GUI.DrawTexture(panel,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.018f,.024f,.03f,.88f),0,8);
-            var key=new Rect(panel.x+10,panel.y+9,60,36);
+            var key=new Rect(panel.x+10+extra,panel.y+9,60,36);
+            if(alternate!=null){
+                DrawKeycap(new Rect(panel.x+10,key.y,extra-26,36),alternate);
+                SafeText(new Rect(key.x-26,key.y,26,36),"/",19,Color.white);
+            }
             DrawEscapeKey(key);
-            SafeText(new Rect(key.xMax+4,panel.y,84,54),"나가기",23,Color.white);
+            SafeText(new Rect(key.xMax+4,panel.y,84,54),label,23,Color.white);
         }
         void DrawLetter(){
             SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));

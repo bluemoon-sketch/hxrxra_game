@@ -11,7 +11,7 @@ namespace Ponyeo {
             "Rx11", "Rx13", "Rx14", "Rx15", "Rx16", "Rx18", "Rx19", "Rx20"
         };
         readonly MeshRenderer[] samples = new MeshRenderer[displayPacks.Length];
-        bool nearMedicine;
+        MeshFilter selectedMedicine;
 
         void PreparePharmacy() {
             var floor = floors[0].transform;
@@ -114,7 +114,7 @@ namespace Ponyeo {
                 best=sample;
             }
             if(!best)return false;
-            nearMedicine=!use;
+            selectedMedicine=use?null:best.GetComponent<MeshFilter>();
             if(use){
                 Resume(true);
                 BeginItemView(ItemView.Medicine,best);

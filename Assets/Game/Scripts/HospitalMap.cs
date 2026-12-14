@@ -346,8 +346,8 @@ namespace Ponyeo {
             2=>pawnLocation==pawnInBag,
             3=>safeState>=SafeState.CarryingKey&&records.Contains(RecordId.Letter),
             4=>PatientGimmickCleared,
-            5=>(releasedDoors&guardDoors)==guardDoors&&records.Contains(RecordId.DutyLog),
-            6=>PharmacyBroken&&records.Contains(RecordId.PharmacyNote),
+            5=>(releasedDoors&guardDoors)==guardDoors&&records.Contains(RecordId.DutyLog)&&records.Contains(RecordId.GuardPhoto),
+            6=>PharmacyBroken&&records.Contains(RecordId.PharmacyNote)&&trialState>=TrialState.Open,
             7=>lab.Complete,
             8=>HasRustyExamKey||lab.Complete,
             9=>HasParkBadge&&records.Contains(RecordId.Appeal),
@@ -398,15 +398,19 @@ namespace Ponyeo {
             Place(LobbyName(level),PlanPoint(0,4.6f),teal);
             if(level<3)Place($"↑ {level+2}층",PlanPoint(1,40),teal);
             Print(level==0?"정문":$"↓ {level}층",new Vector2(564,1301),29,rust);
-            Print(outside?"현재 위치   정문 밖":"▲  현재 위치",new Vector2(239,1301),25,rust);
-            Print($"{Binding(Key.M)}  /  ESC   닫기",new Vector2(866,1301),25,ink);
-            if(!outside){
-                GUIUtility.RotateAroundPivot(player.yaw,start+here*scale);
-                Print("▲",here,49,Color.white);
-                Print("▲",here,38,new Color32(184,39,31,255));
+            if(outside)Print("현재 위치   정문 밖",new Vector2(239,1301),25,rust);
+            else{
+                Print("현재 위치",new Vector2(258,1301),25,rust);
+                GUI.DrawTexture(new Rect(start.x+168*scale,start.y+1281*scale,32.5f*scale,40*scale),MapInk.Arrow);
+                var look=floors[level].transform.InverseTransformDirection(player.view.transform.forward);
+                var pivot=start+here*scale;
+                GUIUtility.RotateAroundPivot(Mathf.Atan2(look.x,look.z)*Mathf.Rad2Deg,pivot);
+                GUI.DrawTexture(new Rect(pivot.x-80*scale,pivot.y-120*scale,160*scale,120*scale),MapInk.ViewCone);
+                GUI.DrawTexture(new Rect(pivot.x-26*scale,pivot.y-32*scale,52*scale,64*scale),MapInk.Arrow);
             }
             GUI.matrix=previous;
             GUI.contentColor=Color.white;
+            DrawSafeExit(Binding(Key.M),"닫기");
         }
     }
 }

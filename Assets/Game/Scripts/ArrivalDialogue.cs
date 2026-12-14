@@ -17,11 +17,20 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={0,3,1,2,3};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys }
+        static readonly (string speaker,string text,int face)[] guardSchedule={
+            (Hero,"불안하게 퓨즈 이야기가 있네.",Worried),
+            (Hero,"나중에 또 오기 귀찮으니 찍어두자.",0)
+        };
         static readonly (string speaker,string text,int face)[] wardenEscape={
             (Hero,"와나 깜짝이야... 무섭습니다.",Worried),
             (Hero,"문 앞에서 기다리고 있는 건 반칙이라구.",Angry),
             (Hero,"일단 괴물이 튀었으니깐\n전원 스위치를 가동해볼까...",0)
+        };
+        static readonly (string speaker,string text,int face)[] readerBeforeGuardKeys={
+            (Hero,"어라? 삑 소리조차 안 나네?",0),
+            (Hero,"이런 건 보통 관리실에 연락하면 되는데...",Worried),
+            (Hero,"...네, 호로라가 직접\n관리실 방문하러 가보겠습니다.",2)
         };
         static readonly (string speaker,string text,int face)[] readerOffline={
             (Hero,"사원증으로 통과하는 문 같아.\n그런데 전기가 들어오지 않나 봐.",Worried),
@@ -55,7 +64,8 @@ namespace Ponyeo {
             (Hero,"어디야, 거기! 당장 갈게.",Angry),
             ("포녀","\"명숙 종합병원\". 여기서 찾은 서류에\n그렇게 적혀 있어.",CallerCalm),
             (Hero,"당장 출발할테니깐 숨어 있어.",Worried),
-            ("포녀","무서워... 여기, 폐병원같아.",CallerWorried),
+            ("포녀","네가 있어서 다행이야... 고마워, 호로라.",CallerSmile),
+            ("포녀","그런데, 조심해. 여기 폐병원 같아.",CallerWorried),
             ("포녀","모든 비품이나 장치가 낡아있고,\n바깥에도 사람의 발길이 닿은 흔적이 없어.",CallerCalm),
             ("포녀","창밖에도 나무랑 수풀만 보이고\n불빛조차 하나도 안보여.",CallerWorried),
             (Hero,"폐병원이라구? 포녀, 너 도대체 무슨 일에 엮인거야...",2),
@@ -296,7 +306,9 @@ namespace Ponyeo {
         }
 #endif
         int Count=>Current switch{
+            Scene.GuardSchedule=>guardSchedule.Length,
             Scene.Matron=>loungeThoughts.Length,
+            Scene.ReaderBeforeGuardKeys=>readerBeforeGuardKeys.Length,
             Scene.ReaderOffline=>readerOffline.Length,
             Scene.FuseTrip=>fuseTrip.Length,
             Scene.WardenEscape=>wardenEscape.Length,
@@ -340,7 +352,9 @@ namespace Ponyeo {
         }
         void Display(){
             var (name,text,cell)=Current switch{
+                Scene.GuardSchedule=>guardSchedule[Line],
                 Scene.Matron=>loungeThoughts[Line],
+                Scene.ReaderBeforeGuardKeys=>readerBeforeGuardKeys[Line],
                 Scene.ReaderOffline=>readerOffline[Line],
                 Scene.FuseTrip=>fuseTrip[Line],
                 Scene.WardenEscape=>wardenEscape[Line],

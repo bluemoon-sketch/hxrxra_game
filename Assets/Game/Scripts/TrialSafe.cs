@@ -8,7 +8,7 @@ namespace Ponyeo {
         TrialState trialState;
         Transform trialVault,trialHinge,spareFuse;
         MeshFilter generatorKeyMesh,trialPaper,fuseMesh;
-        Texture2D trialReport;
+        Texture2D trialReport,medicineMemo;
         GameObject trialGlint;
         bool TrialFuseTaken=>trialState==TrialState.FuseTaken;
         bool TrialEmptied=>TrialFuseTaken&&(releasedDoors&DoorLock.Generator)!=0&&records.Contains(RecordId.TrialReport);
@@ -24,6 +24,12 @@ namespace Ponyeo {
             alphaTerminal=Resources.Load<Texture2D>("ClinicSafe/AlphaTerminal");
             numberPanel=MountSafePanel(safeHinge,powerTerminal,.125f,.136f);
             letterPanel=MountSafePanel(trialHinge,alphaTerminal,.077f,.252f);
+            // The slip stays on the right wall of the housing as the door swings out.
+            medicineMemo=Resources.Load<Texture2D>("ClinicSafe/MedicineMemo");
+            var memo=PlaceSheet(trialVault,"Medicine memo",medicineMemo,0);
+            memo.localPosition=new Vector3(.261f,.237f,.016f);
+            memo.localRotation=Quaternion.Euler(0,-90,-3);
+            memo.localScale=new Vector3(2,2,.17f);
             trialGlint=trialVault.Find(safeGlint.name).gameObject;
             generatorKeyMesh=trialVault.Find("Key").GetComponent<MeshFilter>();
             trialPaper=trialVault.Find("Note").GetComponent<MeshFilter>();
@@ -80,7 +86,8 @@ namespace Ponyeo {
 
         const string trialCode="TRIAL",trialKeys="QWERTYUIOPASDFGHJKLZXCVBNM←";
         // Keycap bounds measured on the 1683 x 935 plate. The last row has wider keys.
-        static readonly Rect TrialPanel=new(640-1683*.25f,360-935*.25f,1683*.5f,935*.5f);
+        const float memoWidth=248,memoGap=40;
+        static readonly Rect TrialPanel=new(640-1683*.25f-(memoWidth+memoGap)*.5f,360-935*.25f,1683*.5f,935*.5f);
         static Rect TrialButton(int i){
             var panel=TrialPanel;
             Rect Keycap(float x,float y,float w,float h)=>new(panel.x+x*.5f,panel.y+y*.5f,w*.5f,h*.5f);
@@ -102,6 +109,12 @@ namespace Ponyeo {
         [System.NonSerialized] GUIStyle trialDisplay;
         void DrawTrialPad(){
             var panel=TrialPanel;
+            var note=new Rect(panel.xMax+memoGap,panel.center.y-memoWidth*.75f,memoWidth,memoWidth*1.5f);
+            var matrix=GUI.matrix;
+            GUIUtility.RotateAroundPivot(3,note.center);
+            SafeRect(new Rect(note.x+4,note.y+7,note.width,note.height),new Color(0,0,0,.45f));
+            GUI.DrawTexture(note,medicineMemo);
+            GUI.matrix=matrix;
             GUI.DrawTexture(panel,alphaTerminal);
             var lcd=new Rect(panel.x+43,panel.y+51,panel.width-86,102);
             if(Time.time<wrongUntil)SafeText(lcd,"비밀번호 오류",24,new Color(1,.43f,.32f));

@@ -10,6 +10,7 @@ namespace Ponyeo {
         WardMonster crawler;
         AudioClip pharmacySlam,pharmacyImpact,pharmacyKnocks,pharmacyShock,pharmacyRoar,pharmacyShriek;
         AudioSource pharmacySound,distantKnocks;
+        AudioLowPassFilter knockFilter;
         float nextPharmacyKnock;
         void UpdatePharmacyKnocks(float dt){
             if(!entranceBoards.activeSelf||!inside||level!=0||PharmacyBroken||pharmacySound||paused){
@@ -17,7 +18,13 @@ namespace Ponyeo {
                 return;
             }
             if(!distantKnocks){
-                distantKnocks=pharmacy.gameObject.AddGameAudio(SoundBus.Ambience);
+                // Keep the filter off the door itself so it never muffles the scare.
+                var emitter=new GameObject("Pharmacy knocks");
+                emitter.transform.SetParent(pharmacy.transform,false);
+                emitter.transform.localPosition=Vector3.up;
+                distantKnocks=emitter.AddGameAudio(SoundBus.Ambience);
+                knockFilter=emitter.AddComponent<AudioLowPassFilter>();
+                knockFilter.lowpassResonanceQ=1f;
                 distantKnocks.playOnAwake=false;
                 distantKnocks.clip=pharmacyKnocks;
                 distantKnocks.spatialBlend=.8f;
@@ -27,10 +34,15 @@ namespace Ponyeo {
                 distantKnocks.dopplerLevel=0;
                 nextPharmacyKnock=1.25f;
             }
-            distantKnocks.volume=(Hidden?.09f:.16f)*roomGain;
-            nextPharmacyKnock-=dt;
+            // Use Horora's distance, independent of the camera orbit behind her.
+            var offset=player.transform.position-pharmacy.transform.position;
+            offset.y=0;
+            float near=Mathf.InverseLerp(10f,2f,offset.magnitude);
+            knockFilter.cutoffFrequency=350f*Mathf.Pow(20f,near);
+            distantKnocks.volume=Mathf.SmoothStep(.16f,.72f,near)*roomGain*(Hidden?.5625f:1f);
+            nextPharmacyKnock-=dt*(1f+near);
             if(nextPharmacyKnock>0||distantKnocks.isPlaying)return;
-            distantKnocks.pitch=Random.Range(.63f,.69f);
+            distantKnocks.pitch=Random.Range(.63f,.69f)+.26f*near;
             distantKnocks.Play();
             nextPharmacyKnock=Random.Range(4.6f,5.5f);
         }

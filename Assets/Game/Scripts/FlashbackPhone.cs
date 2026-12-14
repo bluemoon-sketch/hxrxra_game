@@ -20,14 +20,25 @@ namespace Ponyeo {
         float began;
         int elapsed;
 
-        public static FlashbackPhone Create(Transform parent){
+        public static FlashbackPhone Create(Transform parent,Texture2D cameraPreview=null){
             var phone=new GameObject("호로라의 스마트폰").AddComponent<FlashbackPhone>();
             phone.transform.SetParent(parent,false);
             var body=Instantiate(Resources.Load<GameObject>(path+"Blush"),phone.transform,false);
             body.GetComponentInChildren<MeshRenderer>().sharedMaterial=Resources.Load<Material>(path+"Rose");
-            phone.BuildDisplay();
+            phone.display=Panel(phone.transform,"OLED");
+            phone.display.gameObject.AddComponent<Canvas>().renderMode=RenderMode.WorldSpace;
+            phone.display.localScale=Vector3.one*dot;
+            phone.display.localPosition=new Vector3(0,0,-.00408f);
+            phone.glyphs=Resources.Load<Texture2D>(path+"Glyphs");
+            if(cameraPreview){
+                Picture(Panel(phone.display,"Camera"),Texture2D.blackTexture);
+                Picture(Panel(phone.display,"Viewfinder",0,84,720,480),cameraPreview);
+                phone.Icon(phone.display,Glyph.Ring,0,-541,155,Color.white);
+                phone.Icon(phone.display,Glyph.Disc,0,-541,127,Color.white);
+            }else phone.BuildDisplay();
             return phone;
         }
+        public Vector3 ShutterPoint=>display.TransformPoint(0,-541,0);
 
         static RectTransform Panel(Transform parent,string name,float x=0,float y=0,float w=720,float h=1536){
             var rect=(RectTransform)new GameObject(name,typeof(RectTransform)).transform;
@@ -70,11 +81,6 @@ namespace Ponyeo {
         }
         void BuildDisplay(){
             font=Resources.Load<Font>("Pretendard-Medium");
-            glyphs=Resources.Load<Texture2D>(path+"Glyphs");
-            display=Panel(transform,"OLED");
-            display.gameObject.AddComponent<Canvas>().renderMode=RenderMode.WorldSpace;
-            display.localScale=Vector3.one*dot;
-            display.localPosition=new Vector3(0,0,-.00408f);
             Picture(Panel(display,"Background",0,0,720,1564),Resources.Load<Texture2D>(path+"Wall"));
 
             halo=Icon(display,Glyph.Ring,0,365,336,Color.white);
@@ -138,7 +144,7 @@ namespace Ponyeo {
         }
         public void ScreenOff()=>display.gameObject.SetActive(false);
         void Update(){
-            if(!display.gameObject.activeSelf)return;
+            if(!incoming||!display.gameObject.activeSelf)return;
             float t=Time.time-began;
             if(incoming.gameObject.activeSelf){
                 float phase=Mathf.Repeat(t,1.25f)/1.25f;

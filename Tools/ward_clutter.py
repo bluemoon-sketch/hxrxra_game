@@ -80,14 +80,19 @@ def finish_carton(mesh, name, height):
     bm = bmesh.new()
     bm.from_mesh(mesh)
     bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=.000001)
-    spans = [2*max(abs(v.co[i]) for v in bm.verts) for i in (0, 1)] + [height]
+    if name == 'RxTeeth':
+        # The bottom 5% is a wider display plinth, not part of the carton.
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z <= .05*height], context='VERTS')
+    if name == 'Rx17':
+        # Compress the raised artwork in front of the actual panel.
+        panel = .5*min(v.co.y for v in bm.verts)
+        for v in bm.verts:
+            if v.co.y < panel:
+                v.co.y = panel + .01*(v.co.y-panel)
+    lo, hi = [Vector(fn(v.co[i] for v in bm.verts) for i in range(3)) for fn in (min, max)]
     for v in bm.verts:
-        v.co.z -= height/2
         for i, target in enumerate((width, depth, height)):
-            x = 2*v.co[i]/spans[i]
-            if name == 'RxTeeth' and i == 0:
-                # Correct the scan's tapered top before unwrapping the tooth logo.
-                x = max(-1, min(1, x/(1-.38*(v.co.z/height+.5))))
+            x = 2*(v.co[i]-lo[i])/(hi[i]-lo[i])-1
             # Ease out the warped planes without losing the folded edges.
             if abs(x) > .89:
                 x = (1 if x > 0 else -1) * (.985 + .015*(abs(x)-.89)/.11)
@@ -100,11 +105,20 @@ def finish_carton(mesh, name, height):
     discard = [v for v in bm.verts if not v.link_faces or v in hull['geom_interior']]
     bmesh.ops.delete(bm, geom=discard, context='VERTS')
     bm.normal_update()
+    # Reject scan artefacts that would taper a face when viewed edge-on.
+    for x in (-width/2, width/2):
+        for y in (-depth/2, depth/2):
+            for z in (0, height):
+                corner = Vector((x, y, z))
+                assert min((v.co-corner).length for v in bm.verts) < .0015, (name, corner)
     row = .5 if list(cartons).index(name) % 2 == 0 else 0
     uv = bm.loops.layers.uv.active
-    # Back-panel header folds over the lid. Wrap the illustrated trim down
-    # both narrow flaps, oriented from the top to the base.
-    end = .725 if name in {'RxMaid','RxTeeth'} else .98
+    # Centres and heights in pixels on the 768x512 back print (top-left origin).
+    # Fit the motif to the physical panel instead of stretching a whole strip.
+    flap_prints = {
+        'RxTeeth': ((136, 443, 118), (545, 70, 115)),
+        'Rx17': ((383, 451, 99), (435, 68, 96)),
+    }
     for f in bm.faces:
         axis = max(range(3), key=lambda i: abs(f.normal[i]))
         for loop in f.loops:
@@ -114,7 +128,17 @@ def finish_carton(mesh, name, height):
             if axis == 1:
                 if back:
                     u = 1-u
+            elif name in flap_prints:
+                if axis == 0:
+                    cx, cy, h = flap_prints[name][0]
+                    dx, dy = height/2-z, y if f.normal.x > 0 else -y
+                else:
+                    cx, cy, h = flap_prints[name][1]
+                    dx, dy = -x, y if f.normal.z > 0 else -y
+                loop[uv].uv = (.5+(cx+dx*h/depth)/1536, row+.5-(cy+dy*h/depth)/1024)
+                continue
             elif axis == 0:
+                end = .725 if name == 'RxMaid' else .98
                 u = .022 + (end-.022)*(1-v)
                 v = .103 + (.15 if f.normal.x>0 else -.15)*y/depth
             else:

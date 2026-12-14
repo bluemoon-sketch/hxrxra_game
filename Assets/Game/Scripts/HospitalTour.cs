@@ -213,15 +213,17 @@ namespace Ponyeo {
             if(sujinActive&&player.Tool!=0)player.FitToolToHand();
         }
         void PoseHospitalInteraction(){
+            if(holdingMobile){PoseMobile();return;}
             if(throwingWarden){PoseWardenThrow();return;}
-            if(pawnReach>0){PosePawnPickup();return;}
+            if(pawnReach>0||pawnBend>0){PosePawnPickup();return;}
             if(tumble!=null){tumble.Pose(tumbleTime);return;}
             if(parkReach>0){PoseParkPickup();return;}
             if(prying){PosePry();return;}
             if(InspectingSafe&&!paused)UpdateSelectionOutline(SafeSelection);
             else if(nearGeneratorFuse&&!BlockInput)UpdateSelectionOutline(generatorFuse);
             else if(nearPowerSwitch&&!BlockInput)UpdateSelectionOutline(aimingFuses?fusePanel:switchPlate);
-            else if(outlinedMesh&&(outlinedMesh==fusePanel||outlinedMesh==switchPlate||outlinedMesh==generatorFuse))ReleaseSelectionOutline();
+            else if(selectedMedicine&&!BlockInput)UpdateSelectionOutline(selectedMedicine);
+            else if(!InspectingSafe&&selectionOutline)ReleaseSelectionOutline();
             if(flinch>0){PoseFlinch();return;}
             if(mapReach>0){PoseMapPickup();return;}
             if(Ringing||grasp>0)PosePhone();
@@ -390,7 +392,8 @@ namespace Ponyeo {
             CheckGeneratorEntry();
             bool use=Down(Key.E)&&!player.Busy&&!EatingCheese;
             canOpen=canClose=false;
-            nearReader=nearGeneratorFuse=nearPowerSwitch=nearSafe=nearGuardKey=nearBadge=nearExamKey=nearLab=nearMedicine=nearSheet=false;
+            nearReader=nearGeneratorFuse=nearPowerSwitch=nearSafe=nearGuardKey=nearBadge=nearExamKey=nearLab=nearSheet=false;
+            selectedMedicine=null;
             if(CheckClinicPeek(player.transform.position))return;
             if(CheckInjectionRoom(player.transform.position))return;
             if(CheckWashrooms()||CheckSujin(use))return;
@@ -404,6 +407,7 @@ namespace Ponyeo {
             if(TryMedicine(use))return;
             if(TrySheet(RecordId.PharmacyNote,pharmacyNote,use))return;
             if(TrySheet(RecordId.DutyLog,dutySheet,use))return;
+            if(TryGuardSchedule(use))return;
             if(HasParkBadge&&TrySheet(RecordId.Appeal,appealSheet,use))return;
             if(TryElectrical(use))return;
             if(TryClinicSafe(use||k.eKey.wasPressedThisFrame))return;
@@ -462,6 +466,7 @@ namespace Ponyeo {
             if(openSheet.HasValue){
                 SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
                 if(openSheet==RecordId.TrialReport)DrawReadingPage(trialReport);
+                else if(openSheet==RecordId.GuardPhoto)GUI.DrawTexture(new Rect(160,44,960,640),rosterArt,ScaleMode.ScaleToFit);
                 else GUI.DrawTexture(new Rect(350,12,580,696),SheetArt(openSheet.Value),ScaleMode.ScaleToFit);
                 DrawSafeExit();
                 return;
@@ -484,12 +489,12 @@ namespace Ponyeo {
             else if(Time.time<chipNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{(pickedPawn?pawnName:ChipName)} 획득    [{Binding(Key.I)} / Tab] 인벤토리",style);
             else if(Time.time<mapNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{firstFloorMapName} 획득    [{Binding(Key.M)}] 지도 열기",style);
             if(nearReader)KeyPrompt(PromptAction.UseItem);
-            else if(nearGeneratorFuse||nearPowerSwitch){
+            else if(nearGeneratorFuse||nearPowerSwitch||selectedMedicine){
                 DrawSelectionOutline();
                 KeyPrompt(nearPowerSwitch&&aimingFuses?PromptAction.UseFuse:PromptAction.Inspect);
             }
             else if(nearPawn)KeyPrompt(PromptAction.Pickup);
-            else if(nearChip||nearMap||nearSafe||nearBadge||nearGuardKey||nearExamKey||nearLab||nearMedicine||nearSheet)KeyPrompt(PromptAction.Inspect);
+            else if(nearChip||nearMap||nearSafe||nearBadge||nearGuardKey||nearExamKey||nearLab||nearSheet)KeyPrompt(PromptAction.Inspect);
             else if(nearLocker)KeyPrompt(PromptAction.Hide);
             else if(canOpen&&Boarded(lastDoor))KeyPrompt(CanPry?PromptAction.Pry:PromptAction.Inspect);
             else if(canOpen)KeyPrompt(knownLock?PromptAction.Locked:canClose?PromptAction.Close:

@@ -51,9 +51,9 @@ namespace Ponyeo {
             // At arm's length the seam can fall below the lowest reachable camera angle.
             aimingFuses=fuseCount>0&&!FusesFull&&player.pitch<38f&&Vector3.Dot(seam-view.position,view.up)<0;
             if(!use)return true;
-            if(aimingFuses)StartCoroutine(ElectricalCloseup(powerLever.position+Vector3.up*.53f,
+            if(aimingFuses)StartCoroutine(InspectCloseup(powerLever.position+Vector3.up*.53f,
                 new Vector3(-.06f,.04f,-1.04f),InsertFuses()));
-            else StartCoroutine(ElectricalCloseup(powerLever.position+Vector3.up*.37f,
+            else StartCoroutine(InspectCloseup(powerLever.position+Vector3.up*.37f,
                 new Vector3(-.22f,.02f,-1.43f),TripBreaker(),FusesFull?null:ArrivalDialogue.Scene.FuseTrip));
             return true;
         }
@@ -71,8 +71,11 @@ namespace Ponyeo {
         }
 
         IEnumerator ReadDoctorBadge(){
-            yield return ElectricalCloseup(readerFace.position,new Vector3(.16f,.045f,-.51f),
-                TapParkBadge(),mainOn?null:ArrivalDialogue.Scene.ReaderOffline);
+            var offlineReaction=(releasedDoors&guardDoors)==guardDoors
+                ?ArrivalDialogue.Scene.ReaderOffline
+                :ArrivalDialogue.Scene.ReaderBeforeGuardKeys;
+            yield return InspectCloseup(readerFace.position,new Vector3(.16f,.045f,-.51f),
+                TapParkBadge(),mainOn?null:offlineReaction);
             if(mainOn)yield return FinishDemo();
         }
 
@@ -148,7 +151,7 @@ namespace Ponyeo {
             ShowEnding(true);
         }
 
-        IEnumerator ElectricalCloseup(Vector3 target,Vector3 offset,IEnumerator action,ArrivalDialogue.Scene? reaction=null){
+        IEnumerator InspectCloseup(Vector3 target,Vector3 offset,IEnumerator action,ArrivalDialogue.Scene? reaction=null){
             InSequence=true;
             var cam=player.view;
             var lamp=player.flashlight;

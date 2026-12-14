@@ -4,11 +4,30 @@ namespace Ponyeo {
     // Pen paths in plan pixels, with rounded joins and a lighter touch at either end.
     // Rasterize once, so the ink stays still as the map repaints at different resolutions.
     static class MapInk {
-        public static readonly Texture2D Cross,Padlock,Hatching,Check,Destination;
+        public static readonly Texture2D Cross,Padlock,Hatching,Check,Destination,Arrow,ViewCone;
         static readonly Color32 ink=new(171,36,39,255);
         static readonly Color32 paper=new(255,244,213,255);
 
         static MapInk(){
+            // North is up. The two sloping edges meet at a deep notch behind the player.
+            var arrow=new Pen(52,64);
+            arrow.Fill((x,y)=>{
+                float side=Mathf.Abs(x-26);
+                float tip=y-2.45f*side,tail=y-.8f*side;
+                if(tip<2||tail>41)return default;
+                return tip<10||tail>36.6f?new Color32(255,255,255,255):new Color32(184,39,31,255);
+            });
+            Arrow=arrow.Finish("Map - heading");
+
+            var cone=new Pen(160,120);
+            cone.Fill((x,y)=>{
+                float side=Mathf.Abs(x-80),ahead=120-y;
+                float edge=Mathf.Clamp01((ahead*.67f-side)/3);
+                float fade=Mathf.SmoothStep(1,0,Mathf.InverseLerp(24,120,Mathf.Sqrt(side*side+ahead*ahead)));
+                return new Color32(184,39,31,(byte)(38*fade*edge));
+            });
+            ViewCone=cone.Finish("Map - view cone");
+
             var pin=new Pen(56,72);
             // A solid ink drop with a paper centre, distinct from the player's arrow.
             pin.Line(ink,46, 27,25, 28,25, 29,25);
@@ -63,6 +82,11 @@ namespace Ponyeo {
             public Pen(int w,int h){
                 width=w*resolution;height=h*resolution;
                 pixels=new Color32[width*height];
+            }
+            public void Fill(System.Func<float,float,Color32> sample){
+                for(int y=0;y<height;y++)
+                    for(int x=0;x<width;x++)
+                        pixels[(height-1-y)*width+x]=sample((x+.5f)/resolution,(y+.5f)/resolution);
             }
             public void Line(Color32 color,float weight,params int[] xy){
                 for(int i=2;i<xy.Length;i+=2){
