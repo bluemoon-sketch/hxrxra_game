@@ -224,7 +224,10 @@ namespace Ponyeo {
             var before=transform.position;
             var contact=motor.Move(LimitDrive(LimitTorchApproach((velocity+Vector3.up*vertical)*Time.deltaTime)));
             if((contact&CollisionFlags.Above)!=0)gravity=Mathf.Min(0,gravity);
-            if(Jumping&&!loadingJump&&gravity<0&&motor.isGrounded){Jumping=false;landingUntil=Time.time+.10f;Timed("Land",.10f,.021f);footfalls.Play(.41f,.88f);}
+            if(Jumping&&!loadingJump&&gravity<0&&motor.isGrounded){
+                Jumping=false;landingUntil=Time.time+.10f;Timed("Land",.10f,.021f);
+                if(!tour.InBedroom)footfalls.Play(.41f,.88f);
+            }
             // LimitDrive can start a dialogue in the middle of this movement frame.
             if(!tour.BlockInput)UpdateTravelGait(before,axes,run);
             if(input&&TorchEquipped&&tour.Down(Key.F))lightOn=!lightOn;

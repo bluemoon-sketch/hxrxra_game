@@ -131,6 +131,31 @@ namespace Ponyeo {
             return true;
         }
 
+        float pawnReach,pawnBend,pawnLift;
+        Vector3 pawnRest;
+        void PosePawnPickup(){
+            var body=player.transform;
+            tumble.BendForChip(pawnBend,pawnReach);
+            var grip=Vector3.Lerp(pawnRest,body.TransformPoint(.12f,1.17f,.36f),pawnLift);
+            var tilt=body.rotation*Quaternion.Euler(24-62*pawnLift,0,0);
+            var palm=Quaternion.LookRotation(tilt*Vector3.forward,tilt*Vector3.left);
+            var basis=Quaternion.LookRotation((index.position+little.position)*.5f-hand.position,index.position-little.position);
+            var offset=tilt*new Vector3(.02f,.017f,-.115f);
+            float arc=Mathf.Sin(Mathf.PI*pawnReach);
+            PoseRightArm(Vector3.Lerp(hand.position,grip+offset,pawnReach)+Vector3.up*(.12f*arc),
+                Quaternion.Slerp(hand.rotation,palm*Quaternion.Inverse(basis)*hand.rotation,pawnReach),
+                body.TransformDirection(.85f,-.35f,-.7f));
+            AlignRightWrist(arc,pawnReach);
+            for(int i=0;i<player.gripJoints.Length;i++){
+                var finger=player.gripJoints[i];
+                finger.localRotation=Quaternion.Slerp(finger.localRotation,player.closedGrip[i],pawnReach*(i>=8?.61f:.25f));
+            }
+            if(pawnLift>0){
+                var held=Vector3.Lerp(pawnRest,hand.position-offset,Phase(pawnLift,0,.12f));
+                pawnDrop.transform.SetPositionAndRotation(held,body.rotation*Quaternion.Euler(-90-61*pawnLift,0,0));
+            }
+        }
+
         IEnumerator SujinEncounter(){
             InSequence=true;
             var view=player.view;
@@ -382,7 +407,6 @@ namespace Ponyeo {
                     beam.transform.LookAt(at);
                     yield return null;
                 }
-                tumble=null;
                 badgeBeforeSujin=HasStaffBadge;
                 RestorePawn(level+1);
                 var drop=pawnDrop.transform.position;
@@ -392,7 +416,34 @@ namespace Ponyeo {
                     beam.transform.SetPositionAndRotation(cam.position,cam.rotation);
                     yield return null;
                 }
+                // Free her right hand and take one step so the disc is just ahead of her right shoe.
+                sujinActive=false;
+                player.ShowEquipment(false);
+                pawnRest=drop;
+                var pickupFacing=Quaternion.LookRotation(Vector3.ProjectOnPlane(drop-stand,Vector3.up))*Quaternion.Euler(0,-20,0);
+                var pickup=drop-pickupFacing*new Vector3(.16f,0,.415f);
+                pickup.y=stand.y;
+                player.Animate("Walk",.1f);
+                var eyePickup=Point(-11.22f,1.26f,5.46f);
+                bool planted=false;
+                for(float t=0;t<2.54f;t+=Time.deltaTime){
+                    float step=Phase(t,0,.62f);
+                    body.SetPositionAndRotation(Vector3.Lerp(stand,pickup,step),Quaternion.Slerp(facing,pickupFacing,step));
+                    if(!planted&&t>=.55f){planted=true;player.Animate("Idle",.14f);}
+                    pawnReach=Phase(t,.54f,1.31f);
+                    pawnBend=Phase(t,.44f,1.25f)*(1-Phase(t,1.52f,2.35f));
+                    pawnLift=Phase(t,1.4f,2.34f);
+                    if(t>=1.19f&&pawnGlow.activeSelf)pawnGlow.SetActive(false);
+                    var at=Vector3.Lerp(body.position+Vector3.up*.78f,drop+Vector3.up*.45f,pawnBend);
+                    var pickupLens=eyePickup-Vector3.up*(.34f*pawnBend);
+                    Shot(pickupLens,at+Vector3.up*(pawnLift*.23f),53-10*pawnBend-8*pawnLift);
+                    beam.transform.SetPositionAndRotation(cam.position,cam.rotation);
+                    yield return null;
+                }
+                stand=pickup;
+                facing=pickupFacing;
             }finally{
+                pawnReach=pawnBend=pawnLift=0;
                 sujinActive=false;
                 ReleaseSujinFx();
                 tumble=null;
@@ -401,8 +452,8 @@ namespace Ponyeo {
                 if(sobs)Destroy(sobs.gameObject);
                 sobs=null;
                 player.Teleport(stand);
-                player.yaw=-146;
-                player.pitch=49;
+                player.yaw=facing.eulerAngles.y;
+                player.pitch=18;
                 body.rotation=facing;
                 player.ShowEquipment(true);
                 beam.intensity=brightness;
@@ -412,7 +463,7 @@ namespace Ponyeo {
                 resumeFrame=Time.frameCount;
                 InSequence=false;
             }
-            TakePawn();
+            InspectPawnPickup();
         }
     }
 }

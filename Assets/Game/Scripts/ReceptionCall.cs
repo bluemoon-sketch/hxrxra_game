@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
@@ -178,6 +179,10 @@ namespace Ponyeo {
             opening.Begin(player,ArrivalDialogue.Scene.Call);
             while(opening.Active)yield return null;
 
+            yield return LoracarReaction();
+            opening.Begin(player,ArrivalDialogue.Scene.CallContinued);
+            while(opening.Active)yield return null;
+
             for(float t=0;t<1.05f;t+=Time.deltaTime){
                 lift=1-Mathf.SmoothStep(0,1,t/.68f);
                 grasp=1-Mathf.SmoothStep(0,1,(t-.68f)/.37f);
@@ -192,6 +197,34 @@ namespace Ponyeo {
             phoneLamp.enabled=false;
             yield return EntranceSlam();
             view.fieldOfView=wide;
+        }
+
+        IEnumerator LoracarReaction(){
+            const float duration=3f;
+            var view=player.view;
+            var overlay=new GameObject("Horora reaction",typeof(Canvas)).GetComponent<Canvas>();
+            overlay.transform.SetParent(transform,false);
+            overlay.renderMode=RenderMode.ScreenSpaceOverlay;
+            overlay.sortingOrder=opening.canvas.sortingOrder;
+            var drop=new GameObject("Sweat drop",typeof(RawImage)).GetComponent<RawImage>();
+            drop.transform.SetParent(overlay.transform,false);
+            drop.raycastTarget=false;
+            drop.texture=Resources.Load<Texture2D>("HororaSweat");
+            var rect=drop.rectTransform;
+            // Pop into view, hang for a beat, then slide down the hair behind the receiver.
+            for(float t=0;t<duration;t+=Time.deltaTime){
+                float pop=Mathf.SmoothStep(0,1.14f,t/.16f)-.14f*Mathf.SmoothStep(0,1,(t-.16f)/.13f);
+                float slide=Mathf.SmoothStep(0,1,(t-.48f)/2.4f);
+                float stretch=1+.12f*Mathf.Sin(slide*Mathf.PI);
+                var point=head.position-view.transform.right*(.066f+.014f*slide)
+                    +view.transform.up*Mathf.Lerp(.235f,.119f,slide);
+                rect.anchorMin=rect.anchorMax=view.WorldToViewportPoint(point);
+                rect.anchoredPosition=Vector2.zero;
+                rect.sizeDelta=new Vector2(.064f/stretch,.1f*stretch)*(view.pixelHeight*pop);
+                drop.color=new Color(1,1,1,Mathf.SmoothStep(0,1,(duration-t)/.38f));
+                yield return null;
+            }
+            Destroy(overlay.gameObject);
         }
 
         GameObject entranceBoards;

@@ -56,6 +56,15 @@ namespace Ponyeo {
             leftArm.Reach(root,new Vector3(-.31f,height+1.33f,.31f),Vector3.left,amount);
             rightArm.Reach(root,new Vector3(.33f,height+1.29f,.35f),Vector3.right,amount);
         }
+        // Hold the soles on the tiles while she folds down over her right hand.
+        public void BendForChip(float bend,float gaze){
+            hips.position=Vector3.Lerp(hips.position,root.TransformPoint(.015f,.345f,-.09f),bend);
+            spine.rotation=Quaternion.AngleAxis(59*bend,root.right)*spine.rotation;
+            head.rotation=Quaternion.AngleAxis(24*gaze-15*bend,root.right)*head.rotation;
+            leftLeg.Reach(root,new Vector3(-.14f,.086f,.08f),new Vector3(-.55f,.2f,1),bend,true);
+            rightLeg.Reach(root,new Vector3(.14f,.086f,-.065f),new Vector3(.54f,.2f,1),bend,true);
+            leftArm.Reach(root,new Vector3(-.32f,.51f,.41f),new Vector3(-.76f,-.4f,-.3f),bend);
+        }
         public void Pose(float time,float recline=0){
             float Ease(float start,float finish)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,finish,time));
             float weight=Ease(0,.14f)*(1-Ease(2.57f,3.06f));

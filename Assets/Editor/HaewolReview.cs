@@ -80,20 +80,28 @@ public static class HaewolReview {
         var cradle=t.receiver.position;
         float wide=p.view.fieldOfView;
         int ringLines=0,callLines=0,barricadeLines=0;
-        string[] callers={"호로라","???","호로라","포녀","포녀","호로라","포녀","포녀","호로라"};
+        string[] callers={"호로라","???","호로라","포녀",
+            "포녀","포녀","포녀","호로라","포녀","포녀","호로라","포녀","호로라","포녀","포녀"};
+        float reactionStart=0;
         while(t.InSequence){
             if(t.opening.Active){
                 var panel=t.opening;
                 if(panel.Current==ArrivalDialogue.Scene.Ring){
                     Check("Ring "+(++ringLines),t.Ringing&&t.BlockInput&&p.transform.position.z<3&&panel.speaker.text=="호로라");
                 }else if(panel.Current==ArrivalDialogue.Scene.Barricade){
-                    Check("Barricade "+(++barricadeLines),callLines==9&&t.blocker.activeSelf&&
+                    Check("Barricade "+(++barricadeLines),callLines==callers.Length&&t.blocker.activeSelf&&
                         !t.mapSparkle.activeInHierarchy&&t.BlockInput&&panel.speaker.text=="호로라");
                 }else{
-                    Check("Call "+(++callLines),!t.Ringing&&!t.phoneRing.isPlaying&&t.BlockInput&&
-                        panel.speaker.text==callers[panel.Line]&&Vector3.Distance(t.receiver.position,cradle)>.35f);
+                    if(callLines==4){
+                        float pause=Time.time-reactionStart;
+                        Check("Loracar reaction",panel.Current==ArrivalDialogue.Scene.CallContinued&&panel.Line==0&&
+                            pause>=2.95f&&pause<3.25f);
+                    }
+                    Check("Call "+(callLines+1),!t.Ringing&&!t.phoneRing.isPlaying&&t.BlockInput&&
+                        callLines<callers.Length&&panel.speaker.text==callers[callLines]&&Vector3.Distance(t.receiver.position,cradle)>.35f);
+                    if(++callLines==4)reactionStart=Time.time;
                 }
-                if(panel.Line==0||panel.Current==ArrivalDialogue.Scene.Call&&panel.Line==7){
+                if(panel.Line==0||panel.Current==ArrivalDialogue.Scene.CallContinued&&panel.Line==9){
                     yield return new WaitForSeconds(.45f);
                     HaewolBuilder.Capture(p.view,panel.Current.ToString()+panel.Line);
                 }
@@ -108,7 +116,7 @@ public static class HaewolReview {
             yield return null;
         }
         Check($"Handle error {error} over {samples} frames",samples>0&&error<.023f);
-        Check("Phone replaced and camera restored",ringLines==3&&callLines==9&&t.receiver.position==cradle&&
+        Check("Phone replaced and camera restored",ringLines==3&&callLines==callers.Length&&t.receiver.position==cradle&&
             t.phoneCord.enabled&&t.phoneCord.positionCount>200&&!t.phoneLamp.enabled&&p.view.fieldOfView==wide&&t.Entered&&!t.AtEntrance());
         yield return new WaitForSeconds(.45f);
         Check("Control returned",!t.BlockInput&&!t.opening.Active);

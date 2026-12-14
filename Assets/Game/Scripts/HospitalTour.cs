@@ -25,7 +25,20 @@ namespace Ponyeo {
         }
         public ArrivalDialogue opening;
 #if UNITY_EDITOR
-        [System.NonSerialized] public bool reviewing;
+        float? volumeBeforeReview;
+        public bool reviewing {
+            get=>volumeBeforeReview.HasValue;
+            set {
+                if(value==reviewing)return;
+                if(value){
+                    volumeBeforeReview=AudioListener.volume;
+                    AudioListener.volume=volumeBeforeReview.Value*.1f;
+                }else{
+                    AudioListener.volume=volumeBeforeReview.Value;
+                    volumeBeforeReview=null;
+                }
+            }
+        }
         public bool ReadControls=>!reviewing;
 #else
         public bool ReadControls=>true;
@@ -81,6 +94,9 @@ namespace Ponyeo {
             paused=pause;Cursor.lockState=pause?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=pause;
         }
         void OnDestroy(){
+#if UNITY_EDITOR
+            reviewing=false;
+#endif
             ReleaseSujinFx();
             if(titleFont)Destroy(titleFont);
             if(pulseInk)Destroy(pulseInk);
@@ -198,6 +214,7 @@ namespace Ponyeo {
         }
         void PoseHospitalInteraction(){
             if(throwingWarden){PoseWardenThrow();return;}
+            if(pawnReach>0){PosePawnPickup();return;}
             if(tumble!=null){tumble.Pose(tumbleTime);return;}
             if(parkReach>0){PoseParkPickup();return;}
             if(prying){PosePry();return;}

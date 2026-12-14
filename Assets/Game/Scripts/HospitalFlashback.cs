@@ -9,6 +9,7 @@ namespace Ponyeo {
         [System.NonSerialized] GUIStyle cardStyle;
         Transform bedroom;
         FlashbackRoom room;
+        internal bool InBedroom=>room!=null;
         FlashbackPhone mobile;
         PromptAction? roomPrompt;
         AudioSource mobileAudio;

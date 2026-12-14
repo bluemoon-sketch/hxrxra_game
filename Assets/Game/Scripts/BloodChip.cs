@@ -62,7 +62,8 @@ namespace Ponyeo {
             chip.transform.localRotation=pawn?Quaternion.Euler(-90,108,0):Quaternion.Euler(90,-15,0);
             chip.AddComponent<MeshFilter>().sharedMesh=chipMesh;
             chip.AddComponent<MeshRenderer>().sharedMaterial=print;
-            PickupSparkle(chip.transform,chip.transform.position);
+            var glow=PickupSparkle(chip.transform,chip.transform.position);
+            if(pawn)pawnGlow=glow;
             return chip;
         }
         void PrepareChip(){
@@ -114,7 +115,7 @@ namespace Ponyeo {
         const int pawnInBag=-1;
         int pawnLocation;
         bool nearPawn,pickedPawn;
-        GameObject pawnDrop;
+        GameObject pawnDrop,pawnGlow;
         Material pawnPrint;
         Texture2D pawnArt;
         void RestorePawn(int location){
@@ -128,6 +129,7 @@ namespace Ponyeo {
             var floor=floors[pawnLocation-1].transform;
             if(!pawnDrop)pawnDrop=PlaceChip(floor,new Vector3(-11.98f,.012f,7.05f),true,pawnArt,out pawnPrint);
             pawnDrop.transform.SetParent(floor,false);
+            pawnGlow.SetActive(true);
             pawnDrop.SetActive(true);
         }
         void TakePawn(){
@@ -149,9 +151,14 @@ namespace Ponyeo {
             delta.y=0;
             if(delta.sqrMagnitude>1.43f*1.43f)return false;
             if(!use){nearPawn=true;return true;}
+            InspectPawnPickup();
+            return true;
+        }
+        void InspectPawnPickup(){
+            nearPawn=false;
+            pawnDrop.SetActive(false);
             Resume(true);
             BeginItemView(ItemView.Pawn);
-            return true;
         }
     }
 }

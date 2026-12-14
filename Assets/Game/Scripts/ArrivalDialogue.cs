@@ -17,7 +17,7 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={0,3,1,2,3};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued }
         static readonly (string speaker,string text,int face)[] wardenEscape={
             (Hero,"와나 깜짝이야... 무섭습니다.",Worried),
             (Hero,"문 앞에서 기다리고 있는 건 반칙이라구.",Angry),
@@ -97,13 +97,21 @@ namespace Ponyeo {
         static readonly (string speaker,string text,int face)[] call={
             (Hero,"...여보세요?",0),
             ("???","호로라, 나야, 포녀.",2),
-            (Hero,"포녀...? 너 어디야?",2),
-            ("포녀","창 밖으로 본 걸로는 아마 3층 인것 같아.",CallerWorried),
-            ("포녀","그리고 주변에 가끔씩 이상한 소리가 들려...",CallerSurprised),
-            (Hero,"괜찮은 거지?",2),
-            ("포녀","응, 아마도...?",CallerWorried),
-            ("포녀","저기, 나 구하러 와준거지? 고마워,\n이대로 평생 갇히는 줄 알았어...",CallerSmile),
-            (Hero,"3층이라고 했지? 조금만 기다려, 내가 곧 갈게!",3)
+            (Hero,"너 포녀 맞아...? 지금 전화 어떻게 한 거야?",2),
+            ("포녀","창밖에서 뭔가 엄청난 속도로\n로라카 같은 게 달려오는 걸 봤어.",CallerSurprised)
+        };
+        static readonly (string speaker,string text,int face)[] callContinued={
+            ("포녀","그리고 병원으로 다가오는 네가 보였구.",CallerCalm),
+            ("포녀","여기 내선 전화기가 있어서,\n어떻게든 되라는 심정으로 원무과에 걸었지...",CallerCalm),
+            ("포녀","다행히 받았네.",CallerSmile),
+            (Hero,"역시 내 친구야, 똑똑해.",3),
+            ("포녀","칭찬할 때가 아냐... 나 완전히 감금됐다구.",CallerWorried),
+            ("포녀","여기 창밖에서 본 높이로 봐선 3층인 것 같아.\n뛰어내릴 수도 없어.",CallerWorried),
+            (Hero,"괜찮은 거지, 포녀...?",Worried),
+            ("포녀","응, 아직은. 다친 데도 없어.",CallerCalm),
+            (Hero,"다행이야. 곧 구하러 갈게.\n3층이라구 했지? 조금만 기다려.",3),
+            ("포녀","고마워, 구해주러 와서.\n이대로 못 빠져나갈 줄...",CallerSmile),
+            ("포녀","잠깐... 밖에서 무슨 소리가...! 끊을게!",CallerSurprised)
         };
         static readonly (string speaker,string text,int face)[] barricade={
             (Hero,"쒯... 입구가 막혔잖아?",Angry),
@@ -314,6 +322,7 @@ namespace Ponyeo {
             Scene.InspectBoards or Scene.PryBoards=>1,
             Scene.ClinicBlocked or Scene.ClinicRetry or Scene.PatientReaction=>1,
             Scene.TurnBack or Scene.BrokenHandle or Scene.LockedDoor=>1,Scene.Ring=>ring.Length,Scene.Call=>call.Length,
+            Scene.CallContinued=>callContinued.Length,
             Scene.Barricade=>barricade.Length,Scene.MapPickup=>mapPickup.Length,Scene.MensRoomFirst=>mensRoomFirst.Length,
             Scene.MensRoomAfterWomens=>1,_=>lines.Length
         };
@@ -350,6 +359,7 @@ namespace Ponyeo {
                 Scene.BadgeAfterSujin=>badgeAfterSujin[Line],
                 Scene.Ring=>ring[Line],
                 Scene.Call=>call[Line],
+                Scene.CallContinued=>callContinued[Line],
                 Scene.Barricade=>barricade[Line],
                 Scene.MapPickup=>mapPickup[Line],
                 Scene.StaffBadge=>staffBadge[Line],
