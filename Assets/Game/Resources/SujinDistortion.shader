@@ -13,6 +13,7 @@ Shader "Hidden/Horora/SujinDistortion" {
             float4 _Focus; // eye midpoint, interference, radial blur
             float _Tick;
             float _Wave;
+            float _ClearRadius;
             float Hash(float2 p) {
                 float3 n=frac(float3(p.xyx)*float3(.1031,.1030,.0973));
                 n+=dot(n,n.yzx+33.33);
@@ -49,7 +50,7 @@ Shader "Hidden/Horora/SujinDistortion" {
                     float seed=Hash(float2(band,_Tick));
                     float scan=Hash(float2(floor(uv.y*480),_Tick));
                     float block=Hash(float2(floor(uv.x*5+seed),band+_Tick*43));
-                    float amount=_Focus.z*smoothstep(.04,.18,radius)
+                    float amount=_Focus.z*smoothstep(.04,.18,radius-_ClearRadius)
                         *saturate(step(.76,seed)*step(.36,block)+.62*step(.967,scan));
                     float2 torn=uv+float2((seed-.88)*.41+(scan-.5)*.013,0);
                     half3 signal=SampleScene(torn).rgb;

@@ -11,6 +11,42 @@ public static class SujinStudy {
     const string Folder="Assets/Game/Art/Hospital/Sujin/";
     const string Model=Folder+"SujinGhost.fbx";
     const string Shot="Assets/Scenes/Game/SujinStudy.unity";
+    [MenuItem("Horora/Hospital/Check Sujin neck turn")]
+    public static void CheckTurn(){
+        var ghost=Object.Instantiate(Resources.Load<GameObject>("WashroomSujin"));
+        var mesh=new Mesh();
+        try{
+            var anim=ghost.GetComponent<Animation>();
+            anim.clip.SampleAnimation(ghost,0);
+            var skin=ghost.GetComponentInChildren<SkinnedMeshRenderer>();
+            var head=skin.bones.Single(b=>b.name=="Head");
+            var rest=head.rotation;
+            skin.BakeMesh(mesh);
+            var depth=mesh.uv3;
+            var baseline=mesh.vertices;
+            if(mesh.uv2.Length!=baseline.Length||depth.Length!=baseline.Length||!depth.Any(d=>d.y>=2))
+                throw new System.Exception("Missing Sujin portrait coordinates");
+            // BakeMesh already puts these vertices in metres. Don't apply FBX scale twice.
+            var toWorld=Matrix4x4.TRS(skin.transform.position,skin.transform.rotation,Vector3.one);
+            float drift=0;
+            foreach(float angle in new[]{61,90,150,180,191,185}){
+                var snap=Quaternion.AngleAxis(angle==185?14:0,Vector3.back)*Quaternion.AngleAxis(angle,Vector3.up);
+                head.rotation=snap*rest;
+                skin.BakeMesh(mesh);
+                var posed=mesh.vertices;
+                for(int i=0;i<posed.Length;i++){
+                    var expected=toWorld.MultiplyPoint3x4(baseline[i]);
+                    if(depth[i].y>=2)expected=head.position+snap*(expected-head.position);
+                    drift=Mathf.Max(drift,Vector3.Distance(expected,toWorld.MultiplyPoint3x4(posed[i])));
+                }
+            }
+            Debug.Log($"Sujin neck turn drift {drift*1000:F4} mm, {baseline.Length} vertices");
+            if(drift>.0001f)throw new System.Exception("Face or collar deformed during turn");
+        }finally{
+            Object.DestroyImmediate(mesh);
+            Object.DestroyImmediate(ghost);
+        }
+    }
     [MenuItem("Horora/Hospital/Bake Sujin apparition")]
     public static void Bake(){
         AssetDatabase.Refresh();

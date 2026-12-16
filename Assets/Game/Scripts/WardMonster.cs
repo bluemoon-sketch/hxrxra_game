@@ -14,7 +14,7 @@ namespace Ponyeo {
         Transform patientHead;
         internal Vector3 PatientHealthAnchor=>patientHead?patientHead.position+Vector3.up*.41f:transform.position+Vector3.up*(standingHeight+.18f);
         public bool Stunned=>Motion=="Fall"||Motion=="GetUp";
-        const float Reach=1.62f,RunSpeed=2.58f;
+        const float Reach=1.62f,RunSpeed=2.58f,PursuitSight=11f;
         static readonly string[] Samples={"HitLeft","HitRight","HitHeavy","Attack","Fall"};
         [Tooltip("World-space patrol points. Leave empty to guard the spawn position.")]
         public Vector3[] patrol=System.Array.Empty<Vector3>();
@@ -170,7 +170,7 @@ namespace Ponyeo {
         }
         bool InSight(Vector3 target,float height,bool requireFacing){
             var delta=Flat(target-transform.position);
-            return tour.Entered&&target.z>.35f&&delta.magnitude<(Pursuing?11:7.6f)
+            return tour.Entered&&target.z>.35f&&delta.magnitude<(Pursuing?PursuitSight:7.6f)
                 &&(Vector3.Dot(transform.forward,delta.normalized)>.26f||!requireFacing&&(Pursuing||delta.magnitude<2.1f))
                 &&Clear(target,height);
         }
@@ -224,8 +224,7 @@ namespace Ponyeo {
             if(tour&&sweep!=Sweep.None&&(!tour.BlockInput||tour.Sheltering)&&SweepRoom(dt))return;
             if(tour&&tour.Hidden&&!tour.LockerHunter){
                 if(Pursuing){
-                    // No closed door separated us. Keep pressure on the hiding place,
-                    // leaving the exit clear. Only actual witnesses can pull Horora out.
+                    // Only nearby pursuers without cover keep pressure on the locker.
                     var locker=tour.player.transform.position;
                     var toward=Flat(locker-transform.position);
                     if(!Resting&&toward.sqrMagnitude>2.1f*2.1f)MoveToward(locker,dt);
@@ -310,7 +309,7 @@ namespace Ponyeo {
             }
             Vector3 step=Flat(next-transform.position);
             Turn(step,dt);
-            bool running=Pursuing||sweep==Sweep.Approach;
+            bool running=Pursuing||sweep is Sweep.Approach or Sweep.Trail;
             float baseSpeed=ducking?.9f:running?RunSpeed:.92f;
             float speed=voice==WardVoice.Matron&&tour?
                 (running?MatronRunSpeed:tour.player.walkSpeed*.7f):baseSpeed;

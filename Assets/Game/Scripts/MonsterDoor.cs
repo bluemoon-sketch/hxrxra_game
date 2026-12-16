@@ -10,10 +10,18 @@ namespace Ponyeo {
         float stalledAtDoor;
         float doorTime=-1;
         bool coveredEntry;
-        enum Sweep { None, Approach, Enter, Search, Retrace, Exit, Return }
+        enum Sweep { None, Approach, Enter, Trail, Search, Retrace, Exit, Return }
         Sweep sweep;
-        const float ReturnSpeedMultiplier=2.5f;
-        internal bool SearchingForPlayer=>sweep is Sweep.Approach or Sweep.Enter or Sweep.Search;
+        const float ReturnSpeedMultiplier=2f;
+        // Matron's witness check is capped by her hearing radius even in pursuit.
+        float TrackingRange=>voice switch{
+            WardVoice.Matron=>AlertRange+1.5f,
+            WardVoice.WardPatient=>PursuitSight+1f,
+            WardVoice.Crawler=>PursuitSight+1.5f,
+            _=>PursuitSight+2f
+        };
+        bool retraceDoor;
+        internal bool SearchingForPlayer=>sweep is Sweep.Approach or Sweep.Enter or Sweep.Trail or Sweep.Search;
         bool ReturningToPatrol=>sweep is Sweep.Retrace or Sweep.Exit or Sweep.Return;
         Vector3 patrolOrigin,threshold,inward,inside,scanPoint;
         float sweepTime,scanTime;
@@ -39,16 +47,26 @@ namespace Ponyeo {
                 }
             }
             path.Reset();
+            bool blocked=false;
             foreach(var entry in closedDoors){
                 if(!tour.CanMonsterOpen(entry.door)||entry.door.OpeningByMonster)continue;
-                coveredEntry=true;
-                Pursuing=attacking=contact=false;
-                idle=listen=stalledAtDoor=0;
-                CancelRush();
-                QuietRoar();
-                sweep=Sweep.Approach;
+                blocked=true;
                 break;
             }
+            if(!blocked){
+                // Freeze the trail at the moment of input, before the automatic walk.
+                var trail=tour.player.transform.position;
+                if(Flat(trail-transform.position).sqrMagnitude<=TrackingRange*TrackingRange)return;
+                closedDoors.Clear();
+                StopPounding();
+                lastSeen=trail;
+            }
+            coveredEntry=true;
+            Pursuing=attacking=contact=false;
+            idle=listen=stalledAtDoor=sweepTime=0;
+            CancelRush();
+            QuietRoar();
+            sweep=blocked?Sweep.Approach:Sweep.Trail;
         }
         internal void CompleteShelterEntry()=>coveredEntry=false;
 
@@ -196,7 +214,14 @@ namespace Ponyeo {
             return true;
         }
 
-        // Pick a short, clear walk into the room, never a destination at the player's locker.
+        void StartSearch(bool fromDoor){
+            retraceDoor=fromDoor;
+            sweep=Sweep.Search;
+            sweepTime=scanTime=0;
+            scanIndex=0;
+            path.Reset();
+        }
+        // Pick a short walk into clear space rather than toward a locker.
         void ScanDirection(){
             var side=Vector3.Cross(Vector3.up,inward);
             float sign=scanIndex++%2==0?1:-1;
@@ -240,6 +265,21 @@ namespace Ponyeo {
                 }
             }
             sweepTime+=dt;
+            if(sweep==Sweep.Trail){
+                // Search the last known area, never the exact cabinet. If the route
+                // becomes blocked, search from the closest reachable spot instead.
+                var delta=Flat(lastSeen-transform.position);
+                if(sweepTime<60&&stalledAtDoor<4&&(delta.sqrMagnitude>1.8f*1.8f||!Clear(lastSeen,1f))){
+                    var before=transform.position;
+                    MoveToward(lastSeen,dt);
+                    stalledAtDoor=Flat(transform.position-before).magnitude>dt*.1f?0:stalledAtDoor+dt;
+                    return true;
+                }
+                inside=transform.position;
+                inward=delta.sqrMagnitude>.01f?-delta.normalized:-transform.forward;
+                threshold=inside-inward*1.5f;
+                StartSearch(false);
+            }
             if(sweep==Sweep.Search){
                 if(sweepTime<SearchDuration){
                     if((scanTime-=dt)<=0)ScanDirection();
@@ -250,7 +290,7 @@ namespace Ponyeo {
                     }
                     return true;
                 }
-                sweep=Sweep.Retrace;sweepTime=0;path.Reset();
+                sweep=retraceDoor?Sweep.Retrace:Sweep.Return;sweepTime=0;path.Reset();
             }
             Vector3 goal=sweep switch{
                 Sweep.Enter or Sweep.Retrace=>inside,
@@ -263,8 +303,7 @@ namespace Ponyeo {
             }
             path.Reset();sweepTime=0;
             if(sweep==Sweep.Enter){
-                sweep=Sweep.Search;
-                scanIndex=0;scanTime=0;
+                StartSearch(true);
             }else if(sweep==Sweep.Retrace)sweep=Sweep.Exit;
             else if(sweep==Sweep.Exit)sweep=Sweep.Return;
             else if(wayBack.Count>0)wayBack.Pop();

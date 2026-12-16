@@ -940,9 +940,24 @@ def relaxed_hand(root,tailor):
     write(shape,'Vertices',(p[ids]-rest)*.001)
 
 
+def walk_counter_swing(db,incoming,parents,walk):
+    # Walk in BeforeTrim has the right hand forward with the right foot.
+    # Offset the whole arm together, excluding the duplicate loop endpoint.
+    for bone in ('UpperArm.R','Forearm.R','Hand.R'):
+        joint=next(o for o in db.values() if o.id==b'Model' and o.props[1].startswith((bone+'\0').encode()))
+        node=next(c.props[1] for c in incoming[joint.props[0]]
+                  if c.props[0]==b'OP' and c.props[3]==b'Lcl Rotation' and parents[parents[c.props[1]]]==walk)
+        for c in incoming[node]:
+            values=child(db[c.props[1]],'KeyValueFloat')
+            x=np.asarray(values.props[0])
+            assert len(x)==49 and np.isclose(x[0],x[-1]),bone
+            half=(len(x)-1)//2
+            values.props[0]=array('f',np.r_[x[half:-1],x[:half+1]])
+
+
 def tail_follow(root):
     # Insert one joint halfway along each of the last two links. Preserve
-    # the existing bind positions, clip lengths and non-hair animation.
+    # the existing bind positions and clip lengths.
     from copy import deepcopy
     from collections import Counter,defaultdict
     objects=child(root,'Objects').elems
@@ -956,6 +971,7 @@ def tail_follow(root):
         incoming[b].append(c)
         if kind==b'OO':parents[a]=b
     walk=next(o.props[0] for o in objects if o.id==b'AnimationStack' and o.props[1].startswith(b'Walk\0'))
+    walk_counter_swing(db,incoming,parents,walk)
     added=Counter()
     def clone(obj,label=None):
         item=deepcopy(obj)
@@ -988,7 +1004,7 @@ def tail_follow(root):
             curve=db[next(e.props[1] for e in incoming[node] if e.props[3]==b'd|X')]
             times=np.asarray(child(curve,'KeyTime').props[0],float)
             phase=math.tau*(times-times[0])/(times[-1]-times[0])
-            lift=4.8-2.4*sign*np.cos(phase-.29)
+            lift=4.8+2.4*sign*np.cos(phase-.29)
             vals=child(curve,'KeyValueFloat')
             vals.props[0]=array('f',np.asarray(vals.props[0])+lift)
         for j in (4,5):

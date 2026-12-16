@@ -289,14 +289,14 @@ namespace Ponyeo {
         }
 
         static readonly (float at,string clip,float gain)[] loungeSounds={
-            (2.4f,"Foley/LoungeGasp",.88f),
+            // Finish the breath on the matron before cutting to Horora at 2.35 s.
+            (1.65f,"Foley/LoungeGasp",.88f),
             (5.65f,"WardAudio/MatronRoarB",.50f),
             (LoungeStage.Tap,"Foley/BottleRoll",.97f),
             (12.18f,"WardAudio/MatronRush",.56f),
             (LoungeStage.Crash,"Foley/WallHitB",1f),
             (13.51f,"PatientEscape/Landing",.62f),
-            (LoungeStage.Squeak,null,.67f),
-            (22.64f,"Foley/LoungeYelp",.94f)
+            (LoungeStage.Squeak,null,.67f)
         };
 
         IEnumerator LoungeEncounter(){

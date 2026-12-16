@@ -11,7 +11,12 @@ namespace Ponyeo {
             "Rx11", "Rx13", "Rx14", "Rx15", "Rx16", "Rx18", "Rx19", "Rx20"
         };
         readonly MeshRenderer[] samples = new MeshRenderer[displayPacks.Length];
+        readonly GameObject[] medicineSparkles = new GameObject[displayPacks.Length];
         MeshFilter selectedMedicine;
+
+        void ShowMedicineSparkles(bool visible) {
+            foreach(var sparkle in medicineSparkles)sparkle.SetActive(visible);
+        }
 
         void PreparePharmacy() {
             var floor = floors[0].transform;
@@ -87,7 +92,8 @@ namespace Ponyeo {
                 for(int i=0;i<count;i++) {
                     var sample=Pack(stand,(char)('A'+first+i),new Vector3((i-(count-1)*.5f)*(count==4?.39f:.51f),1.071f,.005f),5-i*6);
                     var mesh=samples[first+i]=sample.GetComponentInChildren<MeshRenderer>();
-                    var sparkle=PickupSparkle(sample,mesh.bounds.center-sample.forward*.052f);
+                    var sparkle=PickupSparkle(sample,mesh.bounds.center-sample.forward*.052f,false);
+                    medicineSparkles[first+i]=sparkle;
                     sparkle.transform.localScale*=.42f;
                 }
             }

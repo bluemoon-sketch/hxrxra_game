@@ -92,7 +92,9 @@ namespace Ponyeo {
             PauseMusic(wardenMusic,pause);
             PauseMusic(bedroomMusic,pause);
             if(!ending)PauseMusic(chaseMusic,pause);
-            paused=pause;Cursor.lockState=pause?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=pause;
+            paused=pause;
+            bool showCursor=pause||(onTitle&&!startRequested);
+            Cursor.lockState=showCursor?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=showCursor;
         }
         void OnDestroy(){
 #if UNITY_EDITOR
@@ -363,9 +365,19 @@ namespace Ponyeo {
             if(!InFlashback)AmbienceFrame(Time.deltaTime);
             for(int i=0;i<rain.Length;i++)rain[i].localPosition=new Vector3(rain[i].localPosition.x,Mathf.Repeat(11-Time.time*9.8f,11)-(i%2)*11,rain[i].localPosition.z);
             if(k==null)return;
-            if(onTitle){TitleInput(k);return;}
+            if(onTitle){
+                if(page==0&&!startRequested&&ReadControls&&HandleCheats(k))return;
+                TitleInput(k);return;
+            }
             if(powerPadOpen){UpdatePowerPad(k);return;}
             if(inspectingItem){UpdateItemView(k);return;}
+            if(openSheet.HasValue){
+                if(k.escapeKey.wasPressedThisFrame)CloseSheet();
+                else if(openSheet==RecordId.TrialReport)ScrollReadingPage(k,trialReport);
+                return;
+            }
+            if(labView!=LabView.None){UpdateLabView(k);return;}
+            if(ReadControls&&HandleCheats(k))return;
             if(InFlashback){
                 if(opening.BlocksInput)opening.Frame(ReadControls);
                 else if(exploring&&ReadControls){
@@ -374,13 +386,6 @@ namespace Ponyeo {
                 }
                 return;
             }
-            if(openSheet.HasValue){
-                if(k.escapeKey.wasPressedThisFrame)CloseSheet();
-                else if(openSheet==RecordId.TrialReport)ScrollReadingPage(k,trialReport);
-                return;
-            }
-            if(labView!=LabView.None){UpdateLabView(k);return;}
-            if(ReadControls&&HandleCheats(k))return;
             if(opening&&opening.BlocksInput){opening.Frame(ReadControls);return;}
             if(!ReadControls)return;
             if(!InSequence&&!Hidden&&HandleInventory(k))return;
@@ -460,7 +465,7 @@ namespace Ponyeo {
             if(ending){DrawEnding(clearedDemo,Time.unscaledTime-endingStarted);return;}
             if(InFlashback&&!paused){DrawFlashback();return;}
             if(onTitle){
-                if(page==0)DrawTitle();else Menu();
+                if(page==0&&!cheatsOpen)DrawTitle();else Menu();
                 return;
             }
             if(powerPadOpen){DrawPowerPad();return;}

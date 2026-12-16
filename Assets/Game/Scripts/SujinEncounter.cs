@@ -31,13 +31,14 @@ namespace Ponyeo {
                 requiresIntermediateTexture=true;
                 RenderPipelineManager.beginCameraRendering+=Enqueue;
             }
-            public void Set(float noise,float rush,float time,Vector3 eyes,float wave=0){
+            public void Set(float noise,float rush,float time,Vector3 eyes,float wave=0,float clearRadius=0){
                 active=noise>0||rush>0;
                 if(!active||!fx)return;
                 var center=view.WorldToViewportPoint(eyes);
                 fx.SetVector("_Focus",new Vector4(center.x,center.y,noise,rush));
                 fx.SetFloat("_Tick",Mathf.Floor(time*32));
                 fx.SetFloat("_Wave",wave);
+                fx.SetFloat("_ClearRadius",clearRadius);
             }
             void Enqueue(ScriptableRenderContext context,Camera camera){
                 if(active&&camera==view&&fx)camera.GetUniversalAdditionalCameraData().scriptableRenderer.EnqueuePass(this);
@@ -218,11 +219,9 @@ namespace Ponyeo {
                 beam.intensity=brightness*.33f;
                 var bones=actor.GetComponentsInChildren<Transform>();
                 Transform Bone(string name)=>bones.First(b=>b.name==name);
-                var neck=Bone("Neck");
                 var skull=Bone("Head");
                 LabelSujin(actor,Bone("UpperChest"));
-                var neckRest=neck.localRotation;
-                var headRest=skull.localRotation;
+                var headRest=Quaternion.Inverse(actor.rotation)*skull.rotation;
                 var left=Bone("LeftEye");
                 var right=Bone("RightEye");
                 var shoulders=new[]{Bone("LeftUpperArm"),Bone("RightUpperArm")};
@@ -230,10 +229,8 @@ namespace Ponyeo {
                 var rest=shoulders.Select(b=>b.localRotation).ToArray();
                 Vector3 Eyes()=>(left.position+right.position)*.5f;
                 void Twist(float angle,float tilt){
-                    neck.localRotation=neckRest;
-                    skull.localRotation=headRest;
-                    neck.rotation=Quaternion.AngleAxis(angle*.26f,Vector3.up)*neck.rotation;
-                    skull.rotation=Quaternion.AngleAxis(tilt,toPlayer)*Quaternion.AngleAxis(angle*.74f,Vector3.up)*skull.rotation;
+                    // Pivot at the top of the neck. The collar stays in the sampled pose.
+                    skull.rotation=Quaternion.AngleAxis(tilt,toPlayer)*Quaternion.AngleAxis(angle,Vector3.up)*actor.rotation*headRest;
                 }
                 player.SetPlayerVisible(false);
                 sujinFx=new SujinDistortion(view);
@@ -249,7 +246,7 @@ namespace Ponyeo {
                     float crackle=.36f*Ease(t,.67f,.72f)*(1-Ease(t,.73f,.81f))
                         +Ease(t,1.02f,1.08f)*(1-Ease(t,1.24f,1.39f))
                         +.48f*Ease(t,1.42f,1.45f)*(1-Ease(t,1.46f,1.54f));
-                    sujinFx.Set(crackle,0,t,Eyes());
+                    sujinFx.Set(crackle,0,t,skull.position+Vector3.up*.055f,clearRadius:.33f);
                     yield return null;
                 }
                 sujinFx.Set(0,0,0,default);

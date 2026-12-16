@@ -113,7 +113,8 @@ namespace Ponyeo {
                 var endEye=cam.position;
                 var endLook=cam.rotation;
                 var endFade=player.CameraFade;
-                Play(reveal);
+                // Let the recorded tail fade after the camera returns to gameplay.
+                if(reveal)cues.PlayOneShot(reveal);
                 player.lightOn=beam.enabled=true;
                 for(float t=0;t<3.12f;t+=Time.deltaTime){
                     float back=Ease(t,1.98f,3.12f);

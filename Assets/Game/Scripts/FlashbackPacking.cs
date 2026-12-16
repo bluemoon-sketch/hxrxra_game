@@ -112,6 +112,7 @@ namespace Ponyeo {
                     HomeTarget.Bar or HomeTarget.Cutters or HomeTarget.Torch or HomeTarget.Cheese
                         =>supplies[(int)target].GetComponent<MeshFilter>(),
                     HomeTarget.Display=>wallDisplay.GetComponent<MeshFilter>(),
+                    HomeTarget.Fridge=>room.FridgeDoor,
                     HomeTarget.Mochi=>room.MochiSkin,
                     HomeTarget.Computer=>room.Computer,
                     HomeTarget.Mirror=>room.MirrorFrame,

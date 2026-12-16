@@ -82,6 +82,8 @@ namespace Ponyeo {
             if(Ringing){
                 if(cheatsOpen)phoneRing.Pause();else phoneRing.UnPause();
             }
+            if(onTitle)PauseMusic(titleMusic,cheatsOpen);
+            if(InFlashback)PauseMusic(mobileAudio,cheatsOpen);
             Resume(cheatsOpen);
             if(!cheatsOpen)resumeFrame=Time.frameCount;
             return true;
@@ -172,7 +174,7 @@ namespace Ponyeo {
                 }
                 GUI.EndGroup();
                 Label(87,608,"선택한 지점으로 이동하고 기존 저장 기록을 덮어씁니다.",caption,Color.white);
-                Label(87,648,"F1  /  ESC     게임으로 돌아가기",caption,rose);
+                Label(87,648,"ESC     게임으로 돌아가기",caption,rose);
                 return;
             }
             if(page==0){DrawPause();return;}

@@ -188,7 +188,7 @@ namespace Ponyeo {
         };
         static readonly (string speaker,string text,int face)[] pawnAfterBadge={
             pawnPickup[0],
-            (Hero,"귀신 이름표가 김수진이었지, 방금...?",Serious),
+            (Hero,"귀신 이름표가 김수진이었는데...",Serious),
             (Hero,"혹시 아까 주운 사원증의 간호사 언니?",Serious),
             (Hero,"뭔가 있네, 이 병원. 뭔가 있어...",Serious)
         };

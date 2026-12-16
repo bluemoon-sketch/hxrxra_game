@@ -12,6 +12,7 @@ namespace Ponyeo {
         Animation mochiIdle;
         public SkinnedMeshRenderer MochiSkin {get;private set;}
         public MeshFilter Computer {get;}
+        public MeshFilter FridgeDoor {get;}
         public MeshFilter MirrorFrame {get;}
         public Transform Mirror {get;}
         public Matrix4x4 ComputerMask {get;}
@@ -53,6 +54,7 @@ namespace Ponyeo {
             var fridge=Place("Chiller",new Vector3(1.63f,0,-.94f),90);
             Solid(fridge,new Vector3(0,.54f,0),new Vector3(.68f,1.08f,.72f));
             cooler=Place("CoolerLeaf",new Vector3(1.291f,0,-1.21f),180,"Chiller");
+            FridgeDoor=cooler.GetComponentInChildren<MeshFilter>();
             Solid(cooler,new Vector3(.019f,.556f,-.272f),new Vector3(.079f,.93f,.544f));
             Place("Exit",new Vector3(.10f,0,-2.04f),180);
             exit=Place("ExitLeaf",new Vector3(.568f,0,-2.04f),180,"Exit");

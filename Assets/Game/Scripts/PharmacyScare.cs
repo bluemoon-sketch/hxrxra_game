@@ -84,7 +84,7 @@ namespace Ponyeo {
             crawler=floor.GetComponentsInChildren<WardMonster>(true).Single(m=>m.voice==WardVoice.Crawler);
             crawler.gameObject.SetActive(false);
             yelpBubble=Resources.Load<Texture2D>("HororaYelp");
-            pharmacySlam=Resources.Load<AudioClip>("Doors/FireCloseA");
+            pharmacySlam=Resources.Load<AudioClip>("Foley/PharmacySlam");
             pharmacyImpact=Resources.Load<AudioClip>("Foley/WallHitA");
             pharmacyKnocks=Resources.Load<AudioClip>("Foley/PharmacyKnocks");
             pharmacyShock=Resources.Load<AudioClip>("Foley/PharmacyShock");
@@ -231,22 +231,22 @@ namespace Ponyeo {
                 yield return null;
             }
             monster.rotation=Quaternion.LookRotation(Vector3.left);
-            const float reaction=.51f,impact=1.85f;
+            // The slam recording starts with 250 ms of door movement before contact.
+            const float reaction=.51f,impact=1.85f,closeStart=impact-.25f;
             bool slam=false,struck=false,flinched=false;
             crawler.RoarAtDoor();
             pharmacySound.PlayOneShot(pharmacyShriek);
             for(float t=0;t<impact+.62f;t+=Time.deltaTime){
-                float close=Mathf.InverseLerp(impact-.25f,impact,t);
+                float close=Mathf.InverseLerp(closeStart,impact,t);
                 float shock=Mathf.Max(0,t-impact);
                 float recoil=Mathf.Exp(-shock*9)*Mathf.Sin(shock*52);
                 float retreat=Mathf.SmoothStep(0,1,shock/.31f);
                 monster.position=start+Vector3.right*(.52f*retreat-.13f*close);
                 crawler.PushLeaves(pharmacy,t,close,impact);
                 pharmacy.Swing(1-close,-1);
-                if(!slam&&t>=impact-.96f){slam=true;cues.PlayOneShot(pharmacySlam,.73f);}
+                if(!slam&&t>=closeStart){slam=true;cues.PlayOneShot(pharmacySlam,.94f);}
                 if(!struck&&t>=impact){
                     struck=true;
-                    cues.PlayOneShot(pharmacyImpact,.68f);
                     SetPharmacyBroken(true);
                     if(ReadControls){PlayerPrefs.SetInt(pharmacyKey,1);PlayerPrefs.Save();}
                 }

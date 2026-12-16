@@ -136,6 +136,7 @@ namespace Ponyeo {
 
         void RestoreWarden(bool gone){
             wardenGone=gone;
+            ShowMedicineSparkles(gone);
             electricalWarden=floors[0].GetComponentsInChildren<WardMonster>(true)
                 .FirstOrDefault(m=>m.voice==WardVoice.Warden&&!m.showcase);
             if(!electricalWarden)return;
@@ -216,8 +217,7 @@ namespace Ponyeo {
                 }
                 guard.WardenCry();
                 storageWreck.SetBroken(true);
-                cues.PlayOneShot(Resources.Load<AudioClip>("PatientEscape/Splinters"),1);
-                cues.PlayOneShot(Resources.Load<AudioClip>("Foley/WallHitA"),1);
+                cues.PlayOneShot(Resources.Load<AudioClip>("Foley/WardenDoorBreak"));
                 for(float t=0;t<1.56f;t+=Time.deltaTime){
                     storageWreck.PoseStorage(t,true);
                     storageLink.Swing(Phase(t,.22f,1.46f),1);
@@ -313,10 +313,9 @@ namespace Ponyeo {
                             if(kind==WardenThrowKind.Grab)player.WardDamage(Resources.Load<AudioClip>("WardAudio/WardenImpact"),25f);
                             if(first){
                                 storageWreck.Jam();
-                                cues.PlayOneShot(Resources.Load<AudioClip>("PatientEscape/Splinters"),.95f);
-                                cues.PlayOneShot(Resources.Load<AudioClip>("Foley/WallHitB"),1);
-                            }
-                            cues.PlayOneShot(Resources.Load<AudioClip>("Foley/HororaTumble"),.95f);
+                                // The door jam includes Horora's landing just after contact.
+                                cues.PlayOneShot(Resources.Load<AudioClip>("Foley/WardenDoorJam"));
+                            }else cues.PlayOneShot(Resources.Load<AudioClip>("Foley/HororaTumble"),.95f);
                         }
                         if(first){
                             if(landed)storageWreck.PoseStorage(elapsed-.704f,false);
@@ -396,6 +395,7 @@ namespace Ponyeo {
                 SaveEntry(storageCheckpoint);
                 opening.Begin(player,ArrivalDialogue.Scene.WardenEscape);
                 while(opening.BlocksInput)yield return null;
+                ShowMedicineSparkles(true);
                 if(ReadControls)quickSaveUntil=Time.unscaledTime+2f;
             }
         }

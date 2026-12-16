@@ -107,9 +107,9 @@ namespace Ponyeo {
             prying=true;
             prySound=door.gameObject.AddGameAudio();
             prySound.playOnAwake=false;
-            var tap=Resources.Load<AudioClip>("Foley/ClangB");
-            var rip=Resources.Load<AudioClip>("PatientEscape/Splinters");
-            var drop=Resources.Load<AudioClip>("Foley/WallHitB");
+            // Each take starts on tool contact, snaps at .54 s, then lands after its own fall.
+            var upper=Resources.Load<AudioClip>("Foley/PryPlankA");
+            var lower=Resources.Load<AudioClip>("Foley/PryPlankB");
             float walk=Mathf.Max(.38f,Vector3.Distance(start,stand)/1.8f);
             player.UpdateGait(Vector3.Distance(start,stand)/walk,false,stand.z>start.z);
             for(float t=0;t<walk;t+=Time.deltaTime){
@@ -125,7 +125,7 @@ namespace Ponyeo {
                 const float snap=.94f;
                 float fallTime=i==0?.55f:.44f;
                 float hit=snap+fallTime;
-                bool tapped=false,creaked=false,landed=false;
+                bool tapped=false;
                 for(float t=0;t<hit+.31f;t+=Time.deltaTime){
                     float Ease(float from,float duration)=>Mathf.SmoothStep(0,1,(t-from)/duration);
                     float set=Ease(.02f,.39f);
@@ -142,9 +142,7 @@ namespace Ponyeo {
                     var axis=Quaternion.AngleAxis((i==0?13:-21)-13*load+8*release,door.right)*-door.forward;
                     float roll=(i==0?15f:4f)+14*load-11*release;
                     pryAngle=Quaternion.LookRotation(door.right,axis)*Quaternion.AngleAxis(roll,Vector3.up);
-                    if(!tapped&&t>=.4f){tapped=true;prySound.PlayOneShot(tap,.27f);}
-                    if(!creaked&&t>=snap-.39f){creaked=true;prySound.PlayOneShot(rip,i==0?.79f:.72f);}
-                    if(!landed&&t>=hit){landed=true;prySound.PlayOneShot(drop,.42f);}
+                    if(!tapped&&t>=.4f){tapped=true;prySound.PlayOneShot(i==0?upper:lower,.74f);}
 
                     float step=Mathf.Max(0,t-snap);
                     float kick=.032f*Mathf.Exp(-13*step)*Mathf.Sin(62*step);

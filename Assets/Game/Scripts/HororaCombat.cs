@@ -201,16 +201,16 @@ namespace Ponyeo {
             void Swing(string clip,float lift,float reach,float pump,float curl,float lead=0){
                 var state=animationPlayer[clip];
                 if(state==null||!state.enabled||state.weight<=0)return;
-                float phase=state.normalizedTime*(2*Mathf.PI)+lead;
+                // All gaits start on the left foot. The free left arm leads
+                // on the right footfall, half a cycle after the baked right arm.
+                float phase=state.normalizedTime*(2*Mathf.PI)+Mathf.PI+lead;
                 upper+=state.weight*(lift+pump*Mathf.Cos(phase-.17f));
                 fore+=state.weight*(reach+curl*Mathf.Cos(phase-.41f));
                 if(clip=="Run")lateral+=state.weight*(.24f+.20f*Mathf.Cos(phase-.07f));
             }
             if(animationPlayer){
                 Swing("Walk",.026f,.055f,.28f,.26f);
-                // The baked right arm leads the run cycle. Match its elbow
-                // timing half a stride later, including during gait blends.
-                Swing("Run",-.138f,1.105f,.595f,.78f,Mathf.PI+.24f);
+                Swing("Run",-.138f,1.105f,.595f,.78f,.24f);
                 Swing("Sneak",.07f,.36f,.17f,.21f);
             }
             var arm=transform.TransformDirection(-.32f,-Mathf.Cos(upper),Mathf.Sin(upper));
