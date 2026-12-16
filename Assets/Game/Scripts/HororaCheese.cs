@@ -183,6 +183,9 @@ namespace Ponyeo {
             GUI.color=Color.white;
         }
 
+        // Base and tip for each finger, index to little, then thumb.
+        static readonly float[] cheeseCurl={.13f,.68f, .18f,.65f, .21f,.60f, .22f,.52f, 1f,.88f};
+
         // Overlay the bite on the current gait without disturbing the left-hand torch.
         internal void PoseCheese(){
             float t=Mathf.Clamp01((Time.time-eatStarted)/eatDuration);
@@ -192,26 +195,38 @@ namespace Ponyeo {
             head.rotation=Quaternion.AngleAxis((10+5*bite)*lift,body.right)*head.rotation;
             var fingers=(index.position+little.position)*.5f-hand.position;
             var basis=Quaternion.LookRotation(fingers,index.position-little.position);
-            var palm=body.rotation*Quaternion.LookRotation(new Vector3(-.66f,.69f,-.29f),new Vector3(-.4f,.3f,1f));
-            var mouth=head.position+body.TransformDirection(.01f,-.008f,.139f-.015f*bite);
-            var wrist=mouth+palm*new Vector3(.026f,0,-.085f);
-            var arc=body.TransformDirection(.095f,0,.15f)*Mathf.Sin(lift*Mathf.PI);
-            PoseRightArm(Vector3.Lerp(hand.position,wrist,lift)+arc,
+            // The index edge faces in toward the lips. The thumb supports the lower face.
+            var palm=body.rotation*Quaternion.LookRotation(new Vector3(-.59f,.81f,-.08f),new Vector3(-.03f,-.12f,-1));
+            var offset=new Vector3(-.046f,.003f,.074f);
+            var mouth=head.position+body.TransformDirection(.01f,-.013f,.168f-.024f*bite);
+            var wrist=mouth-palm*offset;
+            // Start from the animated elbow plane so the running arm doesn't flip on entry.
+            float arc=Mathf.Sin(lift*Mathf.PI);
+            var bend=Vector3.ProjectOnPlane(elbow.position-arm.position,hand.position-arm.position).normalized;
+            var pole=Vector3.Slerp(bend,body.TransformDirection(.79f,-1,.14f),Mathf.SmoothStep(0,1,lift*1.7f));
+            PoseRightArm(Vector3.Lerp(hand.position,wrist,lift)+body.TransformDirection(.095f,0,.15f)*arc,
                 Quaternion.Slerp(hand.rotation,palm*Quaternion.Inverse(basis)*hand.rotation,lift),
-                body.TransformDirection(.79f,-1,.14f));
-            AlignRightWrist(0,lift);
-            float grip=Mathf.SmoothStep(0,1,lift*3);
-            for(int i=0;i<player.gripJoints.Length;i++){
+                pole);
+            AlignRightWrist(arc,lift);
+            float grip=Mathf.SmoothStep(0,1,lift*5);
+            float remaining=Mathf.SmoothStep(0,1,lift*3)*(1-bite);
+            float pinch=1-remaining;
+            var hold=Quaternion.LookRotation((index.position+little.position)*.5f-hand.position,index.position-little.position);
+            for(int i=0;i<cheeseCurl.Length;i++){
                 var joint=player.gripJoints[i];
-                joint.localRotation=Quaternion.Slerp(joint.localRotation,player.closedGrip[i],grip*(i<2?.7f:.48f));
+                float curlAmount=cheeseCurl[i]+(i<8&&i%2==0?.22f*pinch:0);
+                var curl=Quaternion.Slerp(Quaternion.identity,player.closedGrip[i],curlAmount);
+                joint.localRotation=Quaternion.Slerp(joint.localRotation,curl,grip);
             }
-            float size=wedgeScale*grip*(1-bite);
+            var thumb=player.gripJoints[8];
+            thumb.rotation=Quaternion.AngleAxis((-24+35*pinch)*grip,hold*Vector3.up)*thumb.rotation;
+            float size=wedgeScale*remaining;
             cheeseWedge.gameObject.SetActive(size>0);
             if(size<=0)return;
-            var hold=Quaternion.LookRotation((index.position+little.position)*.5f-hand.position,index.position-little.position);
-            var turn=hold*Quaternion.Euler(78,0,20);
+            offset+=new Vector3(.005f,.010f,.008f)*pinch;
+            var turn=hold*Quaternion.Euler(7,0,-90);
             cheeseWedge.localScale=Vector3.one*size;
-            cheeseWedge.SetPositionAndRotation(hand.position+hold*new Vector3(-.026f,0,.085f)-turn*(wedgeCenter*size),turn);
+            cheeseWedge.SetPositionAndRotation(hand.position+hold*offset-turn*(wedgeCenter*size),turn);
         }
     }
 }

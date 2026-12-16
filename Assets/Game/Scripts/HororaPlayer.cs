@@ -247,6 +247,7 @@ namespace Ponyeo {
         }
         void OnDisable(){
             footfalls.Stop();
+            ReleaseStrikeFX();
             if(CameraFade>0)Shader.SetGlobalVector(FadeCamera,Vector4.zero);
             CameraFade=0;
         }

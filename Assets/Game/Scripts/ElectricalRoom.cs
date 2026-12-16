@@ -10,6 +10,7 @@ namespace Ponyeo {
         float readerNoticeUntil;
 
         void PrepareElectricalRoom(){
+            PreparePowerCodeNote();
             var floor=floors[0].transform;
             stairGate=doors.Single(d=>d.stair>0&&d.transform.parent==floor);
             FitMotorDoor(stairGate);

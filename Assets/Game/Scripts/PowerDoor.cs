@@ -8,7 +8,7 @@ namespace Ponyeo {
         string powerDigits;
         float powerErrorUntil,powerPressUntil;
         int powerPressed=-1;
-        Texture2D powerTerminal;
+        Texture2D powerTerminal,powerCodeNote;
 
         static void FitMotorDoor(HospitalDoor door) {
             door.Sliding=true;
@@ -30,6 +30,15 @@ namespace Ponyeo {
             FitMotorDoor(storageLink);
             // Local +Z faces the storage room. Keep the pad on the fixed jamb.
             WardProp.Place(storageLink.transform,"PowerPad",new Vector3(1.01f,1.32f,.13f),0,1,false,Vector3.one);
+        }
+
+        // The print mesh is available after PrepareStaffBadge. Face the storage side (+Z).
+        void PreparePowerCodeNote(){
+            powerCodeNote=Resources.Load<Texture2D>("Doors/PowerCodeNote");
+            var note=PlaceSheet(storageLink.transform,"Power code note",powerCodeNote,0);
+            note.localPosition=new Vector3(1.255f,1.51f,.092f);
+            note.localRotation=Quaternion.Euler(0,180,3);
+            note.localScale=new Vector3(2.4f,2.4f,.17f);
         }
 
         void OpenPowerPad(){
@@ -119,7 +128,17 @@ namespace Ponyeo {
         void DrawPowerPad(){
             SafeRect(uiBounds,new Color(.006f,.01f,.014f,.77f));
             DrawSafeExit();
+            var panel=TerminalRect(0,0,1024,1536);
+            DrawPadMemo(powerCodeNote,panel.xMin-memoGap-memoWidth,panel.center.y,-3);
             DrawNumberPad(powerDigits,Time.unscaledTime<powerErrorUntil,powerPressed,powerPressUntil);
+        }
+        static void DrawPadMemo(Texture2D art,float left,float centerY,float tilt){
+            var note=new Rect(left,centerY-memoWidth*.75f,memoWidth,memoWidth*1.5f);
+            var matrix=GUI.matrix;
+            GUIUtility.RotateAroundPivot(tilt,note.center);
+            SafeRect(new Rect(note.x+4,note.y+7,note.width,note.height),new Color(0,0,0,.45f));
+            GUI.DrawTexture(note,art);
+            GUI.matrix=matrix;
         }
         void DrawNumberPad(string digits,bool error,int pressed,float pressUntil){
             var panel=TerminalRect(0,0,1024,1536);

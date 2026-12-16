@@ -120,16 +120,44 @@ namespace Ponyeo {
             }
             return true;
         }
-        [NonSerialized] GUIStyle title,caption,menuText;
+        [NonSerialized] GUIStyle title,caption,menuText,hospitalName;
+        [NonSerialized] Texture2D hospitalMark;
         static readonly Color rose=new(1,.671f,.657f);
+        void DrawHospitalHeader(){
+            // The original artwork includes its own cross and rule. Keep them outside
+            // the crop so the header follows the menu grid at every aspect ratio.
+            float ratio=uiBounds.width*pauseArt.height/(uiBounds.height*pauseArt.width);
+            float h=Mathf.Min(.84f,1/ratio),w=h*ratio;
+            GUI.DrawTextureWithTexCoords(uiBounds,pauseArt,new Rect((1-w)*.5f,0,w,h));
+
+            hospitalName??=new GUIStyle(caption){
+                font=Resources.Load<Font>("Pretendard-Medium"),fontSize=20,fontStyle=FontStyle.Bold,
+                padding=new RectOffset(),wordWrap=false
+            };
+            if(!hospitalMark)hospitalMark=Resources.Load<Texture2D>("HospitalMark");
+            GUI.DrawTexture(new Rect(86,27,44,44),hospitalMark);
+            OptionText(new Rect(145,29,153,40),"명숙 종합병원",hospitalName,new Color(.91f,.94f,.95f));
+            if(!onTitle){
+                SafeRect(new Rect(280,39,1,20),silverRule);
+                OptionText(new Rect(301,29,80,40),(level+1)+"F",hospitalName,rose);
+            }
+            SafeRect(new Rect(87,86,533,1),silverRule);
+            SafeRect(new Rect(661,86,532,1),silverRule);
+            var saved=GUI.matrix;
+            for(int i=2;i<endingTrace.Length-1;i++){
+                var a=endingTrace[i-1]*.5f;
+                var d=endingTrace[i]*.5f-a;
+                GUI.matrix=saved*Matrix4x4.TRS(new Vector3(640+a.x,86.5f+a.y,0),
+                    Quaternion.Euler(0,0,Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg),Vector3.one);
+                SafeRect(new Rect(-.45f,-.8f,d.magnitude+.9f,1.6f),rose);
+            }
+            GUI.matrix=saved;
+        }
         void DrawMenuBackground(string heading){
             title??=new GUIStyle(style){fontSize=37,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft};
             caption??=new GUIStyle(style){fontSize=16,alignment=TextAnchor.MiddleLeft};
             menuText??=new GUIStyle(style){fontSize=19,alignment=TextAnchor.MiddleLeft,padding=new RectOffset(21,16,0,0)};
-            GUI.DrawTexture(uiBounds,pauseArt,ScaleMode.ScaleAndCrop);
-            GUI.color=new Color(.72f,.79f,.81f);
-            GUI.Label(new Rect(86,32,520,52),onTitle?"명숙 종합병원":"명숙 종합병원     /     "+(level+1)+"F",caption);
-            GUI.color=Color.white;
+            DrawHospitalHeader();
             GUI.Label(new Rect(86,109,520,52),heading,title);
         }
         void Menu(){

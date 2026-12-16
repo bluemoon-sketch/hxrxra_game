@@ -113,6 +113,11 @@ def free_head():
         v.co.y+=face*(.009*socket+.006*cheek+.004*corner)
         v.co.x+=face*(side*.006*corner-.003*jaw)
         v.co.z+=face*((.005+.002*side)*corner-.014*jaw)
+    # Scale the whole rigid shell about its hinge after storing portrait UVs.
+    # This keeps the cap, hair and facial details aligned without changing the take.
+    pivot=rig.data.bones['Head'].head_local
+    for v in head:
+        v.co=pivot+(v.co-pivot)*.85
     mesh.normal_update()
     mesh.to_mesh(skin.data)
     mesh.free()

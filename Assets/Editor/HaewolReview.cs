@@ -311,14 +311,13 @@ public static class HaewolReview {
         yield return new WaitForSeconds(.49f);
         Check("Three hits then reset",p.Impacts==4&&p.Combo==0&&!p.flash.enabled);
         p.Equip(2);Check("Cutter replaces bar",!p.crowbar.gameObject.activeSelf&&p.cutters.gameObject.activeSelf);
-        p.Attack(false);yield return new WaitForSeconds(.18f);p.Attack(false);
+        p.Attack(false);
         while(p.Combo==1)yield return null;
-        yield return new WaitForSeconds(.19f);p.Attack(false);
-        while(p.Combo==2)yield return null;
-        Check("Cutters overhead",p.Combo==3&&p.animationPlayer.IsPlaying("ArcDown"));
-        yield return new WaitForSeconds(.389f);HaewolBuilder.Capture(p.view,"CutterSwing");
+        Check("Automatic cutter return sweep",p.Combo==2&&p.animationPlayer.IsPlaying("ArcOut"));
+        yield return new WaitForSeconds(.30f);HaewolBuilder.Capture(p.view,"CutterSwing");
+        p.Attack(false);
         yield return new WaitForSeconds(.58f);
-        Check("Cutters combo",p.Impacts==7&&p.Combo==0);
+        Check("Cutters stop at two hits",p.Impacts==6&&p.Combo==0);
         p.Equip(2);p.Attack(false);
         yield return new WaitForSeconds(.142f);p.Attack(false);
         while(p.Combo==1)yield return null;
@@ -326,7 +325,7 @@ public static class HaewolReview {
         yield return new WaitForSeconds(.41f);
         HaewolBuilder.Capture(p.view,"Kick");
         yield return new WaitForSeconds(.48f);
-        Check("Two unarmed hits",p.Impacts==9&&p.Combo==0);
+        Check("Two unarmed hits",p.Impacts==8&&p.Combo==0);
         var locker=t.lockers.First(a=>a.position.x>14&&a.position.z<7.2f);
         p.Teleport(locker.TransformPoint(0,.025f,-1.38f));yield return new WaitForSeconds(.3f);
         Check("Pharmacy locker prompt",t.TryLocker(false)&&t.hidePrompt&&t.CanHide);

@@ -355,6 +355,7 @@ namespace Ponyeo {
         }
         void Update(){
             var k=Keyboard.current;
+            if(guidePage!=0){UpdateSurvivalGuide(k);return;}
             if(EatingCheese&&!paused)UpdateCheese();
             if(player.hp<=0&&Entered&&!onTitle&&!ending)ShowEnding(false);
             if(ending){
@@ -463,6 +464,7 @@ namespace Ponyeo {
             GUI.matrix=Matrix4x4.TRS(offset,Quaternion.identity,new Vector3(scale,scale,1));
             GUI.color=GUI.contentColor=Color.white;
             if(ending){DrawEnding(clearedDemo,Time.unscaledTime-endingStarted);return;}
+            if(guidePage!=0){DrawSurvivalGuide();return;}
             if(InFlashback&&!paused){DrawFlashback();return;}
             if(onTitle){
                 if(page==0&&!cheatsOpen)DrawTitle();else Menu();

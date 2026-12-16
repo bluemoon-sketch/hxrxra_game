@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public interface IStrikeTarget {
-        void Hit(int damage,Vector3 point);
+        void Hit(int damage,Vector3 point,int hitUnits=1);
     }
 
     public sealed partial class HospitalTour {
@@ -38,7 +38,7 @@ namespace Ponyeo {
         public int Combo {get;private set;}
         public int Impacts {get;private set;}
         bool buffered,impactDue;
-        float started,burstTime=-10;
+        float started;
         float staggerUntil;
         Vector3 recoil;
 
@@ -61,7 +61,11 @@ namespace Ponyeo {
             if(!Jumping)Timed("Hit",duration,.035f);
         }
         bool Bar=>Tool!=0;
+        bool UsingCutters=>Tool==2;
         bool Kicking=>!Bar&&Combo==2;
+        const float cutterDurationScale=1.5f;
+        const int cutterDamageScale=2;
+        float ChainDelay=>Bar?.125f*(UsingCutters?cutterDurationScale:1f):.145f;
         static readonly string[] arcs={"ArcIn","ArcOut","ArcDown"};
         public void Equip(int slot){
             if(Busy||TurningBack||!tour||tour.BlockInput||tour.EatingCheese||slot<0||slot>2)return;
@@ -94,23 +98,28 @@ namespace Ponyeo {
             buffered=impactDue=false;Combo=0;
             if(streak){streak.emitting=false;streak.Clear();}
             if(flash)flash.enabled=false;
-            burstTime=-10;
+            ClearStrikeFX();
             ShowEquipment(true);
         }
         void QueueStrike(){
             if(tour.BlockInput||tour.EatingCheese||Crouched||TurningBack||Jumping||Time.time<landingUntil)return;
             if(Combo>0){
-                if(Combo<(Bar?3:2)&&Time.time>=started+.075f&&Time.time<attackUntil)buffered=true;
+                if(!UsingCutters&&Combo<(Bar?3:2)&&Time.time>=started+.075f&&Time.time<attackUntil)buffered=true;
                 return;
             }
             if(!Busy&&motor.isGrounded)BeginStrike(1);
         }
         void BeginStrike(int index){
-            Combo=index;buffered=false;started=Time.time;
-            heavy=Kicking||Bar&&index==3;
-            float length=Bar?(index==3?.74f:index==2?.55f:.52f):Kicking?.75f:.51f;
+            slashCount=0;
+            Combo=index;started=Time.time;
+            // One cutter input commits to the return sweep, unless interrupted.
+            buffered=UsingCutters&&index==1;
+            heavy=UsingCutters||Kicking||index==3;
+            float length=Bar?(index==3?.65f:index==2?.48f:.45f):Kicking?.75f:.51f;
+            if(UsingCutters)length*=cutterDurationScale;
             attackUntil=started+length;
-            attackHitAt=started+length*(heavy?.49f:Bar?.42f:.3833f);
+            // Both horizontal clips cross the target at 42%, including the heavier pair.
+            attackHitAt=started+length*(Kicking||index==3?.49f:Bar?.42f:.3833f);
             strikes.Begin(Tool,heavy);
             hitPending=true;
             transform.rotation=Quaternion.Euler(0,yaw,0);
@@ -120,7 +129,7 @@ namespace Ponyeo {
         }
         void UpdateCombo(Keyboard k,bool input){
             if(Combo!=0&&!hitPending){
-                if(buffered&&Time.time>=attackHitAt+.145f)BeginStrike(Combo+1);
+                if(buffered&&Time.time>=attackHitAt+ChainDelay)BeginStrike(Combo+1);
                 else if(Time.time>=attackUntil){Combo=0;ShowEquipment(true);}
             }
             if(!input)return;
@@ -305,9 +314,10 @@ namespace Ponyeo {
             // After moving the grip, recover convergence on the same camera point.
             if(ClearTorchFromHair()&&aiming&&turn<1)AimJoint(leftPalm);
         }
-        internal Vector3 FitToolToHand(){
+        internal Vector3 FitToolToHand()=>FitToolToHand(Tool);
+        internal Vector3 FitToolToHand(int slot){
             Vector3 grip=(knuckle.position+pinky.position)*.5f;
-            if(Bar){
+            if(slot!=0){
                 for(int i=0;i<gripJoints.Length;i++)gripJoints[i].localRotation=closedGrip[i];
                 // Keep the wrist in the authored pose. Only the prop follows the finger axis.
                 var axis=(knuckle.position-pinky.position).normalized;
@@ -316,8 +326,8 @@ namespace Ponyeo {
                 Vector3 jointCenter=(gripJoints[3].position+gripJoints[5].position)*.5f;
                 grip=Vector3.Lerp(grip,jointCenter,.65f)-palmDir*.012f;
                 var rot=Quaternion.LookRotation(-palmDir,axis);
-                var item=Tool==1?crowbar:cutters;
-                item.SetPositionAndRotation(grip-rot*new Vector3(Tool==1?.029f:.057f,Tool==1?.113f:.098f,Tool==1?.004f:0),rot);
+                var item=slot==1?crowbar:cutters;
+                item.SetPositionAndRotation(grip-rot*new Vector3(slot==1?.029f:.057f,slot==1?.113f:.098f,slot==1?.004f:0),rot);
             }
             return grip;
         }
@@ -338,12 +348,13 @@ namespace Ponyeo {
             return false;
         }
 
-        void ResolveSwing(Vector3 origin,float radius,float reach,int damage,ref Vector3 point){
+        void ResolveSwing(Vector3 origin,float radius,float reach,int damage,int hitUnits){
             var forward=transform.forward;
             var hits=Physics.SphereCastAll(origin,radius,forward,reach,~(1<<9),QueryTriggerInteraction.Ignore);
             struckTargets.Clear();
             pushedBodies.Clear();
             float nearestBody=float.PositiveInfinity,nearestProp=float.PositiveInfinity;
+            Vector3 point=origin,propNormal=-forward;
             bool struckMatron=false;
             foreach(var hit in hits){
                 var collider=hit.collider;
@@ -361,7 +372,11 @@ namespace Ponyeo {
                 var destination=target!=null||body?collider.bounds.center:contact;
                 if(BehindPartition(hits,collider,origin,destination))continue;
                 if(target!=null){
-                    if(struckTargets.Add(target))target.Hit(damage,contact);
+                    if(struckTargets.Add(target)){
+                        if(target is not WardMonster ward||ward.CanReceiveStrike)
+                            StrikeBurst(contact,-forward,true);
+                        target.Hit(damage,contact,hitUnits);
+                    }
                     if(target is WardMonster monster&&monster.voice==WardVoice.Matron)struckMatron=true;
                     if(hit.distance<nearestBody){
                         nearestBody=hit.distance;
@@ -371,6 +386,7 @@ namespace Ponyeo {
                     PlayLinenVoice(contact);
                     if(hit.distance<nearestProp){
                         nearestProp=hit.distance;
+                        propNormal=hit.distance>0?hit.normal:-forward;
                         if(struckTargets.Count==0)point=contact;
                     }
                 }
@@ -383,7 +399,7 @@ namespace Ponyeo {
             if(!struckMatron)tour.ReportImpact(point);
             if(hitProp)strikes.Impact(tour.cues,false);
             if(hitBody)strikes.Impact(tour.cues,true);
-            point-=forward*.034f;
+            if(!hitBody)StrikeBurst(point,propNormal,false);
         }
 
         void PoseEquipment(){
@@ -392,30 +408,18 @@ namespace Ponyeo {
             if(tour.EatingCheese){tour.PoseCheese();return;}
             Vector3 grip=FitToolToHand();
             Vector3 point=Tool==2?cutters.TransformPoint(0,.514f,0):Bar?crowbar.TransformPoint(.014f,.649f,0):Kicking?ankle.position+transform.forward*.105f:grip;
-            streak.transform.position=point;
-            streak.emitting=Combo!=0&&Bar&&Time.time>attackHitAt-.113f&&Time.time<attackHitAt+.115f;
+            // The lounge sequence owns the original streak and flash renderers.
+            if(Combo!=0)DrawSwing(point,grip,Time.time-attackHitAt);
             if(impactDue){
                 impactDue=false;Impacts++;
                 var origin=transform.position+Vector3.up*(Bar?1.01f:1.11f);
+                int hitUnits=UsingCutters?cutterDamageScale:1;
                 int damage=Bar?(Combo==3?55:32):Kicking?38:20;
-                float radius=Bar?.45f:.26f;
-                float reach=Bar?1.53f:Kicking?1.18f:.88f;
-                ResolveSwing(origin,radius,reach,damage,ref point);
-                // A scripted counter takes over the camera and stops PoseEquipment until release.
-                if(tour.InSequence)return;
-                burstTime=Time.time;
-                flash.transform.SetPositionAndRotation(point,view.transform.rotation*Quaternion.Euler(0,0,Impacts*137.51f));
-                flash.enabled=true;
+                float radius=UsingCutters?.68f:Bar?.54f:.26f;
+                float reach=UsingCutters?1.72f:Bar?1.62f:Kicking?1.18f:.88f;
+                ResolveSwing(origin,radius,reach,damage*hitUnits,hitUnits);
             }
-            float u=(Time.time-burstTime)/.175f;
-            if(u>=1)flash.enabled=false;
-            else{
-                float strength=Bar?(Combo==3?1.27f:.84f):heavy?.79f:.52f;
-                flash.transform.localScale=Vector3.one*(strength*(.24f+.88f*Mathf.Sqrt(u)));
-                var tint=Bar?new Color(1,.73f,.38f):new Color(.62f,.89f,1);
-                tint.a=(1-u)*(1-u)*(Bar?1:.74f);
-                flash.color=tint;
-            }
+            DrawStrikeBursts();
         }
         [System.NonSerialized] GUIStyle slotKey,slotCount;
         static readonly Color beltMint=new Color32(96,242,190,255);

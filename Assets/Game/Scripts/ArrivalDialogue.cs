@@ -17,7 +17,7 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={Curious,Smile,Smile,Serious,Serious};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys, LinenCheese }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys, LinenCheese, MatronEscape }
         static readonly (string speaker,string text,int face)[] linenCheese={
             (Hero,"아니, 이런 곳에 왜 치즈가...?",1),
             (Hero,"세상에 나쁜 치즈는 없다! 라는 프로그램도 있잖아?\n챙겨, 챙겨.",3)
@@ -48,7 +48,12 @@ namespace Ponyeo {
             (Hero,"저 괴물, 앞을 보지 못하나 봐.",Worried),
             (Hero,"다른 공포게임에서 했던 것처럼 몰래 움직인다면...",Worried)
         };
+        static readonly (string speaker,string text,int face)[] loungeEscape={
+            (Hero,"이 괴물, 전혀 공격이 통하지 않아!",Worried),
+            (Hero,"일단 도망쳐서 숨어야겠어",Serious)
+        };
         public Scene Current {get;private set;}
+        internal bool TimedByLounge=>Current is Scene.Matron or Scene.MatronEscape;
         const string Hero="호로라";
         // The first four expressions share a sheet. Additional portraits use a full texture.
         // Keep the same face across a thought. Change it when Horora's reaction shifts.
@@ -315,6 +320,7 @@ namespace Ponyeo {
             Scene.LinenCheese=>linenCheese.Length,
             Scene.GuardSchedule=>guardSchedule.Length,
             Scene.Matron=>loungeThoughts.Length,
+            Scene.MatronEscape=>loungeEscape.Length,
             Scene.ReaderBeforeGuardKeys=>readerBeforeGuardKeys.Length,
             Scene.ReaderOffline=>readerOffline.Length,
             Scene.FuseTrip=>fuseTrip.Length,
@@ -362,6 +368,7 @@ namespace Ponyeo {
                 Scene.LinenCheese=>linenCheese[Line],
                 Scene.GuardSchedule=>guardSchedule[Line],
                 Scene.Matron=>loungeThoughts[Line],
+                Scene.MatronEscape=>loungeEscape[Line],
                 Scene.ReaderBeforeGuardKeys=>readerBeforeGuardKeys[Line],
                 Scene.ReaderOffline=>readerOffline[Line],
                 Scene.FuseTrip=>fuseTrip[Line],
@@ -423,7 +430,7 @@ namespace Ponyeo {
             portrait.texture=expression?expression:sheet;
             portrait.uvRect=expression?new Rect(0,0,1,1):new Rect(cell%2*.5f+.002f,cell<2?.506f:.006f,.496f,.492f);
             dialogue.text=text;
-            prompt.text=Current==Scene.Matron?"":"E";
+            prompt.text=TimedByLounge?"":"E";
         }
         public void Next(){
             if(!Active)return;
@@ -434,14 +441,14 @@ namespace Ponyeo {
         public void Frame(bool input=true){
             if(!Active)return;
             float time=Time.unscaledTime-began;
-            group.alpha=Current==Scene.Matron?1:Mathf.SmoothStep(0,1,time/.36f);
+            group.alpha=TimedByLounge?1:Mathf.SmoothStep(0,1,time/.36f);
             if(Current==Scene.Entrance){
                 var stand=hero.transform.position;
                 var eye=stand+new Vector3(.44f,1.44f,Mathf.Lerp(-3.05f,-2.7f,Mathf.SmoothStep(0,1,time/18)));
                 hero.view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(new Vector3(stand.x*.65f,1.47f,-.7f)-eye));
             }
             var k=Keyboard.current;var m=Mouse.current;
-            if(!input||time<=.36f||Current==Scene.Matron)return;
+            if(!input||time<=.36f||TimedByLounge)return;
             bool advance=k!=null&&(k.eKey.wasPressedThisFrame||hero.tour.Down(Key.E)||
                 k.spaceKey.wasPressedThisFrame||k.enterKey.wasPressedThisFrame);
             if(advance||m!=null&&m.leftButton.wasPressedThisFrame)Next();

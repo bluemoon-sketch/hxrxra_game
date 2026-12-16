@@ -7,13 +7,16 @@ namespace Ponyeo {
     // A local stage at each threshold. X points at the uninterrupted side wall,
     // Z points into the lounge. The desk leaves less depth at the west entrance.
     sealed class LoungeStage {
-        public const float Tap=10.2f,Crash=13.45f,Squeak=22.14f,Alert=23.68f,End=25.36f;
+        public const float Tap=10.2f,Crash=13.45f,Squeak=22.14f,Yelp=22.67f,Alert=23.68f;
+        public const float Lunge=24.82f,Block=25.42f,Dodge=25.97f,Counter=26.48f;
+        public const float First=26.65f,Second=26.97f,Third=27.34f,Realize=28.12f,Escape=30.76f,End=33.1f;
         public float time=-1;
         public readonly Vector3 origin,forward,side,start,stop,wall;
         public readonly float mirror,depth;
         public readonly Quaternion facing;
         public Transform bottle,toy,foot,shin,thigh,kickingFoot;
         public AudioClip squeak;
+        public Texture2D yelp;
         public static Vector3 Squash(float amount)=>new(1+.21f*amount,1-.68f*amount,1+.14f*amount);
         public Light key;
         public LoungeStage(Transform door,Vector3 inward,bool west,bool north){
@@ -36,8 +39,11 @@ namespace Ponyeo {
             float u=Max(0,time-at);
             return Sin(53*u)*Exp(-u*8);
         }
+        public float Bite=>Pulse(25.14f,Block,Dodge,26.42f);
+        public float Impact=>Jolt(First)-Jolt(Second)+1.35f*Jolt(Third);
         public Vector3 Hero=>At(-.31f+.3f*Ease(20.95f,22.2f),0,
-            1.21f-.79f*Ease(6.86f,9.59f)+.27f*Ease(20.98f,22.36f)-.14f*Ease(22.7f,23.2f));
+            1.21f-.79f*Ease(6.86f,9.59f)+.27f*Ease(20.98f,22.36f)-.14f*Ease(22.7f,23.2f)
+            -.53f*Ease(Dodge,Counter)-.44f*Ease(27.64f,28.46f)-1.12f*Ease(30.42f,End));
         public Vector3 ToySpot=>At(.1f*mirror,.002f,.92f);
         public void Props(){
             float t=Max(0,time-Tap);
@@ -93,19 +99,27 @@ namespace Ponyeo {
             float drive=s.Ease(12.95f,LoungeStage.Crash);
             float slam=s.Pulse(13.4f,13.46f,13.52f,14.18f);
             var at=Vector3.Lerp(walk,s.wall,drive)+s.side*(.035f*slam-.17f*s.Ease(13.51f,14.2f));
+            // Stay planted through all three impacts. The retreat creates the gap for the chase.
+            at=Vector3.Lerp(at,s.At(0,0,1.44f-.24f*s.Ease(LoungeStage.Dodge,LoungeStage.Counter)),
+                s.Ease(LoungeStage.Lunge,25.34f));
             float yaw=180*s.Ease(4.97f,6.39f)-90*s.Ease(11.74f,12.68f);
             var turn=Quaternion.AngleAxis(yaw*s.mirror,Vector3.up)*s.facing;
             var target=tour.player.transform.position-at;
             target.y=0;
             transform.SetPositionAndRotation(at,Quaternion.Slerp(turn,Quaternion.LookRotation(target),s.Ease(23.74f,24.45f)));
-            if(t>=12.95f&&t<LoungeStage.Crash){
+            if(t>=LoungeStage.Lunge&&t<25.28f){
+                Play("Run",.06f);
+                clips["Run"].speed=1.35f;
+            }else if(t>=LoungeStage.Dodge&&t<LoungeStage.Counter){
+                Play("Walk",.09f);
+                clips["Walk"].speed=.52f;
+            }else if(t>=12.95f&&t<LoungeStage.Crash){
                 Play("Run",.046f);
                 clips["Run"].speed=1.73f;
             }else if(t>=6.19f&&t<10.18f){
                 Play("Walk",.18f);
                 clips["Walk"].speed=Clamp(Vector3.Distance(s.start,s.stop)/3.53f,.31f,.65f);
             }else Play("Idle",.09f);
-            if(!Pursuing&&t>=LoungeStage.Alert)AlertMatron(tour.player.transform.position);
         }
         void PoseLounge(){
             var s=stage;
@@ -119,6 +133,8 @@ namespace Ponyeo {
             float snap=s.Pulse(23.23f,23.66f,23.73f,24.41f);
             float cry=s.Pulse(5.5f,6.11f,6.23f,7.36f)+s.Pulse(23.66f,24.22f,24.61f,25.42f);
             float flinch=s.Jolt(LoungeStage.Crash);
+            float bite=s.Bite;
+            float stalk=s.Ease(26.17f,26.56f);
             // Catch the side of the bottle with the shoe, then plant the foot for the turn.
             float tap=s.Pulse(9.84f,10.23f,10.33f,10.82f);
             if(tap>0&&s.kickingFoot){
@@ -130,16 +146,18 @@ namespace Ponyeo {
                 hip.rotation=Quaternion.FromToRotation(aim,target)*hip.rotation;
             }
             float lean=Sin(t*2.85f);
-            chestJoint.localRotation*=Quaternion.Euler(9+3*lean+29*wind+8*dash+11*stun-17*cry-12*flinch,
+            chestJoint.localRotation*=Quaternion.Euler(9+3*lean+29*wind+8*dash+11*stun-17*cry-12*flinch+31*bite+7*stalk,
                 s.mirror*(26*turn-14*hear+19*snap),7-12*stun);
-            headJoint.localRotation*=Quaternion.Euler(-4+20*wind+6*cry+21*stun-28*flinch,
-                s.mirror*(74*turn-60*hear+71*snap),13+19*turn-17*hear+6*lean);
+            headJoint.localRotation*=Quaternion.Euler(-4+20*wind+6*cry+21*stun-28*flinch-18*bite-13*stalk,
+                s.mirror*(74*turn-60*hear+71*snap),13+19*turn-17*hear+6*lean-28*s.Ease(27.6f,28.24f));
             for(int i=0;i<2;i++){
                 float sign=i==0?1:-1;
                 var hand=transform.TransformPoint(sign*.26f,1.19f+sign*.23f+.09f*lean,.54f+.14f*sign);
                 hand=Vector3.Lerp(hand,transform.TransformPoint(sign*.41f,1.16f,-.21f),wind);
                 hand=Vector3.Lerp(hand,transform.TransformPoint(sign*.21f,1.39f,.72f),dash);
                 hand=Vector3.Lerp(hand,s.wall+s.Offset(.31f,i==0?1.59f:1.35f,-.37f*sign*s.mirror),brace);
+                hand=Vector3.Lerp(hand,transform.TransformPoint(sign*.31f,1.14f+.13f*sign,.74f),bite);
+                hand=Vector3.Lerp(hand,transform.TransformPoint(sign*.29f,.79f+.06f*lean,.34f),stalk);
                 Grip(i,hand,.92f+.08f*brace);
                 if(brace>0){
                     // Roll the elbow out of the wall while keeping the palm planted.
@@ -154,11 +172,12 @@ namespace Ponyeo {
                     wrist.rotation=Quaternion.Slerp(Quaternion.identity,fingers,brace)*wrist.rotation;
                 }
             }
-            if(veil)veil.SetFloat("_Glow",.68f+2.24f*Max(cry,dash)+.6f*(hear+snap));
+            if(veil)veil.SetFloat("_Glow",.68f+2.24f*Max(Max(cry,dash),bite)+.6f*(hear+snap)+1.1f*stalk);
         }
         internal void ResumeLounge(bool completed){
             stage=null;
             if(!completed){transform.SetPositionAndRotation(home,homeFacing);EndHunt();}
+            else AlertMatron(tour.player.transform.position);
             body.enabled=true;
             path.Reset();
             listen=0;
@@ -286,6 +305,76 @@ namespace Ponyeo {
                 var ankle=s.ToySpot+body.TransformDirection(0,.128f+.196f*lift,-.085f);
                 SolveArm(s.thigh,s.shin,s.foot,Vector3.Lerp(s.foot.position,ankle,step),s.foot.rotation,body.forward);
             }
+            if(s.time>=LoungeStage.Lunge)PoseLoungeBar(s);
+        }
+
+        void PoseLoungeBar(LoungeStage s){
+            var body=player.transform;
+            var bar=player.crowbar;
+            float brace=s.Pulse(24.91f,25.32f,LoungeStage.Dodge,26.37f);
+            float recoil=s.Jolt(LoungeStage.Block);
+            chest.rotation=Quaternion.AngleAxis(-11*brace-7*recoil-16*s.Pulse(25.98f,26.13f,26.2f,26.5f),body.right)*chest.rotation;
+            head.rotation=Quaternion.AngleAxis(6*brace-12*s.Ease(27.62f,28.42f),body.right)*head.rotation;
+            // Pose the existing prop independently of the player's selected inventory slot.
+            var grip=player.FitToolToHand(1);
+            if(brace>0){
+                var axis=body.TransformDirection(-1,.34f,.17f);
+                var turn=Quaternion.LookRotation(-body.forward,axis)*Quaternion.Inverse(bar.rotation);
+                var target=body.TransformPoint(.21f,1.43f,.334f-.029f*recoil);
+                PoseRightArm(Vector3.Lerp(hand.position,target+turn*(hand.position-grip),brace),
+                    Quaternion.Slerp(hand.rotation,turn*hand.rotation,brace),body.TransformDirection(.6f,-1,-.2f));
+                AlignRightWrist(0,brace);
+                player.FitToolToHand(1);
+            }
+            // Keep the original windups, then steer the hook onto the same unmoving actor.
+            var spark=player.flash;
+            spark.enabled=false;
+            void Contact(float hit,float height){
+                float weight=s.Pulse(hit-.092f,hit-.014f,hit+.016f,hit+.096f);
+                if(weight<=0)return;
+                var target=matron.transform.TransformPoint(0,height,.18f);
+                var delta=Quaternion.FromToRotation(bar.TransformPoint(.014f,.649f,0)-arm.position,target-arm.position);
+                arm.rotation=Quaternion.Slerp(Quaternion.identity,delta,weight)*arm.rotation;
+                player.FitToolToHand(1);
+                if(s.time<hit)return;
+                float u=Clamp01((s.time-hit)/.096f);
+                var cam=player.view.transform;
+                spark.transform.SetPositionAndRotation(Vector3.MoveTowards(target,cam.position,.14f),cam.rotation);
+                spark.transform.localScale=Vector3.one*(.28f+.36f*u);
+                spark.color=new Color(1,.81f,.57f,(1-u)*(1-u));
+                spark.enabled=true;
+            }
+            Contact(LoungeStage.First,1.14f);
+            Contact(LoungeStage.Second,1.36f);
+            Contact(LoungeStage.Third,1.51f);
+            bool Swing(float hit)=>s.time>=hit-.115f&&s.time<hit+.092f;
+            player.streak.transform.position=bar.TransformPoint(.014f,.649f,0);
+            player.streak.emitting=Swing(LoungeStage.First)||Swing(LoungeStage.Second)||Swing(LoungeStage.Third);
+        }
+
+        void LoungeMotion(LoungeStage s,Vector3 entry){
+            float t=s.time;
+            if(t>=LoungeStage.Counter&&t<27.63f){
+                // Sample the authored combo at its contact frames without invoking gameplay damage.
+                bool first=t<26.8f,last=t>=27.12f;
+                string arc=first?"ArcIn":last?"ArcDown":"ArcOut";
+                float hit=first?LoungeStage.First:last?LoungeStage.Third:LoungeStage.Second;
+                var state=player.animationPlayer[arc];
+                float duration=last?.45f:.405f;
+                if(!state.enabled)player.Timed(arc,duration,.045f);
+                state.normalizedTime=Clamp01((last?.49f:.42f)+(t-hit)/duration);
+                return;
+            }
+            bool retreat=t is >=6.86f and <9.59f or >=LoungeStage.Dodge and <LoungeStage.Counter
+                or >=27.64f and <28.46f or >=30.42f;
+            string motion=t<2.05f||retreat?"Walk":"Idle";
+            if(player.animationPlayer.IsPlaying(motion))return;
+            player.Animate(motion,.12f);
+            if(motion!="Walk")return;
+            var walk=player.animationPlayer["Walk"];
+            walk.normalizedTime=retreat?1:0;
+            walk.speed=!retreat?Clamp(Vector3.Distance(entry,s.Hero)/2.21f,.47f,1.06f)
+                :t is >=LoungeStage.Dodge and <LoungeStage.Counter?-1.15f:-.39f;
         }
 
         static readonly (float at,string clip,float gain)[] loungeSounds={
@@ -296,7 +385,18 @@ namespace Ponyeo {
             (12.18f,"WardAudio/MatronRush",.56f),
             (LoungeStage.Crash,"Foley/WallHitB",1f),
             (13.51f,"PatientEscape/Landing",.62f),
-            (LoungeStage.Squeak,null,.67f)
+            (LoungeStage.Squeak,null,.67f),
+            (LoungeStage.Alert,"WardAudio/MatronRoarA",.60f),
+            (LoungeStage.Block-.87f,"WardAudio/MatronAttackA",.54f),
+            (25.11f,"Foley/BarAirB",.32f),
+            (LoungeStage.Block,"Foley/ClangA",.84f),
+            (LoungeStage.First-.148f,"Foley/BarAirA",.34f),
+            (LoungeStage.First,"Foley/BarHitA",.72f),
+            (LoungeStage.Second-.148f,"Foley/BarAirB",.34f),
+            (LoungeStage.Second,"Foley/BarHitB",.72f),
+            (LoungeStage.Third-.19f,"Foley/HeavyAirA",.42f),
+            (LoungeStage.Third,"Foley/HeavyHitA",.86f),
+            (27.77f,"WardAudio/MatronRattle",.42f)
         };
 
         IEnumerator LoungeEncounter(){
@@ -308,6 +408,8 @@ namespace Ponyeo {
             var motor=player.GetComponent<CharacterController>();
             bool controlled=motor.enabled;
             var walk=player.animationPlayer["Walk"];
+            float trailTime=player.streak.time;
+            player.streak.time=.072f;
             var clips=loungeSounds.Select(x=>x.clip==null?s.squeak:Resources.Load<AudioClip>(x.clip)).ToArray();
             var parent=floors[0].transform;
             s.foot=player.visual.GetComponentsInChildren<Transform>().First(b=>b.name=="Foot.R");
@@ -326,41 +428,41 @@ namespace Ponyeo {
                 skin.SetPropertyBlock(lit);
             }
             var caption=opening.CreateExclamation();
+            s.yelp=Resources.Load<Texture2D>("HororaKyararak");
             player.SetPlayerVisible(true);
             player.flashlight.enabled=false;
             motor.enabled=false;
             int cue=0;
-            bool thinking=false,second=false,done=false;
+            int lineCue=0;
             try{
                 for(float t=0;t<LoungeStage.End;t+=Time.deltaTime){
                     s.time=t;
                     while(cue<clips.Length&&t>=loungeSounds[cue].at){
                         float gain=loungeSounds[cue].gain;
-                        if(loungeSounds[cue].clip is "WardAudio/MatronRoarB" or "WardAudio/MatronRush")
+                        if(loungeSounds[cue].clip is "WardAudio/MatronRoarA" or "WardAudio/MatronRoarB" or "WardAudio/MatronRush")
                             gain*=matron.MatronRoarGain();
                         if(clips[cue])cues.PlayOneShot(clips[cue],gain);
                         cue++;
                     }
-                    if(t>=14.65f&&!thinking){
-                        thinking=true;
-                        opening.Begin(player,ArrivalDialogue.Scene.Matron);
+                    if(lineCue==0&&t>=14.65f){opening.Begin(player,ArrivalDialogue.Scene.Matron);lineCue++;}
+                    if(lineCue==1&&t>=17.43f){opening.Next();lineCue++;}
+                    if(lineCue==2&&t>=20.99f){opening.Next();lineCue++;}
+                    if(t>=LoungeStage.Lunge&&!player.crowbar.gameObject.activeSelf)player.crowbar.gameObject.SetActive(true);
+                    if(lineCue==3&&t>=LoungeStage.Realize){opening.Begin(player,ArrivalDialogue.Scene.MatronEscape);lineCue++;}
+                    if(lineCue==4&&t>=LoungeStage.Escape){opening.Next();lineCue++;}
+                    // Dialogue consumes its closing frame. Clear it before returning control.
+                    if(lineCue==5&&t>=LoungeStage.End-.15f){opening.Next();lineCue++;}
+                    caption.text=t is >=2.45f and <3.31f?"허업!":t is >=22.15f and <LoungeStage.Yelp?"빼애애액":"";
+                    if(t>=LoungeStage.Yelp){
+                        yelpScale=s.Pulse(LoungeStage.Yelp,LoungeStage.Yelp+.08f,23.44f,23.58f)
+                            *(1+.15f*Sin(PI*s.Ease(LoungeStage.Yelp,LoungeStage.Yelp+.2f)));
                     }
-                    if(t>=17.43f&&!second){second=true;opening.Next();}
-                    if(t>=20.99f&&!done){done=true;opening.Next();}
-                    caption.text=t is >=2.45f and <3.31f?"허업!":t is >=22.15f and <22.67f?"빼애애액":
-                        t is >=22.67f and <23.58f?"꺄라라락!":"";
                     float advance=s.Ease(0,2.13f);
                     body.position=Vector3.Lerp(entry,s.Hero,advance);
                     float look=-12*s.Pulse(1.29f,1.75f,10.47f,11.83f)+27*s.Pulse(10.91f,12.22f,20.27f,21.5f)
-                        +33*s.Ease(22.99f,23.95f);
+                        +33*s.Pulse(22.99f,23.95f,LoungeStage.Lunge,LoungeStage.Block);
                     body.rotation=Quaternion.AngleAxis(look*s.mirror,Vector3.up)*s.facing;
-                    bool retreat=t is >=6.86f and <9.59f;
-                    string motion=t<2.05f||retreat?"Walk":"Idle";
-                    if(!player.animationPlayer.IsPlaying(motion)){
-                        player.Animate(motion,.14f);
-                        walk.normalizedTime=retreat?1:0;
-                        walk.speed=retreat?-.39f:Clamp(Vector3.Distance(entry,s.Hero)/2.21f,.47f,1.06f);
-                    }
+                    LoungeMotion(s,entry);
                     s.Props();
                     matron.PerformLounge();
                     LoungeCamera(s);
@@ -369,8 +471,15 @@ namespace Ponyeo {
                 LoungeSeen=true;
                 if(ReadControls){PlayerPrefs.SetInt(loungeKey,1);PlayerPrefs.Save();}
             }finally{
-                if(opening.Active&&opening.Current==ArrivalDialogue.Scene.Matron)
+                if(opening.Active&&opening.TimedByLounge)
                     while(opening.Active)opening.Next();
+                player.streak.emitting=false;
+                player.streak.Clear();
+                player.streak.time=trailTime;
+                player.flash.enabled=false;
+                player.ShowEquipment(true);
+                player.FitToolToHand();
+                yelpScale=0;
                 Destroy(caption.canvas.gameObject);
                 Destroy(s.key.gameObject);
                 for(int i=0;i<skins.Length;i++)if(skins[i])skins[i].SetPropertyBlock(previous[i]);
@@ -387,6 +496,7 @@ namespace Ponyeo {
                 Physics.SyncTransforms();
                 player.PlaceCamera(1);
             }
+            if(ReadControls)OpenSurvivalGuide();
         }
 
         void LoungeCamera(LoungeStage s){
@@ -440,23 +550,48 @@ namespace Ponyeo {
                 at=face+s.Offset(.85f-.22f*creep,.068f,1.12f-.21f*creep);
                 aim=face+s.Offset(.13f,-.079f,0);
                 lens=37;
-            }else if(t<22.67f){
+            }else if(t<LoungeStage.Yelp){
                 at=s.ToySpot+s.Offset(.45f,.245f,.51f);
                 aim=s.ToySpot+Vector3.up*.094f;
                 lens=41-6*s.Ease(21.31f,22.17f);
             }else if(t<23.64f){
                 float jolt=s.Jolt(22.68f);
-                at=face+s.Offset(.3f,.096f+jolt*.05f,.91f+.16f*s.Ease(22.67f,23.35f));
+                at=face+s.Offset(.3f,.096f+jolt*.05f,.91f+.16f*s.Ease(LoungeStage.Yelp,23.35f));
                 aim=face;
                 lens=39;
-            }else{
+            }else if(t<LoungeStage.Lunge){
                 float snap=s.Ease(23.64f,24.25f);
                 at=eyes+s.Offset(-1.02f+.33f*snap,-.14f,-.84f);
                 aim=eyes-Vector3.up*.09f;
                 lens=48-14*snap+9*s.Ease(24.69f,25.36f);
+            }else if(t<LoungeStage.Dodge){
+                float rush=s.Ease(LoungeStage.Lunge,LoungeStage.Block);
+                float shock=s.Jolt(LoungeStage.Block);
+                at=s.At(-1.32f+.65f*rush,1.45f+.045f*shock,1.62f-.62f*rush);
+                aim=Vector3.Lerp(face,eyes,.43f)-Vector3.up*.055f;
+                lens=55+4*rush+4*shock;
+            }else if(t<27.64f){
+                float back=s.Ease(LoungeStage.Dodge,LoungeStage.Counter);
+                at=s.At(-.67f,1.46f+.035f*s.Impact,1.02f-.41f*back);
+                aim=Vector3.Lerp(hero,monster,.48f)+Vector3.up*1.41f;
+                lens=83-3*s.Ease(LoungeStage.Counter,LoungeStage.Third);
+            }else if(t<LoungeStage.Realize){
+                at=eyes+s.Offset(-.46f,-.29f,-.97f);
+                aim=eyes+Vector3.up*.06f;
+                lens=42-7*s.Ease(27.64f,LoungeStage.Realize);
+            }else if(t<LoungeStage.Escape){
+                at=face+s.Offset(-.42f,.03f,.98f-.17f*s.Ease(LoungeStage.Realize,LoungeStage.Escape));
+                aim=face-Vector3.up*.085f;
+                lens=40;
+            }else{
+                float pull=s.Ease(LoungeStage.Escape,LoungeStage.End);
+                at=hero+s.Offset(-.47f,1.55f+.19f*pull,-.95f-.55f*pull);
+                aim=eyes-Vector3.up*.62f;
+                lens=54+7*pull;
             }
             at.y+=.006f*Sin(2.7f*t);
-            cam.SetPositionAndRotation(at,Quaternion.LookRotation(aim-at)*Quaternion.Euler(0,0,4*s.Jolt(LoungeStage.Crash)));
+            float roll=4*s.Jolt(LoungeStage.Crash)+5*s.Jolt(LoungeStage.Block)+2.8f*s.Impact;
+            cam.SetPositionAndRotation(at,Quaternion.LookRotation(aim-at)*Quaternion.Euler(0,0,roll));
             view.fieldOfView=lens;
             var key=s.key;
             key.transform.position=at+s.Offset(-.12f,.24f,.02f);

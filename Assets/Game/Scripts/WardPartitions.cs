@@ -22,6 +22,12 @@ namespace Ponyeo {
             skin.sharedMaterial = bodyMaterial;
         }
 
+        internal void FlashAt(Vector3 contact, bool heavy) {
+            // Store the end time so an untouched skin (all zeroes) stays dark.
+            bodyMaterial.SetVector("_WardHit", new Vector4(contact.x, contact.y, contact.z,
+                Time.time + (heavy ? .19f : .135f)));
+        }
+
         void LateUpdate() {
             var root = transform.position;
             var center = root + Vector3.up * 1.48f;

@@ -109,12 +109,7 @@ namespace Ponyeo {
         [System.NonSerialized] GUIStyle trialDisplay;
         void DrawTrialPad(){
             var panel=TrialPanel;
-            var note=new Rect(panel.xMax+memoGap,panel.center.y-memoWidth*.75f,memoWidth,memoWidth*1.5f);
-            var matrix=GUI.matrix;
-            GUIUtility.RotateAroundPivot(3,note.center);
-            SafeRect(new Rect(note.x+4,note.y+7,note.width,note.height),new Color(0,0,0,.45f));
-            GUI.DrawTexture(note,medicineMemo);
-            GUI.matrix=matrix;
+            DrawPadMemo(medicineMemo,panel.xMax+memoGap,panel.center.y,3);
             GUI.DrawTexture(panel,alphaTerminal);
             var lcd=new Rect(panel.x+43,panel.y+51,panel.width-86,102);
             if(Time.time<wrongUntil)SafeText(lcd,"비밀번호 오류",24,new Color(1,.43f,.32f));

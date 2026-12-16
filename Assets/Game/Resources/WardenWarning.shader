@@ -11,7 +11,7 @@ Shader "Hidden/Horora/WardenWarning" {
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             float3 _Origin, _Forward;
             float4 _Zone; // radius, half width, length, lane
-            float _Progress, _ImpactTime, _Contact, _SwipeCos;
+            float _Progress, _ImpactTime, _Contact, _SwipeCos, _Travel;
             TEXTURE2D(_Clearance);
             SAMPLER(sampler_Clearance);
             struct Varyings { float4 pos:SV_POSITION; float2 local:TEXCOORD0; float2 delta:TEXCOORD1; };
@@ -52,10 +52,42 @@ Shader "Hidden/Horora/WardenWarning" {
                 float split=1-smoothstep(-a,a,d);
                 float lip=1-smoothstep(.003,.012+a,d);
                 float visible=saturate((reach-r)*5)*saturate(edge*4);
-                float dust=saturate(1-abs(r-front+.25)*1.7)*saturate(1-r/5);
                 float fade=1-smoothstep(1.75,2.95,_ImpactTime);
                 float3 rock=lerp(float3(.076,.062,.045),float3(.001,.001,.002),split);
-                return half4(rock,fade*max(visible*lip*(.42+.58*split),dust*.46));
+                // A narrow pressure front opens the cracks. Heat drains out behind it.
+                float ripple=jag(sector*4)*.13+jag(sector*15)*.047;
+                float behind=front-r+ripple;
+                float ring=1-smoothstep(.018,.086+a,abs(behind));
+                float wake=exp(-abs(behind-.12)*4.6);
+                float shock=(ring+.6*wake)*saturate(1-r/5.6)*saturate(edge*6);
+                float heat=visible*exp(-max(0,front-r)*.29);
+                float ember=heat*(split+.54*exp(-max(0,d)*16));
+                float flash=exp(-r*1.75-_ImpactTime*16);
+                float3 fire=float3(1.7,.16,.018)*ember+float3(2.6,1.1,.34)*(shock+flash);
+                float opacity=max(visible*lip*(.42+.58*split),saturate(ember+shock+flash));
+                return half4(rock+fire,fade*opacity);
+            }
+            half4 Rush(float2 p,float edge){
+                float t=max(0,_ImpactTime);
+                float behind=_Travel-p.y;
+                float x=abs(p.x);
+                float groove=abs(x-.62-.065*jag(p.y*6)-.022*jag(p.y*24));
+                float rake=min(groove,abs(groove-.105)*1.7);
+                float scorched=1-smoothstep(.006,.046,rake);
+                float drag=saturate(behind*6)*saturate(edge*6);
+                float hot=exp(-max(0,behind)*.79-t*8);
+                float flare=hot*(scorched+exp(-rake*12));
+                float skid=drag*(1-smoothstep(.25,.85,t));
+                float3 tint=float3(.012,.005,.003)+float3(1.6,.22,.028)*flare;
+                float opacity=skid*saturate(scorched*.83+flare);
+                if(_ImpactTime>=0){
+                    float r=length(float2(x,behind*1.35));
+                    float wave=abs(r-.15-t*10+.04*jag(11*x));
+                    float shock=exp(-wave*12)*saturate(1-t*4)*saturate(edge*6);
+                    tint+=float3(2.1,.73,.17)*shock;
+                    opacity=max(opacity,saturate(shock*2));
+                }
+                return half4(tint,opacity);
             }
             half4 Frag(Varyings i):SV_Target {
                 float2 p=i.local;
@@ -66,7 +98,10 @@ Shader "Hidden/Horora/WardenWarning" {
                 edge=min(edge,limit-r);
                 if(_SwipeCos>0)edge=min(edge,p.y-_SwipeCos*r);
                 clip(edge);
-                if(_ImpactTime>=0)return Fracture(p,edge);
+                if(_ImpactTime>=0){
+                    if(_Zone.w>0)return Rush(p,edge);
+                    return Fracture(p,edge);
+                }
                 float d=lerp(r/_Zone.x,p.y/_Zone.z,_Zone.w);
                 float rim=1-smoothstep(.027,.056,edge);
                 float wave=1-smoothstep(.003,.026,abs(d-_Progress));
@@ -80,6 +115,11 @@ Shader "Hidden/Horora/WardenWarning" {
                 float3 tint=lerp(float3(.62,.012,.017),float3(1,.055,.006),hot);
                 tint=lerp(tint,float3(1,.24+.38*hot,.045),glow);
                 float alpha=.23+.12*pulse+.13*step(d,_Progress)+.13*hot+.65*glow;
+                if(_Zone.w>0&&_Travel>0){
+                    half4 skid=Rush(p,edge);
+                    tint=lerp(tint,skid.rgb,skid.a);
+                    alpha=max(alpha,skid.a);
+                }
                 return half4(tint,saturate(alpha));
             }
             ENDHLSL

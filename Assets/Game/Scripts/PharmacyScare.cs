@@ -132,10 +132,10 @@ namespace Ponyeo {
         // "꺄락!" is hand-lettered on the transparent speech balloon.
         Texture2D yelpBubble;
         void DrawYelp(){
-            var bubble=sujinYelp?sujinYelp:yelpBubble;
+            var bubble=lounge!=null?lounge.yelp:sujinYelp?sujinYelp:yelpBubble;
             if(Event.current.type!=EventType.Repaint||!bubble)return;
             var top=player.view.WorldToScreenPoint(head.position+Vector3.up*.287f);
-            float width=(sujinYelp?222:190)*Mathf.Min(Screen.height/720f,Screen.width/1280f)*yelpScale;
+            float width=(lounge!=null?286:sujinYelp?222:190)*Mathf.Min(Screen.height/720f,Screen.width/1280f)*yelpScale;
             float height=width*bubble.height/bubble.width;
             float x=Mathf.Clamp(top.x-width*.45f,0,Screen.width-width);
             float y=Mathf.Max(5,Screen.height-top.y-height);

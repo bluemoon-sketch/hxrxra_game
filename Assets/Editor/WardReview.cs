@@ -215,6 +215,7 @@ public static class WardReview {
         t.SetLevel(0,true);yield return null;
         Check("Only unlocked monsters return",monsters.All(x=>x.gameObject.activeInHierarchy==(x!=crawler)&&!x.Pursuing)&&!passage.Open);
         if(Application.isBatchMode){
+            yield return CutterChecks(t,m,Check);
             // The boss now starts with its AI disabled. Enable it for the isolated
             // shared pursuit checks only, then restore its actual entrance mark.
             warden.enabled=true;
@@ -234,6 +235,26 @@ public static class WardReview {
             yield return WardenChecks(t,warden,passage,Check);
         }
         File.AppendAllText(Log,"Completed\n");
+    }
+    static IEnumerator CutterChecks(HospitalTour t,WardMonster patient,System.Action<string,bool> check){
+        var p=t.player;
+        patient.gameObject.SetActive(false);
+        p.Teleport(new Vector3(0,.026f,2.3f));
+        patient.transform.SetPositionAndRotation(p.transform.position+Vector3.forward*1.55f,Quaternion.identity);
+        patient.gameObject.SetActive(true);
+        Physics.SyncTransforms();
+        yield return new WaitForSeconds(.1f);
+        int before=p.Impacts;
+        p.Equip(2);
+        p.Attack(false);
+        yield return new WaitForSeconds(.38f);
+        check("Cutter first hit removes two health segments",p.Impacts==before+1&&patient.HP==Mathf.CeilToInt(patient.maxHP*4/6f));
+        yield return new WaitForSeconds(.55f);
+        check("Cutter return sweep hits independently",p.Impacts==before+2&&patient.HP==Mathf.CeilToInt(patient.maxHP*2/6f));
+        p.Attack(false);
+        yield return new WaitForSeconds(.47f);
+        check("No third cutter swing",p.Combo==0&&p.Impacts==before+2);
+        p.Equip(2);
     }
     static IEnumerator WardenChecks(HospitalTour t,WardMonster guard,HospitalDoor link,System.Action<string,bool> check){
         bool record=System.Environment.GetCommandLineArgs().Contains("-recordWarden");
@@ -321,6 +342,9 @@ public static class WardReview {
         p.GetComponent<CharacterController>().Move(Vector3.down*.1f);
         yield return null;
         mark=guard.transform.position;
+        guard.Hit(64,mark,2);
+        hits+=2;
+        check("Warden loses two segments to one cutter hit",Mathf.Abs(guard.WardenHealth-(1-hits/40f))<.001f);
         for(int i=hits+1;i<=39;i++){
             guard.Hit(i%2==0?1:guard.maxHP+1,mark);
             check($"Warden withstands hit {i}/40",Mathf.Abs(guard.WardenHealth-(1-i/40f))<.001f&&!guard.Stunned&&!t.InSequence&&!guard.Motion.StartsWith("Hit"));
@@ -571,22 +595,39 @@ public static class WardReview {
         door.Swing(0,-1);
         Physics.SyncTransforms();
         t.CheckDoors(true);
-        int introFrames=0;
+        int introFrames=0,swings=0,escapeLines=0;
+        float hpBefore=p.hp;
+        int toolBefore=p.Tool;
+        bool guard=false,dodged=false,flinched=false;
+        var arcs=new[]{"ArcIn","ArcOut","ArcDown"};
         bool turnedAway=false,firstLine=false,secondLine=false,charged=false,earlyAlert=false;
-        while(t.InSequence&&introFrames<930){
+        while(t.InSequence&&introFrames<1100){
             yield return null;
             introFrames++;
             if(introFrames==63)turnedAway=Vector3.Dot(matron.transform.forward,Vector3.forward)>.9f;
-            if(introFrames>60&&introFrames<690)earlyAlert|=matron.Pursuing;
+            if(introFrames>60&&!t.LoungeSeen)earlyAlert|=matron.Pursuing;
             charged|=matron.Motion=="Run"&&matron.transform.forward.x>.95f;
             if(t.opening.Active&&t.opening.Current==ArrivalDialogue.Scene.Matron){
                 firstLine|=t.opening.Line==0;
                 secondLine|=t.opening.Line==1;
             }
+            if(!t.LoungeSeen&&p.crowbar.gameObject.activeSelf){
+                float spacing=Vector3.Distance(p.transform.position,matron.transform.position);
+                guard|=spacing<.95f&&Mathf.Abs(p.crowbar.up.y)<.4f&&p.crowbar.position.y>1.2f;
+                dodged|=guard&&spacing>1.14f&&swings==0;
+                if(dodged&&swings<arcs.Length&&p.animationPlayer.IsPlaying(arcs[swings]))swings++;
+                flinched|=matron.Stunned||matron.Motion.StartsWith("Hit");
+            }
+            if(t.opening.Active&&t.opening.Current==ArrivalDialogue.Scene.MatronEscape&&
+                swings==3&&t.opening.Line==escapeLines)escapeLines++;
         }
-        check($"Lounge opening and automatic sequence ({introFrames} frames)",introFrames>=600&&introFrames<=900&&door.Open&&t.LoungeSeen);
+        check($"Lounge opening and automatic sequence ({introFrames} frames)",introFrames>=1000&&introFrames<=1050&&door.Open&&t.LoungeSeen);
         check("Nurse faces away, charges the bottle and does not alert early",turnedAway&&charged&&!earlyAlert);
         check("Both thoughts advance before the toy squeaks",firstLine&&secondLine&&!t.opening.Active);
+        check("Bar blocks the bite, then Horora retreats and counters",guard&&dodged&&swings==3&&hpBefore==p.hp);
+        check("Matron ignores the combo before the two escape lines",!flinched&&matron.HP==matron.maxHP&&escapeLines==2);
+        check("Restores selected equipment",p.Tool==toolBefore&&p.crowbar.gameObject.activeSelf==(toolBefore==1)
+            &&p.cutters.gameObject.activeSelf==(toolBefore==2)&&!p.streak.emitting);
         check("Lounge releases controls into a live pursuit",!t.BlockInput&&matron.Pursuing&&motor.enabled&&
             matron.GetComponent<CharacterController>().enabled&&p.lightOn==p.flashlight.enabled);
         for(int i=0;i<8;i++)yield return null;

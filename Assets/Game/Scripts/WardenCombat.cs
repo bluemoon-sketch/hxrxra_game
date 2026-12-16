@@ -7,6 +7,7 @@ namespace Ponyeo {
         Pattern pattern,lastPattern,lastHeavy;
         bool SweepingArm=>pattern is Pattern.Swipe or Pattern.Grab;
         const float Windup=3f,Exhaustion=3f,Radius=4f,HalfWidth=1.6f,LaneLength=5f;
+        const float SlamRelease=2.68f,ChargeLaunch=2.49f;
         const float FirstSwipe=.5f,SecondSwipe=1.06f,SwipeEnd=1.36f,SwipeReach=2.35f;
         const float FeintLoad=.42f,FeintTurn=.87f,FeintEnd=1.44f,Retreat=1.9f;
         static readonly float SwipeCos=Mathf.Cos(75*Mathf.Deg2Rad);
@@ -88,6 +89,8 @@ namespace Ponyeo {
             warning.SetVector("_Zone",new Vector4(radius,HalfWidth,LaneLength,lane?1:0));
             warning.SetFloat("_SwipeCos",arc?SwipeCos:-1);
             warning.SetFloat("_ImpactTime",-1);
+            warning.SetFloat("_Travel",0);
+            PrepareStrikeFX(floor,lane);
         }
 
         bool InsideWarning(Vector3 position){
@@ -139,7 +142,7 @@ namespace Ponyeo {
                 }
             }
             float end=feint?FeintEnd:Windup;
-            float launch=feint?FeintTurn:2.49f;
+            float launch=feint?FeintTurn:ChargeLaunch;
             if(before<2.12f&&attackTime>=2.12f)Vocalize(true);
             if((feint||WindingCharge)&&attackTime>=launch){
                 Play(ducking?"DuckWalk":"Run",.06f);
@@ -175,21 +178,22 @@ namespace Ponyeo {
         }
 
         void PosePattern(){
+            bool tired=pattern==Pattern.Exhausted;
             if(pattern==Pattern.Feint){
                 if(Time.deltaTime>0)PoseFeint(attackTime);
                 if(attackTime<FeintTurn)return;
-            }
-            if(SweepingArm){
+            }else if(SweepingArm){
                 if(Time.deltaTime>0)PoseArmSweep(attackTime,pattern==Pattern.Grab);
+                DrawClaws();
                 if(attackTime>=(pattern==Pattern.Grab?FirstSwipe:SecondSwipe))return;
-            }
-            bool tired=pattern==Pattern.Exhausted;
-            if(tired){
+            }else if(tired){
                 if(Time.deltaTime>0)PoseExhausted(attackTime);
-                if(lastPattern!=Pattern.Circle)return;
-                DrawFragments(attackTime);
+                if(lastPattern is Pattern.Swipe or Pattern.Grab)return;
+                if(lastPattern==Pattern.Circle)DrawFragments(attackTime);
                 warning.SetFloat("_ImpactTime",attackTime);
-            }
+            }else if(Time.deltaTime>0)PoseWardenStrike(WindingSweep,attackTime,gather:true);
+            if(!SweepingArm)DrawHeavyFX(tired);
+            if(tired&&lastPattern!=Pattern.Circle&&attackTime>=BurstDuration)return;
             var draw=new RenderParams(warning){
                 worldBounds=new Bounds(strikeOrigin,Vector3.one*13),
                 camera=tour.player.view,
@@ -198,12 +202,11 @@ namespace Ponyeo {
             float progress=pattern switch{
                 Pattern.Feint=>Mathf.InverseLerp(FeintTurn,FeintEnd,attackTime),
                 Pattern.Swipe=>attackTime<FirstSwipe?attackTime/FirstSwipe:Mathf.InverseLerp(FirstSwipe,SecondSwipe,attackTime),
+                Pattern.Grab=>Mathf.Clamp01(attackTime/FirstSwipe),
                 _=>Mathf.Clamp01(attackTime/Windup)
             };
             warning.SetFloat("_Progress",progress);
             Graphics.RenderPrimitives(draw,MeshTopology.Triangles,6);
-            if(tired||pattern==Pattern.Feint||SweepingArm)return;
-            if(Time.deltaTime>0)PoseWardenStrike(WindingSweep,attackTime);
         }
 
         // Continue from contact on the first frame after the warning disappears.
@@ -212,16 +215,17 @@ namespace Ponyeo {
             PoseWardenStrike(lastPattern==Pattern.Circle,Windup+elapsed);
         }
 
-        void PoseWardenStrike(bool circle,float t){
+        void PoseWardenStrike(bool circle,float t,bool gather=false){
             float Ease(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
-            float weight=Ease(0,.67f)*(1-Ease(Windup+Exhaustion-.58f,Windup+Exhaustion));
+            float weight=Ease(0,gather?.54f:.67f)*(1-Ease(Windup+Exhaustion-.58f,Windup+Exhaustion));
             float rest=Ease(Windup+(circle?.17f:0),Windup+.61f);
             float breath=Mathf.Sin((t-Windup-.34f)*7.6f);
             float drop,back,pitch,nod,roll,handPitch,plant=1;
+            float handYaw=0;
             Vector3 hand;
             if(circle){
                 // Sink, lift both arms, then drive the shoulders down just ahead of the hands.
-                float lift=Ease(.8f,2.24f),swing=Ease(2.59f,2.97f),strike=Ease(2.68f,Windup);
+                float lift=Ease(.8f,2.24f),swing=Ease(2.59f,2.97f),strike=Ease(SlamRelease,Windup);
                 float rebound=Ease(Windup,Windup+.09f)*(1-Ease(Windup+.09f,Windup+.24f));
                 float arch=lift*(1-swing);
                 drop=.53f-(ducking?.03f:.27f)*arch+.1f*swing-.045f*rebound;
@@ -248,6 +252,35 @@ namespace Ponyeo {
                 hand=Vector3.Lerp(hand,new Vector3(.54f,1.19f,1.35f),launch);
                 handPitch=-21+32*brace-88*launch;
             }
+            // Open the ribs, scoop both claws in, then drive out of the crouch.
+            // The short feint shares the release pose but skips this full intake.
+            float release=circle?SlamRelease:ChargeLaunch;
+            if(gather&&t<release){
+                float fold=Ease(.48f,1.24f);
+                float bow=Ease(.42f,1.13f);
+                float drive=Ease(1.26f,circle?2.27f:2.19f);
+                float unfold=Ease(1.18f,2.12f);
+                drop=Mathf.Lerp(Mathf.Lerp(ducking?.49f:.33f,.64f,bow),drop,unfold);
+                back=Mathf.Lerp(.13f+.16f*bow,back,unfold);
+                pitch=Mathf.Lerp(Mathf.Lerp(ducking?53:31,66,bow),pitch,unfold);
+                nod=Mathf.Lerp(Mathf.Lerp(ducking?-43:-28,-29,bow),nod,Ease(1.06f,1.94f));
+                roll*=unfold;
+                var scoop=Vector3.Lerp(new Vector3(1.36f,1.23f,.96f),new Vector3(.39f,.95f,1.10f),fold);
+                scoop.y-=.23f*Mathf.Sin(fold*Mathf.PI);
+                hand=Vector3.Lerp(scoop,hand,drive);
+                float arc=Mathf.Sin(drive*Mathf.PI);
+                if(circle)hand.z+=.36f*arc;
+                else hand.x+=.45f*arc;
+                handPitch=Mathf.Lerp(-23-46*fold,handPitch,drive);
+                handYaw=-29*fold*(1-drive);
+                // A final tightening under the roar just before the swing or first step.
+                float tense=Ease(2.12f,release-.14f)*(1-Ease(release-.14f,release));
+                float strain=tense*Mathf.Sin(t*33);
+                hand.x-=.09f*tense;
+                hand.y+=(circle?.11f:-.07f)*tense+.014f*strain;
+                pitch-=4*tense+strain;
+                nod+=2*tense;
+            }
             // Two heavy breaths. The heads hang a beat behind the rising shoulders.
             float lag=Mathf.Sin((t-Windup-.45f)*7.6f);
             WardenStance(Mathf.Lerp(drop,.51f-.037f*breath,rest),
@@ -264,7 +297,7 @@ namespace Ponyeo {
                 // Grip targets the palm 11 cm beyond the wrist.
                 Grip(i,target+(target-shoulders[i].position).normalized*.11f,weight);
                 wrists[i].rotation=Quaternion.Slerp(wrists[i].rotation,
-                    transform.rotation*Quaternion.Euler(Mathf.Lerp(handPitch,-18+6*lag,rest),0,0),weight);
+                    transform.rotation*Quaternion.Euler(Mathf.Lerp(handPitch,-18+6*lag,rest),sign*handYaw,0),weight);
             }
         }
 
@@ -410,6 +443,7 @@ namespace Ponyeo {
 
         void StopPattern(){
             pattern=Pattern.None;
+            StopStrikeFX();
             if(fragmentMaterial){Destroy(fragmentMaterial);fragmentMaterial=null;}
             if(warning){Destroy(warning);warning=null;}
             if(clearance){Destroy(clearance);clearance=null;}

@@ -69,8 +69,10 @@ namespace Ponyeo {
             clips[motion].normalizedTime=phase;
             clips.CrossFade(motion,fade);
         }
-        public void Hit(int damage,Vector3 point){
-            if(damage<=0||!isActiveAndEnabled||Stunned||IgnoresStrike||tour&&tour.BlockInput||PharmacyActor)return;
+        internal bool CanReceiveStrike=>isActiveAndEnabled&&!Stunned&&!IgnoresStrike&&!(tour&&tour.BlockInput)&&!PharmacyActor;
+        public void Hit(int damage,Vector3 point,int hitUnits=1){
+            if(damage<=0||hitUnits<=0||!CanReceiveStrike)return;
+            if(TryGetComponent<WardPartitions>(out var surface))surface.FlashAt(point,damage>=38);
             bool pushed=false;
             if(voice!=WardVoice.Warden)StopPounding();
             if(voice==WardVoice.Matron){
@@ -85,10 +87,10 @@ namespace Ponyeo {
                 }
             }else if(voice==WardVoice.WardPatient||(voice==WardVoice.Warden&&tour&&!showcase)){
                 int limit=voice==WardVoice.Warden?WardenEscapeHits:PatientKnockdownHits;
-                receivedHits++;
+                receivedHits=Mathf.Min(limit,receivedHits+hitUnits);
                 HP=Mathf.CeilToInt(maxHP*(limit-receivedHits)/(float)limit);
                 if(voice==WardVoice.Warden){
-                    // The fortieth blow is the sole interruption, including during a charge.
+                    // Only a depleted health bar interrupts the Warden, even during a charge.
                     if(receivedHits>=limit)tour.StartCoroutine(tour.WardenThrow(this,WardenThrowKind.Exit));
                     else if(!Pursuing)Track(tour.player.transform.position);
                     return;
@@ -117,7 +119,7 @@ namespace Ponyeo {
             if(tour&&voice!=WardVoice.Matron)Track(tour.player.transform.position);
         }
         void KnockDown(){
-            // Only the patient's sixth hit breaks pursuit and cancels any queued door search.
+            // Knockdown breaks the patient's pursuit and cancels any queued door search.
             if(voice==WardVoice.WardPatient)Pursuing=false;
             if(!Pursuing)ClearDoors();
             HP=0;

@@ -30,10 +30,20 @@ Shader "Hidden/Horora/WardSkin" {
             #pragma multi_compile_fog
             #define _EMISSION 1
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
+            float4 _WardHit;
             half4 SkinFragment(Varyings i):SV_Target {
                 WardClip(i.positionWS);
                 half4 color;
                 LitPassFragment(i, color);
+                float remaining=_WardHit.w-_Time.y;
+                if(remaining>0){
+                    float heat=saturate(remaining*7.4);
+                    float3 offset=i.positionWS-_WardHit.xyz;
+                    float spot=exp2(-6.4*dot(offset,offset));
+                    float rim=1-saturate(dot(normalize(i.normalWS),GetWorldSpaceNormalizeViewDir(i.positionWS)));
+                    color.rgb+=heat*heat*(half3(.91,.047,.015)*(spot+.053*rim*rim)
+                        +half3(1,.55,.22)*spot*spot*heat);
+                }
                 return color;
             }
             ENDHLSL

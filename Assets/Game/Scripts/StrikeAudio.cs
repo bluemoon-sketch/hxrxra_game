@@ -38,7 +38,7 @@ namespace Ponyeo {
         public void Begin(int tool,bool strong){
             heavy=strong;
             metal=tool!=0;
-            current=metal?(strong?slam:tool==1?bar:cutter):(strong?kick:punch);
+            current=metal?(tool==2?cutter:strong?slam:bar):(strong?kick:punch);
             pending=true;
         }
 

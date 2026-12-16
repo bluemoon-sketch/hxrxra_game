@@ -4,17 +4,21 @@ using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const int TitlePrompt=4,QuitPrompt=5,LoadPrompt=6,NewGamePrompt=7;
+        const int TitlePrompt=4,QuitPrompt=5,LoadPrompt=6,NewGamePrompt=7,GuideMenu=8;
         bool MenuPromptOpen=>page is TitlePrompt or QuitPrompt or LoadPrompt or NewGamePrompt;
-        static readonly (string label,int page)[] pauseEntries={
-            ("불러오기",LoadPrompt),("설정",3),("조작 방법",1),("타이틀",TitlePrompt),("게임 종료",QuitPrompt)
+        const int BookIcon=-1;
+        static readonly (string label,int page,int icon)[] allPauseEntries={
+            ("불러오기",LoadPrompt,0),("설정",3,1),("조작 방법",1,2),
+            ("생존 가이드",GuideMenu,BookIcon),("타이틀",TitlePrompt,3),("게임 종료",QuitPrompt,4)
         };
+        static readonly (string label,int page,int icon)[] initialPauseEntries=Array.FindAll(allPauseEntries,e=>e.page!=GuideMenu);
+        (string label,int page,int icon)[] PauseEntries=>LoungeSeen?allPauseEntries:initialPauseEntries;
         // Source bounds in PauseGlyphs, measured from the upper left.
         static readonly Rect[] pauseGlyphs={
             new(95,113,382,354),new(583,106,370,361),new(1049,180,397,273),
             new(93,585,386,346),new(602,567,330,377),new(1084,590,341,348)
         };
-        Texture2D pauseIcons;
+        Texture2D pauseIcons,guideIcon;
         [NonSerialized] GUIStyle pauseLabel,controlLabel,controlHeading,controlKey;
         int pauseChoice;
         Vector2? pausePointer;
@@ -31,6 +35,13 @@ namespace Ponyeo {
             controlKey??=new GUIStyle(optionChoice){fontSize=17};
         }
         void PauseIcon(int index,float x,float y,float size,Color tint){
+            if(index==BookIcon){
+                if(!guideIcon)guideIcon=Resources.Load<Texture2D>("SurvivalGuide/Book");
+                GUI.color=tint;
+                GUI.DrawTexture(new Rect(x-size/2,y-size/2,size,size),guideIcon);
+                GUI.color=Color.white;
+                return;
+            }
             var r=pauseGlyphs[index];
             float s=size/Mathf.Max(r.width,r.height);
             var dest=new Rect(0,0,r.width*s,r.height*s){center=new Vector2(x,y)};
@@ -39,19 +50,22 @@ namespace Ponyeo {
             GUI.color=Color.white;
         }
         void PauseKeys(Keyboard k){
-            int n=pauseEntries.Length;
+            int n=PauseEntries.Length;
             if(k.upArrowKey.wasPressedThisFrame)pauseChoice=(pauseChoice+n-1)%n;
             if(k.downArrowKey.wasPressedThisFrame)pauseChoice=(pauseChoice+1)%n;
             if(k.enterKey.wasPressedThisFrame||k.numpadEnterKey.wasPressedThisFrame)ChoosePause(pauseChoice);
         }
         void ChoosePause(int i){
             pauseChoice=i;
-            OpenMenuPage(pauseEntries[i].page);
+            int destination=PauseEntries[i].page;
+            if(destination==GuideMenu)OpenSurvivalGuide(fromPause:true);
+            else OpenMenuPage(destination);
         }
         void DrawPause(){
             PreparePauseArt();
             const float width=450;
             var mouse=Event.current.mousePosition;
+            var pauseEntries=PauseEntries;
             var list=new Rect(optionsX,optionsY,width,pauseEntries.Length*rowStep);
             if(page==0&&list.Contains(mouse)&&(Event.current.type==EventType.MouseDown||pausePointer.HasValue&&pausePointer.Value!=mouse))
                 pauseChoice=Mathf.FloorToInt((mouse.y-list.y)/rowStep);
@@ -61,7 +75,7 @@ namespace Ponyeo {
                 bool active=pauseChoice==i;
                 if(active)DrawMenuFocus(row);
                 else if(i>0&&pauseChoice!=i-1)SafeRect(new Rect(row.x,row.y-3,width,1),silverRule);
-                PauseIcon(i,row.x+38,row.center.y,31,active?Color.white:quietText);
+                PauseIcon(pauseEntries[i].icon,row.x+38,row.center.y,31,active?Color.white:quietText);
                 OptionText(new Rect(row.x+76,row.y,270,row.height),pauseEntries[i].label,pauseLabel,
                     active?Color.white:new Color(.84f,.89f,.92f));
                 if(active)OptionIcon(7,row.xMax-31,row.center.y,17,rose);
