@@ -34,7 +34,7 @@ namespace Ponyeo {
         internal float LateralBlend {get;private set;}
         internal float GlanceYaw=>Mathf.SmoothStep(-16f,16f,.5f+.5f*(LateralBlend+travelYaw/maxTravelYaw));
         string locomotion;
-        public bool Busy => Time.time<attackUntil || Time.time<staggerUntil || Jumping || Time.time<landingUntil;
+        public bool Busy => ultimate || Time.time<attackUntil || Time.time<staggerUntil || Jumping || Time.time<landingUntil;
         float standingHeight,crouchBlend;
         Vector3 standingCenter;
         public bool Crouched {get;private set;}
@@ -182,6 +182,7 @@ namespace Ponyeo {
         }
         void Update(){
             if(!tour||tour.BlockInput)return;
+            if(ultimate)return;
             var k=Keyboard.current;var m=Mouse.current;if(k==null||m==null)return;
             bool input=tour.ReadControls;
             if(TurningBack){FaceEntrance();input=false;}
@@ -197,6 +198,7 @@ namespace Ponyeo {
             if(input&&tour.Down(Key.Space))Jump(direction,run);
             if(!Busy||Jumping)FaceTravel(Jumping?takeoff:direction,Time.deltaTime);
             UpdateCombo(k,input);
+            if(input&&tour.Down(Key.R)&&BeginUltimate())return;
             if(input&&m.leftButton.wasPressedThisFrame) Attack(false);
             if(input&&tour.Down(Key.Q)) Attack(true);
             if(hitPending){
@@ -247,6 +249,7 @@ namespace Ponyeo {
         }
         void OnDisable(){
             footfalls.Stop();
+            ReleaseUltimate();
             ReleaseStrikeFX();
             if(CameraFade>0)Shader.SetGlobalVector(FadeCamera,Vector4.zero);
             CameraFade=0;
@@ -343,6 +346,7 @@ namespace Ponyeo {
             shoulder=reset?desired:Mathf.MoveTowards(shoulder,desired,1.5f*dt);
             float shake=shakeUntil>Time.time?Mathf.Sin(Time.time*115)*(shakeUntil-Time.time)*.21f:0;
             var delta=aim*new Vector3(shoulder,.15f+shake,-boom);
+            if(ultimate)FrameUltimate(ref delta,ref aim);
             FollowCameraArm(target,delta,radius,dt,reset);
             var pos=ClearHead(target,target+delta.normalized*cameraDistance,aim*Vector3.right,radius);
             view.transform.SetPositionAndRotation(pos,aim);
@@ -365,6 +369,10 @@ namespace Ponyeo {
         void LateUpdate(){
             if(!tour)return;
             PlayerSteps();
+            if(ultimate){
+                if(!view||tour.InSequence||tour.opening&&tour.opening.Active||hp<=0)EndUltimate();
+                else {PoseUltimate();return;}
+            }
             if(!tour.InFlashback&&!tour.InWardenThrow)SupportTorch();
             if(!view||tour.InSequence||tour.opening&&tour.opening.Active)return;
             PoseEquipment();

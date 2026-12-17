@@ -101,13 +101,14 @@ namespace Ponyeo {
             pharmacyNoteCheckpoint=>"1F "+roomNames[0,6],
             storageCheckpoint=>"1F "+roomNames[0,15],
             generatorCheckpoint=>"1F "+roomNames[0,12],
+            2 or 3=>"2F 계단",
             >=0 and <=7=>$"{id/2+1}F "+((id&1)==0?LobbyName(id/2):"계단"),
             _=>"???"
         };
         const string patientKey=checkpoint+".patientGimmick";
         const string washroomKey=checkpoint+".washrooms";
         const string mirrorKey=checkpoint+".mirror7131";
-        enum EntryMode { NewGame, Load, AfterCall, AfterEmergency, AfterExamKey, AfterGuardKeys, AfterPharmacyNote, EnterStorage, AfterWarden, EnterGenerator }
+        enum EntryMode { NewGame, Load, AfterCall, AfterEmergency, AfterExamKey, AfterGuardKeys, AfterPharmacyNote, EnterStorage, AfterWarden, EnterGenerator, Outpatient }
         const string storageRouteKey=checkpoint+".storageRoute";
         enum StorageRoute { BeforePharmacy, VisitedPharmacy, EnteredStorage }
         StorageRoute storageRoute;
@@ -183,7 +184,7 @@ namespace Ponyeo {
             if(mode==EntryMode.NewGame)Time.timeScale=1;
             else Resume(false);
             // Only the cheat seeds progress. Loading the checkpoint keeps subsequent discoveries.
-            bool generatorSkip=mode==EntryMode.EnterGenerator;
+            bool generatorSkip=mode is EntryMode.EnterGenerator or EntryMode.Outpatient;
             bool pharmacySkip=generatorSkip||mode is EntryMode.AfterPharmacyNote or EntryMode.EnterStorage or EntryMode.AfterWarden;
             bool guardSkip=mode==EntryMode.AfterGuardKeys||pharmacySkip;
             bool examSkip=mode==EntryMode.AfterExamKey||guardSkip;
@@ -194,6 +195,7 @@ namespace Ponyeo {
                 _=>0
             };
             int id=mode switch{
+                EntryMode.Outpatient=>2,
                 EntryMode.EnterGenerator=>generatorCheckpoint,
                 EntryMode.EnterStorage or EntryMode.AfterWarden=>storageCheckpoint,
                 EntryMode.AfterPharmacyNote=>pharmacyNoteCheckpoint,

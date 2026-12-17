@@ -6,13 +6,15 @@ namespace Ponyeo {
         // The shelter coroutine owns the door, camera and one witness until contact.
         internal WardMonster LockerHunter {get;private set;}
 
-        WardMonster LockerWitness(){
+        WardMonster LockerWitness(Transform unit){
             WardMonster nearest=null;
             float best=float.PositiveInfinity;
+            int room=RoomMask(unit.position);
             foreach(var m in floors[level].GetComponentsInChildren<WardMonster>()){
-                if(!Sheltering)m.CheckShelterCover();
+                bool sameRoom=room==RoomMask(m.transform.position);
+                if(!Sheltering)m.CheckShelterCover(sameRoom);
                 float d=(m.transform.position-player.transform.position).sqrMagnitude;
-                if(d>=best||!m.NoticedLockerEntry(this))continue;
+                if(d>=best||!m.NoticedLockerEntry(this,sameRoom))continue;
                 best=d;nearest=m;
             }
             return nearest;
@@ -102,16 +104,19 @@ namespace Ponyeo {
         Vector3 lockerGrip;
         float lockerReach;
 
-        internal bool NoticedLockerEntry(HospitalTour scene){
+        internal bool NoticedLockerEntry(HospitalTour scene,bool sameRoom){
             if(tour!=scene||!isActiveAndEnabled||showcase||Stunned||!body.enabled)return false;
             if(coveredEntry)return false;
             if(voice==WardVoice.Matron){
-                if(Pursuing)return SeesDuringHunt();
-                if(!HeardRun())return false;
+                // CheckShelterCover already excluded distant or blocked pursuers.
+                if(Pursuing)return true;
+                // The cabinet opening is audible throughout the room, even behind shelves.
+                if(!sameRoom&&!HeardRun())return false;
                 AlertMatron(scene.player.transform.position);
                 return true;
             }
-            return recover<=0&&voice==WardVoice.WardPatient&&scene.PatientGimmickCleared&&InSight(scene.player.transform.position,1.02f,true);
+            if(voice!=WardVoice.WardPatient||!scene.PatientGimmickCleared)return false;
+            return Pursuing||(recover<=0&&InSight(scene.player.transform.position,1.02f,true));
         }
 
         internal void Investigate(Vector3 mark){

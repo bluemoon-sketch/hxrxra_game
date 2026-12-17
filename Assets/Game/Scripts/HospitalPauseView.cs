@@ -188,8 +188,8 @@ namespace Ponyeo {
         }
         void DrawControls(bool edit){
             PreparePauseArt();
-            const int rows=8;
-            const float width=463,stride=528,step=47;
+            const int rows=9;
+            const float width=463,stride=528,step=43;
             var mouse=Event.current.mousePosition;
             for(int col=0;col<2;col++){
                 float x=optionsX+col*stride;

@@ -43,12 +43,13 @@ namespace Ponyeo {
             float t=tired?attackTime:attackTime-(move==Pattern.Feint?FeintEnd:Windup);
             float release=slam?SlamRelease:move==Pattern.Feint?FeintTurn:ChargeLaunch;
             if(!tired&&attackTime<release){
-                if(move==Pattern.Feint||attackTime<=0)return;
-                // Follow the posed palms without seeding the outgoing claw trail.
-                strikeFX.SetVector("_PalmR",wrists[0].position-wrists[0].up*.25f);
-                strikeFX.SetVector("_PalmL",wrists[1].position-wrists[1].up*.25f);
-                // 18 curved streams of eight segments, 54 loose embers and two palm glows.
-                DrawStrikeFX(attackTime,TrailHands.None,18*8+54+2,attackTime/release);
+                // Only the full windup draws air into the claws. Keep the swing trail separate.
+                if(move!=Pattern.Feint&&attackTime>.31f){
+                    strikeFX.SetVector("_PalmR",wrists[0].position-wrists[0].up*.25f);
+                    strikeFX.SetVector("_PalmL",wrists[1].position-wrists[1].up*.25f);
+                    // Six drifting wisps per hand, each bent over six segments.
+                    DrawStrikeFX(attackTime,TrailHands.None,12*6,release-attackTime);
+                }
                 return;
             }
             if(t>=BurstDuration){
@@ -70,7 +71,7 @@ namespace Ponyeo {
             DrawStrikeFX(t,tired?TrailHands.None:TrailHands.Both,tired?88:slam?0:36);
         }
 
-        void DrawStrikeFX(float t,TrailHands hands,int particles,float gather=0){
+        void DrawStrikeFX(float t,TrailHands hands,int particles,float mistRemaining=0){
             if(hands!=TrailHands.None){
                 if(pathCount>0&&t<clawPath[0].w)pathCount=0;
                 if(pathCount<2||clawPath[0].w-clawPath[2].w>=1f/90){
@@ -90,7 +91,7 @@ namespace Ponyeo {
             strikeFX.SetInt("_Ribbons",ribbons);
             strikeFX.SetInt("_Hand",hands==TrailHands.Left?1:0);
             strikeFX.SetFloat("_Clock",t);
-            strikeFX.SetFloat("_Gather",gather);
+            strikeFX.SetFloat("_MistRemaining",mistRemaining);
             var draw=new RenderParams(strikeFX){
                 camera=tour.player.view,worldBounds=new Bounds(strikeOrigin,Vector3.one*16),
                 receiveShadows=false

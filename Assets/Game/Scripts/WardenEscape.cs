@@ -82,6 +82,8 @@ namespace Ponyeo {
             }
         }
 
+        internal Vector3 ThrowLightTarget=>Vector3.Lerp(chestJoint.position,headJoint.position,.8f);
+
         internal void LaunchVictim()=>tour.cues.PlayOneShot(contactSound,.72f);
         internal void WardenCry()=>Vocalize(true);
 
@@ -176,18 +178,26 @@ namespace Ponyeo {
             }
             if(flight<.45f)tumble.Hoist(height,hoist*(1-Phase(flight,0,.19f)),wardenTime);
             if(flight<.33f)throwingWarden.PoseWardenGrip(player.leftShoulder,arm,wardenTime);
-            // Aim the existing light from the held lens. After the fall the beam
-            // settles on the doorway instead of following the cinematic camera.
+            // Keep the prop pointed at the action. A light at the lens gets buried
+            // inside the grab, so use the actual flashlight from the camera side.
             var beam=player.flashlight;
-            beam.enabled=player.TorchEquipped&&player.lightOn;
-            if(!beam.enabled)return;
-            var focus=throwingWarden.transform.position+Vector3.up*(1.96f-.58f*Phase(flight,0,.5f));
-            if(throwKind==WardenThrowKind.Exit)focus=Vector3.Lerp(focus,storageDoor.transform.TransformPoint(0,.82f,0),Phase(flight,.14f,.88f));
-            var direction=focus-player.leftPalm.position;
-            if(direction.sqrMagnitude<.04f)direction=player.transform.forward;
-            var barrel=player.torchAim.position-player.torchLens.position;
-            player.leftPalm.rotation=Quaternion.FromToRotation(barrel,direction)*player.leftPalm.rotation;
-            beam.transform.SetPositionAndRotation(player.torchLens.position,Quaternion.LookRotation(direction));
+            bool held=player.TorchEquipped&&player.lightOn;
+            var focus=throwingWarden.ThrowLightTarget;
+            var eye=player.view.transform.position;
+            var source=Vector3.MoveTowards(focus,eye,2.85f);
+            float settle=throwKind==WardenThrowKind.Grab?0:Phase(flight,.48f,.9f);
+            if(held){
+                var down=throwingWarden.transform.position+Vector3.up*1.38f;
+                if(throwKind==WardenThrowKind.Exit)down=storageDoor.transform.TransformPoint(0,.82f,0);
+                focus=Vector3.Lerp(focus,down,settle);
+                var barrel=player.torchAim.position-player.torchLens.position;
+                var aim=focus-player.leftPalm.position;
+                if(aim.sqrMagnitude>.04f)player.leftPalm.rotation=Quaternion.FromToRotation(barrel,aim)*player.leftPalm.rotation;
+                source=Vector3.Lerp(source,player.torchLens.position,settle);
+            }
+            var direction=focus-source;
+            beam.enabled=(held||settle<1)&&direction.sqrMagnitude>.001f;
+            if(beam.enabled)beam.transform.SetPositionAndRotation(source,Quaternion.LookRotation(direction));
         }
 
         IEnumerator BreakStorageExit(WardMonster guard,Transform view){
@@ -233,22 +243,6 @@ namespace Ponyeo {
             }
         }
 
-        Light LightWardenEntry(){
-            var frame=storageLink.transform;
-            var spot=new GameObject("Warden entry beam").AddComponent<Light>();
-            spot.transform.SetParent(frame,false);
-            spot.transform.localPosition=new Vector3(.38f,1.83f,2.72f);
-            spot.transform.LookAt(frame.TransformPoint(0,1.99f,-.5f));
-            spot.type=LightType.Spot;
-            spot.color=player.flashlight.color;
-            spot.cullingMask=player.flashlight.cullingMask;
-            spot.range=4.6f;
-            spot.spotAngle=54;
-            spot.innerSpotAngle=26;
-            spot.intensity=0;
-            return spot;
-        }
-
         internal IEnumerator WardenThrow(WardMonster guard,WardenThrowKind kind){
             InSequence=true;
             throwKind=kind;
@@ -283,7 +277,6 @@ namespace Ponyeo {
             throwingWarden=guard;
             tumble=new HororaTumble(player,true);
             bool cried=first,launched=false,landed=false;
-            var spot=first?LightWardenEntry():null;
             try{
                 if(first)cues.PlayOneShot(pharmacyRoar,.71f);
                 float duration=ReleaseTime+(first?2.59f:final?1.17f:2.22f);
@@ -291,10 +284,6 @@ namespace Ponyeo {
                     if(!guard||!guard.isActiveAndEnabled)yield break;
                     float elapsed=wardenTime-ReleaseTime;
                     float flight=first?elapsed-.264f*Phase(elapsed,0,.704f):elapsed;
-                    if(spot){
-                        spot.intensity=4.6f*(1-Phase(elapsed,.12f,.69f));
-                        if(elapsed>=.69f){Destroy(spot.gameObject);spot=null;}
-                    }
                     if(!cried&&wardenTime>=.47f){cried=true;guard.WardenCry();}
                     if(flight<0){
                         if(shut)storageDoor.Swing(1-Phase(wardenTime,0,.65f),swingSide);
@@ -378,7 +367,6 @@ namespace Ponyeo {
                     guard.RecoverFromGrab();
                 }
             }finally{
-                if(spot){spot.enabled=false;Destroy(spot.gameObject);}
                 throwingWarden=null;
                 tumble=null;
                 if(guard&&!wardenGone)guard.FinishEscape(false);

@@ -390,9 +390,10 @@ namespace Ponyeo {
 
         struct TileChip {
             public Vector3 origin,travel,spin,scale;
-            public float delay,flight;
+            public float delay,flight,yaw,thickness;
         }
         TileChip[] chips;
+        Matrix4x4[] chipMatrices;
         Mesh fragment;
         Material fragmentMaterial;
         void StartFracture(){
@@ -403,42 +404,60 @@ namespace Ponyeo {
                 reach=Mathf.Max(0,wall.distance-.1f);
             warning.SetFloat("_Contact",reach);
             if(!fragment)fragment=Resources.Load<GameObject>("PatientEscape/Splinter").GetComponentInChildren<MeshFilter>().sharedMesh;
-            fragmentMaterial=new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            fragmentMaterial.SetColor("_BaseColor",new Color(.56f,.53f,.46f));
-            fragmentMaterial.SetFloat("_Smoothness",.16f);
-            chips??=new TileChip[56];
+            fragmentMaterial=new Material(Resources.Load<Shader>("WardenTile")){enableInstancing=true};
+            chips??=new TileChip[108];
+            chipMatrices??=new Matrix4x4[chips.Length];
             var rng=new System.Random(Time.frameCount);
             float Pick(float low,float high)=>Mathf.Lerp(low,high,(float)rng.NextDouble());
             var size=fragment.bounds.size;
             var right=Vector3.Cross(Vector3.up,strikeForward);
+            var center=floor+strikeForward*reach;
             for(int i=0;i<chips.Length;i++){
-                var dir=Quaternion.AngleAxis(i*137.5f,Vector3.up)*strikeForward;
-                var start=floor+strikeForward*reach;
-                var offset=right*((i%2==0?1:-1)*Pick(.25f,.74f))+dir*Pick(0,.48f);
-                if(!Physics.Linecast(start,start+offset,1,QueryTriggerInteraction.Ignore))start+=offset;
-                float distance=Pick(.55f,2.55f);
-                if(Physics.Raycast(start,dir,out var obstacle,distance,1,QueryTriggerInteraction.Ignore))
-                    distance=Mathf.Max(0,obstacle.distance-.08f);
-                float width=Pick(.042f,.17f);
+                // Two fans from the palms, then a lower skirt ejected by the travelling fracture.
+                bool slab=i<14,grit=i>=46;
+                float side=i%2==0?1:-1;
+                float angle=side*(slab?Pick(38,132):Pick(-24,172));
+                var dir=Quaternion.AngleAxis(angle,Vector3.up)*strikeForward;
+                float width=slab?Pick(.18f,.33f):grit?Pick(.024f,.075f):Pick(.075f,.17f);
+                float thickness=width*(slab?Pick(.14f,.23f):Pick(.23f,.57f));
+                var offset=right*(side*Pick(.36f,.68f))+dir*(grit?Pick(.08f,1.27f):Pick(.04f,.42f));
+                if(Physics.Linecast(center,center+offset,1,QueryTriggerInteraction.Ignore))offset=Vector3.zero;
+                var start=center+offset;
+                float distance=slab?Pick(1.28f,2.46f):Pick(.72f,3.05f);
+                if(Physics.Raycast(start,dir,out var obstacle,distance+width,1,QueryTriggerInteraction.Ignore))
+                    distance=Mathf.Max(0,obstacle.distance-width);
+                float spin=slab?Pick(265,570):Pick(540,1140);
                 chips[i]=new TileChip{
-                    origin=start,travel=dir*distance,delay=Pick(0,.09f),flight=Pick(.32f,1.01f),
-                    spin=new Vector3(Pick(-650,650),Pick(-850,850),Pick(270,930)),
-                    scale=width*new Vector3(1/size.x,Pick(.21f,.48f)/size.y,Pick(.5f,1.25f)/size.z)
+                    origin=start,travel=dir*distance,delay=Mathf.Max(0,(offset.magnitude-.35f)/17)+Pick(0,.023f),
+                    flight=slab?Pick(.77f,1.05f):grit?Pick(.28f,.67f):Pick(.51f,1.16f),
+                    yaw=Pick(0,360),spin=new Vector3(side*spin,Pick(-230,230),Pick(-.65f,.65f)*spin),
+                    thickness=thickness,scale=new Vector3(width/size.x,thickness/size.y,width*Pick(.5f,1.12f)/size.z)
                 };
             }
         }
         void DrawFragments(float time){
-            if(time>1.84f)return;
-            var draw=new RenderParams(fragmentMaterial){camera=tour.player.view};
+            if(time>2.35f)return;
+            // A brief warm reflection keeps the broken edges legible beyond the flashlight.
+            var center=strikeOrigin+strikeForward*warning.GetFloat("_Contact");
+            fragmentMaterial.SetVector("_BreakPoint",new Vector4(center.x,center.y,center.z,Mathf.Exp(-time*4)));
+            int count=0;
             foreach(var chip in chips){
                 float u=(time-chip.delay)/chip.flight;
-                if(u<0||u>=1.7f)continue;
-                float t=Mathf.Min(u,1.32f);
-                float lift=t<1?t*(1-t):(t-1)*(1.32f-t);
-                var at=chip.origin+chip.travel*(t/1.32f)+Vector3.up*(4.905f*chip.flight*chip.flight*lift);
-                float fade=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.32f,1.7f,u));
-                Graphics.RenderMesh(draw,fragment,0,Matrix4x4.TRS(at,Quaternion.Euler(chip.spin*t),chip.scale*fade));
+                if(u<0||u>=1.9f)continue;
+                // Ballistic arcs with diminishing rebounds. Lose horizontal speed at each landing.
+                float lift=u<1?u*(1-u):u<1.34f?(u-1)*(1.34f-u):Mathf.Max(0,(u-1.34f)*(1.46f-u));
+                float travel=.83f*Mathf.Min(u,1)+.14f*Mathf.Clamp01((u-1)/.34f)+.03f*Mathf.Clamp01((u-1.34f)/.12f);
+                float settle=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1,1.46f,u));
+                float fade=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.55f,1.9f,u));
+                var flat=Quaternion.Euler(0,chip.yaw,0);
+                var turn=Quaternion.Slerp(flat*Quaternion.Euler(chip.spin*travel),flat,settle);
+                var at=chip.origin+chip.travel*travel+Vector3.up*(4.905f*chip.flight*chip.flight*lift+chip.thickness*.5f*fade-.04f);
+                chipMatrices[count++]=Matrix4x4.TRS(at,turn,chip.scale*fade);
             }
+            if(count==0)return;
+            var draw=new RenderParams(fragmentMaterial){camera=tour.player.view};
+            if(SystemInfo.supportsInstancing)Graphics.RenderMeshInstanced(draw,fragment,0,chipMatrices,count);
+            else for(int i=0;i<count;i++)Graphics.RenderMesh(draw,fragment,0,chipMatrices[i]);
         }
 
         void StopPattern(){
@@ -489,7 +508,8 @@ namespace Ponyeo {
             SafeRect(new Rect(320,y+2,640*health,3),new Color32(219,56,52,255));
             for(int i=1;i<WardMonster.WardenEscapeHits;i++){
                 bool major=i%5==0;
-                SafeRect(new Rect(320+i*16,y+2,major?2:1,major?9:4),new Color(0,0,0,major?.78f:.58f));
+                float x=320+640f*i/WardMonster.WardenEscapeHits;
+                SafeRect(new Rect(x,y+2,major?2:1,major?9:4),new Color(0,0,0,major?.78f:.58f));
             }
             for(int i=-1;i<=1;i+=2){
                 SafeRect(new Rect(640+i*324-2,y-3,4,19),brass);

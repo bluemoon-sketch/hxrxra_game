@@ -85,6 +85,7 @@ namespace Ponyeo {
             coupe=Place(Source("Coupe",3),3,Vector3.zero);
             dash=Place(Source("Dash",4),4,Vector3.zero);
             finishes[4].SetTexture("_DialPrint",Resources.Load<Texture2D>(dir+"DialPrint"));
+            finishes[4].SetTexture("_Cockpit",Resources.Load<Texture2D>(dir+"Cockpit"));
             Instruments();
             motor=gameObject.AddGameAudio(SoundBus.Ambience);
             motor.playOnAwake=false;
@@ -158,9 +159,12 @@ namespace Ponyeo {
                 if(lastSpeed!=kmh){speed.text=kmh.ToString();lastSpeed=kmh;}
                 float pan=Mathf.SmoothStep(0,1,(t-5.15f)/1.33f);
                 float zoom=Mathf.SmoothStep(0,1,(t-5.65f)/2.05f);
-                eye=dial+new Vector3(Mathf.Lerp(.024f,-.058f,pan),.28f-.102f*pan+vibration*.22f,-.795f);
-                aim=dial+Vector3.Lerp(new Vector3(.095f,.224f,0),new Vector3(0,-.006f,0),pan);
-                view.fieldOfView=Mathf.Lerp(43,13.5f,zoom);
+                eye=dial+new Vector3(Mathf.Lerp(.082f,-.058f,pan),.28f-.102f*pan+vibration*.22f,-.795f);
+                aim=dial+Vector3.Lerp(new Vector3(.153f,.183f,0),new Vector3(0,-.006f-.045f*(1-zoom),0),pan);
+                float fov=Mathf.Lerp(32,13.5f,zoom);
+                // Keep the unfinished sides of the cockpit outside the shot on ultrawide screens.
+                float widthScale=Mathf.Min(1,(16f/9f)/view.aspect);
+                view.fieldOfView=2*Mathf.Rad2Deg*Mathf.Atan(Mathf.Tan(.5f*fov*Mathf.Deg2Rad)*widthScale);
             }
             view.transform.SetPositionAndRotation(center+eye,Quaternion.LookRotation(aim-eye));
         }

@@ -53,6 +53,7 @@ namespace Ponyeo {
             tour.cues.PlayOneShot(impact,volume);
         }
         internal void WardRecoil(Vector3 source,float duration=.38f){
+            if(ultimate&&hp>0)return;
             ResetCombo();
             hitPending=false;attackUntil=0;
             recoil=Vector3.ProjectOnPlane(transform.position-source,Vector3.up).normalized;
@@ -94,6 +95,7 @@ namespace Ponyeo {
             }
         }
         void ResetCombo(){
+            EndUltimate();
             staggerUntil=0;
             buffered=impactDue=false;Combo=0;
             if(streak){streak.emitting=false;streak.Clear();}
@@ -348,7 +350,7 @@ namespace Ponyeo {
             return false;
         }
 
-        void ResolveSwing(Vector3 origin,float radius,float reach,int damage,int hitUnits){
+        void ResolveSwing(Vector3 origin,float radius,float reach,int damage,int hitUnits,bool radial=false){
             var forward=transform.forward;
             var hits=Physics.SphereCastAll(origin,radius,forward,reach,~(1<<9),QueryTriggerInteraction.Ignore);
             struckTargets.Clear();
@@ -359,12 +361,13 @@ namespace Ponyeo {
             foreach(var hit in hits){
                 var collider=hit.collider;
                 if(!collider)continue;
+                var direction=radial?(collider.bounds.center-origin).normalized:forward;
                 var contact=hit.point;
                 // Initial overlaps have a zero hit point. Recover the front surface at close range.
                 if(hit.distance==0){
-                    contact=collider.Raycast(new Ray(origin,forward),out var near,radius)
+                    contact=collider.Raycast(new Ray(origin,direction),out var near,radius)
                         ?near.point:collider.ClosestPointOnBounds(origin);
-                    if(Vector3.Dot(collider.bounds.center-origin,forward)<0)continue;
+                    if(!radial&&Vector3.Dot(collider.bounds.center-origin,forward)<0)continue;
                 }
                 var target=collider.GetComponentInParent<IStrikeTarget>();
                 if(target is WardMonster immune&&immune.IgnoresStrike)continue;
@@ -374,7 +377,7 @@ namespace Ponyeo {
                 if(target!=null){
                     if(struckTargets.Add(target)){
                         if(target is not WardMonster ward||ward.CanReceiveStrike)
-                            StrikeBurst(contact,-forward,true);
+                            StrikeBurst(contact,-direction,true);
                         target.Hit(damage,contact,hitUnits);
                     }
                     if(target is WardMonster monster&&monster.voice==WardVoice.Matron)struckMatron=true;
@@ -386,12 +389,12 @@ namespace Ponyeo {
                     PlayLinenVoice(contact);
                     if(hit.distance<nearestProp){
                         nearestProp=hit.distance;
-                        propNormal=hit.distance>0?hit.normal:-forward;
+                        propNormal=hit.distance>0?hit.normal:-direction;
                         if(struckTargets.Count==0)point=contact;
                     }
                 }
                 if(body&&!body.isKinematic&&pushedBodies.Add(body))
-                    body.AddForceAtPosition(forward*(damage*.06f),contact,ForceMode.Impulse);
+                    body.AddForceAtPosition(direction*(damage*.06f),contact,ForceMode.Impulse);
             }
             bool hitBody=struckTargets.Count!=0;
             bool hitProp=nearestProp<float.PositiveInfinity;

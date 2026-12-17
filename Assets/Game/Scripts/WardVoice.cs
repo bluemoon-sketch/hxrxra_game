@@ -199,18 +199,18 @@ namespace Ponyeo {
     }
 
     public sealed partial class HospitalTour {
+        int RoomMask(Vector3 position){
+            var local=floors[level].transform.InverseTransformPoint(position);
+            var point=new Vector2(local.x,local.z);
+            for(int i=0;i<mapRooms.Length;i++)if(mapRooms[i].Contains(point))return 1<<i;
+            return 1<<mapRooms.Length;
+        }
+
         // The direct ray may hit the wall beside the door. Follow open thresholds
         // between the first-floor map rooms and corridor without treating shelves as walls.
         internal bool SoundPathOpen(Vector3 source){
             if(level!=0||!player)return true;
-            var floor=floors[0].transform;
-            int Zone(Vector3 position){
-                var local=floor.InverseTransformPoint(position);
-                var point=new Vector2(local.x,local.z);
-                for(int i=0;i<mapRooms.Length;i++)if(mapRooms[i].Contains(point))return 1<<i;
-                return 1<<mapRooms.Length;
-            }
-            int heard=Zone(source),listener=Zone(player.transform.position);
+            int heard=RoomMask(source),listener=RoomMask(player.transform.position);
             if((heard&listener)!=0)return true;
             int previous;
             do{
@@ -219,7 +219,7 @@ namespace Ponyeo {
                     if(!door||!door.Open||door.stair!=0||!door.isActiveAndEnabled)continue;
                     var frame=door.transform;
                     var step=frame.forward*.32f;
-                    int sides=Zone(frame.position-step)|Zone(frame.position+step);
+                    int sides=RoomMask(frame.position-step)|RoomMask(frame.position+step);
                     if((sides&heard)!=0)heard|=sides;
                     if((heard&listener)!=0)return true;
                 }

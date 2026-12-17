@@ -94,8 +94,6 @@ namespace Ponyeo {
             }
             Track(source);
         }
-        bool SeesDuringHunt()=>Pursuing&&InAlertRange(tour.player.transform.position)
-            &&InSight(tour.player.transform.position,tour.player.Crouched?.72f:1.02f,true);
 
         void EndHunt(){
             ClearDoors();

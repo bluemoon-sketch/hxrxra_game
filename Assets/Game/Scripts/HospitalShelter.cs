@@ -35,8 +35,8 @@ namespace Ponyeo {
         }
         public void ExitLocker(){if(Hidden)leaveLocker=true;}
         IEnumerator Shelter(Transform unit){
-            // Sample sight or audible running before the shelter takes over movement.
-            var witness=LockerWitness();
+            // Sample the room and intervening doors before the automatic walk.
+            var witness=LockerWitness(unit);
             InSequence=true;nearLocker=null;leaveLocker=false;
             var motor=player.GetComponent<CharacterController>();
             motor.enabled=false;player.ShowEquipment(false);
@@ -69,7 +69,7 @@ namespace Ponyeo {
             shelterFill=1;Brightness();
             beam.enabled=false;beam.intensity=power;
             body.SetPositionAndRotation(front,unit.rotation);Frame(1);
-            if(!witness)witness=LockerWitness();
+            if(!witness)witness=LockerWitness(unit);
             player.Animate("Interact",.07f);
             doorAudio.OpenLocker(cues,exiting:false);
             void SwingDoor(float u)=>lockerPivot.localRotation=Quaternion.Euler(0,103*Ease(u),0);

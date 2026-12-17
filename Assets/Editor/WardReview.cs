@@ -224,6 +224,12 @@ public static class WardReview {
                     yield return DoorEscape(t,pursuer,Door(-8,26.57f),exit,Check);
             foreach(var pursuer in new[]{m,matron,warden})
                 yield return OpenEscape(t,pursuer,Door(-4.9f,34.35f),Check);
+            foreach(var pursuer in new[]{m,matron})
+                yield return OpenEscape(t,pursuer,Door(-4.9f,34.35f),Check,leaveOnReturn:true);
+            yield return LinenPatrol(t,m,Door(-4.9f,34.35f),Check);
+            foreach(var pursuer in new[]{m,matron})
+                foreach(var (closed,distance) in new[]{(false,7f),(false,7.01f),(true,7f)})
+                    yield return LinenSearch(t,pursuer,Door(-4.9f,34.35f),closed,distance,Check);
             yield return SideCorridor(t,m,Door(-4.9f,34.35f),Check);
             yield return DoorChain(t,matron,Door(2.92f,25.04f),Door(-4.7f,27.55f),Door(-8,26.57f),Check);
             yield return LockerChecks(t,matron,m,warden,Check);
@@ -344,10 +350,11 @@ public static class WardReview {
         mark=guard.transform.position;
         guard.Hit(64,mark,2);
         hits+=2;
-        check("Warden loses two segments to one cutter hit",Mathf.Abs(guard.WardenHealth-(1-hits/40f))<.001f);
-        for(int i=hits+1;i<=39;i++){
+        const int segments=52;
+        check("Warden loses two segments to one cutter hit",Mathf.Abs(guard.WardenHealth-(1-hits/(float)segments))<.001f);
+        for(int i=hits+1;i<segments;i++){
             guard.Hit(i%2==0?1:guard.maxHP+1,mark);
-            check($"Warden withstands hit {i}/40",Mathf.Abs(guard.WardenHealth-(1-i/40f))<.001f&&!guard.Stunned&&!t.InSequence&&!guard.Motion.StartsWith("Hit"));
+            check($"Warden withstands hit {i}/{segments}",Mathf.Abs(guard.WardenHealth-(1-i/(float)segments))<.001f&&!guard.Stunned&&!t.InSequence&&!guard.Motion.StartsWith("Hit"));
         }
         var start=p.transform.position;
         var hips=p.visual.GetComponentsInChildren<Transform>().First(b=>b.name=="Hips");
@@ -356,7 +363,7 @@ public static class WardReview {
         if(p.Tool!=1)p.Equip(1);
         p.Attack(false);
         for(int i=0;i<35&&!t.InSequence;i++)yield return null;
-        check($"Fortieth hit starts the counter throw (HP {guard.HP}, player {p.transform.position}, guard {guard.transform.position})",t.InSequence&&guard.HP==0&&!guard.Pursuing);
+        check($"Depleting segment {segments} starts the counter throw (HP {guard.HP}, player {p.transform.position}, guard {guard.transform.position})",t.InSequence&&guard.HP==0&&guard.WardenHealth==0&&!guard.Pursuing);
         guard.Hit(20,mark);
         for(int i=0;i<310&&t.InSequence;i++){
             yield return null;
@@ -448,14 +455,14 @@ public static class WardReview {
                 var previous=matron.transform.position;
                 if(previous.x< -8)inside+=Time.deltaTime;
                 yield return null;
-                if(inside>=10&&previous.x> -8){
+                if(inside>=7&&previous.x> -8){
                     var move=Vector3.ProjectOnPlane(matron.transform.position-previous,Vector3.up);
                     peakReturn=Mathf.Max(peakReturn,move.magnitude/Time.deltaTime);
                 }
             }
             float ratio=peakReturn/(p.walkSpeed*.7f);
             check($"Matron return speed {ratio:F2}x",Mathf.Abs(ratio-2f)<.03f);
-            check($"Multi-room search and return ({inside:F1}s in office)",inside>=10&&t.Hidden&&!matron.Pursuing&&Vector3.Distance(start,matron.transform.position)<=.3f);
+            check($"Multi-room search and return ({inside:F1}s in office)",inside>=7&&t.Hidden&&!matron.Pursuing&&Vector3.Distance(start,matron.transform.position)<=.3f);
             matron.gameObject.SetActive(false);
             t.ExitLocker();
             for(int i=0;i<120&&t.InSequence;i++)yield return null;
@@ -761,7 +768,101 @@ public static class WardReview {
         yield return new WaitForSeconds(.5f);
         check("Only the next valid hit triggers third-hit push",Vector3.Distance(before,matron.transform.position)>1f);
     }
-    static IEnumerator OpenEscape(HospitalTour t,WardMonster actor,HospitalDoor linen,System.Action<string,bool> check){
+    static IEnumerator LinenSearch(HospitalTour t,WardMonster actor,HospitalDoor linen,bool closed,float distance,System.Action<string,bool> check){
+        var p=t.player;
+        var locker=t.lockers.First(l=>l.gameObject.activeInHierarchy&&l.position.x< -2&&l.position.x> -7.9f&&l.position.z>40);
+        bool open=linen.Open;
+        float side=linen.Side;
+        linen.Swing(closed?0:1,-1);
+        p.hp=100;
+        p.Teleport(locker.TransformPoint(-.08f,.02f,-1.07f));
+        p.yaw=locker.eulerAngles.y;p.transform.rotation=locker.rotation;p.PlaceCamera(1);
+        // Hold the monster on the corridor side, directly in line with the door centre.
+        var start=new Vector3(-6.11f,.02f,30.77f);
+        actor.transform.position=start;
+        actor.gameObject.SetActive(true);
+        actor.Hit(1,start);
+        float x=linen.transform.position.x,dx=p.transform.position.x-x;
+        float z=p.transform.position.z-Mathf.Sqrt(distance*distance-dx*dx);
+        actor.transform.SetPositionAndRotation(new Vector3(x,.02f,z),Quaternion.LookRotation(Vector3.back));
+        Physics.SyncTransforms();
+        bool entered=actor.Pursuing&&t.TryLocker(true);
+        string label=$"{actor.voice} linen door {(closed?"closed":"open")} {distance:F2}m";
+        bool caught=!closed&&distance<=7;
+        check(label+" detection on input",entered&&actor.Pursuing==caught);
+        if(entered&&caught){
+            bool hidden=false;
+            for(int i=0;i<540&&t.InSequence;i++){
+                yield return null;
+                hidden|=t.Hidden;
+            }
+            check(label+" pulls and attacks",hidden&&!t.InSequence&&!t.Hidden&&p.hp==85);
+            actor.gameObject.SetActive(false);
+            if(t.Hidden)t.ExitLocker();
+            for(int i=0;i<120&&t.InSequence;i++)yield return null;
+        }else if(entered){
+            bool back=false;
+            var state=typeof(WardMonster).GetField("sweep",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+            float searchSeconds=0;
+            bool walked=false;
+            for(int i=0;i<900&&t.InSequence;i++){
+                yield return null;
+                if(!t.Hidden||actor.Pursuing)continue;
+                if(state.GetValue(actor).ToString()=="Search"){
+                    searchSeconds+=Time.deltaTime;
+                    walked|=actor.Motion=="Walk";
+                }
+                if(Vector3.Distance(start,actor.transform.position)<.25f){back=true;break;}
+            }
+            check($"{label} searches for {searchSeconds:F2}s",walked&&Mathf.Abs(searchSeconds-(closed?7:9))<.1f);
+            check(label+" returns to corridor",back&&t.Hidden&&!actor.Pursuing&&p.hp==100);
+            actor.gameObject.SetActive(false);
+            t.ExitLocker();
+            for(int i=0;i<120&&t.InSequence;i++)yield return null;
+        }
+        actor.gameObject.SetActive(false);
+        linen.Swing(open?1:0,side);
+    }
+    static IEnumerator LinenPatrol(HospitalTour t,WardMonster patient,HospitalDoor linen,System.Action<string,bool> check){
+        var p=t.player;
+        var locker=t.lockers.First(l=>l.gameObject.activeInHierarchy&&l.position.x< -2&&l.position.x> -7.9f&&l.position.z>40);
+        bool open=linen.Open;
+        float side=linen.Side;
+        foreach(bool chasing in new[]{false,true}){
+            linen.Swing(chasing?0:1,-1);
+            // Start at the linen entrance, looking away for the unwitnessed hide.
+            var start=linen.transform.position+Vector3.back*.92f;
+            patient.transform.SetPositionAndRotation(start,Quaternion.LookRotation(chasing?Vector3.forward:Vector3.back));
+            patient.gameObject.SetActive(true);
+            p.Teleport(locker.TransformPoint(0,.025f,-1.05f));
+            p.yaw=locker.eulerAngles.y;p.transform.rotation=locker.rotation;p.PlaceCamera(1);
+            Physics.SyncTransforms();
+            if(chasing)patient.Hit(1,start);
+            bool entered=t.TryLocker(true);
+            string label=chasing?"after closed-door search":"after unnoticed hide";
+            check($"Linen locker {label} accepts entry",entered&&!patient.Pursuing);
+            if(entered){
+                float inside=0;
+                bool resumed=false;
+                for(int i=0;i<(chasing?1050:360);i++){
+                    yield return null;
+                    var at=patient.transform.position;
+                    if(at.z>35)inside+=Time.deltaTime;
+                    if(t.Hidden&&at.z<32.6f&&Vector3.Distance(start,at)>2.5f&&patient.Motion=="Walk"){
+                        resumed=true;break;
+                    }
+                }
+                check($"Patient resumes patrol {label} at {patient.transform.position} ({inside:F1}s inside)",
+                    resumed&&t.Hidden&&linen.Open&&!patient.Pursuing&&(!chasing||inside>=7));
+                patient.gameObject.SetActive(false);
+                t.ExitLocker();
+                for(int i=0;i<120&&t.InSequence;i++)yield return null;
+            }
+            patient.gameObject.SetActive(false);
+        }
+        linen.Swing(open?1:0,side);
+    }
+    static IEnumerator OpenEscape(HospitalTour t,WardMonster actor,HospitalDoor linen,System.Action<string,bool> check,bool leaveOnReturn=false){
         foreach(var other in t.floors[0].GetComponentsInChildren<WardMonster>())other.gameObject.SetActive(false);
         var p=t.player;
         var unit=t.lockers.First(l=>l.gameObject.activeInHierarchy&&l.position.x< -2&&l.position.x> -7.9f&&l.position.z>40);
@@ -778,21 +879,33 @@ public static class WardReview {
         actor.Hit(1,start);
         bool entered=actor.Pursuing&&t.TryLocker(true);
         check($"{actor.voice} distant hide without closing a door",entered&&!actor.Pursuing);
-        if(entered){
+        if(entered&&leaveOnReturn){
+            // Exit on the first frame of the return, while the monster is still in the room.
+            var returning=typeof(WardMonster).GetProperty("ReturningToPatrol",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+            for(int i=0;i<1200&&!(bool)returning.GetValue(actor);i++)yield return null;
+            check($"{actor.voice} starts returning inside linen room",t.Hidden&&!actor.Pursuing&&(bool)returning.GetValue(actor)&&actor.transform.position.z>34.35f);
+            t.ExitLocker();
+            yield return VerifyQuietReturn(t,actor,start,check);
+        }else if(entered){
             float inside=0,peak=0;
             bool back=false;
             for(int i=0;i<1500;i++){
                 var previous=actor.transform.position;
                 yield return null;
                 if(actor.transform.position.z>35)inside+=Time.deltaTime;
-                if(inside>=10&&previous.z<33){
+                if(inside>=9&&previous.z<33){
                     peak=Mathf.Max(peak,Vector3.ProjectOnPlane(actor.transform.position-previous,Vector3.up).magnitude/Time.deltaTime);
                     if(Vector3.Distance(actor.transform.position,start)<.25f){back=true;break;}
                 }
             }
             float ratio=peak/(actor.voice==WardVoice.Matron?p.walkSpeed*.7f:.92f);
             check($"{actor.voice} open room search and return ({inside:F1}s in room, {ratio:F2}x)",
-                back&&inside>=10&&Mathf.Abs(ratio-2)<.04f&&!actor.Pursuing&&t.Hidden&&p.hp==100);
+                back&&inside>=9&&Mathf.Abs(ratio-2)<.04f&&!actor.Pursuing&&t.Hidden&&p.hp==100);
+            if(actor.voice==WardVoice.WardPatient&&back){
+                yield return new WaitForSeconds(4);
+                check("Patient continues patrol while Horora stays hidden after open room search",
+                    t.Hidden&&!actor.Pursuing&&Vector3.Distance(start,actor.transform.position)>1.5f);
+            }
             actor.gameObject.SetActive(false);
             t.ExitLocker();
             for(int i=0;i<120&&t.InSequence;i++)yield return null;
@@ -801,6 +914,14 @@ public static class WardReview {
         linen.Swing(open?1:0,side);
     }
     enum LockerExit { DuringSearch, Returning, AfterReturn }
+    static IEnumerator VerifyQuietReturn(HospitalTour t,WardMonster actor,Vector3 start,System.Action<string,bool> check){
+        for(int i=0;i<600&&!actor.Pursuing;i++){
+            if(!t.InSequence&&Vector3.Distance(start,actor.transform.position)<.25f)break;
+            yield return null;
+        }
+        check($"{actor.voice} finishes return to {start} without detecting quiet locker exit",
+            !t.InSequence&&!t.Hidden&&!actor.Pursuing&&Vector3.Distance(start,actor.transform.position)<.25f);
+    }
     static IEnumerator DoorEscape(HospitalTour t,WardMonster pursuer,HospitalDoor door,LockerExit exit,System.Action<string,bool> check){
         foreach(var actor in t.floors[0].GetComponentsInChildren<WardMonster>())actor.gameObject.SetActive(false);
         var p=t.player;
@@ -826,19 +947,20 @@ public static class WardReview {
         if(!entered)yield break;
         float inside=0;
         bool back=false,returning=false;
+        float search=pursuer.voice==WardVoice.Warden?10:7;
         for(int i=0;i<810;i++){
             yield return null;
             if(frame.InverseTransformPoint(pursuer.transform.position).z<0)inside+=Time.deltaTime;
-            else if(inside>=10)returning=true;
+            else if(inside>=search)returning=true;
             if(exit==LockerExit.DuringSearch&&inside>=5)break;
             if(exit==LockerExit.Returning&&returning)break;
             if(inside>0&&Vector3.Distance(start,pursuer.transform.position)<.25f){back=true;break;}
         }
         bool early=exit==LockerExit.DuringSearch;
         bool timing=exit switch{
-            LockerExit.DuringSearch=>inside>=5&&inside<10,
+            LockerExit.DuringSearch=>inside>=5&&inside<search,
             LockerExit.Returning=>returning&&Vector3.Distance(start,pursuer.transform.position)>.25f,
-            _=>back&&inside>=10
+            _=>back&&inside>=search
         };
         check($"{pursuer.voice} stays unaware until locker exit {exit} ({inside:F1}s inside)",
             door.Open&&timing&&!pursuer.Pursuing&&t.Hidden&&p.hp==100);
@@ -851,6 +973,8 @@ public static class WardReview {
         if(exit!=LockerExit.AfterReturn){
             yield return null;
             check($"{pursuer.voice} pursuit after exit animation {exit}",!t.InSequence&&pursuer.Pursuing==early);
+            if(exit==LockerExit.Returning&&pursuer.voice!=WardVoice.Warden)
+                yield return VerifyQuietReturn(t,pursuer,start,check);
             pursuer.gameObject.SetActive(false);
         }
     }
@@ -878,7 +1002,7 @@ public static class WardReview {
             Physics.SyncTransforms();
             p.hp=100;
             if(alerted)actor.Hit(1,actor.transform.position);
-            else if(actor==matron&&caught){
+            else if(label=="RunningMatron"||both){
                 motor.Move(Vector3.down*.08f);
                 p.UpdateGait(2.75f,true);
             }
@@ -899,7 +1023,7 @@ public static class WardReview {
             }
             bool hit=p.hp==85;
             check(label+" detection and contact",hid&&(caught?sawRun&&sawAttack&&hit:!sawAttack&&!hit&&hiddenFrames>=60));
-            if(alerted&&!caught)check(label+" nearby hiding without a closed door keeps pursuit",actor.Pursuing);
+            if(alerted&&!caught)check(label+" pursuing after early locker exit",actor.Pursuing);
             check(label+" control, light and door restored",!t.Hidden&&!t.BlockInput&&motor.enabled&&p.flashlight.enabled==p.lightOn
                 &&Quaternion.Angle(hinge.localRotation,Quaternion.identity)<.01f);
             if(caught)check(label+" clear of attacker",Vector3.Distance(actor.transform.position,p.transform.position)>.62f);
@@ -916,18 +1040,21 @@ public static class WardReview {
             if(record&&caught&&!both)File.AppendAllText(Log,label+" frames "+frame+"\n");
             check(label+" no repeated impact",!p.Busy);
         }
-        yield return Case("SilentMatron",matron,true,false,.15f,-3.14f);
-        yield return Case("AlertBehind",matron,false,false,.15f,-3.14f,alerted:true);
-        yield return Case("AlertPatient",patient,false,false,.15f,-3.14f,alerted:true);
+        yield return Case("MatronHearsLocker",matron,false,true,.15f,-3.14f);
+        yield return Case("AlertBehind",matron,false,true,.15f,-3.14f,alerted:true);
+        yield return Case("AlertPatient",patient,false,true,.15f,-3.14f,alerted:true);
         yield return Case("AlertWarden",warden,false,false,.15f,-3.14f,alerted:true);
         yield return Case("AlertInFront",matron,true,true,.15f,-3.14f,alerted:true);
         yield return Case("RunningMatron",matron,false,true,.15f,-3.14f);
         yield return Case("Patient",patient,true,true,.15f,-3.14f);
-        yield return Case("Behind",matron,false,false,.15f,-2.6f);
         yield return Case("BehindPatient",patient,false,false,.15f,-2.6f);
         yield return Case("Wall",patient,true,false,0,2.65f);
         yield return Case("WallMatron",matron,true,false,0,2.65f);
         yield return Case("Warden",warden,true,false,.1f,-3.14f);
         yield return Case("Both",matron,true,true,.15f,-3.14f,true);
+        unit=t.lockers.First(l=>l.gameObject.activeInHierarchy&&l.position.x< -2&&l.position.x> -7.9f&&l.position.z>40);
+        hinge=unit.Find("Hinge");
+        yield return Case("LinenPatient",patient,false,true,-1.34f,-1.5f,alerted:true);
+        yield return Case("LinenMatron",matron,false,true,-1.34f,-1.5f,alerted:true);
     }
 }

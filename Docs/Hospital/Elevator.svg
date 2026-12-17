@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 84" width="352" height="336">
+  <title>승강기</title>
+  <g fill="#0b3c3a">
+    <rect x="6" y="10" width="56" height="64" rx="5"/>
+    <path d="M66 39H70V35L78 42L70 49V45H66Z"/>
+    <path d="M78 8H88V13H78ZM78 71H88V76H78Z"/>
+  </g>
+  <rect x="78" y="13" width="10" height="58" fill="#f6ecd4"/>
+  <path d="M83 13V71" stroke="#cd540e" stroke-width="4"/>
+  <g fill="none" stroke="#fff1d7" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M24 30V16M18.5 22L24 16L29.5 22M44 16V30M38.5 24L44 30L49.5 24"/>
+    <rect x="14" y="36" width="40" height="31" rx="1"/>
+  </g>
+  <g fill="#fff1d7">
+    <circle cx="27" cy="44" r="3.3"/><circle cx="41" cy="44" r="3.3"/>
+    <path d="M22 56V52Q22 49 25 49H29Q32 49 32 52V56H30V63H24V56ZM36 56V52Q36 49 39 49H43Q46 49 46 52V56H44V63H38V56Z"/>
+  </g>
+</svg>

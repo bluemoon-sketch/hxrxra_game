@@ -103,18 +103,25 @@ Shader "Hidden/Horora/WardenWarning" {
                     return Fracture(p,edge);
                 }
                 float d=lerp(r/_Zone.x,p.y/_Zone.z,_Zone.w);
-                float rim=1-smoothstep(.027,.056,edge);
-                float wave=1-smoothstep(.003,.026,abs(d-_Progress));
+                // Leave the tile visible. Concentrate the warning on the boundary
+                // and the moving front, using metre widths for every attack shape.
+                float front=(d-_Progress)*lerp(_Zone.x,_Zone.z,_Zone.w);
+                float aa=clamp(.65*fwidth(r),.006,.035);
+                float rim=1-smoothstep(.018,.034+aa,edge);
+                float wave=1-smoothstep(.006,.027+aa,abs(front));
+                float falloff=exp2(-edge*10);
+                float wake=exp2(-abs(front+.024)*10);
                 float pulse=.5+.5*cos(27*_Progress*_Progress);
-                float mark=1-smoothstep(.021,.052,abs(frac(p.y+abs(p.x)*.63)-.49));
+                float mark=1-smoothstep(.012,.028+aa,abs(frac(p.y+abs(p.x)*.63)-.49));
                 mark*=1-smoothstep(.38,.64,abs(p.x));
-                float ticks=step(.83,frac(angle*48))*step(edge,.15);
+                float ticks=(1-smoothstep(.045,.079,abs(frac(angle*48)-.5)))*(1-smoothstep(.10,.14,edge));
                 float lines=lerp(ticks,mark,_Zone.w);
-                float glow=saturate(rim+.72*wave+.55*lines);
                 float hot=smoothstep(.76,1,_Progress);
-                float3 tint=lerp(float3(.62,.012,.017),float3(1,.055,.006),hot);
-                tint=lerp(tint,float3(1,.24+.38*hot,.045),glow);
-                float alpha=.23+.12*pulse+.13*step(d,_Progress)+.13*hot+.65*glow;
+                float glow=max(rim,max(.82*wave,.62*lines));
+                float3 tint=lerp(float3(.42,.021,.018),float3(.64,.047,.018),hot);
+                tint=lerp(tint,float3(1,.24+.25*hot,.072),glow);
+                float fill=.077+.024*pulse+.041*(1-smoothstep(-.13,.02,front))+.034*hot;
+                float alpha=fill+.14*falloff+.095*wake+.57*glow;
                 if(_Zone.w>0&&_Travel>0){
                     half4 skid=Rush(p,edge);
                     tint=lerp(tint,skid.rgb,skid.a);

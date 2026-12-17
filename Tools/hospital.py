@@ -1,5 +1,5 @@
 """Blender hospital kit. Coordinates are metres (east, height, north)."""
-import bpy, math, os, random, json, numpy as np, bmesh
+import bpy, math, os, sys, random, json, numpy as np, bmesh
 from mathutils import Vector
 from collections import defaultdict
 R='C:/Repos/hxrxra_game'; OUT=R+'/Assets/Game/Art/Hospital/'; SRC=R+'/ArtSource/Hospital/'
@@ -167,7 +167,7 @@ def join_wall_ends():
      vs[i]=tuple(v)
     wall_caps[material].append(index)
 
-def wall(axis,a,b,t,doors=(),*,jambs=(False,False)):
+def wall(axis,a,b,t,doors=(),*,jambs=(False,False),glazing=(),sealed=False):
  along=0 if axis=='x' else 1
  def endpoint(at,direction):
   caps=[]
@@ -194,15 +194,28 @@ def wall(axis,a,b,t,doors=(),*,jambs=(False,False)):
     mid-=reveal/2;w+=reveal
    block(t,y,mid,l,h,w,m,solid)
  pos=a
- for center,gap in sorted(doors)+[(b,0)]:
+ for center,gap in sorted([*doors,*glazing])+[(b,0)]:
   width=center-gap/2-pos;mid=pos+width/2
   if width>.02:
    slab(mid,1.85,width,3.7,.18,'Chalk',True)
+  if (center,gap) in glazing:
+   width+=gap
+   mid+=gap/2
+  if width>.02:
    slab(mid,.63,width,1.26,.199,'Sea');slab(mid,1.26,width,.057,.228,'Skirt');slab(mid,.075,width,.15,.215,'Plinth')
    slab(mid,.9,width,.128,.241,'Trim')
    slab(mid,.9,width,.083,.254,'Jade')
    for h in [.16,1.304]:slab(mid,h,width,.015,.23,'Nickel')
-  if gap:
+  if (center,gap) in glazing:
+   # Keep crash rails and dado below the fixed interior observation panes.
+   assert axis=='x'
+   slab(center,.68,gap,1.36,.18,'Chalk')
+   slab(center,3.09,gap,1.22,.18,'Chalk')
+   slab(center,1.92,gap,1.12,.018,'GlassDoor')
+   for y in (1.36,2.48):slab(center,y,gap,.065,.225,'Skirt')
+   for offset in (-gap/2,0,gap/2):slab(center+offset,1.92,.052,1.12,.222,'Nickel')
+   bounds(center,1.85,t,gap,3.7,.18)
+  elif gap:
    slab(center,3.08,gap,1.24,.18,'Ivory',True)
    for sg in [-1,1]:slab(center+sg*gap/2,1.23,.105,2.46,.27,'Skirt')
    slab(center,2.46,gap+.1,.12,.27,'Skirt')
@@ -210,7 +223,11 @@ def wall(axis,a,b,t,doors=(),*,jambs=(False,False)):
     slab(center+sg*(gap/2+.067),1.23,.034,2.46,.244,'Nickel')
     slab(center+sg*gap/2,.191,.117,.382,.284,'Trim')
    slab(center,.012,gap,.024,.23,'Nickel')
-   info['doors'].append(dict(x=center if axis=='x' else t,z=t if axis=='x' else center,axis=axis,width=gap))
+   if sealed:
+    assert axis=='z'
+    bounds(t,1.23,center,.18,2.46,gap)
+   else:
+    info['doors'].append(dict(x=center if axis=='x' else t,z=t if axis=='x' else center,axis=axis,width=gap))
   pos=center+gap/2
 def sign(x,z,name,face=0):
  dx=face if abs(face)==1 else 0;dz=0 if dx else 1 if face==2 else -1
@@ -352,6 +369,93 @@ def bay(x,z,kind,*,phone=True):
   if kind=='management':rack(x-2.2,z-2.45,reverse=True)
   elif kind=='office':rack(x-2.2,z+2.05)
   else:bed(x-1.84,z-.55,True)
+def outpatient_floor(openings):
+ # 2F outpatient shell. Shared partitions are drawn once, with the same
+ # mitred corner profiles, UV scale and weathered finishes as the lobby.
+ wall('x',-16,-2.5,35.5,[(-11.6,1.8),(-5.5,1.8)])
+ wall('x',4.5,16,35.5,[(7,1.65),(12.7,1.8)])
+ for x in (-9,-2.5,4.5,10.5):wall('z',35.5,42,x)
+ wall('z',0,16.5,-8,[(1.65,1.64),(6.65,1.64),(13.6,1.8)])
+ for z in (5,10,16.5):wall('x',-16,-8,z)
+ wall('z',16.5,31.8,-8.5,[(17.9,1.8),(24,1.75),(28.5,2)])
+ for z in (22,26,31.8):wall('x',-16,-8.5,z)
+ wall('z',18.5,31.8,8.5,[(22.2,1.65),(27.7,1.8)])
+ for z in (18.5,24.6,31.8):wall('x',8.5,16,z)
+
+ # Two exam rooms share a recovery room with observation windows flanking the door.
+ wall('x',-5,5,31.8)
+ for x in (-5,5):wall('z',18.5,31.8,x,[(27.7,1.8)])
+ wall('z',24.5,31.8,0)
+ wall('x',-5,5,24.5,[(-2.5,1.9),(2.5,1.9)])
+ wall('x',-5,5,18.5,[(0,2.1)],glazing=[(-2.95,2.75),(2.95,2.75)])
+ wall('z',0,15,-4.5,[(2.95,1.8),(7.65,1.7)])
+ wall('z',0,15,2)
+ for z in (5,10):wall('x',-4.5,2,z)
+ wall('x',-4.5,16,15,[(-2.5,1.6),(10.5,2.4)])
+
+ for side in (-1,1):
+  for z in openings(side):
+   prop('Sash',side*15.79,1.198,z,90*side)
+   block(side*15.808,1.939,z,.011,1.369,2.621,'Window')
+ for z in (0,5):wc(z,z==0)
+ # Preserve the five corridor posts. The operating theatre has a clear span.
+ for x in (-7.49,7.49):
+  for z in (9.1,19.3,30.6):
+   if x>0 and z==9.1:continue
+   pillar(x,z)
+ # Painted routes and ceiling services follow the two circulation aisles.
+ for x,lo in [(-6.25,1.1),(6.75,16.75)]:
+  for offset,width,k in [(0,.095,'Teal'),(.18,.055,'Gold')]:
+   block(x+offset,.003,(lo+33.65)/2,width,.004,33.65-lo,k)
+  for side in (-1,1):
+   for j in range(15 if x<0 else 8):
+    prop('ServicePipe',x+side*.42,3.216,32.58-j*2.092)
+  for z in (4,12,18,24,29,33.65):
+   if z>=lo:lamp(x,z,'cool',.43)
+ for z in (16.75,33.65):
+  block(.25,.008,z,13,.003,.094,'Teal')
+  lamp(0,z,'cool',.36)
+ for x,z in ((1,38.4),(-12,33.65),(12,33.65),(13.7,16.75),(5.7,4),(12.3,4),(5.7,11),(12.3,11)):
+  lamp(x,z,'cool',.43)
+ sign(1,42,'비상계단',0)
+ letters('2F',1,3.26,41.89,.48,0,accent)
+ sign(16,16.75,'승강기',-1)
+ for x in (-2.5,2.5):sign(x,24.5,'내시경 회복실',2)
+
+ # Room extents, primary doorway and the outward-facing side of its header.
+ for name,left,bottom,right,top,ex,ez,face in [
+  ('소아청소년과',-16,35.5,-9,42,-11.6,35.5,0),
+  ('내과',-9,35.5,-2.5,42,-5.5,35.5,0),
+  ('신경과',4.5,35.5,10.5,42,7,35.5,0),
+  ('신경외과',10.5,35.5,16,42,12.7,35.5,0),
+  ('CT실',-16,26,-8.5,31.8,-8.5,28.5,1),
+  ('초음파실',-16,22,-8.5,26,-8.5,24,1),
+  ('채혈실',-4.5,5,2,10,-4.5,7.65,-1),
+  ('흉부외과',8.5,18.5,16,24.6,8.5,22.2,-1),
+  ('제1내시경실',-5,24.5,0,31.8,-5,27.7,-1),
+  ('제2내시경실',0,24.5,5,31.8,5,27.7,1),
+  ('중앙수술실',2,0,16,15,10.5,15,2),
+  ('내시경 회복실',-5,18.5,5,24.5,0,18.5,0),
+  ('탈의실',-4.5,10,2,15,-2.5,15,2),
+  ('폐기능검사실',-16,10,-8,16.5,-8,13.6,1),
+  ('여자 화장실',-16,5,-8,10,-8,6.65,1),
+  ('남자 화장실',-16,0,-8,5,-8,1.65,1),
+  ('처치실',-4.5,0,2,5,-4.5,2.95,-1),
+  ('정형외과',8.5,24.6,16,31.8,8.5,27.7,-1),
+  ('특수촬영실',-16,16.5,-8.5,22,-8.5,17.9,1),
+ ]:
+  x,z=(left+right)/2,(bottom+top)/2
+  room(name,x,z,ex,ez,face)
+  info['rooms'][-1].update(left=left,bottom=bottom,right=right,top=top)
+  if name!='중앙수술실':lamp(x,z)
+ join_wall_ends()
+ save()
+
+def pillar(x,z):
+ block(x,1.81,z,.58,3.62,.6,'Ivory',True);block(x,.67,z,.6,1.34,.64,'Sea')
+ block(x,1.325,z,.64,.083,.69,'Skirt')
+ letters(str(deck+1)+'F',x,1.87,z-.314,.265,0,accent)
+
 def roomset(floor):
  global accent,patterns,deck
  deck=floor
@@ -359,13 +463,21 @@ def roomset(floor):
  start('Ward'+str(floor+1))
  bounds(0,-.16,21,32,.32,42);block(0,3.76,21,32,.2,42,'Ivory',True)
  def openings(side):
+  if floor==1:return (2.8,7.5,13,37.8) if side<0 else (21.5,27.5,38.38)
   return (2.8,7.5,13,20.5,27.5,37.8) if side<0 else (3.42,11.65,21.5,27.5,38.38)
  for a in [-16,16]:
   pos=0
   for mid in openings(a):
-   wall('z',pos,mid-1.283,a,jambs=(pos>0,True))
+   # The east elevator is a sealed landing, not a swing door.
+   lift=floor==1 and a>0 and pos==0
+   wall('z',pos,mid-1.283,a,[(16.75,2.175)] if lift else (),jambs=(pos>0,True),sealed=lift)
    # Meet the recessed green panels flush below the sill, keeping the wall collider.
    block(a,.623,mid,.199,1.246,2.574,'Sea')
+   if floor==1:
+    # Match each jamb inset exactly to carry the skirting and crash rail across the sill.
+    for m,h,height,depth,width in [('Plinth',.075,.15,.215,2.582),('Nickel',.16,.015,.23,2.590),
+                                  ('Trim',.9,.128,.241,2.582),('Jade',.9,.083,.254,2.590)]:
+     block(a,h,mid,depth,height,width,m)
    bounds(a,.623,mid,.18,1.246,2.566)
    block(a,3.155,mid,.18,1.09,2.566,'Chalk',True)
    # Return the jambs and sill behind the sash so the trim ends stay concealed.
@@ -376,7 +488,7 @@ def roomset(floor):
    bounds(a,1.928,mid,.18,1.364,2.566)
    pos=mid+1.283
   wall('z',pos,42,a,jambs=(True,False))
- wall('x',-16,16,0,[(0,3.12)])
+ wall('x',-16,16,0,[] if floor==1 else [(0,3.12)])
  wall('x',-16,16,42,[(1,2.48)])
  # One row per X, one three-digit code per tile (atlas index + quarter turns).
  with open(SRC+'Tiles'+str(floor+1)+'.txt') as file:
@@ -386,6 +498,7 @@ def roomset(floor):
   for j in range(53):
    x=i*.8-16;z=j*.8;z1=min(42,z+.8)
    add('WardStone',[(x,.001,z),(x+.8,.001,z),(x+.8,.001,z1),(x,.001,z1)],[(0,1,2,3)])
+ if floor==1:return outpatient_floor(openings)
  for x in [-6.52,6.52]:
   block(x,.003,18,.095,.004,30,accent)
   block(x+.18,.003,18,.055,.004,30,'Gold')
@@ -532,9 +645,7 @@ def roomset(floor):
   letters(str(floor+1)+'F',x,3.26,z+(-.11 if back else .11),.48,0 if back else 2,accent)
  for z in [9.1,19.3,30.6]:
   for x in [-7.49,7.49]:
-   block(x,1.81,z,.58,3.62,.6,'Ivory',True);block(x,.67,z,.6,1.34,.64,'Sea')
-   block(x,1.325,z,.64,.083,.69,'Skirt')
-   letters(str(floor+1)+'F',x,1.87,z-.314,.265,0,accent)
+   pillar(x,z)
  if floor==0:
   # Full-height continuous obstructions anchored inside both side walls. The
   # smaller boxes below cover equipment projecting beyond the blocked strip.
@@ -575,7 +686,9 @@ def roomset(floor):
  join_wall_ends()
  save()
 
-if __name__=='__main__':
+if __name__=='__main__' and '--ward2' in sys.argv:
+ roomset(1)
+elif __name__=='__main__':
  for index in range(4):roomset(index)
  with open(OUT+'Palette.json','w') as f:json.dump(dict(entries=[dict(key='HW_'+k,hex=v) for k,v in palette.items()]),f)
  bpy.ops.wm.save_as_mainfile(filepath=SRC+'Haewol.blend',copy=True,compress=True)

@@ -471,7 +471,7 @@ public static class HaewolReview {
     }
     static void Grid(int level,CharacterController m){
         var plan=HaewolBuilder.Plan(level);const int w=161,h=316;
-        int start=80+(level==0?5:115)*w;
+        int start=level==1?85+302*w:80+(level==0?5:115)*w;
         Vector3 P(int id)=>new((id%w-80)*.2f,.02f,(id/w-105)*.2f);
         int[] prev=new int[w*h];Array.Fill(prev,-1);
         Queue<int> q=new();q.Enqueue(start);prev[start]=start;

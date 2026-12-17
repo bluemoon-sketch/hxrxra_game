@@ -2,6 +2,7 @@ Shader "Horora/MountainNight" {
  Properties {
     _BaseMap("Rodin albedo",2D)="white"{}
     _DialPrint("Instrument print",2D)="black"{}
+    _Cockpit("Steering controls and vents",2D)="black"{}
     _Kmh("Speed",Float)=0
     _Surface("Surface",Float)=0
     _Car("Car position",Vector)=(0,0,0,0)
@@ -19,6 +20,7 @@ Shader "Horora/MountainNight" {
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
         TEXTURE2D(_DialPrint); SAMPLER(sampler_DialPrint);
+        TEXTURE2D(_Cockpit); SAMPLER(sampler_Cockpit);
         CBUFFER_START(UnityPerMaterial)
         float4 _Car, _Mist;
         float _Surface, _Kmh;
@@ -319,12 +321,80 @@ Shader "Horora/MountainNight" {
                 c=base*float3(.43,.56,.73)*(.54+.32*moon+.54*light);
                 c+=float3(.12,.22,.32)*rim*(.2+.25*light);
                 c+=float3(.83,.018,.045)*smoothstep(.035,.21,base.r-base.g);
-                // The wheel sits in front of the gauges. Keep the red centre marker on the leather only.
-                if(q.z<-.13 && q.z>-.32 && abs(q.x)<.222 && q.y>-.065){
-                    float3 leather=float3(.004,.006,.01)+ice*(.018*rim+.014*moon+.012*light*moon);
-                    float stripe=1-smoothstep(.0049,.0055,abs(q.x+.042));
-                    float3 band=lerp(leather,red*(.31+.43*moon),stripe*step(.09,q.y));
-                    c=lerp(c,band,smoothstep(-.062,-.036,q.y));
+                // Upper row of Cockpit is fixed to the tilted wheel, lower row to the fascia.
+                float3 mm=q*1000;
+                float2 steering=float2(mm.x+32,dot(mm.yz+float2(77,258),float2(.92866,.37092)));
+                float depth=dot(mm.yz+float2(77,258),float2(.37092,-.92866));
+                float insert=0;
+                if(abs(depth)<70 && abs(steering.x)<193 && abs(steering.y)<110){
+                    float2 at=steering*float2(1,-.9)+float2(256,49);
+                    insert=(1-smoothstep(170,190,abs(steering.x)))*(1-smoothstep(92,103,-steering.y))*(1-smoothstep(46,60,steering.y));
+                    float3 controls=SAMPLE_TEXTURE2D(_Cockpit,sampler_Cockpit,at/float2(512,-256)+float2(0,1)).rgb;
+                    c=lerp(min(c,ice*.019),controls*(.74+.25*light+.12*moon)+ice*(.006*rim+.008*moon),insert);
+                }
+                // Flush speaker grille on the reprofiled upper dash.
+                if(mm.y>88 && mm.z>75 && mm.z<340){
+                    float2 speaker=mm.xz-float2(353,219);
+                    float edge=roundBox(speaker,float2(105,88),19);
+                    float grille=hexScreen(speaker,4,light).r;
+                    float3 satin=ice*(.014+.28*grille+.014*exp(-abs(edge+3)*.66));
+                    c=lerp(c,ice*(.072+.012*light),1-smoothstep(18,70,edge));
+                    c=lerp(c,satin,1-smoothstep(-.8,.8,edge));
+                }
+                // Align print across the recessed vanes, accounting for camera parallax.
+                float2 forward=float2(.415,-.91);
+                float2 up=float2(.91,.415);
+                float2 board=float2(mm.x,dot(mm.yz,up));
+                float bd=dot(mm.yz,forward);
+                if(bd<108 && bd>-60 && board.x> -351 && board.x<540){
+                    float surround=smoothstep(26,56,bd)*(1-smoothstep(-42,-21,board.y));
+                    c=lerp(c,ice*(.006+.012*moon+.007*rim),surround);
+                    bool left=board.x<0;
+                    float2 origin=left?float2(-274,-57):float2(356,-176);
+                    float2 viewer=float2(eye.x,dot(eye.yz,up))*1000;
+                    float vz=dot(eye.yz,forward)*1000;
+                    float2 slot=lerp(viewer,board,(vz-(left?68:57))/(vz-bd))-origin;
+                    float2 edge=abs(slot)-(left?float2(69,48):float2(158,40));
+                    float cover=1-smoothstep(0,5,max(edge.x,edge.y));
+                    float2 at=slot*float2(1,-1)+float2(left?76:336,200);
+                    float3 grille=SAMPLE_TEXTURE2D(_Cockpit,sampler_Cockpit,at/float2(512,-256)+float2(0,1)).rgb;
+                    c=lerp(c,grille*(.69+.25*light+.13*moon),cover);
+                    // Suppress the old painted rocker along the right bezel of the display.
+                    float bezelMask=1-smoothstep(0,6,roundBox(board-float2(503,-27),float2(19,74),5));
+                    c=lerp(c,float3(.002,.003,.005),bezelMask);
+                    if(board.x>192 && board.y> -121 && bd<49){
+                        float2 fascia=lerp(viewer,board,(vz-18)/(vz-bd));
+                        float2 glass=fascia-float2(345,-23);
+                        float bezel=roundBox(glass,float2(131,79),6);
+                        float sheen=saturate(.45+glass.y*.005-glass.x*.001);
+                        float3 panel=float3(.002,.004,.008)+ice*(.016*sheen*sheen+.023*exp(-abs(bezel)*.76));
+                        c=lerp(c,panel,1-smoothstep(2,7,bezel));
+                        float2 buttons=fascia-float2(492,-29);
+                        float2 strip=float2(474,73)+buttons*float2(1.4,-1);
+                        float3 keys=SAMPLE_TEXTURE2D(_Cockpit,sampler_Cockpit,strip/float2(512,-256)+float2(0,1)).rgb;
+                        c=lerp(c,keys,1-smoothstep(0,2,roundBox(buttons,float2(14,64),4)));
+                    }
+                }
+                // Dash UV2 holds the grip mask and depth around the leather cross-section.
+                if(i.panel.x>0){
+                    float2 hub=steering*.001;
+                    float angle=atan2(hub.x,hub.y);
+                    float marker=abs(angle)*223;
+                    float aa=clamp(fwidth(marker)*.6,.12,1.4);
+                    float3 leather=float3(.004,.006,.01)+ice*(.022*rim+.016*moon+.013*light*moon);
+                    float glint=pow(saturate(dot(n,normalize(float3(-.35,.58,-.79)))),16);
+                    leather+=ice*glint*(.013+.011*light);
+                    // Recessed inner seam with short red stitches, softened in the wide shot.
+                    float seam=length(hub)*1000-206.5;
+                    float pitch=frac(angle*24.83+.5)-.5;
+                    float stitch=1-smoothstep(.21,.41,abs(pitch));
+                    float inside=smoothstep(.15,.46,i.panel.y);
+                    leather*=1-.48*inside*exp(-abs(seam)*1.4);
+                    leather+=red*.135*inside*stitch*(1-smoothstep(.46-aa,.46+aa,abs(seam)));
+                    float stripe=1-smoothstep(5.8-aa,5.8+aa,marker);
+                    float3 band=lerp(leather,red*(.32+.41*moon)+ice*.032*glint,stripe);
+                    band*=1-.44*exp(-abs(marker-6.2)*1.9);
+                    c=lerp(c,band,i.panel.x*(1-insert));
                 }
                 if(abs(q.z-.6*q.y)<.047 && abs(face.x)<182 && abs(face.y+7)<87){
                     float2 center=face+float2(0,6);

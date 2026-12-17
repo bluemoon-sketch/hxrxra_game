@@ -27,7 +27,7 @@ namespace Ponyeo {
         WardPath path;
         Vector3 lastSeen;
         const int PatientKnockdownHits=6;
-        internal const int WardenEscapeHits=40;
+        internal const int WardenEscapeHits=52;
         int waypoint,sample,receivedHits;
         bool left,attacking,contact;
         float recover,cooldown,idle,preview,attackTime,downTime;
@@ -225,13 +225,16 @@ namespace Ponyeo {
             }
             if(tour&&sweep!=Sweep.None&&(!tour.BlockInput||tour.Sheltering)&&SweepRoom(dt))return;
             if(tour&&tour.Hidden&&!tour.LockerHunter){
-                if(Pursuing){
-                    // Only nearby pursuers without cover keep pressure on the locker.
+                if(Pursuing&&!Resting&&HuntsByRoom){
+                    // A witness is handled by InspectLocker. Otherwise search the last
+                    // known position instead of waiting in front of the hidden player.
+                    BeginSweep(Sweep.Trail,missedEntry:true);
+                }else if(Pursuing){
                     var locker=tour.player.transform.position;
                     var toward=Flat(locker-transform.position);
                     if(!Resting&&toward.sqrMagnitude>2.1f*2.1f)MoveToward(locker,dt);
                     else{Turn(toward,dt);Play("Idle");}
-                }else if(matron&&!Resting)FollowRoute(dt);
+                }else if(voice==WardVoice.WardPatient||(matron&&!Resting))FollowRoute(dt);
                 else Play("Idle");
                 return;
             }

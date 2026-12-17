@@ -3,23 +3,20 @@ using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class WardMonster {
-        const float PoundDuration=4.5f,KnockCycle=PoundDuration/2,SearchDuration=10f;
+        const float PoundDuration=4.5f,KnockCycle=PoundDuration/2;
+        bool HuntsByRoom=>voice is WardVoice.Matron or WardVoice.WardPatient;
+        const float OpenDoorDetectionRange=7f;
+        float SearchDuration=>HuntsByRoom?(retraceDoor?7f:9f):10f;
         const float IntermediateSeconds=.5f,LastDoorSeconds=3f;
         readonly List<(HospitalDoor door,float side)> closedDoors=new();
         readonly Stack<Vector3> wayBack=new();
         float stalledAtDoor;
         float doorTime=-1;
-        bool coveredEntry;
+        bool coveredEntry,missedLockerEntry;
         enum Sweep { None, Approach, Enter, Trail, Search, Retrace, Exit, Return }
         Sweep sweep;
         const float ReturnSpeedMultiplier=2f;
-        // Matron's witness check is capped by her hearing radius even in pursuit.
-        float TrackingRange=>voice switch{
-            WardVoice.Matron=>AlertRange+1.5f,
-            WardVoice.WardPatient=>PursuitSight+1f,
-            WardVoice.Crawler=>PursuitSight+1.5f,
-            _=>PursuitSight+2f
-        };
+        float TrackingRange=>PursuitSight+(voice==WardVoice.Crawler?1.5f:2f);
         bool retraceDoor;
         internal bool SearchingForPlayer=>sweep is Sweep.Approach or Sweep.Enter or Sweep.Trail or Sweep.Search;
         bool ReturningToPatrol=>sweep is Sweep.Retrace or Sweep.Exit or Sweep.Return;
@@ -29,9 +26,9 @@ namespace Ponyeo {
 
         // Sample every pursuer on E, before the automatic walk to the locker.
         // A monster may finish forcing the door while that animation plays.
-        internal void CheckShelterCover(){
+        internal void CheckShelterCover(bool sameRoom){
             coveredEntry=false;
-            if(!Pursuing)return;
+            if(!Pursuing||(HuntsByRoom&&sameRoom))return;
             // Hiding can start before the next pursuit update has found a detour.
             path.Reset();
             if(closedDoors.Count==0){
@@ -56,17 +53,27 @@ namespace Ponyeo {
             if(!blocked){
                 // Freeze the trail at the moment of input, before the automatic walk.
                 var trail=tour.player.transform.position;
-                if(Flat(trail-transform.position).sqrMagnitude<=TrackingRange*TrackingRange)return;
+                float distance=Flat(trail-transform.position).magnitude;
+                if(HuntsByRoom){
+                    // Sample on E, not after the automatic step into the cabinet.
+                    if((distance<=OpenDoorDetectionRange||Mathf.Approximately(distance,OpenDoorDetectionRange))
+                        &&tour.SoundPathOpen(transform.position))return;
+                }else if(distance<=TrackingRange)return;
                 closedDoors.Clear();
                 StopPounding();
                 lastSeen=trail;
             }
             coveredEntry=true;
+            BeginSweep(blocked?Sweep.Approach:Sweep.Trail);
+        }
+        void BeginSweep(Sweep next,bool missedEntry=false){
+            missedLockerEntry=missedEntry;
             Pursuing=attacking=contact=false;
             idle=listen=stalledAtDoor=sweepTime=0;
+            path.Reset();
             CancelRush();
             QuietRoar();
-            sweep=blocked?Sweep.Approach:Sweep.Trail;
+            sweep=next;
         }
         internal void CompleteShelterEntry()=>coveredEntry=false;
 
@@ -246,7 +253,7 @@ namespace Ponyeo {
         }
         internal void NoticeLockerExit(){
             // Sample when the locker starts opening, even on the last frame of the search.
-            if(sweep is Sweep.Enter or Sweep.Search)ResumePursuit();
+            if(sweep is Sweep.Enter or Sweep.Search || (sweep==Sweep.Trail&&missedLockerEntry))ResumePursuit();
         }
         void ResumePursuit(){
             path.Reset();

@@ -5,8 +5,8 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         public Texture2D pauseArt,actionPlate;
-        static readonly Key[] defaults={Key.W,Key.S,Key.A,Key.D,Key.LeftShift,Key.LeftCtrl,Key.Space,Key.E,Key.F,Key.Q,Key.Digit1,Key.Digit2,Key.Digit3,Key.M,Key.I,Key.C};
-        static readonly string[] commands={"앞으로","뒤로","왼쪽","오른쪽","달리기","앉기","점프","상호작용","손전등 전원","깨살 권법","손전등 장착 / 해제","깨살 1호 장착 / 해제","깨살 3호 장착 / 해제","지도 열기 / 닫기","인벤토리 열기 / 닫기","치즈 먹기"};
+        static readonly Key[] defaults={Key.W,Key.S,Key.A,Key.D,Key.LeftShift,Key.LeftCtrl,Key.Space,Key.E,Key.F,Key.Q,Key.Digit1,Key.Digit2,Key.Digit3,Key.M,Key.I,Key.C,Key.R};
+        static readonly string[] commands={"앞으로","뒤로","왼쪽","오른쪽","달리기","앉기","점프","상호작용","손전등 전원","깨살 권법","손전등 장착 / 해제","깨살 1호 장착 / 해제","깨살 3호 장착 / 해제","지도 열기 / 닫기","인벤토리 열기 / 닫기","치즈 먹기","궁극기"};
         readonly Key[] keys=(Key[])defaults.Clone();
         int page,waiting=-1,resumeFrame=-1;
         bool cheatsOpen;
@@ -19,7 +19,8 @@ namespace Ponyeo {
             (EntryMode.AfterPharmacyNote,"약국 쪽지 획득 직후"),
             (EntryMode.EnterStorage,"창고 진입 직후"),
             (EntryMode.AfterWarden,"워든 처치 후"),
-            (EntryMode.EnterGenerator,"비상발전기실 진입 직후")
+            (EntryMode.EnterGenerator,"비상발전기실 진입 직후"),
+            (EntryMode.Outpatient,"2층 외래  ·  계단 앞")
         };
         const string prefix="Myeongsuk.controls.";
         void LoadKeys(){
@@ -198,7 +199,7 @@ namespace Ponyeo {
                 GUI.BeginGroup(list);
                 for(int i=0;i<cheatEntries.Length;i++){
                     var entry=cheatEntries[i];
-                    if(Action(new Rect(0,i*step-cheatScroll,list.width,row),$"{i+1:00}     {entry.title}","1F"))Restart(entry.mode);
+                    if(Action(new Rect(0,i*step-cheatScroll,list.width,row),$"{i+1:00}     {entry.title}",entry.mode==EntryMode.Outpatient?"2F":"1F"))Restart(entry.mode);
                 }
                 GUI.EndGroup();
                 Label(87,608,"선택한 지점으로 이동하고 기존 저장 기록을 덮어씁니다.",caption,Color.white);

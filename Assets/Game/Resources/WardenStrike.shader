@@ -10,8 +10,9 @@ Shader "Hidden/Horora/WardenStrike" {
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
-            float3 _Origin, _Forward, _PalmR, _PalmL;
-            float _Gather;
+            float3 _Origin, _Forward;
+            float3 _PalmR, _PalmL;
+            float _MistRemaining;
             float _Clock, _Contact, _Lane, _Arc, _Hand, _Segments, _Ribbons;
             float4 _Path[32];
             TEXTURE2D(_Clearance);
@@ -40,44 +41,31 @@ Shader "Hidden/Horora/WardenStrike" {
                 float2 uv=corner*2-1;
                 float3 up=float3(0,1,0), right=cross(up,_Forward);
                 float3 world,fx;
-                if(_Gather>0){
-                    // Curved, accelerating paths. Adjacent segments sample the same edge.
-                    bool stream=q<18*8;
-                    uint index=stream?q/8:q-18*8+18;
-                    float side=index%2==0?1:-1;
+                if(_MistRemaining>0){
+                    // Anchor the source in the room. Only the inner end follows the hand.
+                    uint wisp=q/6;
+                    float side=wisp%2==0?1:-1;
+                    float phase=(_Clock-.31)*(1.13+.27*hash(wisp+3.9))+(wisp/2+.38*hash(wisp+17.5))/6.0;
+                    float seed=wisp+floor(phase)*13;
+                    float a=hash(seed+9.7), b=hash(seed+37.2), c=hash(seed+71.3);
+                    float3 source=_Origin+right*side*(2.15+.91*b)+up*(.26+2.44*a)+_Forward*(.2+1.92*c);
                     float3 palm=side>0?_PalmR:_PalmL;
-                    float strength=smoothstep(0,.18,_Gather)*(.46+.54*_Gather);
-                    strength*=1-smoothstep(.955,1,_Gather);
-                    float pull=1-smoothstep(.81,.985,_Gather);
-                    if(index>=72){
-                        float radius=(.26+.23*_Gather)*(.82+.18*pull);
-                        world=palm+radius*(uv.x*UNITY_MATRIX_V[0].xyz+uv.y*UNITY_MATRIX_V[1].xyz);
-                        fx=float3(strength,0,4);
-                    }else{
-                        float a=hash(index+6.7), b=hash(index+20.1), c=hash(index+55.3);
-                        float phase=(_Clock+_Gather*_Gather)*(.78+.48*b)+c;
-                        float life=frac(phase);
-                        float angle=index*2.39996+floor(phase)*1.72;
-                        float3 dir=right*side*abs(cos(angle))+_Forward*sin(angle);
-                        float3 source=_Origin+dir*(2.14+1.48*a)+up*(.1+2.62*b*b);
-                        float3 bend=cross(up,dir)*(1.9+1.3*c)+up*(2.7*a-.86);
-                        float tail=stream?(1-(q%8+corner.x)/8):0;
-                        float u=saturate(life*1.34-tail*(.36+.15*b));
-                        float r=(1-u*u)*pull;
-                        float3 center=palm+r*(source-palm+(1-r)*bend);
-                        float3 tangent=palm-source+(2*r-1)*bend;
-                        float3 across=cross(_WorldSpaceCameraPos-center,tangent);
-                        across*=rsqrt(max(.00001,dot(across,across)));
-                        float gain=strength*smoothstep(0,.32,u)*(1-smoothstep(.89,1,u))*pull;
-                        if(stream){
-                            world=center+across*uv.y*(.079+.056*c)*(1-.63*tail);
-                            uv.x=tail;
-                            fx=float3(gain,c,3);
-                        }else{
-                            world=center+(.55+.66*c)*(uv.x*.026*tangent+uv.y*.028*across);
-                            fx=float3(gain,b,2);
-                        }
-                    }
+                    float tail=(q%6+corner.x)/6.0;
+                    float span=.31+.14*c;
+                    float u=saturate(frac(phase)*(1+span)-tail*span);
+                    float approach=u*(.38+.62*u);
+                    approach=lerp(1,approach,smoothstep(0,.15,_MistRemaining));
+                    float3 bend=up*(.55-1.32*b)+_Forward*(a-.35)*1.24;
+                    float3 center=lerp(source,palm,approach)+bend*approach*(1-approach);
+                    float3 tangent=palm-source+bend*(1-2*approach);
+                    float3 across=cross(_WorldSpaceCameraPos-center,tangent);
+                    across*=rsqrt(max(.0001,dot(across,across)));
+                    float width=(.15+.13*a)*(1-.62*approach)*(.65+.55*tail);
+                    world=center+across*uv.y*width;
+                    uv.x=tail;
+                    float gain=smoothstep(.31,.61,_Clock)*smoothstep(0,.13,_MistRemaining);
+                    gain*=smoothstep(0,.19,u)*(1-smoothstep(.88,1,u));
+                    fx=float3(gain,b,3);
                 }else if(q<(uint)_Ribbons){
                     // Three tapered filaments along each animated hand, newest samples first.
                     uint segments=max(1u,(uint)_Segments);
@@ -155,17 +143,15 @@ Shader "Hidden/Horora/WardenStrike" {
                 float visibility=saturate((limit-length(i.delta.xz))*8)*smoothstep(-.04,.06,i.delta.y);
                 float gain=i.fx.x*visibility*smoothstep(.27,.94,distance(_WorldSpaceCameraPos,i.delta+_Origin));
                 float2 uv=i.uv;
-                if(i.fx.z>3.5){
-                    float glow=pow(saturate(1-dot(uv,uv)),4);
-                    return half4(gain*glow*(float3(.64,.042,.006)+glow*glow*float3(.62,.16,.02)),0);
-                }
                 if(i.fx.z>2.5){
-                    float tail=uv.x;
-                    float filament=exp2(-abs(uv.y)*17);
-                    float haze=pow(saturate(1-abs(uv.y)),3);
-                    float3 heat=lerp(float3(2.8,1.08,.31),float3(.93,.045,.016),smoothstep(0,.55,tail));
-                    float fade=(1-tail*tail)*smoothstep(0,.16,tail);
-                    return half4(gain*fade*(heat*filament+float3(.79,.035,.009)*haze),0);
+                    float2 p=uv*float2(2.2,2.6)+i.fx.y*47;
+                    p.y+=1.3*noise(p*.76+_Clock*.52);
+                    float density=.55*noise(p)+.31*noise(p*2.4)+.14*noise(p*5.7);
+                    float edge=1-smoothstep(.04,.98,abs(uv.y));
+                    float plume=smoothstep(0,.23,uv.x)*(1-smoothstep(.26,1,uv.x));
+                    float alpha=.19*gain*edge*plume*smoothstep(.24,.79,density);
+                    // Premultiplied grey-white mist, with no additive core or light.
+                    return half4(float3(.45,.47,.48)*alpha,alpha);
                 }
                 if(i.fx.z>.5&&i.fx.z<1.5){
                     float2 p=uv*2.4+i.fx.y*35-float2(0,_Clock*1.4);
