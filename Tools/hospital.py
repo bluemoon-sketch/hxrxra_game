@@ -488,7 +488,7 @@ def roomset(floor):
    bounds(a,1.928,mid,.18,1.364,2.566)
    pos=mid+1.283
   wall('z',pos,42,a,jambs=(True,False))
- wall('x',-16,16,0,[] if floor==1 else [(0,3.12)])
+ wall('x',-16,16,0,[(0,3.12)] if floor==0 else [])
  wall('x',-16,16,42,[(1,2.48)])
  # One row per X, one three-digit code per tile (atlas index + quarter turns).
  with open(SRC+'Tiles'+str(floor+1)+'.txt') as file:
@@ -636,13 +636,8 @@ def roomset(floor):
  if floor==0:
   prop('LinenCart',-6.97,0,35.43);bounds(-6.97,.86,35.43,.708,1.72,.697)
   prop('SupplyCrate',14.89,0,35.63);bounds(14.89,.56,35.63,1.036,1.114,1.016)
- for z in [0,42]:
-  if z==0 and floor==0:continue
-  back=(z==42);x=1 if back else 0
-  if (floor==3 and back):
-   block(x,1.3,z,2.6,2.6,.18,'Plinth',True);continue
-  sign(x,z,'비상계단   '+('▲' if back else '▼'),0 if back else 2)
-  letters(str(floor+1)+'F',x,3.26,z+(-.11 if back else .11),.48,0 if back else 2,accent)
+ sign(1,42,'비상계단   ▲' if floor==0 else '비상계단',0)
+ letters(str(floor+1)+'F',1,3.26,41.89,.48,0,accent)
  for z in [9.1,19.3,30.6]:
   for x in [-7.49,7.49]:
    pillar(x,z)

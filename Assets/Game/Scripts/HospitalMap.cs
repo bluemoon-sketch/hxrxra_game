@@ -395,7 +395,7 @@ namespace Ponyeo {
             }
             Vector3 world=floors[level].transform.InverseTransformPoint(player.transform.position);
             bool outside=level==0&&world.z<0;
-            Vector2 here=PlanPoint(world.x,world.z);
+            Vector2 here=world.z>=42?PlanPoint(1,41.4f):PlanPoint(world.x,world.z);
             // The second-floor artwork already includes its own labels and lift.
             if(level!=1){
                 Print(level==0?firstFloorMapName:$"명숙 종합병원    /    {level+1}층 안내도",new Vector2(386,88),40,ink);
@@ -419,8 +419,8 @@ namespace Ponyeo {
                 }
                 Place("직원 통로",PlanPoint(0,32.2f),teal);
                 Place(LobbyName(level),PlanPoint(0,4.6f),teal);
-                if(level<3)Place($"↑ {level+2}층",PlanPoint(1,40),teal);
-                Print(level==0?"정문":$"↓ {level}층",new Vector2(564,1301),29,rust);
+                Place(level==0?"↑ 2층":level==2?"↓ 2층  ↑ 4층":"↓ 3층",PlanPoint(1,40),teal);
+                if(level==0)Print("정문",new Vector2(564,1301),29,rust);
             }
             if(outside)Print("현재 위치   정문 밖",new Vector2(239,1301),25,rust);
             else{

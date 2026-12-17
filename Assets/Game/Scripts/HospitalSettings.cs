@@ -232,7 +232,7 @@ namespace Ponyeo {
             releasedDoors=(DoorLock)Progress(releasedKey);
             RestoreWarden(generatorSkip||mode==EntryMode.AfterWarden||Progress(wardenKey)==1);
             if(enteredGenerator)releasedDoors|=DoorLock.Generator;
-            releasedDoors&=~DoorLock.Upstairs;
+            if(id is >=1 and <=7)releasedDoors|=DoorLock.Upstairs;
             if(wardenGone)releasedDoors|=DoorLock.StorageLink;
             if(examSkip)releasedDoors|=DoorLock.DispensaryBoards;
             if(guardSkip)releasedDoors|=guardDoors;

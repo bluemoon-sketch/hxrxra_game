@@ -249,12 +249,12 @@ public static class HaewolBuilder {
         int clinicIndex=0;
         foreach(var d in plan.doors){
             bool stall=d.axis=="stall",stairs=d.z<.2f||d.z>41.8f;
-            if(d.z<.2f&&i==0||d.z>41.8f&&i==3)continue;
+            if(d.z<.2f)continue;
             var door=Node(stall?"Cubicle":stairs?"Fire door":"Ward door",f).AddComponent<HospitalDoor>();
             door.transform.localPosition=new Vector3(d.x,stall?.154f:.026f,d.z);
             door.transform.localRotation=Quaternion.Euler(0,d.axis=="z"?90:0,0);
             door.span=d.width-(stall?.01f:.128f);
-            door.stair=stairs?(i==1||d.z<.2f?-1:1):0;
+            door.stair=stairs?(i==0?1:-1):0;
             door.stall=stall;
             door.hinges=new Transform[stall?1:2];
             float w=door.span/door.hinges.Length;

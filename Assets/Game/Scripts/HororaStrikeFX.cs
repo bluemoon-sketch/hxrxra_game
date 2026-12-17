@@ -38,6 +38,8 @@ namespace Ponyeo {
         }
 
         void StrikeBurst(Vector3 point,Vector3 normal,bool body){
+            // The charged cutter already emits its own circular shock front.
+            if(ultimate&&UsingCutters)return;
             bursts.Add(new ContactBurst{
                 point=point+normal*(body?.092f:.035f),normal=normal,start=Time.time,
                 weight=(heavy?1.24f:Bar?1:.79f)*(body?1:.62f),

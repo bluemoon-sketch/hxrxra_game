@@ -34,7 +34,7 @@ namespace Ponyeo {
                 return delta.z>0&&delta.sqrMagnitude<=reach*reach&&
                     Vector3.Dot(player.view.transform.forward,delta.normalized)>.24f;
             }
-            if(Facing(badgeReader,1.58f)){
+            if(DoorLocked(stairGate)&&Facing(badgeReader,1.58f)){
                 nearReader=!use;
                 if(use){
                     player.StopLocomotion();
@@ -77,7 +77,10 @@ namespace Ponyeo {
                 :ArrivalDialogue.Scene.ReaderBeforeGuardKeys;
             yield return InspectCloseup(readerFace.position,new Vector3(.16f,.045f,-.51f),
                 TapParkBadge(),mainOn?null:offlineReaction);
-            if(mainOn)yield return FinishDemo();
+            if(mainOn){
+                ReleaseDoor(DoorLock.Upstairs);
+                if(!stairGate.Open)yield return OpenDoor(stairGate);
+            }
         }
 
         IEnumerator TapParkBadge(){
@@ -96,60 +99,6 @@ namespace Ponyeo {
                 yield return null;
             }
             Destroy(card.gameObject);
-        }
-
-        // Keep the last playable checkpoint on 1F. This door goes straight to the
-        // demo ending, so neither its opening nor the ascent calls SetLevel.
-        IEnumerator FinishDemo(){
-            InSequence=true;
-            PlayerDoor=stairGate;
-            var gate=stairGate.transform;
-            var body=player.transform;
-            var cam=player.view;
-            var lamp=player.flashlight;
-            player.ShowEquipment(false);
-            player.SetPlayerVisible(true);
-            cam.clearFlags=CameraClearFlags.SolidColor;
-            cam.backgroundColor=Color.black;
-            cam.fieldOfView=52;
-            var start=gate.InverseTransformPoint(body.position);
-            var landing=new Vector3(0,start.y,.12f);
-            var walk=landing-start;
-            float approach=Mathf.Max(.85f,walk.magnitude/1.32f);
-            var facing=body.rotation;
-            var stride=gate.rotation*Quaternion.LookRotation(walk);
-            const float slide=1.1f,lead=.45f;
-            doorAudio.Interior(cues,stairGate,false);
-            for(float t=0;t<approach+lead;t+=Time.deltaTime){
-                stairGate.Swing(t/slide,-1);
-                float u=Mathf.Clamp01((t-lead)/approach);
-                var pose=Quaternion.Slerp(facing,stride,Phase(t,.12f,.58f));
-                body.SetPositionAndRotation(gate.TransformPoint(Vector3.Lerp(start,landing,u)),
-                    Quaternion.Slerp(pose,gate.rotation,Phase(u,.55f,1)));
-                if(t>=lead)player.UpdateGait(walk.magnitude/approach,false);
-                cam.transform.position=gate.TransformPoint(.86f,1.61f,-3.95f+.94f*u);
-                cam.transform.LookAt(gate.TransformPoint(-.41f*(1-u),1.28f,0));
-                lamp.enabled=player.lightOn;
-                lamp.transform.SetPositionAndRotation(body.position+Vector3.up*1.26f,body.rotation);
-                yield return null;
-            }
-            stairGate.Swing(1,-1);
-            // Reverse to a close shot from the landing. Lift on alternating footfalls.
-            cam.fieldOfView=40;
-            float beat=player.animationPlayer["Walk"].length*.5f;
-            player.UpdateGait(1.125f,false);
-            for(float t=0;t<beat*5;t+=Time.deltaTime){
-                float steps=t/beat;
-                float rise=Mathf.Floor(steps)+Mathf.SmoothStep(0,1,Mathf.Repeat(steps,1));
-                var at=gate.TransformPoint(0,start.y+.166f*rise,.12f+.31f*steps);
-                body.SetPositionAndRotation(at,gate.rotation);
-                cam.transform.position=gate.TransformPoint(.37f,2.25f+.11f*steps,2.02f+.20f*steps);
-                cam.transform.LookAt(at+Vector3.up*1.22f);
-                lamp.transform.SetPositionAndRotation(at+Vector3.up*1.26f,gate.rotation*Quaternion.Euler(-15,0,0));
-                yield return null;
-            }
-            PlayerDoor=null;
-            ShowEnding(true);
         }
 
         IEnumerator InspectCloseup(Vector3 target,Vector3 offset,IEnumerator action,ArrivalDialogue.Scene? reaction=null){

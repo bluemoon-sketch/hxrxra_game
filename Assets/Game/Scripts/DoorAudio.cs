@@ -30,11 +30,14 @@ namespace Ponyeo {
         }
         public void Interior(AudioSource source,HospitalDoor door,bool closing){
             if(door.Sliding)source.PlayOneShot(Resources.Load<AudioClip>(closing?"Doors/PowerClose":"Doors/PowerOpen"),.73f);
-            else if(door.stair!=0)fireOpen.Play(source,.60f);
+            else if(door.stair!=0)(closing?fireClose:fireOpen).Play(source,.60f);
             else if(door.stall)(closing?stallClose:stallOpen).Play(source,.51f);
             else (closing?clinicClose:clinicOpen).Play(source,.62f);
         }
-        public void BehindOnStairs(AudioSource source)=>fireClose.Play(source,.27f);
+        public void BehindOnStairs(AudioSource source,HospitalDoor door){
+            if(door.Sliding)source.PlayOneShot(Resources.Load<AudioClip>("Doors/PowerClose"),.25f);
+            else fireClose.Play(source,.27f);
+        }
         public void OpenLocker(AudioSource source,bool exiting)=>
             source.PlayOneShot(exiting?lockerExit:lockerOpen,.52f);
         public void CloseLocker(AudioSource source)=>lockerClose.Play(source,.52f);

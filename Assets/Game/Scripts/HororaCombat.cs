@@ -361,6 +361,8 @@ namespace Ponyeo {
             foreach(var hit in hits){
                 var collider=hit.collider;
                 if(!collider)continue;
+                // A wide horizontal spin should not strike the floor or ceiling.
+                if(radial&&(collider.bounds.max.y<origin.y-.67f||collider.bounds.min.y>origin.y+.67f))continue;
                 var direction=radial?(collider.bounds.center-origin).normalized:forward;
                 var contact=hit.point;
                 // Initial overlaps have a zero hit point. Recover the front surface at close range.

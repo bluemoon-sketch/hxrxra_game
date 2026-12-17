@@ -133,7 +133,7 @@ namespace Ponyeo {
                 Animate(Crouched?"Crouch":"Idle",Time.timeScale==0?0:.08f);
         }
         public void UpdateGait(float actualSpeed,bool run,bool backwards=false){
-            if(Busy||!animationPlayer)return;
+            if((Busy&&!MobileUltimate)||!animationPlayer)return;
             string clip=Crouched?(actualSpeed>.1f?"Sneak":"Crouch"):actualSpeed>.12f?(run&&actualSpeed>1.5f?"Run":"Walk"):"Idle";
             var state=animationPlayer[clip];
             if(state==null)return;
@@ -142,7 +142,7 @@ namespace Ponyeo {
             if(backwards && (clip is "Walk" or "Run" or "Sneak"))state.speed=-state.speed;
         }
         Vector2 ResolveTravel(bool left,bool right,float forward){
-            if(forward==0&&(Busy||TurningBack||waitForRelease))return Vector2.zero;
+            if(forward==0&&((Busy&&!MobileUltimate)||TurningBack||waitForRelease))return Vector2.zero;
             return new Vector2((right?1:0)-(left?1:0),forward);
         }
         Vector2 ReadTravelInput(Mouse m){
@@ -182,7 +182,7 @@ namespace Ponyeo {
         }
         void Update(){
             if(!tour||tour.BlockInput)return;
-            if(ultimate)return;
+            if(ultimate&&!Bar)return;
             var k=Keyboard.current;var m=Mouse.current;if(k==null||m==null)return;
             bool input=tour.ReadControls;
             if(TurningBack){FaceEntrance();input=false;}
@@ -198,7 +198,11 @@ namespace Ponyeo {
             if(input&&tour.Down(Key.Space))Jump(direction,run);
             if(!Busy||Jumping)FaceTravel(Jumping?takeoff:direction,Time.deltaTime);
             UpdateCombo(k,input);
-            if(input&&tour.Down(Key.R)&&BeginUltimate())return;
+            if(input&&!ultimate&&tour.Down(Key.R)&&BeginUltimate()&&!Bar)return;
+            if(MobileUltimate){
+                transform.rotation=Quaternion.Euler(0,yaw,0);
+                if(chargingCutter&&input&&!tour.Held(Key.R))ReleaseCutter();
+            }
             if(input&&m.leftButton.wasPressedThisFrame) Attack(false);
             if(input&&tour.Down(Key.Q)) Attack(true);
             if(hitPending){
@@ -209,7 +213,7 @@ namespace Ponyeo {
                     shakeUntil=Time.time+(heavy?.14f:.06f);
                 }
             }
-            float speed=Busy?.35f:Crouched?.70f:(run?runSpeed:walkSpeed);
+            float speed=Busy&&!MobileUltimate?.35f:Crouched?.70f:(run?runSpeed:walkSpeed);
             if(Jumping&&loadingJump&&Time.time>=launchAt){
                 loadingJump=false;gravity=5.05f;
                 Timed(takeoff.sqrMagnitude>.01f?"Leap":"Jump",.455f,.025f);

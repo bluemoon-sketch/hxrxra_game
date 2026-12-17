@@ -83,6 +83,7 @@ namespace Ponyeo {
             PrepareWardClutter();
             PrepareGuardOffice();
             PrepareElectricalRoom();
+            PrepareStairwell();
             PreparePharmacy();
             PreparePharmacyNote();
             StartEntry();
@@ -145,15 +146,10 @@ namespace Ponyeo {
             EnterLevel(dest,descending);
             SaveEntry(level*2+(descending?1:0));
         }
-        GameObject operatingTheatre;
         void EnterLevel(int dest,bool descending){
-            if(dest==1 && !operatingTheatre)
-                operatingTheatre=Instantiate(Resources.Load<GameObject>("OperatingTheatre"),floors[1].transform,false);
-            level=dest;
-            for(int i=0;i<4;i++)floors[i].SetActive(i==dest);
-            grounds.SetActive(dest==0);
-            // Both directions share the north landing on the outpatient floor.
-            bool northLanding=descending||dest==1;
+            arrivalFrom=-1;
+            ActivateLevel(dest);
+            bool northLanding=descending||dest!=0;
             player.Teleport(northLanding?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f));
             if(northLanding){player.yaw=180;player.transform.rotation=Quaternion.Euler(0,180,0);}
             SetAtmosphere(true);Physics.SyncTransforms();
@@ -360,6 +356,7 @@ namespace Ponyeo {
         }
         void Update(){
             var k=Keyboard.current;
+            if(Entered&&!onTitle&&!ending&&!InFlashback&&!BlockInput)UpdateStairs();
             if(guidePage!=0){UpdateSurvivalGuide(k);return;}
             if(EatingCheese&&!paused)UpdateCheese();
             if(player.hp<=0&&Entered&&!onTitle&&!ending)ShowEnding(false);

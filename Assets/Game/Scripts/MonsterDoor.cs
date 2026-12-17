@@ -5,7 +5,7 @@ namespace Ponyeo {
     public sealed partial class WardMonster {
         const float PoundDuration=4.5f,KnockCycle=PoundDuration/2;
         bool HuntsByRoom=>voice is WardVoice.Matron or WardVoice.WardPatient;
-        const float OpenDoorDetectionRange=7f;
+        const float OpenDoorDetectionRange=6.5f;
         float SearchDuration=>HuntsByRoom?(retraceDoor?7f:9f):10f;
         const float IntermediateSeconds=.5f,LastDoorSeconds=3f;
         readonly List<(HospitalDoor door,float side)> closedDoors=new();

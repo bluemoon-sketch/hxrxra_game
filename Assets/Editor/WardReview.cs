@@ -228,7 +228,7 @@ public static class WardReview {
                 yield return OpenEscape(t,pursuer,Door(-4.9f,34.35f),Check,leaveOnReturn:true);
             yield return LinenPatrol(t,m,Door(-4.9f,34.35f),Check);
             foreach(var pursuer in new[]{m,matron})
-                foreach(var (closed,distance) in new[]{(false,7f),(false,7.01f),(true,7f)})
+                foreach(var (closed,distance) in new[]{(false,6.5f),(false,6.51f),(true,6.5f)})
                     yield return LinenSearch(t,pursuer,Door(-4.9f,34.35f),closed,distance,Check);
             yield return SideCorridor(t,m,Door(-4.9f,34.35f),Check);
             yield return DoorChain(t,matron,Door(2.92f,25.04f),Door(-4.7f,27.55f),Door(-8,26.57f),Check);
@@ -775,7 +775,8 @@ public static class WardReview {
         float side=linen.Side;
         linen.Swing(closed?0:1,-1);
         p.hp=100;
-        p.Teleport(locker.TransformPoint(-.08f,.02f,-1.07f));
+        // Leave clearance for the monster's collider against a closed door.
+        p.Teleport(locker.TransformPoint(-.08f,.02f,closed?-1.50f:-1.07f));
         p.yaw=locker.eulerAngles.y;p.transform.rotation=locker.rotation;p.PlaceCamera(1);
         // Hold the monster on the corridor side, directly in line with the door centre.
         var start=new Vector3(-6.11f,.02f,30.77f);
@@ -788,7 +789,7 @@ public static class WardReview {
         Physics.SyncTransforms();
         bool entered=actor.Pursuing&&t.TryLocker(true);
         string label=$"{actor.voice} linen door {(closed?"closed":"open")} {distance:F2}m";
-        bool caught=!closed&&distance<=7;
+        bool caught=!closed&&distance<=6.5f;
         check(label+" detection on input",entered&&actor.Pursuing==caught);
         if(entered&&caught){
             bool hidden=false;

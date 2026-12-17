@@ -42,7 +42,24 @@ Shader "Hidden/Horora/Ultimate" {
                     float a=u*TWO_PI;
                     float3 around=side*cos(a)+_Forward*sin(a);
                     core=.8;
-                    if(band==3){
+                    if(_Tool>1.5&&last>.5){
+                        // A round compression front and its softer inner echo.
+                        // Two lower ripples run along the floor from the same point.
+                        float delay=band*.061;
+                        float p=saturate((age-delay)/(.59+.055*band));
+                        float expansion=1-(1-p)*(1-p);
+                        float width=band==0?.26:band==1?.12:band==2?.19:.07;
+                        float radius=.23+expansion*(band<2?1.82-.39*band:3.18-.18*band);
+                        float offset=uv.y*width*(.7+.6*expansion);
+                        if(band<2){
+                            float3 axis=right*cos(a)+up*sin(a);
+                            world=_Impact+axis*(radius+offset);
+                        }else{
+                            world=float3(_Impact.x,_Origin.y+.064,_Impact.z)+around*(radius+offset);
+                        }
+                        strength=step(delay,age)*(1-p)*(band==0?2.2:band==1?.83:1.65);
+                        core=band==0?1:.55;
+                    }else if(band==3){
                         // Ripples settle into the ground plane on each beat.
                         float radius=(.4+sqrt(life)*(1.12+last*1.47));
                         world=_Origin+around*(radius+uv.y*.09)+float3(0,.049,0);
@@ -63,9 +80,11 @@ Shader "Hidden/Horora/Ultimate" {
                         float radius=1.15+.27*band+.17*cos(phase+u*3)+.35*u;
                         float edge=sin(u*PI);
                         world=_Origin+(side*sin(-arc)+_Forward*cos(arc))*radius;
-                        world.y+=.29+.38*band+.4*u+.18*sin(arc*2+band)+uv.y*(.025+.19*edge);
+                        float rise=smoothstep(4.25,4.64,t-.13*u);
+                        world.y+=.29+.38*band+.4*u+.18*sin(arc*2+band)+uv.y*(.025+.19*edge)
+                                 +1.13*rise-.21*smoothstep(3.61,4.24,t);
                         strength=power*edge*(.47+.48*u)*smoothstep(.12,.64,t);
-                    }else if(last<.5){
+                    }else{
                         // Converging orbits trail the cutter tip as it rises.
                         float charge=smoothstep(.3,3.63,t);
                         float arc=a*.86+band*2.094+t*(2+charge*5);
@@ -73,15 +92,8 @@ Shader "Hidden/Horora/Ultimate" {
                         float3 vertical=up*cos(band*1.05)+_Forward*sin(band*1.05);
                         world=_Tip+radius*(right*cos(arc)+vertical*sin(arc));
                         strength=power*sin(u*PI)*(.56+.52*charge);
-                    }else{
-                        // The stored energy fractures into intersecting vertical cuts.
-                        float arc=(band-1)*.72;
-                        float3 direction=side*sin(arc)+float3(0,cos(arc),0);
-                        float3 width=side*cos(arc)-float3(0,sin(arc),0);
-                        world=_Impact+direction*uv.x*(1.55+life)+width*uv.y*.24+_Forward*(.16*band);
-                        strength=burst*2.4;
                     }
-                    if(_Tool<1.5||last<.5||band==3)uv.x=0;
+                    uv.x=0;
                 }else if(q==192){
                     float glow=power*(_Tool>1.5?.38+.7*smoothstep(.6,3.65,t):.42);
                     world=_Tip+(right*uv.x+up*uv.y)*(.22+.23*glow);
@@ -97,7 +109,8 @@ Shader "Hidden/Horora/Ultimate" {
                     if(i<37||last>.5){
                         float p=saturate(age/(.18+.19*y+.37*last));
                         float spread=(1-exp(-6*p))*(.22+x*(.93+1.14*last));
-                        world=_Impact+dir*(spread+uv.x*(1-p)*(.044+.31*z))+across*uv.y*(.012+.034*y);
+                        float streak=(_Tool>1.5?.026:.044+.31*z);
+                        world=_Impact+dir*(spread+uv.x*(1-p)*streak)+across*uv.y*(.012+.034*y);
                         world+=_Forward*((y-.5)*spread);
                         world.y-=(.38+.68*last)*p*p;
                         strength=(1-p)*(1-p)*(1.25+last);
