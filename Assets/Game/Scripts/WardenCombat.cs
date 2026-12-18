@@ -487,17 +487,32 @@ namespace Ponyeo {
         bool wardenKnockback;
         GUIStyle bossName;
         float trailingHealth=1;
-        void DrawWardenHealth(){
-            if(!WardenBattle||!electricalWarden||!electricalWarden.isActiveAndEnabled||!electricalWarden.Pursuing)return;
-            float health=electricalWarden.WardenHealth;
+        WardMonster displayedBoss;
+        void DrawBossHealth(){
             if(Event.current.type!=EventType.Repaint)return;
+            WardMonster boss=null;
+            if(level==1&&upperActors!=null){
+                foreach(var m in upperActors){
+                    if(!m.Doctor||!m.isActiveAndEnabled||!m.Pursuing)continue;
+                    var pos=player.transform.position;
+                    if(!boss||(m.transform.position-pos).sqrMagnitude<(boss.transform.position-pos).sqrMagnitude)boss=m;
+                }
+            }else if(WardenBattle&&electricalWarden&&electricalWarden.isActiveAndEnabled&&electricalWarden.Pursuing)
+                boss=electricalWarden;
+            if(!boss)return;
+            string label=boss.upperKind switch {
+                UpperKind.Surgeon=>"수술전문의",UpperKind.Internist=>"내과의사",_=>"워든"
+            };
+            int divisions=boss.Upper?boss.maxHP:WardMonster.WardenEscapeHits;
+            float health=boss.Upper?(float)boss.HP/divisions:boss.WardenHealth;
+            if(displayedBoss!=boss){displayedBoss=boss;trailingHealth=health;}
             trailingHealth=Mathf.MoveTowards(Mathf.Max(health,trailingHealth),health,Time.deltaTime*.075f);
             float y=uiBounds.yMin+43;
             bossName??=new GUIStyle(style){fontSize=22,fontStyle=FontStyle.Bold};
             GUI.contentColor=Color.black;
-            GUI.Label(new Rect(551,y-31,180,33),"워든",bossName);
+            GUI.Label(new Rect(551,y-31,180,33),label,bossName);
             GUI.contentColor=new Color32(249,227,194,255);
-            GUI.Label(new Rect(550,y-33,180,33),"워든",bossName);
+            GUI.Label(new Rect(550,y-33,180,33),label,bossName);
             GUI.contentColor=Color.white;
             var brass=new Color32(173,138,99,255);
             SafeRect(new Rect(312,y-4,656,21),new Color(0,0,0,.82f));
@@ -506,9 +521,9 @@ namespace Ponyeo {
             SafeRect(new Rect(320,y+2,640*trailingHealth,9),new Color32(247,171,96,255));
             SafeRect(new Rect(320,y+2,640*health,9),new Color32(161,22,32,255));
             SafeRect(new Rect(320,y+2,640*health,3),new Color32(219,56,52,255));
-            for(int i=1;i<WardMonster.WardenEscapeHits;i++){
+            for(int i=1;i<divisions;i++){
                 bool major=i%5==0;
-                float x=320+640f*i/WardMonster.WardenEscapeHits;
+                float x=320+640f*i/divisions;
                 SafeRect(new Rect(x,y+2,major?2:1,major?9:4),new Color(0,0,0,major?.78f:.58f));
             }
             for(int i=-1;i<=1;i+=2){

@@ -18,9 +18,20 @@ namespace Ponyeo {
         void Awake() {
             skin = GetComponent<SkinnedMeshRenderer>();
             props = new MaterialPropertyBlock();
-            bodyMaterial = new Material(skin.sharedMaterial) { shader = Resources.Load<Shader>("WardSkin") };
+            var source = skin.sharedMaterial;
+            bodyMaterial = new Material(source) { shader = Resources.Load<Shader>("WardSkin") };
+            if (source.IsKeywordEnabled("_DETAIL_MULX2") && source.GetTexture("_DetailAlbedoMap") is Texture detail) {
+                bodyMaterial.SetTexture("_DetailAlbedoMap",detail);
+                bodyMaterial.EnableKeyword("_DETAIL_MULX2");
+            }
+            if (source.HasProperty("_BumpMap") && source.GetTexture("_BumpMap") is Texture normal) {
+                bodyMaterial.SetTexture("_BumpMap",normal);
+                bodyMaterial.EnableKeyword("_NORMALMAP");
+            }
             skin.sharedMaterial = bodyMaterial;
         }
+
+        internal void SetFade(float amount) => bodyMaterial.SetFloat("_WardFade",amount);
 
         internal void FlashAt(Vector3 contact, bool heavy) {
             // Store the end time so an untouched skin (all zeroes) stays dark.

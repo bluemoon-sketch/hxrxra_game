@@ -161,10 +161,14 @@ namespace Ponyeo {
         float UpdateTravelGait(Vector3 before,Vector2 axes,bool run){
             var travel=Vector3.ProjectOnPlane(transform.position-before,Vector3.up);
             float actualSpeed=travel.magnitude/Mathf.Max(.001f,Time.deltaTime);
-            float target=axes.y==0&&!Busy&&actualSpeed>.12f?axes.x:0;
-            LateralBlend=Mathf.MoveTowards(LateralBlend,target,Time.deltaTime*8);
             // Match the feet to the smoothed motion, including coasting after S is released.
             bool backwards=(axes.y<0||axes==Vector2.zero)&&Vector3.Dot(travel,Quaternion.Euler(0,yaw,0)*Vector3.forward)<-.05f*Time.deltaTime;
+            float target=axes.y==0&&!Busy&&actualSpeed>.12f?axes.x:0;
+            if(CutterStride&&actualSpeed>.12f){
+                var local=transform.InverseTransformDirection(backwards?-travel:travel);
+                target=Mathf.Clamp(Mathf.Atan2(local.x,Mathf.Abs(local.z))*Mathf.Rad2Deg/88f,-1,1);
+            }
+            LateralBlend=Mathf.MoveTowards(LateralBlend,target,Time.deltaTime*8);
             UpdateGait(actualSpeed,run,backwards);
             return actualSpeed;
         }
@@ -182,6 +186,7 @@ namespace Ponyeo {
         }
         void Update(){
             if(!tour||tour.BlockInput)return;
+            if(HeldByMonster())return;
             if(ultimate&&!Bar)return;
             var k=Keyboard.current;var m=Mouse.current;if(k==null||m==null)return;
             bool input=tour.ReadControls;
@@ -198,11 +203,18 @@ namespace Ponyeo {
             if(input&&tour.Down(Key.Space))Jump(direction,run);
             if(!Busy||Jumping)FaceTravel(Jumping?takeoff:direction,Time.deltaTime);
             UpdateCombo(k,input);
+            bool slowUltimate=false;
+#if !HORORA_DEMO
             if(input&&!ultimate&&tour.Down(Key.R)&&BeginUltimate()&&!Bar)return;
             if(MobileUltimate){
                 transform.rotation=Quaternion.Euler(0,yaw,0);
-                if(chargingCutter&&input&&!tour.Held(Key.R))ReleaseCutter();
+                // Remove last frame's windup before FootContact samples the walking pose.
+                if(UsingCutters)visual.localRotation=visualRest;
+                if(chargingCutter)UpdateCutterCharge(!input||tour.Held(Key.R));
+                slowUltimate=Tool==1||chargingCutter;
+                if(slowUltimate)run=false;
             }
+#endif
             if(input&&m.leftButton.wasPressedThisFrame) Attack(false);
             if(input&&tour.Down(Key.Q)) Attack(true);
             if(hitPending){
@@ -214,6 +226,7 @@ namespace Ponyeo {
                 }
             }
             float speed=Busy&&!MobileUltimate?.35f:Crouched?.70f:(run?runSpeed:walkSpeed);
+            if(slowUltimate)speed=walkSpeed*.5f;
             if(Jumping&&loadingJump&&Time.time>=launchAt){
                 loadingJump=false;gravity=5.05f;
                 Timed(takeoff.sqrMagnitude>.01f?"Leap":"Jump",.455f,.025f);
@@ -223,6 +236,8 @@ namespace Ponyeo {
             float vertical=gravity+.5f*accel*Time.deltaTime;
             gravity+=accel*Time.deltaTime;
             SmoothTravel(direction,speed);
+            // Don't carry sprint momentum into the first frames of a spin or charge.
+            if(slowUltimate)movement=Vector3.ClampMagnitude(movement,speed);
             var velocity=movement;
             if(Jumping)velocity=loadingJump?takeoff*.45f:takeoff;
             else if(Time.time<staggerUntil)velocity=recoil*(5.4f*(staggerUntil-Time.time));
@@ -253,7 +268,9 @@ namespace Ponyeo {
         }
         void OnDisable(){
             footfalls.Stop();
+#if !HORORA_DEMO
             ReleaseUltimate();
+#endif
             ReleaseStrikeFX();
             if(CameraFade>0)Shader.SetGlobalVector(FadeCamera,Vector4.zero);
             CameraFade=0;
@@ -350,7 +367,9 @@ namespace Ponyeo {
             shoulder=reset?desired:Mathf.MoveTowards(shoulder,desired,1.5f*dt);
             float shake=shakeUntil>Time.time?Mathf.Sin(Time.time*115)*(shakeUntil-Time.time)*.21f:0;
             var delta=aim*new Vector3(shoulder,.15f+shake,-boom);
+#if !HORORA_DEMO
             if(ultimate)FrameUltimate(ref delta,ref aim);
+#endif
             FollowCameraArm(target,delta,radius,dt,reset);
             var pos=ClearHead(target,target+delta.normalized*cameraDistance,aim*Vector3.right,radius);
             view.transform.SetPositionAndRotation(pos,aim);
@@ -373,10 +392,12 @@ namespace Ponyeo {
         void LateUpdate(){
             if(!tour)return;
             PlayerSteps();
+#if !HORORA_DEMO
             if(ultimate){
                 if(!view||tour.InSequence||tour.opening&&tour.opening.Active||hp<=0)EndUltimate();
                 else {PoseUltimate();return;}
             }
+#endif
             if(!tour.InFlashback&&!tour.InWardenThrow)SupportTorch();
             if(!view||tour.InSequence||tour.opening&&tour.opening.Active)return;
             PoseEquipment();

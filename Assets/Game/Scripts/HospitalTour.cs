@@ -356,7 +356,9 @@ namespace Ponyeo {
         }
         void Update(){
             var k=Keyboard.current;
+#if !HORORA_DEMO
             if(Entered&&!onTitle&&!ending&&!InFlashback&&!BlockInput)UpdateStairs();
+#endif
             if(guidePage!=0){UpdateSurvivalGuide(k);return;}
             if(EatingCheese&&!paused)UpdateCheese();
             if(player.hp<=0&&Entered&&!onTitle&&!ending)ShowEnding(false);
@@ -369,7 +371,9 @@ namespace Ponyeo {
             for(int i=0;i<rain.Length;i++)rain[i].localPosition=new Vector3(rain[i].localPosition.x,Mathf.Repeat(11-Time.time*9.8f,11)-(i%2)*11,rain[i].localPosition.z);
             if(k==null)return;
             if(onTitle){
+#if !HORORA_DEMO
                 if(page==0&&!startRequested&&ReadControls&&HandleCheats(k))return;
+#endif
                 TitleInput(k);return;
             }
             if(powerPadOpen){UpdatePowerPad(k);return;}
@@ -380,7 +384,9 @@ namespace Ponyeo {
                 return;
             }
             if(labView!=LabView.None){UpdateLabView(k);return;}
+#if !HORORA_DEMO
             if(ReadControls&&HandleCheats(k))return;
+#endif
             if(InFlashback){
                 if(opening.BlocksInput)opening.Frame(ReadControls);
                 else if(exploring&&ReadControls){
@@ -490,7 +496,7 @@ namespace Ponyeo {
             if(InspectingSafe){DrawSafe();return;}
             DrawPulse();
             DrawPatientHealth();
-            DrawWardenHealth();
+            DrawBossHealth();
             if(wardenKnockback)return;
             DrawCheeseBubble();
             player.DrawToolbelt(style,uiBounds);

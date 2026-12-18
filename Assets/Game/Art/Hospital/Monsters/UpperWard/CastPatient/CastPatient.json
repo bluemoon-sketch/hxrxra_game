@@ -1,0 +1,148 @@
+{
+  "bones": [
+    {
+      "name": "Hip",
+      "parent": "",
+      "position": {
+        "x": 0.0,
+        "y": 0.93,
+        "z": 0.0
+      }
+    },
+    {
+      "name": "Chest",
+      "parent": "Hip",
+      "position": {
+        "x": -0.04243,
+        "y": 1.14,
+        "z": 0.07348
+      }
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "position": {
+        "x": -0.12728,
+        "y": 1.41,
+        "z": 0.22045
+      }
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "position": {
+        "x": -0.17229,
+        "y": 1.5,
+        "z": 0.28428
+      }
+    },
+    {
+      "name": "LegL0",
+      "parent": "Hip",
+      "position": {
+        "x": -0.1173,
+        "y": 0.93,
+        "z": -0.05139
+      }
+    },
+    {
+      "name": "LegL0Mid",
+      "parent": "LegL0",
+      "position": {
+        "x": -0.13472,
+        "y": 0.51,
+        "z": -0.07778
+      }
+    },
+    {
+      "name": "LegL0Tip",
+      "parent": "LegL0Mid",
+      "position": {
+        "x": -0.08541,
+        "y": 0.1,
+        "z": -0.31876
+      }
+    },
+    {
+      "name": "LegR0",
+      "parent": "Hip",
+      "position": {
+        "x": 0.12437,
+        "y": 0.93,
+        "z": 0.03914
+      }
+    },
+    {
+      "name": "LegR0Mid",
+      "parent": "LegR0",
+      "position": {
+        "x": 0.24047,
+        "y": 0.53,
+        "z": 0.16333
+      }
+    },
+    {
+      "name": "LegR0Tip",
+      "parent": "LegR0Mid",
+      "position": {
+        "x": 0.32412,
+        "y": 0.1,
+        "z": 0.08915
+      }
+    },
+    {
+      "name": "ArmR",
+      "parent": "Chest",
+      "position": {
+        "x": 0.12058,
+        "y": 1.37,
+        "z": 0.10228
+      }
+    },
+    {
+      "name": "ArmRMid",
+      "parent": "ArmR",
+      "position": {
+        "x": 0.34602,
+        "y": 1.18,
+        "z": 0.09363
+      }
+    },
+    {
+      "name": "ArmRTip",
+      "parent": "ArmRMid",
+      "position": {
+        "x": 0.44142,
+        "y": 0.96,
+        "z": 0.14054
+      }
+    },
+    {
+      "name": "ArmL",
+      "parent": "Chest",
+      "position": {
+        "x": -0.26131,
+        "y": 1.31,
+        "z": 0.1839
+      }
+    },
+    {
+      "name": "ArmLMid",
+      "parent": "ArmL",
+      "position": {
+        "x": -0.29218,
+        "y": 0.91,
+        "z": 0.22323
+      }
+    },
+    {
+      "name": "ArmLTip",
+      "parent": "ArmLMid",
+      "position": {
+        "x": -0.20437,
+        "y": 0.16,
+        "z": 0.3964
+      }
+    }
+  ]
+}

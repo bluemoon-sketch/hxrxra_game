@@ -33,18 +33,18 @@ namespace Ponyeo {
             source=null;
         }
 
-        bool FirstFloorPursuit(){
-            if(level!=0||!Entered||onTitle||InFlashback||ending||WardenBattle)return false;
+        bool WardPursuit(){
+            if(level>1||level==1&&upperActors==null||!Entered||onTitle||InFlashback||ending||WardenBattle)return false;
             // Include actors activated later by the emergency room and lounge events.
             firstFloorActors??=floors[0].GetComponentsInChildren<WardMonster>(true);
-            foreach(var actor in firstFloorActors)
+            foreach(var actor in level==1?upperActors:firstFloorActors)
                 if(actor&&actor.isActiveAndEnabled&&!actor.showcase&&actor.voice!=WardVoice.Warden
                     &&!actor.Stunned&&(actor.Pursuing||actor.SearchingForPlayer))return true;
             return false;
         }
         void UpdateChaseMusic(){
             if(paused&&!ending)return;
-            bool wanted=FirstFloorPursuit();
+            bool wanted=WardPursuit();
             if(wanted!=chaseActive){
                 chaseActive=wanted;
                 if(wanted&&!chaseMusic)chaseMusic=MusicLoop(gameObject,"WardAudio/FirstFloorChase",0);

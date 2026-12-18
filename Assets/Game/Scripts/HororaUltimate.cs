@@ -1,14 +1,30 @@
 using UnityEngine;
 
 namespace Ponyeo {
+    public sealed partial class HospitalTour {
+        internal void AlignCutterWrist(float phase){
+            // ArcDown rolls the hand almost half a turn during the raised hold.
+            // Share that twist along the arm before fitting the handle to the fingers.
+            float lift=Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,.075f,phase));
+            float settle=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.59f,.95f,phase));
+            float relax=.58f*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.25f,.46f,phase)));
+            AlignRightWrist(relax*lift,lift*settle);
+        }
+    }
+
     public partial class HororaPlayer {
+        internal bool CutterStride=>MobileUltimate&&UsingCutters;
+#if HORORA_DEMO
+        bool ultimate=>false;
+        bool MobileUltimate=>false;
+#else
         // Double tempo for the first six. Preserve the full spin, contact hold and landing.
         const float KickStart=1.86f;
         float UltimateDuration=>Tool==0?KickStart+1.28f:5f;
         static readonly float[] fistBeats={.26f,.525f,.89f,1.20f,1.41f,1.60f,KickStart+.52f};
         static readonly float[] barBeats={.55f,1.16f,1.72f,2.24f,2.72f,3.16f,3.56f,4.43f};
         static readonly float[] cutterBeats={3.81f};
-        const float ChargeSeconds=5f, CutterWindup=3.59f;
+        const float ChargeSeconds=5f, FullChargeHoldSeconds=5f, CutterWindup=3.59f;
         float[] beats;
         bool ultimate,chargingCutter;
         bool MobileUltimate=>ultimate&&Bar;
@@ -17,6 +33,8 @@ namespace Ponyeo {
         float UltimateTime=>chargingCutter?CutterWindup*Mathf.Clamp01((Time.time-ultimateStart)/ChargeSeconds):Time.time-ultimateStart;
         Vector3 cutterImpact;
         Transform[] strideJoints;
+        Transform strideHips,strideSpine;
+        Pose gaitRoot;
         readonly Quaternion[] stridePose=new Quaternion[6];
         float strideWeight;
         Quaternion visualRest;
@@ -38,7 +56,7 @@ namespace Ponyeo {
             if(!Bar)Animate("Idle",.06f);
             ultimate=true;
             chargingCutter=UsingCutters;
-            strideWeight=0;
+            strideWeight=UsingCutters?1:0;
             ultimateStart=Time.time;
             nextBeat=0;
             beats=Tool==0?fistBeats:Tool==1?barBeats:cutterBeats;
@@ -60,8 +78,10 @@ namespace Ponyeo {
             return true;
         }
 
-        void ReleaseCutter(){
-            if(Time.time-ultimateStart<ChargeSeconds){
+        void UpdateCutterCharge(bool held){
+            float elapsed=Time.time-ultimateStart;
+            if(held&&elapsed<ChargeSeconds+FullChargeHoldSeconds)return;
+            if(elapsed<ChargeSeconds){
                 EndUltimate();
                 return;
             }
@@ -143,13 +163,21 @@ namespace Ponyeo {
             // Save the evaluated walk/run legs before sampling the full-body strike.
             if(Bar){
                 if(strideJoints==null){
-                    var left=System.Array.Find(visual.GetComponentsInChildren<Transform>(),b=>b.name=="Foot.L");
+                    var bones=visual.GetComponentsInChildren<Transform>();
+                    var left=System.Array.Find(bones,b=>b.name=="Foot.L");
+                    strideHips=left.parent.parent.parent;
+                    strideSpine=System.Array.Find(bones,b=>b.name=="Spine");
                     strideJoints=new[]{left.parent.parent,left.parent,left,ankle.parent.parent,ankle.parent,ankle};
                 }
-                strideWeight=Mathf.MoveTowards(strideWeight,locomotion is "Walk" or "Run"?1:0,Time.deltaTime*8);
+                // The held attack frame has one foot in the air. Let walk fade
+                // into idle on stops, and only plant for a stationary downswing.
+                bool keepGait=chargingCutter||locomotion is "Walk" or "Run";
+                strideWeight=Mathf.MoveTowards(strideWeight,keepGait?1:0,Time.deltaTime*8);
+                if(UsingCutters)gaitRoot=new Pose(strideHips.position,strideHips.rotation);
                 for(int i=0;i<strideJoints.Length;i++)stridePose[i]=strideJoints[i].localRotation;
             }
             action.SampleAnimation(visual.gameObject,phase*action.length);
+            if(UsingCutters)tour.AlignCutterWrist(phase);
             if(Bar&&strideWeight>0){
                 for(int i=0;i<strideJoints.Length;i++){
                     var bone=strideJoints[i];
@@ -175,6 +203,15 @@ namespace Ponyeo {
             if(TorchEquipped)SupportTorch();
             else PoseFreeArm();
             visual.localRotation=Quaternion.AngleAxis(turn,Vector3.up)*visualRest;
+            if(UsingCutters&&strideWeight>0){
+                // ArcDown sinks and turns the pelvis. Keep the winding motion above
+                // the waist while the feet follow the ground in the travel frame.
+                var upper=strideSpine.rotation;
+                strideHips.SetPositionAndRotation(
+                    Vector3.Lerp(strideHips.position,gaitRoot.position,strideWeight),
+                    Quaternion.Slerp(strideHips.rotation,gaitRoot.rotation,strideWeight));
+                strideSpine.rotation=upper;
+            }
             var grip=FitToolToHand();
             if(!chargingCutter&&!tour.BlockInput){
                 // Cross every marker once even when a frame skips a contact.
@@ -278,5 +315,6 @@ namespace Ponyeo {
             };
             Graphics.RenderPrimitives(draw,MeshTopology.Triangles,6*(4*48+80));
         }
+#endif
     }
 }

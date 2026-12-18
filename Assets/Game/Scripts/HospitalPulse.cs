@@ -53,7 +53,8 @@ namespace Ponyeo {
                 SafeRect(new Rect(x-2,y-2,100,10),new Color(.025f,.018f,.018f,.9f));
                 SafeRect(new Rect(x,y,96,6),new Color32(74,51,49,255));
                 if(fill>0)SafeRect(new Rect(x,y,fill,6),new Color32(230,74,76,255));
-                for(int j=1;j<6;j++)SafeRect(new Rect(x+16*j,y,1,6),new Color(0,0,0,.65f));
+                int divisions=patient.HealthDivisions;
+                for(int j=1;j<divisions;j++)SafeRect(new Rect(x+96f*j/divisions,y,1,6),new Color(0,0,0,.65f));
             }
         }
 

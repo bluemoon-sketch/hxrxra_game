@@ -1,0 +1,310 @@
+{
+  "bones": [
+    {
+      "name": "Hip",
+      "parent": "",
+      "position": {
+        "x": 0.0,
+        "y": 0.79,
+        "z": 0.0
+      }
+    },
+    {
+      "name": "Chest",
+      "parent": "Hip",
+      "position": {
+        "x": 0.00642,
+        "y": 0.89,
+        "z": 0.36669
+      }
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "position": {
+        "x": 0.02381,
+        "y": 1.29,
+        "z": 0.44083
+      }
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "position": {
+        "x": 0.02845,
+        "y": 1.38,
+        "z": 0.47211
+      }
+    },
+    {
+      "name": "ArmL",
+      "parent": "Chest",
+      "position": {
+        "x": -0.11059,
+        "y": 1.23,
+        "z": 0.39683
+      }
+    },
+    {
+      "name": "ArmLMid",
+      "parent": "ArmL",
+      "position": {
+        "x": -0.07698,
+        "y": 0.86,
+        "z": 0.49414
+      }
+    },
+    {
+      "name": "ArmLTip",
+      "parent": "ArmLMid",
+      "position": {
+        "x": -0.04684,
+        "y": 0.53,
+        "z": 0.61115
+      }
+    },
+    {
+      "name": "ArmR",
+      "parent": "Chest",
+      "position": {
+        "x": 0.16342,
+        "y": 1.22,
+        "z": 0.45529
+      }
+    },
+    {
+      "name": "ArmRMid",
+      "parent": "ArmR",
+      "position": {
+        "x": 0.14432,
+        "y": 0.84,
+        "z": 0.56362
+      }
+    },
+    {
+      "name": "ArmRTip",
+      "parent": "ArmRMid",
+      "position": {
+        "x": 0.12522,
+        "y": 0.52,
+        "z": 0.67195
+      }
+    },
+    {
+      "name": "LegL0",
+      "parent": "Hip",
+      "position": {
+        "x": -0.20445,
+        "y": 0.78,
+        "z": 0.23811
+      }
+    },
+    {
+      "name": "LegL0Mid",
+      "parent": "LegL0",
+      "position": {
+        "x": -0.48715,
+        "y": 1.01,
+        "z": 0.22889
+      }
+    },
+    {
+      "name": "LegL0Tip",
+      "parent": "LegL0Mid",
+      "position": {
+        "x": -0.5317,
+        "y": 0.18,
+        "z": 0.59674
+      }
+    },
+    {
+      "name": "LegL1",
+      "parent": "Hip",
+      "position": {
+        "x": -0.2821,
+        "y": 0.85,
+        "z": 0.10257
+      }
+    },
+    {
+      "name": "LegL1Mid",
+      "parent": "LegL1",
+      "position": {
+        "x": -0.57637,
+        "y": 1.24,
+        "z": 0.10146
+      }
+    },
+    {
+      "name": "LegL1Tip",
+      "parent": "LegL1Mid",
+      "position": {
+        "x": -0.97092,
+        "y": 0.18,
+        "z": -0.25243
+      }
+    },
+    {
+      "name": "LegL2",
+      "parent": "Hip",
+      "position": {
+        "x": -0.21437,
+        "y": 0.79,
+        "z": -0.2815
+      }
+    },
+    {
+      "name": "LegL2Mid",
+      "parent": "LegL2",
+      "position": {
+        "x": -0.44435,
+        "y": 0.82,
+        "z": -0.30175
+      }
+    },
+    {
+      "name": "LegL2Tip",
+      "parent": "LegL2Mid",
+      "position": {
+        "x": -0.30015,
+        "y": 0.18,
+        "z": -0.60126
+      }
+    },
+    {
+      "name": "LegL3",
+      "parent": "Hip",
+      "position": {
+        "x": -0.15929,
+        "y": 0.7735,
+        "z": -0.35937
+      }
+    },
+    {
+      "name": "LegL3Mid",
+      "parent": "LegL3",
+      "position": {
+        "x": -0.22998,
+        "y": 1.1284,
+        "z": -0.69194
+      }
+    },
+    {
+      "name": "LegL3Tip",
+      "parent": "LegL3Mid",
+      "position": {
+        "x": -0.16434,
+        "y": 0.1638,
+        "z": -1.10461
+      }
+    },
+    {
+      "name": "LegR0",
+      "parent": "Hip",
+      "position": {
+        "x": 0.26245,
+        "y": 0.79,
+        "z": 0.23921
+      }
+    },
+    {
+      "name": "LegR0Mid",
+      "parent": "LegR0",
+      "position": {
+        "x": 0.46581,
+        "y": 1.03,
+        "z": 0.468
+      }
+    },
+    {
+      "name": "LegR0Tip",
+      "parent": "LegR0Mid",
+      "position": {
+        "x": 0.50294,
+        "y": 0.18,
+        "z": 0.89087
+      }
+    },
+    {
+      "name": "LegR1",
+      "parent": "Hip",
+      "position": {
+        "x": 0.33136,
+        "y": 0.85,
+        "z": 0.07874
+      }
+    },
+    {
+      "name": "LegR1Mid",
+      "parent": "LegR1",
+      "position": {
+        "x": 0.6662,
+        "y": 1.24,
+        "z": 0.13778
+      }
+    },
+    {
+      "name": "LegR1Tip",
+      "parent": "LegR1Mid",
+      "position": {
+        "x": 1.07632,
+        "y": 0.18,
+        "z": 0.05778
+      }
+    },
+    {
+      "name": "LegR2",
+      "parent": "Hip",
+      "position": {
+        "x": 0.31395,
+        "y": 0.78,
+        "z": -0.16804
+      }
+    },
+    {
+      "name": "LegR2Mid",
+      "parent": "LegR2",
+      "position": {
+        "x": 0.57809,
+        "y": 0.92,
+        "z": -0.28393
+      }
+    },
+    {
+      "name": "LegR2Tip",
+      "parent": "LegR2Mid",
+      "position": {
+        "x": 0.72288,
+        "y": 0.18,
+        "z": -0.47164
+      }
+    },
+    {
+      "name": "LegR3",
+      "parent": "Hip",
+      "position": {
+        "x": 0.11502,
+        "y": 0.7735,
+        "z": -0.311
+      }
+    },
+    {
+      "name": "LegR3Mid",
+      "parent": "LegR3",
+      "position": {
+        "x": 0.2952,
+        "y": 1.1284,
+        "z": -0.59934
+      }
+    },
+    {
+      "name": "LegR3Tip",
+      "parent": "LegR3Mid",
+      "position": {
+        "x": 0.37466,
+        "y": 0.1638,
+        "z": -1.00957
+      }
+    }
+  ]
+}

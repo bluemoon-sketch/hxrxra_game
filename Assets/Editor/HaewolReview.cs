@@ -312,8 +312,9 @@ public static class HaewolReview {
         Check("Three hits then reset",p.Impacts==4&&p.Combo==0&&!p.flash.enabled);
         p.Equip(2);Check("Cutter replaces bar",!p.crowbar.gameObject.activeSelf&&p.cutters.gameObject.activeSelf);
         p.Attack(false);
+        yield return new WaitForSeconds(.18f);p.Attack(false);
         while(p.Combo==1)yield return null;
-        Check("Automatic cutter return sweep",p.Combo==2&&p.animationPlayer.IsPlaying("ArcOut"));
+        Check("Buffered cutter return sweep",p.Combo==2&&p.animationPlayer.IsPlaying("ArcOut"));
         yield return new WaitForSeconds(.30f);HaewolBuilder.Capture(p.view,"CutterSwing");
         p.Attack(false);
         yield return new WaitForSeconds(.58f);

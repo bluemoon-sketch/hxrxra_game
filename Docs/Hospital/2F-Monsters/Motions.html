@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>명숙 종합병원 2F · 몬스터 동작 연구</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#111516;color:#efeae1;font:15px/1.5 "Malgun Gothic",sans-serif;max-width:1440px;padding:3vh 3vw}
+header,footer,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.row{justify-content:space-between}h1{font-size:clamp(20px,2.5vw,34px);letter-spacing:-.06em;margin:0}h2{margin:0 0 15px;font-size:19px}
+small,output{color:#b9c5bf;letter-spacing:.04em;font:13px Consolas,monospace}strong{color:#e49578}nav{margin:20px 0;gap:7px}
+button,select{padding:9px 16px;border:1px solid #424a49;background:#202827;border-radius:6px;color:inherit;cursor:pointer;font:inherit;font-size:14px}button:hover,select:hover{background:#333d3c}
+button.on{border-color:#df997a;background:#402e28;color:#ffb899;font-weight:bold}
+main{display:grid;grid-template-columns:24% 1fr 210px;border:1px solid #3b4241;border-radius:10px;overflow:hidden}
+figure{margin:0;background:#383634;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+figure img{position:absolute;width:100%;height:auto;display:block}figcaption,.tag{position:absolute;top:10px;left:12px;font-size:12px;background:#1c1f20dd;color:#ded7ce;padding:4px 8px;border-radius:4px}
+section{position:relative;min-height:480px;height:61vh;background:radial-gradient(ellipse at 50% 48%,#2c3535,#161d1f 80%)}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+.hint{position:absolute;bottom:10px;width:100%;color:#a0ada9;font-size:12px;text-align:center;pointer-events:none}
+aside{padding:15px;background:#191f20;overflow:auto}aside button{display:block;width:100%;text-align:left;padding:7px 10px;margin:4px 0;background:transparent;border:1px solid transparent}
+hr{border:0;border-top:1px solid #384140;margin:12px 0}footer{margin-top:18px}input{flex:1;min-width:90px;accent-color:#eb987a}#play{width:92px}
+p{font-size:13px;color:#b9c5bf}#label{color:#d4b29e;font-size:12px}
+@media(max-width:840px){main{grid-template-columns:30% 1fr}aside{grid-column:span 2}aside button{display:inline-block;width:auto}hr{margin:3px 0}section{height:48vh;min-height:320px}nav button{padding:7px}h2{display:none}}
+</style>
+<header><div><small>HXRXRA　 /　 MYEONGSUK HOSPITAL　 /　 02</small><h1>2층 몬스터 동작 연구</h1></div><small>06 RIGS　 /　 47 CLIPS　 /　 30 FPS</small></header>
+<nav id="roster"></nav>
+<main>
+<figure><img id="art" alt="선택한 몬스터의 원화"><figcaption>원화</figcaption></figure>
+<section><canvas id="stage"></canvas><div class="tag" id="label"></div><div class="hint">드래그로 회전　 ·　 더블클릭으로 시점 초기화</div></section>
+<aside><h2 id="title"></h2><div id="moves"></div></aside>
+</main>
+<footer><button id="play">일시정지</button><select id="rate" aria-label="재생 배속"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select><input id="scrub" type="range" min="0" step=".01" aria-label="프레임"><output id="time"></output><button id="front">정면</button><button id="side">측면</button></footer>
+<p>Unity 클립에서 추출한 관절 동작입니다. 주황색은 주로 공격에 쓰는 관절이며, 가는 선은 공격 궤적입니다. 실제 타격 판정은 포함하지 않습니다.</p>
+<details><summary style="cursor:pointer;color:#ffb899">스키닝한 6종의 Unity 동작 영상 보기</summary>
+<video controls playsinline preload="none" poster="2F-Models.jpg" style="width:100%;margin-top:12px" src="2F-Motions.mp4"></video>
+</details>
+<script src="UpperPoses.js"></script>
+<script>
+const $=id=>document.getElementById(id), stage=$('stage'), ctx=stage.getContext('2d');
+const names=['외과의사','내과의사','거미환자','산소마스크 환자','석고 환자','수액 환자'];
+const actions=[['강공격 · 톱 내려치기','강공격 · 교차 베기','약공격 · 메스 베기','약공격 · 겸자 찌르기','잡기 · 끌어올리기'],['청진기 찌르기','목 뻗기','손등 후려치기'],['도약 덮치기','앞다리 휘두르기','양다리 내려찍기'],['손톱 할퀴기','박치기'],['석고 내려찍기','석고 휘두르기'],['수액 팩 내리치기','왼손 할퀴기']];
+const leads=[['AuxR','ArmL ArmR','ArmR','ArmL','AuxR AuxL'],['ArmR','Head','ArmR'],['ArmR ArmL LegR0 LegL0','LegR0','LegR0 LegL0'],['ArmR','Head'],['ArmL','ArmL'],['ArmR','ArmL']];
+const ref=['01-Chief-Surgeon','03-Internist','04-Spider-Patient','02A-Oxygen','02B-Cast','02C-IV'];
+const region=[[0,695],[36,556],[0,1000],[0,594],[0,580],[117,455]];
+let actor,clip,index,active,frames,f=0,angle=.52,playing=true,last=0,k=0;
+function button(box,name,fn){let b=document.createElement('button');b.textContent=name;b.onclick=fn;$(box).appendChild(b)}
+function selectActor(i){
+ index=i;actor=poses[i];$('title').textContent=names[i];$('moves').replaceChildren();
+ [...$('roster').children].forEach((el,j)=>el.classList.toggle('on',j===i));
+ $('art').src=ref[i]+'.png';
+ const layout=()=>{let [x,w]=region[index],box=$('art').parentElement; $('art').style.cssText='width:'+Math.min(box.clientWidth*1536/w,box.clientHeight*1.5)+'px;flex:none;transform:translateX('+((768-x-w*.5)/15.36)+'%)'}; layout();window.onresize=layout;
+ let list=['대기','걷기','왼쪽 피격','오른쪽 피격','강한 피격',...actions[i]];
+ list.forEach((a,j)=>{if(j===2||j===5)$('moves').appendChild(document.createElement('hr'));button('moves',a,()=>selectMove(j))});
+ selectMove(5)
+}
+function selectMove(i){
+ k=i;clip=actor.moves[i];active=(leads[index][i-5]||'').split(' ').filter(Boolean);
+ frames=clip.coords.length/(actor.bones.length*9)-1;f=0;$('scrub').max=frames;
+ $('label').textContent=clip.id+'　/　'+actor.bones.length+' joints';
+ [...$('moves').querySelectorAll('button')].forEach((el,j)=>el.classList.toggle('on',j===i));
+ play(true)
+}
+function play(on){playing=on;$('play').textContent=playing?'일시정지':'재생'}
+function pos(id,t,axis=0){let a=Math.floor(t),d=t-a,off=(a*actor.bones.length+id)*9+axis*3;
+ return [0,1,2].map(i=>(clip.coords[off+i]*(1-d)+(d?clip.coords[off+i+9*actor.bones.length]*d:0))/1000)}
+function draw(now){
+ let W=stage.clientWidth,H=stage.clientHeight,pixel=Math.min(2,devicePixelRatio);
+ if(stage.width!==Math.round(W*pixel)||stage.height!==Math.round(H*pixel)){stage.width=Math.round(W*pixel);stage.height=Math.round(H*pixel)}
+ ctx.setTransform(pixel,0,0,pixel,0,0);ctx.clearRect(0,0,W,H);
+ if(playing)f=(f+Math.min(80,now-last)*.03*Number($('rate').value))%(frames+(k>1?11:0));last=now;
+ let t=Math.min(frames,f);$('scrub').value=t;$('time').textContent=(t/30).toFixed(2)+' / '+(frames/30).toFixed(2)+' s';
+ const co=Math.cos(angle),si=Math.sin(angle),wide=index===0||index===2;
+ const sc=Math.min(W/(wide?3.35:2.48),H/[3.54,2.63,2.85,2.3,2.55,2.82][index]);
+ function project([x,y,z]){z-=.23;let d=x*si+z*co;return [W/2+sc*(-x*co+z*si),H*.5+sc*([1.28,.94,.88,.8,.83,1.02][index]-y+d*.21),d]}
+ function line(a,b,r,color){ctx.beginPath();ctx.moveTo(...a.slice(0,2));ctx.lineTo(...b.slice(0,2));ctx.lineCap='round';ctx.lineWidth=r;ctx.strokeStyle=color;ctx.stroke()}
+ function dot(a,r,c){ctx.beginPath();ctx.arc(a[0],a[1],r,0,7);ctx.fillStyle=c;ctx.fill()}
+ for(let i=-7;i<=7;i++){let a=i*.4;line(project([a,0,-3]),project([a,0,3]),1,'#8ca6a01b');line(project([-3,0,a]),project([3,0,a]),1,'#8ca6a01b')}
+ line(project([0,0,0]),project([0,0,1]),2,'#72b8ad80');dot(project([0,0,1]),3,'#72b8ad');
+ const p=actor.bones.map((_,i)=>project(pos(i,t)));
+ for(let key of active){
+  let j=actor.bones.indexOf(key==='Head'?key:key+'Tip');
+  for(let h=1;h<=Math.floor(t);h++)line(project(pos(j,h-1)),project(pos(j,h)),1.6,'#e3956c90')
+ }
+ const order=actor.bones.map((_,i)=>i).sort((a,b)=>p[a][2]-p[b][2]);
+ for(let i of order){
+  let b=actor.bones[i],a=actor.parents[i],on=active.some(v=>b.startsWith(v)),c=on?'#ff9a72':b.startsWith('Leg')?'#99bdb8':'#dfd6c6';
+  if(a>=0){let r=(b==='Chest'?.053:b==='Neck'?.04:.028)*sc;
+   if(index===4&&b==='ArmLTip')r=.145*sc;
+   line(p[a],p[i],r+2,'#111a1b');line(p[a],p[i],r,c)}
+  dot(p[i],sc*.031,'#111a1b');dot(p[i],sc*.021,c);
+  if(b==='Head'){
+   let y=pos(i,t),dir=pos(i,t,1);dot(p[i],sc*.108,c);line(p[i],project(y.map((v,j)=>v+dir[j]*.17)),sc*.026,'#b25440')
+  }
+ }
+ requestAnimationFrame(draw)
+}
+names.forEach((s,j)=>button('roster',s,()=>selectActor(j)));
+$('play').onclick=()=>play(!playing);$('scrub').oninput=e=>{play(false);f=Number(e.target.value)};
+$('front').onclick=()=>angle=0;$('side').onclick=()=>angle=Math.PI/2;
+stage.onpointerdown=e=>stage.setPointerCapture(e.pointerId);
+stage.onpointermove=e=>{if(stage.hasPointerCapture(e.pointerId))angle+=e.movementX*.013};
+stage.ondblclick=()=>angle=.52;selectActor(0);requestAnimationFrame(draw);
+</script></html>

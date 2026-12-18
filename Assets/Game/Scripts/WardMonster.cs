@@ -42,6 +42,7 @@ namespace Ponyeo {
             clips.cullingType=AnimationCullingType.AlwaysAnimate;
         }
         void OnEnable(){
+            if(Upper)ResetUpper();
             PrepareVoice();
             HP=maxHP;
             HealthVisibleUntil=0;
@@ -62,17 +63,18 @@ namespace Ponyeo {
             if(ducking&&motion=="Idle")motion="Crouch";
             if(ducking&&motion=="Attack")motion="DuckAttack";
             if(!restart&&motion==Motion)return;
-            VoiceMotion(motion=="DuckAttack"?"Attack":motion);
+            VoiceMotion(motion=="DuckAttack"||Upper&&motion.StartsWith("Attack")?"Attack":motion);
             bool gait=motion is "Walk" or "Run" or "DuckWalk";
             float phase=gait&&Motion is ("Walk" or "Run" or "DuckWalk")?Mathf.Repeat(clips[Motion].normalizedTime,1):0;
             Motion=motion;
             clips[motion].normalizedTime=phase;
             clips.CrossFade(motion,fade);
         }
-        internal bool CanReceiveStrike=>isActiveAndEnabled&&!Stunned&&!IgnoresStrike&&!(tour&&tour.BlockInput)&&!PharmacyActor;
+        internal bool CanReceiveStrike=>isActiveAndEnabled&&!Stunned&&!IgnoresStrike&&!(tour&&tour.BlockInput)&&!PharmacyActor&&(!Upper||HP>0);
         public void Hit(int damage,Vector3 point,int hitUnits=1){
             if(damage<=0||hitUnits<=0||!CanReceiveStrike)return;
             if(TryGetComponent<WardPartitions>(out var surface))surface.FlashAt(point,damage>=38);
+            if(Upper){UpperHit(hitUnits,damage);return;}
             bool pushed=false;
             if(voice!=WardVoice.Warden)StopPounding();
             if(voice==WardVoice.Matron){
@@ -174,10 +176,11 @@ namespace Ponyeo {
             var delta=Flat(target-transform.position);
             return tour.Entered&&target.z>.35f&&delta.magnitude<(Pursuing?PursuitSight:7.6f)
                 &&(Vector3.Dot(transform.forward,delta.normalized)>.26f||!requireFacing&&(Pursuing||delta.magnitude<2.1f))
-                &&Clear(target,height);
+                &&Clear(target,height)&&(!Upper||tour.SoundPathOpen(transform.position));
         }
         void Update(){
             if(inLoungeScene)return;
+            if(Upper&&HP<=0)return;
             float dt=Time.deltaTime;
             if(PharmacyActor){
                 if(dt<=0&&!voicePaused){throat.Pause();voicePaused=true;}
@@ -269,6 +272,7 @@ namespace Ponyeo {
                 if(!TryPattern(visible,delta,distance,dt))FollowRoute(dt);
                 return;
             }
+            if(Upper){UpperCombat(dt,visible,delta);return;}
             if(attacking){
                 attackTime+=dt;
                 if(!contact&&attackTime>=StrikeTime){
@@ -315,7 +319,7 @@ namespace Ponyeo {
             Vector3 step=Flat(next-transform.position);
             Turn(step,dt);
             bool running=Pursuing||sweep is Sweep.Approach or Sweep.Trail;
-            float baseSpeed=ducking?.9f:running?RunSpeed:.92f;
+            float baseSpeed=ducking?.9f:running?ChaseSpeed:.92f;
             float speed=voice==WardVoice.Matron&&tour?
                 (running?MatronRunSpeed:tour.player.walkSpeed*.7f):baseSpeed;
             if(ReturningToPatrol){
@@ -329,9 +333,9 @@ namespace Ponyeo {
             float rate=Flat(transform.position-start).magnitude/(speed*dt);
             if(rate<.12f)Play("Idle");
             else{
-                string gait=ducking?"DuckWalk":running?"Run":"Walk";
+                string gait=ducking?"DuckWalk":running&&!Upper?"Run":"Walk";
                 Play(gait);
-                clips[Motion].speed=speed/baseSpeed*Mathf.Clamp(rate,.33f,1.1f);
+                clips[Motion].speed=(Upper?Mathf.Clamp(speed/.96f,.8f,1.85f):speed/baseSpeed)*Mathf.Clamp(rate,.33f,1.1f);
             }
         }
         void Turn(Vector3 dir,float dt){

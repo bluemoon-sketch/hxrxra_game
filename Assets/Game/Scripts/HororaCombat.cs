@@ -95,7 +95,9 @@ namespace Ponyeo {
             }
         }
         void ResetCombo(){
+#if !HORORA_DEMO
             EndUltimate();
+#endif
             staggerUntil=0;
             buffered=impactDue=false;Combo=0;
             if(streak){streak.emitting=false;streak.Clear();}
@@ -106,7 +108,7 @@ namespace Ponyeo {
         void QueueStrike(){
             if(tour.BlockInput||tour.EatingCheese||Crouched||TurningBack||Jumping||Time.time<landingUntil)return;
             if(Combo>0){
-                if(!UsingCutters&&Combo<(Bar?3:2)&&Time.time>=started+.075f&&Time.time<attackUntil)buffered=true;
+                if(Combo<(Tool==1?3:2)&&Time.time>=started+.075f&&Time.time<attackUntil)buffered=true;
                 return;
             }
             if(!Busy&&motor.isGrounded)BeginStrike(1);
@@ -114,8 +116,7 @@ namespace Ponyeo {
         void BeginStrike(int index){
             slashCount=0;
             Combo=index;started=Time.time;
-            // One cutter input commits to the return sweep, unless interrupted.
-            buffered=UsingCutters&&index==1;
+            buffered=false;
             heavy=UsingCutters||Kicking||index==3;
             float length=Bar?(index==3?.65f:index==2?.48f:.45f):Kicking?.75f:.51f;
             if(UsingCutters)length*=cutterDurationScale;

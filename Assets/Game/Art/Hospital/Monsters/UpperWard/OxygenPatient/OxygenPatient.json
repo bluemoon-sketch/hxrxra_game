@@ -1,0 +1,166 @@
+{
+  "bones": [
+    {
+      "name": "Hip",
+      "parent": "",
+      "position": {
+        "x": 0.0,
+        "y": 0.94,
+        "z": 0.0
+      }
+    },
+    {
+      "name": "Chest",
+      "parent": "Hip",
+      "position": {
+        "x": 0.01506,
+        "y": 1.12,
+        "z": 0.02781
+      }
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "position": {
+        "x": 0.07236,
+        "y": 1.39,
+        "z": 0.35279
+      }
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "position": {
+        "x": 0.07524,
+        "y": 1.41,
+        "z": 0.48429
+      }
+    },
+    {
+      "name": "LegL0",
+      "parent": "Hip",
+      "position": {
+        "x": -0.12165,
+        "y": 0.94,
+        "z": 0.00114
+      }
+    },
+    {
+      "name": "LegL0Mid",
+      "parent": "LegL0",
+      "position": {
+        "x": -0.17439,
+        "y": 0.55,
+        "z": 0.16275
+      }
+    },
+    {
+      "name": "LegL0Tip",
+      "parent": "LegL0Mid",
+      "position": {
+        "x": -0.16161,
+        "y": 0.1,
+        "z": -0.05274
+      }
+    },
+    {
+      "name": "LegR0",
+      "parent": "Hip",
+      "position": {
+        "x": 0.13671,
+        "y": 0.94,
+        "z": 0.02667
+      }
+    },
+    {
+      "name": "LegR0Mid",
+      "parent": "LegR0",
+      "position": {
+        "x": 0.19461,
+        "y": 0.55,
+        "z": 0.23985
+      }
+    },
+    {
+      "name": "LegR0Tip",
+      "parent": "LegR0Mid",
+      "position": {
+        "x": 0.2821,
+        "y": 0.1,
+        "z": 0.10257
+      }
+    },
+    {
+      "name": "ArmL",
+      "parent": "Chest",
+      "position": {
+        "x": -0.19584,
+        "y": 1.38,
+        "z": 0.32901
+      }
+    },
+    {
+      "name": "ArmLMid",
+      "parent": "ArmL",
+      "position": {
+        "x": -0.36383,
+        "y": 0.92,
+        "z": 0.2977
+      }
+    },
+    {
+      "name": "ArmLTip",
+      "parent": "ArmLMid",
+      "position": {
+        "x": -0.37311,
+        "y": 0.5,
+        "z": 0.36026
+      }
+    },
+    {
+      "name": "ArmR",
+      "parent": "Chest",
+      "position": {
+        "x": 0.29076,
+        "y": 1.41,
+        "z": 0.32444
+      }
+    },
+    {
+      "name": "ArmRMid",
+      "parent": "ArmR",
+      "position": {
+        "x": 0.44254,
+        "y": 0.9,
+        "z": 0.20629
+      }
+    },
+    {
+      "name": "ArmRTip",
+      "parent": "ArmRMid",
+      "position": {
+        "x": 0.4993,
+        "y": 0.48,
+        "z": 0.29782
+      }
+    },
+    {
+      "name": "Hose",
+      "parent": "Head",
+      "position": {
+        "x": 0.10302,
+        "y": 1.21,
+        "z": 0.64186
+      }
+    },
+    {
+      "name": "HoseEnd",
+      "parent": "Hose",
+      "position": {
+        "x": 0.05842,
+        "y": 0.68,
+        "z": 0.61926
+      }
+    }
+  ]
+}

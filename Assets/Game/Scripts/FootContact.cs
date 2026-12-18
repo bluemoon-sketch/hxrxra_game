@@ -32,7 +32,7 @@ namespace Ponyeo {
             float lateral=player.LateralBlend;
             float bodyTurn=player.TravelYaw;
             bool homeStep=(lateral!=0||bodyTurn!=0)&&player.tour.InFlashback;
-            if(!motor.isGrounded||player.Busy||(player.tour.InSequence&&!homeStep)||!player.enabled){
+            if(!motor.isGrounded||(player.Busy&&!player.CutterStride)||(player.tour.InSequence&&!homeStep)||!player.enabled){
                 pelvis=0;foreach(var leg in legs)leg.correction=0;return;
             }
             // Use the same leg direction for walking and running. Limit the combined

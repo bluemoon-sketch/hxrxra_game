@@ -31,12 +31,15 @@ namespace Ponyeo {
             }
             // A Unity script reload can restore a missing array as an empty one.
             if(moans?.Length!=3||attacks?.Length!=2||!contactSound){
-                AudioClip Clip(string suffix)=>Resources.Load<AudioClip>("WardAudio/"+voice+suffix);
+                var bank=upperKind switch {
+                    UpperKind.Surgeon=>WardVoice.Warden,UpperKind.Spider=>WardVoice.Crawler,_=>voice
+                };
+                AudioClip Clip(string suffix)=>Resources.Load<AudioClip>("WardAudio/"+bank+suffix);
                 moans=new[]{Clip("IdleA"),Clip("IdleB"),Clip("IdleC")};
                 attacks=new[]{Clip("AttackA"),Clip("AttackB")};
                 contactSound=Clip("Impact");
             }
-            nextMoan=Random.Range(.2f,.55f);
+            nextMoan=Upper?Random.Range(1f,7f):Random.Range(.2f,.55f);
             if(voice==WardVoice.Matron&&!showcase){
                 rattle=Resources.Load<AudioClip>("WardAudio/MatronRattle");
                 rushCry=Resources.Load<AudioClip>("WardAudio/MatronRush");
@@ -129,6 +132,7 @@ namespace Ponyeo {
             nextMoan=Random.Range(4.2f,7.3f);
         }
         void OnDisable(){
+            ReleasePatientFX();
             footfalls.Stop();
             StopPattern();
             ClearDoors();
@@ -148,6 +152,12 @@ namespace Ponyeo {
                 throat.clip=moans[lastMoan];
                 throat.pitch=Random.Range(.965f,1.035f);
                 throat.volume=tour&&!tour.Entered?.22f:.43f;
+            }
+            if(Upper){
+                throat.pitch*=upperKind switch {
+                    UpperKind.Internist=>.79f, UpperKind.Cast=>.91f, UpperKind.IV=>1.12f,_=>1f
+                };
+                if(!tour.SoundPathOpen(transform.position))throat.volume*=.12f;
             }
             UpdateMatronVoice();
             throat.Play();
@@ -202,14 +212,15 @@ namespace Ponyeo {
         int RoomMask(Vector3 position){
             var local=floors[level].transform.InverseTransformPoint(position);
             var point=new Vector2(local.x,local.z);
+            if(level==1)return 1<<ClinicRoomIndex(point);
             for(int i=0;i<mapRooms.Length;i++)if(mapRooms[i].Contains(point))return 1<<i;
             return 1<<mapRooms.Length;
         }
 
         // The direct ray may hit the wall beside the door. Follow open thresholds
-        // between the first-floor map rooms and corridor without treating shelves as walls.
+        // between rooms and corridor without treating shelves as walls.
         internal bool SoundPathOpen(Vector3 source){
-            if(level!=0||!player)return true;
+            if(level>1||!player)return true;
             int heard=RoomMask(source),listener=RoomMask(player.transform.position);
             if((heard&listener)!=0)return true;
             int previous;

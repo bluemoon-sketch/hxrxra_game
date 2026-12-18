@@ -2,6 +2,12 @@ Shader "Hidden/Horora/WardSkin" {
     Properties {
         [MainTexture] _BaseMap("Skin",2D)="white"{}
         [MainColor] _BaseColor("Tint", Color)=(1,1,1,1)
+        [Normal] _BumpMap("Normal Map", 2D)="bump"{}
+        _BumpScale("Normal Strength", Float)=1
+        _DetailMask("Detail Mask", 2D)="white"{}
+        _DetailAlbedoMap("Detail Albedo", 2D)="linearGrey"{}
+        [Normal] _DetailNormalMap("Detail Normal", 2D)="bump"{}
+        _DetailNormalMapScale("Detail Normal Strength", Float)=1
         _EmissionMap("Emission",2D)="white"{}
         _EmissionColor("Emission",Color)=(0,0,0,1)
         _Smoothness("Smoothness", Float)=.185
@@ -21,6 +27,8 @@ Shader "Hidden/Horora/WardSkin" {
             #pragma target 3.5
             #pragma vertex LitPassVertex
             #pragma fragment SkinFragment
+            #pragma multi_compile_local _ _NORMALMAP
+            #pragma multi_compile_local _ _DETAIL_MULX2
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS

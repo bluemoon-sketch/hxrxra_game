@@ -277,13 +277,20 @@ namespace Ponyeo {
         };
 
         static string LobbyName(int floor)=>floor==0?"외래 대기":"병동 로비";
+        // The index after the last room denotes the connected corridor.
+        int ClinicRoomIndex(Vector2 point){
+            clinics??=JsonUtility.FromJson<ClinicPlan>(outpatientPlan.text);
+            for(int i=0;i<clinics.rooms.Length;i++){
+                var room=clinics.rooms[i];
+                if(Rect.MinMaxRect(room.left,room.bottom,room.right,room.top).Contains(point))return i;
+            }
+            return clinics.rooms.Length;
+        }
         string MapLocation(int floor,Vector3 local){
             var point=new Vector2(local.x,local.z);
             if(floor==1){
-                clinics??=JsonUtility.FromJson<ClinicPlan>(outpatientPlan.text);
-                foreach(var room in clinics.rooms)
-                    if(Rect.MinMaxRect(room.left,room.bottom,room.right,room.top).Contains(point))
-                        return "2F "+room.name;
+                int index=ClinicRoomIndex(point);
+                if(index<clinics.rooms.Length)return "2F "+clinics.rooms[index].name;
                 return local.z>=35.5f?"2F 계단":"2F 복도";
             }
             for(int i=0;i<mapRooms.Length;i++)

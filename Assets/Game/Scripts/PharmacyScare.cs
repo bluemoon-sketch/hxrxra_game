@@ -324,6 +324,13 @@ namespace Ponyeo {
         void BindUpperBody(){
             if(chestJoint)return;
             chestJoint=transform.Find("Hip/Chest");
+            if(Upper){
+                headJoint=patientHead;
+                shoulders=new[]{chestJoint.Find("ArmR"),chestJoint.Find("ArmL")};
+                elbows=new[]{shoulders[0].Find("ArmRMid"),shoulders[1].Find("ArmLMid")};
+                wrists=new[]{elbows[0].Find("ArmRTip"),elbows[1].Find("ArmLTip")};
+                return;
+            }
             headJoint=chestJoint.Find("Head");
             shoulders=new[]{chestJoint.Find("ShoulderR"),chestJoint.Find("ShoulderL")};
             elbows=new[]{shoulders[0].Find("ElbowR"),shoulders[1].Find("ElbowL")};
@@ -339,6 +346,8 @@ namespace Ponyeo {
             shove=close;
         }
         void LateUpdate(){
+            if(Upper&&HP<=0){CollapseUpper();return;}
+            if(upperKind is UpperKind.Oxygen or UpperKind.Cast)DrawPatientFX();
             MonsterSteps();
             if(pattern!=Pattern.None){PosePattern();return;}
             if(doorTime>=0){PosePounding();return;}

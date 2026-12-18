@@ -118,14 +118,16 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(mainKey,mainOn?1:0);
         }
 
-        void RestoreFuses(bool load){
-            generatorFuseTaken=load&&PlayerPrefs.GetInt(generatorFuseKey)==1;
+        void RestoreFuses(bool load,bool powered){
+            generatorFuseTaken=powered||load&&PlayerPrefs.GetInt(generatorFuseKey)==1;
             generatorFuse.gameObject.SetActive(!generatorFuseTaken);
             installedFuses=load?Mathf.Clamp(PlayerPrefs.GetInt(installedKey),0,replacements.Length):0;
+            if(powered)installedFuses=replacements.Length;
             // Older saves only recorded whether the safe was looted.
-            fuseCount=load?Mathf.Max(0,PlayerPrefs.GetInt(fuseKey,TrialFuseTaken&&installedFuses==0?1:0)):0;
+            int spare=TrialFuseTaken&&installedFuses==0?1:0;
+            fuseCount=load?Mathf.Max(0,PlayerPrefs.GetInt(fuseKey,spare)):spare;
             for(int i=0;i<replacements.Length;i++)replacements[i].gameObject.SetActive(i<installedFuses);
-            mainOn=load&&FusesFull&&PlayerPrefs.GetInt(mainKey)==1;
+            mainOn=powered||load&&FusesFull&&PlayerPrefs.GetInt(mainKey)==1;
             SetPowerLever(mainOn?1:0);
         }
 

@@ -256,10 +256,15 @@ public static class WardReview {
         yield return new WaitForSeconds(.38f);
         check("Cutter first hit removes two health segments",p.Impacts==before+1&&patient.HP==Mathf.CeilToInt(patient.maxHP*4/6f));
         yield return new WaitForSeconds(.55f);
-        check("Cutter return sweep hits independently",p.Impacts==before+2&&patient.HP==Mathf.CeilToInt(patient.maxHP*2/6f));
+        check("One press stops after one cutter strike",p.Combo==0&&p.Impacts==before+1&&patient.HP==Mathf.CeilToInt(patient.maxHP*4/6f));
         p.Attack(false);
-        yield return new WaitForSeconds(.47f);
-        check("No third cutter swing",p.Combo==0&&p.Impacts==before+2);
+        yield return new WaitForSeconds(.18f);
+        p.Attack(false);
+        yield return new WaitForSeconds(.42f);
+        check("Second press starts the cutter return sweep",p.Combo==2&&p.Impacts==before+2);
+        p.Attack(false);
+        yield return new WaitForSeconds(.78f);
+        check("Return sweep hits once and cannot chain a third swing",p.Combo==0&&p.Impacts==before+3&&patient.Stunned);
         p.Equip(2);
     }
     static IEnumerator WardenChecks(HospitalTour t,WardMonster guard,HospitalDoor link,System.Action<string,bool> check){

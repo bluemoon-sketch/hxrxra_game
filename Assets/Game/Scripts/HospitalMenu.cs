@@ -5,10 +5,22 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         public Texture2D pauseArt,actionPlate;
-        static readonly Key[] defaults={Key.W,Key.S,Key.A,Key.D,Key.LeftShift,Key.LeftCtrl,Key.Space,Key.E,Key.F,Key.Q,Key.Digit1,Key.Digit2,Key.Digit3,Key.M,Key.I,Key.C,Key.R};
-        static readonly string[] commands={"앞으로","뒤로","왼쪽","오른쪽","달리기","앉기","점프","상호작용","손전등 전원","깨살 권법","손전등 장착 / 해제","깨살 1호 장착 / 해제","깨살 3호 장착 / 해제","지도 열기 / 닫기","인벤토리 열기 / 닫기","치즈 먹기","궁극기"};
+        static readonly Key[] defaults={Key.W,Key.S,Key.A,Key.D,Key.LeftShift,Key.LeftCtrl,Key.Space,Key.E,Key.F,Key.Q,Key.Digit1,Key.Digit2,Key.Digit3,Key.M,Key.I,Key.C,
+#if !HORORA_DEMO
+            Key.R,
+#endif
+        };
+        static readonly string[] commands={"앞으로","뒤로","왼쪽","오른쪽","달리기","앉기","점프","상호작용","손전등 전원","깨살 권법","손전등 장착 / 해제","깨살 1호 장착 / 해제","깨살 3호 장착 / 해제","지도 열기 / 닫기","인벤토리 열기 / 닫기","치즈 먹기",
+#if !HORORA_DEMO
+            "궁극기",
+#endif
+        };
         readonly Key[] keys=(Key[])defaults.Clone();
         int page,waiting=-1,resumeFrame=-1;
+#if HORORA_DEMO
+        const string prefix="Myeongsuk.demo.controls.";
+        const bool cheatsOpen=false;
+#else
         bool cheatsOpen;
         float cheatScroll;
         static readonly (EntryMode mode,string title)[] cheatEntries={
@@ -20,9 +32,11 @@ namespace Ponyeo {
             (EntryMode.EnterStorage,"창고 진입 직후"),
             (EntryMode.AfterWarden,"워든 처치 후"),
             (EntryMode.EnterGenerator,"비상발전기실 진입 직후"),
+            (EntryMode.UpstairsGate,"1층 완료  ·  2층 계단 입구"),
             (EntryMode.Outpatient,"2층 외래  ·  계단 앞")
         };
         const string prefix="Myeongsuk.controls.";
+#endif
         void LoadKeys(){
             for(int i=0;i<keys.Length;i++){
                 var value=(Key)PlayerPrefs.GetInt(prefix+i,(int)defaults[i]);
@@ -58,6 +72,7 @@ namespace Ponyeo {
             else if(page!=0)page=0;
             else {Resume(false);resumeFrame=Time.frameCount;}
         }
+#if !HORORA_DEMO
         bool HandleCheats(Keyboard k){
             if(paused&&!cheatsOpen)return false;
             bool toggle=k.f1Key.wasPressedThisFrame&&!k.altKey.isPressed;
@@ -89,6 +104,7 @@ namespace Ponyeo {
             if(!cheatsOpen)resumeFrame=Time.frameCount;
             return true;
         }
+#endif
         bool HandleMenu(Keyboard k){
             if(mapOpen){
                 if(k.escapeKey.wasPressedThisFrame||Down(Key.M)){
@@ -171,8 +187,20 @@ namespace Ponyeo {
                 DrawMenuPrompt();
                 return;
             }
-            DrawMenuBackground(cheatsOpen?"치트  /  단계 이동":
-                new[]{"일시정지","조작 방법","키 설정","설정"}[page]);
+#if !HORORA_DEMO
+            if(cheatsOpen){
+                DrawMenuBackground("치트  /  단계 이동");
+                DrawCheats();
+                return;
+            }
+#endif
+            DrawMenuBackground(new[]{"일시정지","조작 방법","키 설정","설정"}[page]);
+            if(page==0){DrawPause();return;}
+            if(page==3){DrawSettings();return;}
+            DrawControls(page==2);
+        }
+#if !HORORA_DEMO
+        void DrawCheats(){
             void Label(float x,float y,string text,GUIStyle font,Color color){
                 GUI.color=color;GUI.Label(new Rect(x,y,1120,52),text,font);GUI.color=Color.white;
             }
@@ -187,28 +215,23 @@ namespace Ponyeo {
                 }
                 return GUI.Button(r,GUIContent.none,GUIStyle.none);
             }
-            if(cheatsOpen){
-                const float step=69,row=55;
-                var list=new Rect(87,202,440,5*step+row);
-                var e=Event.current;
-                if(e.type==EventType.ScrollWheel){
-                    cheatScroll+=e.delta.y*step/3;
-                    e.Use();
-                }
-                cheatScroll=DrawPageScroll(new Rect(list.xMax+6,list.y,30,list.height),cheatScroll,(cheatEntries.Length-1)*step+row);
-                GUI.BeginGroup(list);
-                for(int i=0;i<cheatEntries.Length;i++){
-                    var entry=cheatEntries[i];
-                    if(Action(new Rect(0,i*step-cheatScroll,list.width,row),$"{i+1:00}     {entry.title}",entry.mode==EntryMode.Outpatient?"2F":"1F"))Restart(entry.mode);
-                }
-                GUI.EndGroup();
-                Label(87,608,"선택한 지점으로 이동하고 기존 저장 기록을 덮어씁니다.",caption,Color.white);
-                Label(87,648,"ESC     게임으로 돌아가기",caption,rose);
-                return;
+            const float step=69,row=55;
+            var list=new Rect(87,202,440,5*step+row);
+            var e=Event.current;
+            if(e.type==EventType.ScrollWheel){
+                cheatScroll+=e.delta.y*step/3;
+                e.Use();
             }
-            if(page==0){DrawPause();return;}
-            if(page==3){DrawSettings();return;}
-            DrawControls(page==2);
+            cheatScroll=DrawPageScroll(new Rect(list.xMax+6,list.y,30,list.height),cheatScroll,(cheatEntries.Length-1)*step+row);
+            GUI.BeginGroup(list);
+            for(int i=0;i<cheatEntries.Length;i++){
+                var entry=cheatEntries[i];
+                if(Action(new Rect(0,i*step-cheatScroll,list.width,row),$"{i+1:00}     {entry.title}",entry.mode==EntryMode.Outpatient?"2F":"1F"))Restart(entry.mode);
+            }
+            GUI.EndGroup();
+            Label(87,608,"선택한 지점으로 이동하고 기존 저장 기록을 덮어씁니다.",caption,Color.white);
+            Label(87,648,"ESC     게임으로 돌아가기",caption,rose);
         }
+#endif
     }
 }

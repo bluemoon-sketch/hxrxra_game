@@ -77,10 +77,14 @@ namespace Ponyeo {
                 :ArrivalDialogue.Scene.ReaderBeforeGuardKeys;
             yield return InspectCloseup(readerFace.position,new Vector3(.16f,.045f,-.51f),
                 TapParkBadge(),mainOn?null:offlineReaction);
+#if HORORA_DEMO
+            if(mainOn)yield return FinishDemo();
+#else
             if(mainOn){
                 ReleaseDoor(DoorLock.Upstairs);
                 if(!stairGate.Open)yield return OpenDoor(stairGate);
             }
+#endif
         }
 
         IEnumerator TapParkBadge(){
@@ -100,6 +104,78 @@ namespace Ponyeo {
             }
             Destroy(card.gameObject);
         }
+
+#if HORORA_DEMO
+        // Keep the last playable checkpoint on 1F. This door goes straight to the
+        // demo ending, so neither its opening nor the ascent calls SetLevel.
+        IEnumerator FinishDemo(){
+            InSequence=true;
+            PlayerDoor=stairGate;
+            var gate=stairGate.transform;
+            var body=player.transform;
+            var cam=player.view;
+            var lamp=player.flashlight;
+            player.ShowEquipment(false);
+            player.SetPlayerVisible(true);
+            cam.clearFlags=CameraClearFlags.SolidColor;
+            cam.backgroundColor=Color.black;
+            cam.fieldOfView=52;
+            var start=gate.InverseTransformPoint(body.position);
+            var landing=new Vector3(0,start.y,.12f);
+            var walk=landing-start;
+            float approach=Mathf.Max(.85f,walk.magnitude/1.32f);
+            var facing=body.rotation;
+            var stride=gate.rotation*Quaternion.LookRotation(walk);
+            const float slide=1.1f,lead=.45f;
+            doorAudio.Interior(cues,stairGate,false);
+            for(float t=0;t<approach+lead;t+=Time.deltaTime){
+                stairGate.Swing(t/slide,-1);
+                float u=Mathf.Clamp01((t-lead)/approach);
+                var pose=Quaternion.Slerp(facing,stride,Phase(t,.12f,.58f));
+                body.SetPositionAndRotation(gate.TransformPoint(Vector3.Lerp(start,landing,u)),
+                    Quaternion.Slerp(pose,gate.rotation,Phase(u,.55f,1)));
+                if(t>=lead)player.UpdateGait(walk.magnitude/approach,false);
+                cam.transform.position=gate.TransformPoint(.86f,1.61f,-3.95f+.94f*u);
+                cam.transform.LookAt(gate.TransformPoint(-.41f*(1-u),1.28f,0));
+                lamp.enabled=player.lightOn;
+                lamp.transform.SetPositionAndRotation(body.position+Vector3.up*1.26f,body.rotation);
+                yield return null;
+            }
+            stairGate.Swing(1,-1);
+            // The rebuilt stairwell has a flat landing and the up flight is on the left.
+            var foot=stairwell.TransformPoint(-.2f,body.position.y,44.8f);
+            var threshold=body.position;
+            float crossing=Vector3.Distance(threshold,foot)/1.32f;
+            for(float t=0;t<crossing;t+=Time.deltaTime){
+                float u=t/crossing;
+                var at=Vector3.Lerp(threshold,foot,u);
+                at.x=Mathf.SmoothStep(threshold.x,foot.x,u);
+                var direction=foot-threshold;
+                direction.x*=6*u*(1-u);
+                body.SetPositionAndRotation(at,Quaternion.LookRotation(direction));
+                cam.transform.position=gate.TransformPoint(.86f-.8f*u,1.61f+.18f*u,-3.01f+2.52f*u);
+                cam.transform.LookAt(at+Vector3.up*1.28f);
+                lamp.transform.SetPositionAndRotation(at+Vector3.up*1.26f,body.rotation);
+                yield return null;
+            }
+            // Reverse to a close shot from the stairs. Lift on alternating footfalls.
+            cam.fieldOfView=40;
+            float beat=player.animationPlayer["Walk"].length*.5f;
+            player.UpdateGait(1.125f,false);
+            for(float t=0;t<beat*5;t+=Time.deltaTime){
+                float steps=t/beat;
+                float rise=Mathf.Floor(steps)+Mathf.SmoothStep(0,1,Mathf.Repeat(steps,1));
+                var at=foot+gate.TransformVector(0,rise/6f,steps/3f);
+                body.SetPositionAndRotation(at,gate.rotation);
+                cam.transform.position=foot+gate.TransformVector(.37f,2.25f+.11f*steps,1.90f+.20f*steps);
+                cam.transform.LookAt(at+Vector3.up*1.22f);
+                lamp.transform.SetPositionAndRotation(at+Vector3.up*1.26f,gate.rotation*Quaternion.Euler(-15,0,0));
+                yield return null;
+            }
+            PlayerDoor=null;
+            ShowEnding(true);
+        }
+#endif
 
         IEnumerator InspectCloseup(Vector3 target,Vector3 offset,IEnumerator action,ArrivalDialogue.Scene? reaction=null){
             InSequence=true;

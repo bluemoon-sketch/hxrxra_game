@@ -12,6 +12,7 @@ Shader "Hidden/Horora/HororaStrike" {
 
             float4 _Path[40];
             float _Samples;
+            float _Hostile;
             float4 _Stroke; // time, end of swing (-1 for impact), strength, unarmed
             float4 _Hit;    // world point and variation angle
             float3 _Normal;
@@ -93,6 +94,10 @@ Shader "Hidden/Horora/HororaStrike" {
                 float time=_Stroke.x;
                 float3 hue=lerp(float3(1,.24,.036),float3(.073,.6,1),_Stroke.w);
                 float3 white=lerp(float3(1,.84,.5),float3(.72,.99,1),_Stroke.w);
+                if(_Hostile>0){
+                    hue=float3(.55,.012,.004);
+                    white=float3(.97,.22,.07);
+                }
                 float nearFade=smoothstep(.15,.58,rcp(i.pos.w));
                 if(i.layer==0){
                     float age=uv.x, v=uv.y;

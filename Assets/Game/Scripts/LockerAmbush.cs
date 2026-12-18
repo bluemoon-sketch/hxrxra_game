@@ -115,7 +115,8 @@ namespace Ponyeo {
                 AlertMatron(scene.player.transform.position);
                 return true;
             }
-            if(voice!=WardVoice.WardPatient||!scene.PatientGimmickCleared)return false;
+            if(voice!=WardVoice.WardPatient||!Upper&&!scene.PatientGimmickCleared)return false;
+            if(Upper&&ReturningToPatrol)return false;
             return Pursuing||(recover<=0&&InSight(scene.player.transform.position,1.02f,true));
         }
 
@@ -203,6 +204,10 @@ namespace Ponyeo {
         internal float BeginLockerStrike(Vector3 target){
             clips["Walk"].speed=1;
             transform.rotation=Quaternion.LookRotation(Flat(target-transform.position));
+            if(Upper){
+                StartUpperStrike(Moves[0],0);
+                return clips[Motion].length*strike.start;
+            }
             Play("Attack",.08f,true);
             return StrikeTime;
         }
@@ -210,6 +215,12 @@ namespace Ponyeo {
             // Hand off at the actual contact frame. The normal attack then plays its recovery once.
             var target=tour.player.transform.position;
             Track(target);
+            if(Upper){
+                path.Reset();
+                attackTime=clips[strike.clip].length*strike.start;
+                TryUpperContact();
+                return;
+            }
             attacking=contact=true;
             attackTime=StrikeTime;
             path.Reset();

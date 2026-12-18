@@ -262,7 +262,7 @@ namespace Ponyeo {
             else Track(target);
         }
         bool SweepRoom(float dt){
-            if(!tour.BlockInput){
+            if(!tour.BlockInput&&!(Upper&&ReturningToPatrol)){
                 var p=tour.player;
                 bool found=voice==WardVoice.Matron?HeardRun()||TouchingPlayer():
                     InSight(p.transform.position,p.Crouched?.72f:1.02f,false);
