@@ -9,6 +9,7 @@ namespace Ponyeo {
         readonly GameObject[] stairSeals=new GameObject[4];
         int arrivalFrom=-1;
         GameObject operatingTheatre;
+        GameObject ctRoom;
         WardMonster[] upperActors;
         int defeatedUpper;
         internal void MarkDefeated(UpperKind kind)=>defeatedUpper|=1<<(int)kind;
@@ -48,6 +49,8 @@ namespace Ponyeo {
         void ActivateLevel(int dest){
             if(dest==1&&!operatingTheatre)
                 operatingTheatre=Instantiate(Resources.Load<GameObject>("OperatingTheatre"),floors[1].transform,false);
+            if(dest==1&&!ctRoom)
+                ctRoom=Instantiate(Resources.Load<GameObject>("CTRoom"),floors[1].transform,false);
             if(dest==1&&upperActors==null)
                 upperActors=Resources.Load<UpperWardRoster>("UpperWardRoster").Place(this);
             if(dest==1)

@@ -15,6 +15,7 @@ public sealed partial class UpperWardRig
     readonly Dictionary<string,Vector3> bind = new();
     readonly Dictionary<string,Transform> bone = new();
     readonly List<AnimationClip> clips = new();
+    Ponyeo.OxygenHose hose;
     string Folder => Base + "/" + kind;
     bool Spider => kind == Kind.SpiderPatient;
     bool Chief => kind == Kind.Surgeon;
@@ -62,6 +63,9 @@ public sealed partial class UpperWardRig
     {
         bone["Hip"].position = bind["Hip"];
         foreach(var joint in joints) joint.localRotation = Quaternion.identity;
+        if(hose!=null)
+            for(int i=1;i<Ponyeo.OxygenHose.Count;i++)
+                bone[Ponyeo.OxygenHose.Name(i)].localPosition=Ponyeo.OxygenHose.Bind(i)-Ponyeo.OxygenHose.Bind(i-1);
     }
 
     static T Save<T>(T value, string path) where T:UnityEngine.Object
@@ -82,10 +86,13 @@ public sealed partial class UpperWardRig
             wrapMode=loop ? WrapMode.Loop : WrapMode.Once };
         var rotations = new Quaternion[joints.Count,steps+1];
         var offsets = new Vector3[steps+1];
+        var extension=name=="AttackHose"?new Vector3[joints.Count,steps+1]:null;
         for(int frame=0; frame<=steps; ++frame)
         {
             Reset();
-            Pose(name,frame==steps && loop ? 0 : (float)frame/steps);
+            float phase=frame==steps && loop ? 0 : (float)frame/steps;
+            Pose(name,phase);
+            hose?.Pose(name,phase,0,true);
             offsets[frame] = joints[0].localPosition;
             for(int k=0;k<joints.Count;++k)
             {
@@ -93,6 +100,7 @@ public sealed partial class UpperWardRig
                 if(frame>0 && Quaternion.Dot(q,rotations[k,frame-1])<0)
                     q = new Quaternion(-q.x,-q.y,-q.z,-q.w);
                 rotations[k,frame] = q;
+                if(extension!=null)extension[k,frame]=joints[k].localPosition;
             }
         }
         Reset();
@@ -111,6 +119,9 @@ public sealed partial class UpperWardRig
                 typeof(Transform),property,curve);
         }
         for(int c=0;c<3;c++) Curve(0,"localPosition."+"xyz"[c],f=>offsets[f][c]);
+        if(extension!=null)
+            for(int k=joints.IndexOf(bone["Hose"])+1;k<joints.Count;k++)
+                for(int c=0;c<3;c++) Curve(k,"localPosition."+"xyz"[c],f=>extension[k,f][c]);
         for(int k=0;k<joints.Count;k++)
             for(int c=0;c<4;c++) Curve(k,"localRotation."+"xyzw"[c],f=>rotations[k,f][c]);
         clip.EnsureQuaternionContinuity();

@@ -39,10 +39,16 @@ Shader "Hidden/Horora/WardSkin" {
             #define _EMISSION 1
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
             float4 _WardHit;
+            float4 _DrainPulse;
             half4 SkinFragment(Varyings i):SV_Target {
                 WardClip(i.positionWS);
                 half4 color;
                 LitPassFragment(i, color);
+                if(_DrainPulse.w>0){
+                    float3 diff=i.positionWS-_DrainPulse.xyz;
+                    float flow=_DrainPulse.w*(1-smoothstep(.002,.016,dot(diff,diff)));
+                    color.rgb=lerp(color.rgb,color.rgb*half3(.65,.06,.035)+half3(.067,.001,.001),flow);
+                }
                 float remaining=_WardHit.w-_Time.y;
                 if(remaining>0){
                     float heat=saturate(remaining*7.4);

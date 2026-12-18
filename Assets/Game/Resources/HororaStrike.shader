@@ -80,6 +80,15 @@ Shader "Hidden/Horora/HororaStrike" {
                     center.y-=(fleck?5.1:2.9)*t*t;
                     float lengthScale=fleck?.014+.067*c:.061+.235*c;
                     float widthScale=fleck?.008+.024*a:.012+.022*b;
+                    if(_Hostile>1.5){
+                        // Loose clods and airborne powder instead of radial spark streaks.
+                        center=_Hit.xyz+travel*(radial*(.14+.55*a)+_Normal*(.05+.37*b));
+                        center.y+=t*(.47-4.4*t);
+                        lengthScale=fleck?.017+.038*c:.043+.12*b;
+                        widthScale=fleck?.012+.021*b:.046+.06*c;
+                        radial=right;
+                        across=up;
+                    }
                     world=center+power*(uv.x*lengthScale*radial+uv.y*widthScale*across);
                     o.data=float2((1-life)*(fleck?smoothstep(0,.035,t):1),a);
                     o.layer=fleck?3:2;
@@ -89,7 +98,38 @@ Shader "Hidden/Horora/HororaStrike" {
                 return o;
             }
 
+            // Oxygen patient only. Premultiplied ink and grit, with no emissive core.
+            half4 Grime(Varyings i){
+                float2 uv=i.uv;
+                float fade=smoothstep(.18,.75,i.pos.w)*smoothstep(.09,.32,rcp(i.pos.w));
+                float3 dirt=float3(.019,.015,.012),dust=float3(.24,.227,.189);
+                float alpha,shade;
+                if(i.layer==0){
+                    float age=uv.x,v=uv.y;
+                    float grain=.5+.27*sin(76*v+8*age)+.23*sin(143*v-11*age);
+                    float fray=abs(v+.037*sin(11*age));
+                    float brush=smoothstep(-.27,-.04,v)*(1-smoothstep(.05,.96,fray));
+                    alpha=brush*(.36+.62*grain)*(1-age)*i.data.x;
+                    shade=.12+.72*grain;
+                }else if(i.layer==1){
+                    float r=length(uv),a=atan2(uv.y,uv.x)+_Hit.w;
+                    float fringe=.51+.11*sin(7*a)+.08*sin(13*a+6*r)+.05*sin(21*a);
+                    float t=saturate(_Stroke.x/.23);
+                    alpha=(1-smoothstep(.04,fringe,r))*(1-t)*.69;
+                    shade=.12+.32*r;
+                }else{
+                    float rough=.17*sin(9*uv.x+i.data.y*19)*sin(7*uv.y);
+                    float dist=dot(uv,uv);
+                    alpha=i.data.x*(1-smoothstep(.15,.93,dist+rough));
+                    if(i.layer==2)alpha*=.34;
+                    shade=i.layer==2?.28+.58*i.data.y:.17*i.data.y;
+                }
+                alpha*=fade;
+                return half4(lerp(dirt,dust,shade)*alpha,alpha);
+            }
+
             half4 Frag(Varyings i):SV_Target {
+                if(_Hostile>1.5)return Grime(i);
                 float2 uv=i.uv;
                 float time=_Stroke.x;
                 float3 hue=lerp(float3(1,.24,.036),float3(.073,.6,1),_Stroke.w);

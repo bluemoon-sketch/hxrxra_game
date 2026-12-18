@@ -1,86 +1,122 @@
 using UnityEngine;
 
 namespace Ponyeo {
-    // Each visible glob owns a swept sphere. Droplets from one stream share one damage event.
+    // Every swept sample represents the same interval of exposure, independent of render FPS.
     internal sealed class WardBile : MonoBehaviour {
-        const int Count=19;
-        const float Interval=.019f,Speed=8.3f,Gravity=9.8f;
+        // Match the buffer sizes and quad layout in WardBile.shader.
+        internal const float Range=6.8f;
+        const int Count=48, Spray=32, Sectors=32;
+        const float StainRadius=1.48f, DryTime=1.45f;
+        const float Duration=.9f,Interval=Duration/Count,Speed=8.3f,Gravity=9.8f,Radius=.117f;
         struct Glob {
             public Vector3 position,velocity;
-            public float radius,age,splash;
+            public float age,splash,flight;
         }
         readonly Glob[] blobs=new Glob[Count];
         readonly Vector4[] points=new Vector4[Count],speeds=new Vector4[Count];
+        readonly Vector4[] rim=new Vector4[Sectors];
         WardMonster owner;
         HospitalTour scene;
         Transform head;
         AudioClip sound;
         Vector3 origin,direction;
-        float damage,time,distance;
+        float damagePerSecond,time,distance,landed,lastWet;
         int emitted;
-        bool hit,finished;
+        bool playedImpact,finished;
         Material liquid;
+        PatientParticles particles;
 
         internal static void Launch(WardMonster actor,Transform face,float damage,AudioClip sound){
             var go=new GameObject("IV discharge");
             go.transform.SetParent(actor.transform.parent,false);
             var stream=go.AddComponent<WardBile>();
             stream.owner=actor;stream.scene=actor.tour;stream.head=face;
-            stream.damage=damage;stream.sound=sound;
+            stream.damagePerSecond=damage/Duration;stream.sound=sound;
             stream.origin=actor.transform.position;
             stream.direction=actor.transform.forward;
             stream.liquid=new Material(Resources.Load<Shader>("WardBile"));
+            stream.particles=new PatientParticles(go.transform,stream.liquid,Sectors+Count*Spray);
             // Aim once. Lateral movement after the wind-up does not bend the stream.
             stream.distance=Mathf.Clamp(Vector3.Dot(stream.scene.player.transform.position-stream.origin,
-                stream.direction),2.35f,6.8f);
+                stream.direction),2f,Range);
         }
 
         void Emit(int i){
-            var pos=head.TransformPoint(0,-.026f,.091f);
-            float flight=(distance-Vector3.Dot(pos-origin,direction))/Speed;
-            float up=(1.03f-pos.y)/flight+Gravity*flight*.5f;
-            var vel=direction*Speed+Vector3.up*(up+.26f*Mathf.Sin(i*1.75f))
-                +owner.transform.right*(.135f*Mathf.Sin(i*3.5f));
-            float r=.138f+.026f*Mathf.Sin(i*2.17f);
-            blobs[i]=new Glob{position=pos,velocity=vel,radius=r};
+            var pos=head.TransformPoint(0,.077f,.125f);
+            float flight=Mathf.Max(.1f,(distance-Vector3.Dot(pos-origin,direction))/Speed);
+            // Compensate for the animated mouth moving sideways. Aim at the same point
+            // just above the floor throughout the volley, even if the player moves away.
+            var target=origin+direction*distance+Vector3.up*.235f;
+            var vel=(target-pos)/flight+Vector3.up*(Gravity*flight*.5f+.083f*Mathf.Sin(i*.73f))
+                +Vector3.Cross(Vector3.up,direction)*(.105f*Mathf.Sin(i*.43f));
+            blobs[i]=new Glob{position=pos,velocity=vel,flight=flight};
+        }
+
+        // A single cosmetic wet patch for the volley. Trim the fan to nearby walls and doors.
+        void WetFloor(Vector3 point){
+            if(landed>0){lastWet=time;return;}
+            if(!Physics.Raycast(point+Vector3.up*.12f,Vector3.down,out var floor,1.55f,1,
+                QueryTriggerInteraction.Ignore)||floor.normal.y<.9f)return;
+            var stain=floor.point+Vector3.up*.014f;
+            landed=lastWet=time;
+            for(int j=0;j<Sectors;j++){
+                float angle=j*(2*Mathf.PI/Sectors);
+                Vector3 dir=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle));
+                float reach=StainRadius;
+                if(Physics.Raycast(stain+Vector3.up*.09f,dir,out var wall,reach,1,
+                    QueryTriggerInteraction.Ignore))reach=Mathf.Max(0,wall.distance-.025f);
+                rim[j]=dir*(reach/StainRadius);
+            }
+            liquid.SetVectorArray("_Rim",rim);
+            liquid.SetVector("_Stain",new Vector4(stain.x,stain.y,stain.z,StainRadius));
         }
         void Advance(ref Glob drop,float dt){
             if(drop.splash>0){drop.splash+=dt;return;}
             drop.age+=dt;
             var step=(drop.velocity-Vector3.up*(.5f*Gravity*dt))*dt;
             drop.velocity.y-=Gravity*dt;
-            if(Physics.SphereCast(drop.position,drop.radius,step.normalized,out var impact,step.magnitude,
+            if(step.sqrMagnitude<.00000001f)return;
+            if(Physics.SphereCast(drop.position,Radius,step.normalized,out var impact,step.magnitude,
                 1|(1<<9),QueryTriggerInteraction.Ignore)){
                 drop.position=impact.point+impact.normal*.04f;
                 drop.velocity=impact.normal;
                 drop.splash=.001f;
-                if(!hit&&impact.collider.gameObject==scene.player.gameObject){
-                    hit=true;
-                    scene.player.UpperImpact(owner,sound,damage,false);
-                }
+                bool player=impact.collider.gameObject==scene.player.gameObject;
+                if(player||impact.normal.y>.85f)WetFloor(drop.position);
+                if(player&&scene.player.BileContact(damagePerSecond*Interval,playedImpact?null:sound))
+                    playedImpact=true;
             }else drop.position+=step;
         }
         void LateUpdate(){
             if(!scene||scene.level!=1||scene.InSequence||scene.Hidden){Destroy(gameObject);return;}
             float dt=Time.deltaTime;
             time+=dt;
-            if(!owner||!owner.isActiveAndEnabled||owner.Motion!="AttackRetch")finished=true;
+            if(!finished&&emitted<Count&&(!head||!owner||!owner.isActiveAndEnabled||owner.Motion!="AttackRetch"||
+                Physics.Linecast(origin+Vector3.up,head.position,1,QueryTriggerInteraction.Ignore)))finished=true;
             int previous=emitted;
             while(!finished&&emitted<Count&&time>=emitted*Interval)Emit(emitted++);
             int visible=0;
             for(int i=0;i<emitted;i++){
                 ref var d=ref blobs[i];
-                if(d.age>1.18f||d.splash>.34f)continue;
+                if(d.age>1.18f||d.splash>.51f)continue;
                 Advance(ref d,i<previous?dt:time-i*Interval);
-                points[visible]=new Vector4(d.position.x,d.position.y,d.position.z,d.radius);
+                // Keep the seed stable as older splashes expire. Fraction stores half the flight progress.
+                points[visible]=new Vector4(d.position.x,d.position.y,d.position.z,i+.5f*Mathf.Clamp01(d.age/d.flight));
                 speeds[visible++]=new Vector4(d.velocity.x,d.velocity.y,d.velocity.z,d.splash);
             }
-            if(visible==0){Destroy(gameObject);return;}
-            liquid.SetVectorArray("_Globs",points);
-            liquid.SetVectorArray("_Velocity",speeds);
-            var draw=new RenderParams(liquid){camera=scene.player.view,worldBounds=new Bounds(origin+direction*4,Vector3.one*15)};
-            Graphics.RenderPrimitives(draw,MeshTopology.Triangles,visible*9*6);
+            bool wet=landed>0&&time-lastWet<DryTime;
+            if(visible==0&&!wet){Destroy(gameObject);return;}
+            liquid.SetVector("_Spread",new Vector4(time-landed,wet?1-(time-lastWet)/DryTime:0,0,0));
+            if(visible>0){
+                liquid.SetVectorArray("_Globs",points);
+                liquid.SetVectorArray("_Velocity",speeds);
+            }
+            particles.Draw(Sectors+visible*Spray,origin+direction*4);
         }
-        void OnDisable(){if(liquid)Destroy(liquid);Destroy(gameObject);}
+        void OnDisable(){
+            particles?.Release();
+            if(liquid)Destroy(liquid);
+            if(gameObject.activeSelf&&!gameObject.activeInHierarchy)Destroy(gameObject);
+        }
     }
 }

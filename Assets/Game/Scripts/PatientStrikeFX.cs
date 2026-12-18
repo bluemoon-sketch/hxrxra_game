@@ -16,22 +16,33 @@ namespace Ponyeo {
             }
         }
         Swipe[] swipes;
-        Transform nozzle;
+        OxygenHose hose;
+        CastRush rushDust;
         Material patientInk;
+        PatientParticles[] strokes;
         MaterialPropertyBlock patientProps;
         float splatterAt=-10;
         Vector3 splatterPoint;
         void BeginPatientFX(){
             BindUpperBody();
+            if(strike.clip=="AttackHammer"){
+                rushDust??=new CastRush(transform);
+                rushDust.Reset();
+            }
             if(!patientInk){
                 patientInk=new Material(Resources.Load<Shader>("HororaStrike"));
                 patientProps=new MaterialPropertyBlock();
+                strokes=new[]{new PatientParticles(transform,patientInk,120),new PatientParticles(transform,patientInk,120),
+                    new PatientParticles(transform,patientInk,49)};
                 swipes=new[]{new Swipe(),new Swipe()};
-                if(upperKind==UpperKind.Oxygen)nozzle=patientHead.Find("Hose/HoseEnd");
             }
             foreach(var track in swipes)track.count=0;
         }
         void ReleasePatientFX(){
+            rushDust?.Release();
+            rushDust=null;
+            if(strokes!=null)foreach(var stroke in strokes)stroke.Release();
+            strokes=null;
             if(patientInk)Destroy(patientInk);
             patientInk=null;
             splatterAt=-10;
@@ -39,16 +50,19 @@ namespace Ponyeo {
         void PatientImpactFX(Vector3 target){
             splatterAt=Time.time;
             splatterPoint=target+Vector3.up*(tour.player.Crouched?.72f:1.17f)-transform.forward*.2f;
+            if(strike.clip=="AttackHose")splatterPoint.y=transform.position.y+1.06f;
         }
         void DrawPatientFX(){
+            if(draining)PoseDrain();
+            hose?.Pose(Motion,attacking?attackTime/clips[Motion].length:0,Time.deltaTime);
+            if(draining)WrapDrainHose();
             if(!patientInk)return;
-            void Render(int count,Vector3 center){
-                var draw=new RenderParams(patientInk){
-                    camera=tour.player.view,worldBounds=new Bounds(center,Vector3.one*5),
-                    matProps=patientProps,receiveShadows=false
-                };
-                patientProps.SetFloat("_Hostile",1);
-                Graphics.RenderPrimitives(draw,MeshTopology.Triangles,count*6);
+            rushDust?.Draw(wrists[1],attacking&&Motion=="AttackHammer"?attackTime:0,
+                RushStart,RushEnd,CastCharging);
+            foreach(var stroke in strokes)stroke.Hide();
+            void Render(int index,int count,Vector3 center){
+                patientProps.SetFloat("_Hostile",2);
+                strokes[index].Draw(count,center,patientProps);
                 patientProps.Clear();
             }
             void Trail(int index,Vector3 point,Vector3 span,bool active){
@@ -58,27 +72,18 @@ namespace Ponyeo {
                 patientProps.SetVectorArray("_Path",track.path);
                 patientProps.SetFloat("_Samples",track.count);
                 patientProps.SetVector("_Stroke",new Vector4(Time.time,track.path[0].w+.02f,.58f,0));
-                Render(track.count*6,point);
+                Render(index,track.count*6,point);
             }
             if(attacking&&Motion==strike.clip){
                 float u=attackTime/clips[Motion].length;
                 if(Motion=="AttackHose"){
-                    var tip=nozzle.TransformPoint(-.045f,-.592f,.16f);
-                    Trail(0,tip,-transform.up*.125f,u>.31f&&u<.54f);
+                    Trail(0,hose.Tip,-transform.up*.135f,u>.30f&&u<.45f);
                 }else{
-                    bool latch=Motion=="AttackLatch";
-                    float grip=latch&&tour.player.HeldBy(this)?Mathf.SmoothStep(0,1,(u-.39f)/.07f)*
-                        (1-Mathf.SmoothStep(0,1,(u-.71f)/.09f)):0;
                     for(int i=0;i<2;i++){
-                        if(grip>0){
-                            var shoulder=tour.player.transform.position+Vector3.up*(tour.player.Crouched?.88f:1.34f)
-                                +transform.right*(i==0?.19f:-.19f);
-                            Grip(i,shoulder+transform.forward*.13f,grip);
-                        }
                         bool sweep=Motion switch {
                             "AttackLatch"=>u>.24f&&u<.44f,
                             "AttackTwin"=>u>.295f+i*.085f&&u<.55f+i*.085f,
-                            "AttackHammer"=>i==1&&u>.762f&&u<.85f,
+                            "AttackHammer"=>i==1&&attackTime>2.6f&&attackTime<2.94f,
                             "AttackSweep"=>i==1&&u>.32f&&u<.53f,
                             _=>false
                         };
@@ -92,7 +97,7 @@ namespace Ponyeo {
             patientProps.SetVector("_Stroke",new Vector4(age,-1,.84f,0));
             patientProps.SetVector("_Hit",new Vector4(splatterPoint.x,splatterPoint.y,splatterPoint.z,splatterAt));
             patientProps.SetVector("_Normal",-transform.forward);
-            Render(49,splatterPoint);
+            Render(2,49,splatterPoint);
         }
     }
 }

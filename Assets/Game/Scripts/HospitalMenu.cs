@@ -20,10 +20,13 @@ namespace Ponyeo {
 #if HORORA_DEMO
         const string prefix="Myeongsuk.demo.controls.";
         const bool cheatsOpen=false;
+        static bool ReservedKey(Key key)=>key is Key.Tab or Key.F1;
 #else
-        bool cheatsOpen;
+        static bool ReservedKey(Key key)=>key is Key.Tab or Key.F1 or Key.F2;
+        int cheatFloor;
+        bool cheatsOpen=>cheatFloor!=0;
         float cheatScroll;
-        static readonly (EntryMode mode,string title)[] cheatEntries={
+        static readonly (EntryMode mode,string title)[] firstFloorCheats={
             (EntryMode.AfterCall,"원무과  ·  통화 직후"),
             (EntryMode.AfterEmergency,"응급실  ·  연출 직후"),
             (EntryMode.AfterExamKey,"제2 진료실 열쇠 획득 직후"),
@@ -32,7 +35,9 @@ namespace Ponyeo {
             (EntryMode.EnterStorage,"창고 진입 직후"),
             (EntryMode.AfterWarden,"워든 처치 후"),
             (EntryMode.EnterGenerator,"비상발전기실 진입 직후"),
-            (EntryMode.UpstairsGate,"1층 완료  ·  2층 계단 입구"),
+            (EntryMode.UpstairsGate,"1층 완료  ·  2층 계단 입구")
+        };
+        static readonly (EntryMode mode,string title)[] secondFloorCheats={
             (EntryMode.Outpatient,"2층 외래  ·  계단 앞")
         };
         const string prefix="Myeongsuk.controls.";
@@ -44,7 +49,7 @@ namespace Ponyeo {
             }
             // Keep older bindings when a newly added action's default key is already in use.
             for(int i=0;i<keys.Length;i++)
-                if(keys[i] is Key.Tab or Key.F1||Array.IndexOf(keys,keys[i],0,i)>=0)
+                if(ReservedKey(keys[i])||Array.IndexOf(keys,keys[i],0,i)>=0)
                     keys[i]=Array.Find(defaults,key=>Array.IndexOf(keys,key)<0);
         }
         void SaveKeys(){
@@ -75,9 +80,12 @@ namespace Ponyeo {
 #if !HORORA_DEMO
         bool HandleCheats(Keyboard k){
             if(paused&&!cheatsOpen)return false;
-            bool toggle=k.f1Key.wasPressedThisFrame&&!k.altKey.isPressed;
-            if(!toggle&&!(cheatsOpen&&k.escapeKey.wasPressedThisFrame))return cheatsOpen;
-            cheatsOpen=!cheatsOpen;
+            int requested=k.altKey.isPressed?0:k.f1Key.wasPressedThisFrame?1:k.f2Key.wasPressedThisFrame?2:0;
+            if(requested==0&&!(cheatsOpen&&k.escapeKey.wasPressedThisFrame))return cheatsOpen;
+            bool wasOpen=cheatsOpen;
+            cheatFloor=requested==cheatFloor?0:requested;
+            cheatScroll=0;
+            if(wasOpen&&cheatsOpen)return true;
             // Keep the dialogue active so its coroutine waits while the menu is up.
             if(opening&&opening.canvas)opening.canvas.enabled=!cheatsOpen;
             if(patientSound){
@@ -129,7 +137,7 @@ namespace Ponyeo {
             if(page==3)SettingKeys(k);
             if(waiting>=0){
                 foreach(var key in k.allKeys){
-                    if(!key.wasPressedThisFrame||key.keyCode is Key.None or Key.Tab or Key.F1)continue;
+                    if(!key.wasPressedThisFrame||key.keyCode==Key.None||ReservedKey(key.keyCode))continue;
                     var other=Array.IndexOf(keys,key.keyCode);
                     if(other>=0)keys[other]=keys[waiting];
                     keys[waiting]=key.keyCode;SaveKeys();waiting=-1;break;
@@ -154,7 +162,7 @@ namespace Ponyeo {
             if(!hospitalMark)hospitalMark=Resources.Load<Texture2D>("HospitalMark");
             GUI.DrawTexture(new Rect(86,27,44,44),hospitalMark);
             OptionText(new Rect(145,29,153,40),"명숙 종합병원",hospitalName,new Color(.91f,.94f,.95f));
-            if(!onTitle){
+            if(!onTitle&&!cheatsOpen){
                 SafeRect(new Rect(280,39,1,20),silverRule);
                 OptionText(new Rect(301,29,80,40),(level+1)+"F",hospitalName,rose);
             }
@@ -189,7 +197,7 @@ namespace Ponyeo {
             }
 #if !HORORA_DEMO
             if(cheatsOpen){
-                DrawMenuBackground("치트  /  단계 이동");
+                DrawMenuBackground($"치트  /  {cheatFloor}층 단계 이동");
                 DrawCheats();
                 return;
             }
@@ -201,6 +209,7 @@ namespace Ponyeo {
         }
 #if !HORORA_DEMO
         void DrawCheats(){
+            var cheatEntries=cheatFloor==1?firstFloorCheats:secondFloorCheats;
             void Label(float x,float y,string text,GUIStyle font,Color color){
                 GUI.color=color;GUI.Label(new Rect(x,y,1120,52),text,font);GUI.color=Color.white;
             }
@@ -226,7 +235,7 @@ namespace Ponyeo {
             GUI.BeginGroup(list);
             for(int i=0;i<cheatEntries.Length;i++){
                 var entry=cheatEntries[i];
-                if(Action(new Rect(0,i*step-cheatScroll,list.width,row),$"{i+1:00}     {entry.title}",entry.mode==EntryMode.Outpatient?"2F":"1F"))Restart(entry.mode);
+                if(Action(new Rect(0,i*step-cheatScroll,list.width,row),$"{i+1:00}     {entry.title}",$"{cheatFloor}F"))Restart(entry.mode);
             }
             GUI.EndGroup();
             Label(87,608,"선택한 지점으로 이동하고 기존 저장 기록을 덮어씁니다.",caption,Color.white);

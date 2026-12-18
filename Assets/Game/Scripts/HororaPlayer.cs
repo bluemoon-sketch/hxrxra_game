@@ -243,7 +243,8 @@ namespace Ponyeo {
             else if(Time.time<staggerUntil)velocity=recoil*(5.4f*(staggerUntil-Time.time));
             if(Time.time<attackUntil)velocity=transform.forward*Mathf.Max(0,1-Mathf.Abs(Time.time-attackHitAt+.032f)/.105f)*(heavy?3.35f:1.5f);
             var before=transform.position;
-            var contact=motor.Move(LimitDrive(LimitTorchApproach((velocity+Vector3.up*vertical)*Time.deltaTime)));
+            var travel=shoveTime>0?ShoveStep(Time.deltaTime):(velocity+Vector3.up*vertical)*Time.deltaTime;
+            var contact=motor.Move(LimitDrive(LimitTorchApproach(travel)));
             if((contact&CollisionFlags.Above)!=0)gravity=Mathf.Min(0,gravity);
             if(Jumping&&!loadingJump&&gravity<0&&motor.isGrounded){
                 Jumping=false;landingUntil=Time.time+.10f;Timed("Land",.10f,.021f);

@@ -39,15 +39,15 @@ namespace Ponyeo {
             new("AttackPounce",.57f,.68f,1.62f,52,22),
             new("AttackPin",.5f,.61f,1.54f,38,20)
         }, oxygen={
-            new("AttackHose",.435f,.555f,2.18f,20,16),
-            new("AttackLatch",.39f,.47f,1.31f,36,21),
+            new("AttackHose",.435f,.555f,OxygenHose.Reach,20,16),
+            new("AttackLatch",.39f,.47f,1.31f,36,8), // damage per second while draining
             new("AttackTwin",.37f,.67f,1.74f,78,18)
         }, plaster={
             new("AttackSweep",.4f,.56f,2f,79,28),
-            new("AttackHammer",.826f,.87f,1.76f,38,34)
+            new("AttackHammer",2.70f/3.6f,2.87f/3.6f,1.76f,38,34)
         }, drip={
-            new("AttackIV",.45f,.57f,1.66f,32,16),
-            new("AttackClaw",.44f,.56f,1.38f,54,12)
+            new("AttackIV",.42f,.56f,2f,63,16),
+            new("AttackRetch",.55f,.69f,WardBile.Range,0,18)
         };
         Strike[] Moves=>upperKind switch {
             UpperKind.Surgeon=>surgery,UpperKind.Internist=>medicine,UpperKind.Spider=>arachnid,
@@ -55,11 +55,13 @@ namespace Ponyeo {
             _=>throw new System.InvalidOperationException("Missing 2F moves")
         };
         Strike strike;
-        static readonly Strike retch=new("AttackRetch",.55f,.69f,6.8f,0,18);
         const float RushStart=2f,RushEnd=2.75f;
-        float rushRemaining,nextRetch;
+        const float CastRushSpeed=8;
+        float rushSkip,rushRate,nextRetch,backTime;
+        Vector3 backDirection;
+        bool backing;
         bool CastCharging=>upperKind==UpperKind.Cast&&attacking&&strike.clip=="AttackHammer"
-            &&attackTime>=RushStart&&attackTime<RushEnd;
+            &&rushRate>0&&attackTime>=RushStart&&attackTime<RushEnd;
         int moveIndex;
         float leapDistance,collapse;
         Transform hip;
@@ -77,8 +79,10 @@ namespace Ponyeo {
             }
             if(partitions)partitions.SetFade(0);
             patientHead=hip.Find("Chest/Neck/Head");
+            if(upperKind==UpperKind.Oxygen)hose=new OxygenHose(transform,patientHead.Find("Hose"));
         }
         void UpperHit(int units,int damage){
+            if(strokes!=null)foreach(var stroke in strokes)stroke.Hide();
             HP=Mathf.Max(0,HP-units);
             StopPounding();
             if(!Doctor){
@@ -117,31 +121,63 @@ namespace Ponyeo {
             strike=move;
             attacking=true;contact=false;attackTime=0;
             leapDistance=Mathf.Clamp(distance-.94f,0,2.65f);
-            if(move.clip=="AttackHammer")rushRemaining=Mathf.Clamp(distance-1.03f,0,6);
+            backing=false;
+            if(move.clip=="AttackHammer"){
+                // Only skip whole pairs of footfalls. The launch and both loop seams share a pose.
+                float travel=Mathf.Clamp(distance-1.03f,0,6);
+                rushSkip=travel<2.08f?.6f:travel<4.65f?.3f:0;
+                rushRate=(RushEnd-RushStart-rushSkip)*CastRushSpeed/travel;
+            }
             if(move.clip=="AttackRetch")nextRetch=Time.time+6;
             if(upperKind is UpperKind.Oxygen or UpperKind.Cast)BeginPatientFX();
             Play(move.clip,.075f,true);
         }
         void RushWithCast(float previous){
-            float elapsed=Mathf.Min(attackTime,RushEnd)-Mathf.Max(previous,RushStart);
-            if(elapsed<=0)return;
-            float step=Mathf.Min(rushRemaining,8*elapsed);
+            if(previous>=RushEnd||attackTime<RushStart||rushRate<=0)return;
+            // Clip time may advance faster or slower on a partial run. World speed stays at 8 m/s.
+            float elapsed=attackTime-Mathf.Max(previous,RushStart);
+            float from=Mathf.Max(previous,RushStart+rushSkip);
+            float moving=Mathf.Min(elapsed,(RushEnd-from)/rushRate);
+            float step=CastRushSpeed*moving;
             var start=transform.position;
-            body.Move(transform.forward*step);
-            rushRemaining-=step;
-            // Contact ends the rush. The impact still waits for the arm to come down.
-            if(attackTime<RushEnd&&(rushRemaining<=.001f||
-                Vector3.Dot(transform.position-start,transform.forward)<step*.65f)){
-                attackTime=RushEnd;
-                clips[Motion].time=attackTime;
+            if(step>0)body.Move(transform.forward*step);
+            attackTime=from+moving*rushRate+(elapsed-moving);
+            // A wall stops translation, but still let the fist rise from ground level.
+            if(Vector3.Dot(transform.position-start,transform.forward)<step*.65f){
+                rushRate=0;
+                attackTime=Mathf.Max(attackTime,2.60f);
+            }
+            clips[Motion].time=attackTime;
+        }
+        void BackAway(float dt){
+            const float duration=1.08f;
+            if(!backing){
+                backing=true;
+                backTime=0;
+                Play("Walk",.22f,true);
+                clips[Motion].speed=-clips[Motion].length*2/duration;
+            }
+            float step=Mathf.Min(duration-backTime,dt);
+            var start=transform.position;
+            body.Move((backDirection*(3/duration)+Vector3.down*2)*step);
+            backTime+=step;
+            if(backTime>=duration||Vector3.Dot(transform.position-start,backDirection)<.1f*step){
+                attacking=backing=false;
+                cooldown=.36f;
+                Play("Idle",.25f);
             }
         }
         void UpperCombat(float dt,bool visible,Vector3 delta){
             if(attacking){
+                if(upperKind==UpperKind.IV&&strike.clip=="AttackIV"&&contact&&attackTime>=.72f){
+                    BackAway(dt);
+                    return;
+                }
                 float length=clips[strike.clip].length;
-                float before=attackTime/length;
+                float previous=attackTime;
+                float before=previous/length;
                 attackTime+=dt;
-                if(strike.clip=="AttackHammer")RushWithCast(before*length);
+                if(strike.clip=="AttackHammer")RushWithCast(previous);
                 float phase=attackTime/length;
                 bool latch=strike.clip=="AttackLatch";
                 if(strike.clip=="AttackPounce"||latch){
@@ -155,7 +191,7 @@ namespace Ponyeo {
                         WardBile.Launch(this,patientHead,strike.damage,contactSound);
                     }else TryUpperContact();
                 }
-                if(latch&&phase>=strike.end&&phase<.75f&&!tour.player.HeldBy(this)){
+                if(latch&&phase>=strike.end&&phase<.75f&&!draining){
                     attackTime=.75f*length;
                     clips[Motion].time=attackTime;
                 }
@@ -168,17 +204,19 @@ namespace Ponyeo {
             }
             float distance=delta.magnitude;
             var next=Moves[moveIndex];
-            if(upperKind==UpperKind.IV&&distance>=2.35f&&Time.time>=nextRetch)next=retch;
+            if(upperKind==UpperKind.IV)next=drip[distance<=drip[0].reach?0:1];
             if(upperKind==UpperKind.Cast)next=plaster[distance>=2?1:0];
             float range=next.clip switch {
                 "AttackPounce" or "AttackLatch"=>3.65f,"AttackHammer"=>7.03f,
-                "AttackSweep" or "AttackRetch"=>next.reach,_=>next.reach-.16f
+                "AttackSweep" or "AttackIV" or "AttackRetch" or "AttackHose"=>next.reach,_=>next.reach-.16f
             };
             if(!visible||distance>range||!Clear(tour.player.transform.position,.73f)){
                 FollowRoute(dt);
                 return;
             }
             Turn(delta,dt);
+            // Hold firing distance between volleys. Only close in when out of range or obstructed.
+            if(next.clip=="AttackRetch"&&Time.time<nextRetch){Play("Idle");return;}
             if(cooldown>0||Vector3.Dot(transform.forward,delta.normalized)<(range>2?.998f:.94f)){Play("Idle");return;}
             StartUpperStrike(next,distance);
             if(next.clip!="AttackRetch")moveIndex=(moveIndex+1)%Moves.Length;
@@ -192,7 +230,14 @@ namespace Ponyeo {
                 d.magnitude>strike.reach||Vector3.Dot(transform.forward,d.normalized)<strike.cosine||
                 !Clear(target,.73f)||!Clear(target,p.Crouched?.75f:1.06f)||!tour.SoundPathOpen(transform.position))return;
             contact=true;
-            if(p.UpperImpact(this,contactSound,strike.damage,strike.clip is "AttackGrab" or "AttackLatch")
+            if(strike.clip=="AttackLatch"){
+                if(p.CanBeDrained)tour.StartCoroutine(tour.OxygenDrain(this,strike.damage,contactSound));
+                return;
+            }
+            if(strike.clip=="AttackIV"){
+                contact=p.IVShove(transform.position,contactSound,strike.damage);
+                if(contact)backDirection=-d.normalized;
+            }else if(p.UpperImpact(this,contactSound,strike.damage,strike.clip=="AttackGrab")
                 &&upperKind is UpperKind.Oxygen or UpperKind.Cast)PatientImpactFX(target);
         }
     }
@@ -201,7 +246,7 @@ namespace Ponyeo {
         WardMonster captor;
         Vector3 grabStart;
         float grabbedAt;
-        internal bool HeldBy(WardMonster attacker)=>captor==attacker;
+        internal bool CanBeDrained=>!captor&&!Jumping&&!ultimate&&Time.time>=staggerUntil;
         internal bool UpperImpact(WardMonster attacker,AudioClip sound,float damage,bool grab){
             if(Time.time<staggerUntil||tour.BlockInput||tour.Hidden||hp<=0)return false;
             WardDamage(sound,damage);
@@ -213,20 +258,31 @@ namespace Ponyeo {
             grabStart=transform.position;
             return true;
         }
+        const float ShoveDuration=.48f;
+        float shoveTime;
+        internal bool IVShove(Vector3 source,AudioClip sound,float damage){
+            if(Time.time<staggerUntil||tour.BlockInput||tour.Hidden||hp<=0)return false;
+            WardDamage(sound,damage);
+            if(!ultimate){
+                WardRecoil(source,ShoveDuration);
+                shoveTime=ShoveDuration;
+                movement=Vector3.zero;
+            }
+            return true;
+        }
+        // Integrate a 2 m ease-out and a low airborne arc through the normal collision controller.
+        Vector3 ShoveStep(float dt){
+            float a=shoveTime/ShoveDuration;
+            shoveTime=Mathf.Max(0,shoveTime-dt);
+            float b=shoveTime/ShoveDuration;
+            return recoil*(2*(a*a-b*b))+Vector3.up*(.86f*(b*(1-b)-a*(1-a)));
+        }
         bool HeldByMonster(){
             if(!captor)return false;
             float t=Time.time-grabbedAt;
-            bool latch=captor.Motion=="AttackLatch";
-            if(!captor.isActiveAndEnabled||captor.HP<=0||(!latch&&captor.Motion!="AttackGrab")||t>=(latch?.88f:.99f)){
+            if(!captor.isActiveAndEnabled||captor.HP<=0||captor.Motion!="AttackGrab"||t>=.99f){
                 captor=null;
                 return false;
-            }
-            if(latch){
-                var shoulder=captor.transform.position+captor.transform.forward*.91f;
-                shoulder.y=grabStart.y;
-                motor.Move(Vector3.Lerp(grabStart,shoulder,Mathf.SmoothStep(0,1,t/.17f))-transform.position);
-                gravity=0;
-                return true;
             }
             float lift=Mathf.SmoothStep(0,1,t/.55f)*(1-Mathf.SmoothStep(0,1,(t-.72f)/.27f));
             var grip=captor.transform.position+captor.transform.forward*.82f+Vector3.up*.48f;

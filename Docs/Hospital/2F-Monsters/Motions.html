@@ -17,7 +17,7 @@ hr{border:0;border-top:1px solid #384140;margin:12px 0}footer{margin-top:18px}in
 p{font-size:13px;color:#b9c5bf}#label{color:#d4b29e;font-size:12px}
 @media(max-width:840px){main{grid-template-columns:30% 1fr}aside{grid-column:span 2}aside button{display:inline-block;width:auto}hr{margin:3px 0}section{height:48vh;min-height:320px}nav button{padding:7px}h2{display:none}}
 </style>
-<header><div><small>HXRXRA　 /　 MYEONGSUK HOSPITAL　 /　 02</small><h1>2층 몬스터 동작 연구</h1></div><small>06 RIGS　 /　 47 CLIPS　 /　 30 FPS</small></header>
+<header><div><small>HXRXRA　 /　 MYEONGSUK HOSPITAL　 /　 02</small><h1>2층 몬스터 동작 연구</h1></div><small>06 RIGS　 /　 49 CLIPS　 /　 30 FPS</small></header>
 <nav id="roster"></nav>
 <main>
 <figure><img id="art" alt="선택한 몬스터의 원화"><figcaption>원화</figcaption></figure>
@@ -33,8 +33,8 @@ p{font-size:13px;color:#b9c5bf}#label{color:#d4b29e;font-size:12px}
 <script>
 const $=id=>document.getElementById(id), stage=$('stage'), ctx=stage.getContext('2d');
 const names=['외과의사','내과의사','거미환자','산소마스크 환자','석고 환자','수액 환자'];
-const actions=[['강공격 · 톱 내려치기','강공격 · 교차 베기','약공격 · 메스 베기','약공격 · 겸자 찌르기','잡기 · 끌어올리기'],['청진기 찌르기','목 뻗기','손등 후려치기'],['도약 덮치기','앞다리 휘두르기','양다리 내려찍기'],['손톱 할퀴기','박치기'],['석고 내려찍기','석고 휘두르기'],['수액 팩 내리치기','왼손 할퀴기']];
-const leads=[['AuxR','ArmL ArmR','ArmR','ArmL','AuxR AuxL'],['ArmR','Head','ArmR'],['ArmR ArmL LegR0 LegL0','LegR0','LegR0 LegL0'],['ArmR','Head'],['ArmL','ArmL'],['ArmR','ArmL']];
+const actions=[['강공격 · 톱 내려치기','강공격 · 교차 베기','약공격 · 메스 베기','약공격 · 겸자 찌르기','잡기 · 끌어올리기'],['청진기 찌르기','목 뻗기','손등 후려치기'],['도약 덮치기','앞다리 휘두르기','양다리 내려찍기'],['호흡관 찌르기','도약 잡기','양팔 휘두르기'],['돌진 올려치기','석고 휘두르기'],['왼손 밀치기','왼손 할퀴기','토악질']];
+const leads=[['AuxR','ArmL ArmR','ArmR','ArmL','AuxR AuxL'],['ArmR','Head','ArmR'],['ArmR ArmL LegR0 LegL0','LegR0','LegR0 LegL0'],['Hose','ArmR ArmL','ArmR ArmL'],['ArmL','ArmL'],['ArmL','ArmL','Head']];
 const ref=['01-Chief-Surgeon','03-Internist','04-Spider-Patient','02A-Oxygen','02B-Cast','02C-IV'];
 const region=[[0,695],[36,556],[0,1000],[0,594],[0,580],[117,455]];
 let actor,clip,index,active,frames,f=0,angle=.52,playing=true,last=0,k=0;
@@ -65,14 +65,23 @@ function draw(now){
  if(playing)f=(f+Math.min(80,now-last)*.03*Number($('rate').value))%(frames+(k>1?11:0));last=now;
  let t=Math.min(frames,f);$('scrub').value=t;$('time').textContent=(t/30).toFixed(2)+' / '+(frames/30).toFixed(2)+' s';
  const co=Math.cos(angle),si=Math.sin(angle),wide=index===0||index===2;
- const sc=Math.min(W/(wide?3.35:2.48),H/[3.54,2.63,2.85,2.3,2.55,2.82][index]);
- function project([x,y,z]){z-=.23;let d=x*si+z*co;return [W/2+sc*(-x*co+z*si),H*.5+sc*([1.28,.94,.88,.8,.83,1.02][index]-y+d*.21),d]}
+ const sc=Math.min(W/(wide?3.35:2.48),H/[3.54,2.63,2.85,2.9,3.36,2.82][index]);
+ function project([x,y,z]){z-=.23;let d=x*si+z*co;return [W/2+sc*(-x*co+z*si),H*.5+sc*([1.28,.94,.88,1.04,1.14,1.02][index]-y+d*.21),d]}
  function line(a,b,r,color){ctx.beginPath();ctx.moveTo(...a.slice(0,2));ctx.lineTo(...b.slice(0,2));ctx.lineCap='round';ctx.lineWidth=r;ctx.strokeStyle=color;ctx.stroke()}
  function dot(a,r,c){ctx.beginPath();ctx.arc(a[0],a[1],r,0,7);ctx.fillStyle=c;ctx.fill()}
  for(let i=-7;i<=7;i++){let a=i*.4;line(project([a,0,-3]),project([a,0,3]),1,'#8ca6a01b');line(project([-3,0,a]),project([3,0,a]),1,'#8ca6a01b')}
  line(project([0,0,0]),project([0,0,1]),2,'#72b8ad80');dot(project([0,0,1]),3,'#72b8ad');
  const p=actor.bones.map((_,i)=>project(pos(i,t)));
+ function nozzle(j,h){
+  let a=pos(j,h),z=pos(j,h,1),y=pos(j,h,2);
+  return a.map((v,d)=>v-.592*y[d]+.16*z[d])
+ }
  for(let key of active){
+  if(key==='Hose'){
+   const j=actor.bones.indexOf('HoseEnd');
+   for(let h=1;h<=Math.floor(t);h++)line(project(nozzle(j,h-1)),project(nozzle(j,h)),1.6,'#e3956c90');
+   continue
+  }
   let j=actor.bones.indexOf(key==='Head'?key:key+'Tip');
   for(let h=1;h<=Math.floor(t);h++)line(project(pos(j,h-1)),project(pos(j,h)),1.6,'#e3956c90')
  }
@@ -83,6 +92,7 @@ function draw(now){
    if(index===4&&b==='ArmLTip')r=.145*sc;
    line(p[a],p[i],r+2,'#111a1b');line(p[a],p[i],r,c)}
   dot(p[i],sc*.031,'#111a1b');dot(p[i],sc*.021,c);
+  if(b==='HoseEnd')line(p[i],project(nozzle(i,t)),sc*.023,c);
   if(b==='Head'){
    let y=pos(i,t),dir=pos(i,t,1);dot(p[i],sc*.108,c);line(p[i],project(y.map((v,j)=>v+dir[j]*.17)),sc*.026,'#b25440')
   }

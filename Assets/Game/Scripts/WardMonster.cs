@@ -215,7 +215,7 @@ namespace Ponyeo {
                     return;
                 }
             }
-            if(Biting||tour&&tour.LockerHunter==this)return;
+            if(Biting||draining||tour&&tour.LockerHunter==this)return;
             bool matron=voice==WardVoice.Matron;
             if(tour&&closedDoors.Count>0){
                 if(tour.PlayerDoor==closedDoors[0].door)StopPounding();

@@ -32,6 +32,8 @@ namespace Ponyeo {
         }
 
         internal void SetFade(float amount) => bodyMaterial.SetFloat("_WardFade",amount);
+        internal void DrainPulse(Vector3 point,float strength) =>
+            bodyMaterial.SetVector("_DrainPulse",new Vector4(point.x,point.y,point.z,strength));
 
         internal void FlashAt(Vector3 contact, bool heavy) {
             // Store the end time so an untouched skin (all zeroes) stays dark.

@@ -3,13 +3,16 @@ using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        Material pulseInk;
-        float pulsePhase;
+        const float criticalHp=30;
+        Material pulseInk,lowHealthInk;
+        float pulsePhase,lowHealthStrength;
         float lastHp=100,fullSince=-10,healedAt=-10;
         string healText;
         [System.NonSerialized] GUIStyle healLabel;
         void TrackPulseHealth(){
             float hp=player.hp;
+            float target=hp>0&&hp<=criticalHp ? .29f+.71f*Mathf.Sqrt(1-hp/criticalHp) : 0;
+            lowHealthStrength=Mathf.MoveTowards(lowHealthStrength,target,Time.deltaTime*(target>lowHealthStrength?4f:2f));
             if(hp>lastHp){
                 healedAt=Time.time;
                 healText="+"+Mathf.RoundToInt(hp-lastHp);
@@ -29,6 +32,18 @@ namespace Ponyeo {
         }
         static readonly int phaseId=Shader.PropertyToID("_Phase");
         static readonly int inkId=Shader.PropertyToID("_Ink");
+        static readonly int bloomId=Shader.PropertyToID("_Bloom");
+
+        void DrawLowHealth(){
+            if(lowHealthStrength<=0||player.hp<=0)return;
+            if(!lowHealthInk)lowHealthInk=new Material(Resources.Load<Shader>("HospitalLowHealth"));
+            // The ECG spike crosses the tip at phase zero. Follow it with a softer second beat.
+            float first=Mathf.Min(pulsePhase,1-pulsePhase);
+            float second=pulsePhase-.195f;
+            float beat=Mathf.Exp(-65*first*first)+.36f*Mathf.Exp(-100*second*second);
+            lowHealthInk.SetVector(bloomId,new Vector4(lowHealthStrength,beat,Time.time,uiBounds.width/uiBounds.height));
+            Graphics.DrawTexture(uiBounds,Texture2D.whiteTexture,lowHealthInk);
+        }
 
         readonly List<WardMonster> woundedPatients=new();
         internal void ShowPatientHealth(WardMonster patient){
@@ -65,11 +80,12 @@ namespace Ponyeo {
             if(!pulseInk)pulseInk=new Material(Resources.Load<Shader>("HospitalPulse"));
 
             float hp=player.hp;
-            float bpm=hp>60?72:hp>30?96:126;
+            float bpm=hp>60?72:hp>criticalHp?96:126;
             // Integrate the change of tempo so a hit doesn't reset the trace.
             pulsePhase=Mathf.Repeat(pulsePhase+Time.deltaTime*bpm/60f,1f);
+            DrawLowHealth();
             Color tint=hp>60?new Color32(96,242,190,255):
-                hp>30?new Color32(255,180,64,255):new Color32(255,64,76,255);
+                hp>criticalHp?new Color32(255,180,64,255):new Color32(255,64,76,255);
             float healing=Mathf.Clamp01((Time.time-healedAt)/.95f);
             tint=Color.Lerp(tint,new Color(.67f,1,.89f),1-Mathf.SmoothStep(0,1,healing*2));
             tint.a=opacity;

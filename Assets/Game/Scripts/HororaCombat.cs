@@ -50,7 +50,14 @@ namespace Ponyeo {
         internal void WardDamage(AudioClip impact,float damage=15f,float volume=.65f){
             hp=Mathf.Max(0,hp-damage);
             if(hp<.001f)hp=0;
-            tour.cues.PlayOneShot(impact,volume);
+            if(impact)tour.cues.PlayOneShot(impact,volume);
+        }
+        internal bool BileContact(float damage,AudioClip impact){
+            if(tour.BlockInput||tour.Hidden||hp<=0||Time.time<staggerUntil)return false;
+            // Do not force recoil or lock movement while the player is trying to sidestep.
+            WardDamage(impact,damage);
+            if(impact)shakeUntil=Time.time+.13f;
+            return true;
         }
         internal void WardRecoil(Vector3 source,float duration=.38f){
             if(ultimate&&hp>0)return;
@@ -98,7 +105,7 @@ namespace Ponyeo {
 #if !HORORA_DEMO
             EndUltimate();
 #endif
-            staggerUntil=0;
+            staggerUntil=shoveTime=0;
             buffered=impactDue=false;Combo=0;
             if(streak){streak.emitting=false;streak.Clear();}
             if(flash)flash.enabled=false;

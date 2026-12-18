@@ -282,32 +282,23 @@ public sealed partial class UpperWardRig
                     }
                     break;
                 case "AttackHammer":
-                    float seconds=u*3.6f;
-                    float raised=Beat(seconds,0,.83f,2.76f,3.055f);
-                    float charge=Beat(seconds,1.82f,2,2.72f,2.96f);
-                    float smash=Beat(seconds,2.76f,3.055f,3.17f,3.6f);
-                    float pound=Sin((seconds-2)*PI*8)*charge;
-                    Body(-13*raised+21*charge+35*smash,10*raised+9*smash,
-                        7*raised-7*smash+3*pound,.11f*smash,.09f*raised+.12f*smash+.037f*pound);
-                    Rotate("ArmL",-130*raised-68*smash-12*charge,15*smash,-24*raised);
-                    Rotate("ArmLMid",-15*raised+19*smash-5*Sin(phase*6)*raised);
-                    Rotate("ArmR",22*smash+27*pound,0,36*raised);
-                    Rotate("Head",11*raised,-9*charge,6*pound);
+                    CastDrive(u*3.6f);
                     break;
                 case "AttackSweep":
                     Body(-6*w+13*h,-37*w+48*h,-12*w,.09f*h,.044f*h);
                     Rotate("ArmL",-47*w-83*h,-26*w+28*h,-38*w);
                     Rotate("ArmR",17*drag);break;
                 case "AttackRetch":
-                    float cramp=Beat(u,.01f,.23f,.58f,.94f);
+                    float cramp=Beat(u,.01f,.23f,.84f,.995f);
                     float heave=Beat(u,.08f,.17f,.18f,.27f)+Beat(u,.26f,.33f,.35f,.45f);
-                    float spit=Beat(u,.46f,.56f,.64f,.82f);
+                    float spit=Beat(u,.46f,.56f,.85f,.97f);
+                    float surge=Beat(u,.54f,.61f,.63f,.71f)+Beat(u,.71f,.77f,.80f,.89f);
                     float shiver=Sin(u*PI*32)*cramp;
-                    hip.position+=V(-.045f*cramp,-.14f*cramp-.045f*heave,.10f*spit);
+                    hip.position+=V(-.045f*cramp,-.14f*cramp-.045f*heave-.023f*surge,.10f*spit);
                     Rotate("Hip",10*cramp,0,4*heave);
-                    Rotate("Chest",31*cramp+15*heave-16*spit,-12*cramp+12*spit,6*cramp+2*shiver);
-                    Rotate("Neck",13*cramp+9*heave-30*spit,7*cramp,5*shiver);
-                    Rotate("Head",10*heave-18*spit+7*cramp,4*cramp+3*shiver,11*heave);
+                    Rotate("Chest",31*cramp+15*heave-10*spit+4*surge,-12*cramp+12*spit,6*cramp+2*shiver);
+                    Rotate("Neck",13*cramp+9*heave-25*spit-2*surge,7*cramp,5*shiver);
+                    Rotate("Head",10*heave-9*spit+7*cramp,4*cramp+3*shiver,11*heave);
                     Rotate("ArmR",-44*cramp+16*spit,0,-38*cramp);
                     Rotate("ArmRMid",23*cramp+11*heave,0,13*cramp);
                     Rotate("ArmRTip",-17*cramp,7*shiver,22*cramp);
@@ -316,35 +307,21 @@ public sealed partial class UpperWardRig
                     Rotate("ArmLTip",20*cramp,8*shiver);
                     break;
                 case "AttackIV":
-                    Body(-17*w+24*h,-19*w+24*h,8*w-8*h,.13f*h,.075f*h);
-                    Rotate("ArmR",-14*w+79*h);Rotate("ArmRMid",21*drag);
-                    Rotate("ArmRTip",24*drag); Rotate("ArmL",26*h);break;
+                    float shove=Beat(u,.29f,.46f,.54f,.93f);
+                    Body(-18*w+43*shove,-19*w+23*shove,9*w-5*shove,.555f*shove-.075f*w,.095f*w+.213f*shove);
+                    Rotate("ArmR",-23*w-48*shove,0,-19*shove);
+                    Rotate("ArmLMid",-97*w);
+                    Rotate("ArmL",-8*w,0,-24*w);
+                    Contact("ArmL",V(.035f,1.11f,1.58f),shove);
+                    Rotate("ArmLTip",-16*shove);
+                    lift=Beat(u,.19f,.41f,.57f,.96f);
+                    Rotate("Head",-12*shove);
+                    break;
                 case "AttackClaw":
                     Body(-9*w+14*h,17*w-27*h,7*h,.11f*h,.042f*h);
                     Rotate("ArmL",-31*w-78*h,29*h,-21*w);
                     Rotate("ArmLMid",-19*h);Rotate("ArmLTip",35*drag);break;
                 default: throw new System.ArgumentException(move);
-            }
-        }
-        if(kind==Kind.OxygenPatient)
-        {
-            // Let the hose hang under gravity instead of swinging rigidly with the face.
-            float compression=Clamp01((1.22f-bone["Hose"].position.y)*2.6f);
-            bone["Hose"].rotation=Quaternion.Euler(-12-16*compression+3*wave,0,3*Sin(phase*2));
-            var end=bone["HoseEnd"];
-            float fold=Acos(Clamp((end.position.y-.015f)/.644f,0,1))*Rad2Deg;
-            end.rotation=Quaternion.Euler(-Max(11+4*wave,fold+3),0,-4*wave);
-            if(move=="AttackHose")
-            {
-                float draw=Beat(u,.06f,.28f,.33f,.48f);
-                float thrust=Beat(u,.32f,.48f,.56f,.86f);
-                bone["Hose"].rotation=Quaternion.Euler(-12-38*draw-77*thrust,22*draw,4*wave);
-                end.rotation=Quaternion.Euler(-12-64*Beat(u,.22f,.49f,.57f,.81f),-6*draw,6*wave);
-            }
-            if(move=="AttackLatch"){
-                float curl=Beat(u,.15f,.37f,.76f,.99f);
-                bone["Hose"].rotation*=Quaternion.Euler(0,0,44*curl);
-                end.rotation*=Quaternion.Euler(0,0,-34*curl);
             }
         }
         if(kind==Kind.IVPatient)
@@ -363,6 +340,8 @@ public sealed partial class UpperWardRig
             var offset=heel-shoulder.position;
             float planar=V(offset.x,0,offset.z).magnitude;
             float clear=.028f+.14f*planar/Max(.01f,offset.magnitude);
+            if(move=="AttackHammer")clear+=.047f*Beat(u*3.6f,.12f,.48f,.72f,1.26f)
+                +.01f*Beat(u*3.6f,2.60f,2.66f,2.70f,2.76f);
             if(heel.y<clear)
             {
                 float target=Acos(Clamp((shoulder.position.y-clear)/offset.magnitude,0,1));
@@ -371,8 +350,7 @@ public sealed partial class UpperWardRig
                 shoulder.rotation=Quaternion.AngleAxis((target-angle)*Rad2Deg,axis)*shoulder.rotation;
             }
         }
-        if(move=="AttackHammer"&&u*3.6f>=2&&u*3.6f<=2.75f)
-            Feet(true,Repeat((u*3.6f-2)*2.666667f,1),0,0,0);
+        if(move=="AttackHammer")DriveFeet(u*3.6f);
         else Feet(walk,u,lift,pin,slash);
     }
 
@@ -404,6 +382,8 @@ public sealed partial class UpperWardRig
             }
             else if(kind==Kind.OxygenPatient && lift>0)
                 foot+=V(s*.34f,1.38f,-.44f+s*.24f)*lift;
+            else if(kind==Kind.IVPatient&&lift>0)
+                foot+=V(s*.095f*lift,.09f*Sin(PI*lift),(s<0?.78f:.19f)*lift);
             var basePoint=bind[leg];
             var restAxis=bind[leg+"Tip"]-basePoint;
             var pole=Vector3.ProjectOnPlane(bind[leg+"Mid"]-basePoint,restAxis);

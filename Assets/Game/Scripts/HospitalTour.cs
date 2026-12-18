@@ -104,6 +104,7 @@ namespace Ponyeo {
             ReleaseSujinFx();
             if(titleFont)Destroy(titleFont);
             if(pulseInk)Destroy(pulseInk);
+            if(lowHealthInk)Destroy(lowHealthInk);
             if(cheeseMaterial)Destroy(cheeseMaterial);
             if(biteInk)Destroy(biteInk);
             if(boardTimber)Destroy(boardTimber);
@@ -366,6 +367,7 @@ namespace Ponyeo {
                 UpdateEndingInput(k,clearedDemo,Time.unscaledTime-endingStarted);
                 return;
             }
+            if(oxygenSequence)return;
             float z=player.transform.position.z,x=player.transform.position.x;
             if(!InFlashback)AmbienceFrame(Time.deltaTime);
             for(int i=0;i<rain.Length;i++)rain[i].localPosition=new Vector3(rain[i].localPosition.x,Mathf.Repeat(11-Time.time*9.8f,11)-(i%2)*11,rain[i].localPosition.z);
@@ -459,7 +461,7 @@ namespace Ponyeo {
             }
         }
         void OnGUI(){
-            if(!paused&&!onTitle)DrawBiteBlood();
+            if(!paused&&!onTitle&&!oxygenSequence)DrawBiteBlood();
             if(!ending&&!cheatsOpen&&whisper>0){DrawWhisper();return;}
             if(!ending&&!cheatsOpen&&yelpScale>0){DrawYelp();return;}
             if(!ending&&!InFlashback&&!onTitle&&!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe&&!wardenKnockback)||opening&&opening.Active))return;
