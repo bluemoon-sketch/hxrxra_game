@@ -68,6 +68,45 @@ namespace Ponyeo {
             rightLeg.Reach(root,right,new Vector3(.54f,.2f,1),1,true);
             leftArm.Reach(root,new Vector3(-.32f,.51f,.41f),new Vector3(-.76f,-.4f,-.3f),bend);
         }
+        // Webbing traps the waist. Keep both soles planted as the head recoils,
+        // the shoulders twist against the grip and the knees give on the second bite.
+        internal void WebStruggle(float t,float side){
+            float E(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+            float Pulse(float a,float b,float c,float d)=>E(a,b)*(1-E(c,d));
+            const float first=WardMonster.FirstClamp,second=WardMonster.SecondClamp;
+            float hold=Pulse(0,.26f,1.99f,2.38f);
+            if(hold<=0)return;
+            float brace=Pulse(.03f,.44f,.53f,first);
+            float jerk=Pulse(first-.035f,first+.073f,first+.105f,first+.34f);
+            float pull=Pulse(.84f,1.07f,1.17f,1.42f);
+            float snap=Pulse(second-.04f,second+.065f,second+.12f,second+.38f);
+            float fold=Pulse(1.58f,1.87f,1.96f,2.36f);
+            float shake=(Mathf.Sin(38*t)+.45f*Mathf.Sin(57*t))*(jerk+pull*.58f+snap+.52f*fold);
+            float twist=side*(11*brace-17*jerk+19*pull-15*snap+8*fold+2*shake);
+            var l=leftLeg.FootPosition(root);
+            var r=rightLeg.FootPosition(root);
+            float sag=.024f*hold+.041f*jerk+.027f*pull+.072f*snap+.109f*fold;
+            hips.position+=root.TransformDirection(twist*.0016f,-sag,-.048f*brace-.031f*pull-.042f*fold);
+            hips.rotation=Quaternion.AngleAxis(-.34f*twist,root.up)*hips.rotation;
+            leftLeg.Reach(root,l,new Vector3(-.33f,0,1),1,true);
+            rightLeg.Reach(root,r,new Vector3(.4f,0,1),1,true);
+
+            float arch=-10*brace-15*jerk+9*pull-17*snap+22*fold+1.8f*shake;
+            spine.rotation=Quaternion.AngleAxis(twist,root.up)*Quaternion.AngleAxis(arch,root.right)
+                *Quaternion.AngleAxis(-twist*.41f,root.forward)*spine.rotation;
+            float chin=9*brace-29*jerk+16*pull-32*snap+24*fold+3*shake;
+            head.rotation=Quaternion.AngleAxis(chin,root.right)
+                *Quaternion.AngleAxis(side*(18*hold+17*jerk-29*pull+21*snap),root.up)
+                *Quaternion.AngleAxis(side*(9*pull-13*jerk+15*snap),root.forward)*head.rotation;
+
+            // Short opposing tugs, elbows still caught inside the spider's arms.
+            float tug=brace+.8f*pull+.3f*shake;
+            rightArm.Reach(root,new Vector3(.18f,1.02f+.15f*tug-sag,.29f+.105f*tug-.06f*fold),
+                new Vector3(.46f,-1,-.48f),hold);
+            leftArm.Reach(root,new Vector3(-.22f,.75f+.11f*(jerk+snap)-sag,.14f+.074f*pull),
+                new Vector3(-.47f,-.44f,-1),hold*.82f);
+        }
+
         // Brace the monster's chest, glance down at the splash and drive the knee up.
         internal void SpiderBrace(float t){
             float E(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));

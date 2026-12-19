@@ -1,5 +1,7 @@
 """Blender background script. Generate the two inlays and rim print of a casino chip."""
-import bpy
+import bpy, sys
+# Pass -- --knight to bake a clean knight chip instead of the stained rook.
+knight="--knight" in sys.argv
 from pathlib import Path
 import numpy as np
 rng=np.random.default_rng(7131)
@@ -36,7 +38,28 @@ def face(back):
     paint(r<.601,white)
     line(.568,.004,black);line(.55,.0025,black)
     line(.525,.0035,brass)
-    if back:
+    if back and knight:
+        # Match the rook's brass offset, stepped foot and black silhouette.
+        # Inset the eye and mane so they remain visible at inventory scale.
+        def horse(x,y):
+            z=abs(x)
+            heights=[-.258,-.208,-.14,-.06,.02,.08,.15,.22,.27,.30,.32,.325]
+            left=np.interp(y,heights,[-.207,-.185,-.123,-.038,.016,.035,.03,-.06,-.12,-.094,-.028,.016])
+            right=np.interp(y,heights,[.23,.213,.217,.25,.264,.259,.247,.207,.15,.096,.056,.016])
+            neck=(y>-.258)&(y<.325)&(x>left)&(x<right)
+            levels=[-.055,-.04,.01,.045,.11,.16,.215,.25,.276,.30,.31]
+            muzzle=np.interp(y,levels,[-.259,-.30,-.335,-.326,-.27,-.224,-.19,-.16,-.125,-.087,-.054])
+            jaw=np.interp(y,levels,[-.22,-.193,-.175,-.121,-.015,.09,.14,.117,.088,.035,-.054])
+            head=(y>-.055)&(y<.31)&(x>muzzle)&(x<jaw)
+            ear=(y>.247)&(y<.392)&(x>-.134+.21*(y-.25))&(x<.006-.78*(y-.25))
+            mane=(x>0)&(x<.22)&(abs(x-(.024+.62*(.29-y)-.94*(.29-y)**2))<.014)&(y>-.079)&(y<.285)
+            base=(y<-.27)&(y>-.308)&(z<.25)|(y<-.318)&(y>-.366)&(z<.284)
+            return ((head|neck|ear)&~mane)|base
+        paint(horse(x-.009,y+.01),brass)
+        paint(horse(x,y),black)
+        paint(((x+.114)**2+(y-.192-.38*(x+.114))**2*2.3<.031**2)|
+              ((x+.283)**2+(y-.026)**2<.013**2),white)
+    elif back:
         # Rook, with cut merlons, a flared base and a carved arch.
         def tower(x,y):
             z=abs(x)
@@ -61,6 +84,7 @@ def face(back):
         line(.174,.004,brass)
     wear=field(8)*.026+field(72)*.016+field(560)*.038
     rgb*=np.clip(1+wear,.62,1.16)[:,:,None]
+    if knight:return np.clip(c,0,1)
     # Irregular patches with thin rubbed edges and satellite drops.
     stain=np.zeros_like(r)
     for cx,cy,sx,sy in ([(-.83,.41,.35,.30),(.69,-.63,.33,.21)] if back else
@@ -81,8 +105,9 @@ def face(back):
     amt=(blood*.94)[:,:,None]
     rgb[:]=rgb*(1-amt)+wet*amt
     return np.clip(c,0,1)
-img=bpy.data.images.new("BloodChip",width=2048,height=1024,alpha=True)
+name="KnightChip" if knight else "BloodChip"
+img=bpy.data.images.new(name,width=2048,height=1024,alpha=True)
 img.pixels.foreach_set(np.concatenate((face(False),face(True)),axis=1).ravel())
-img.filepath_raw=str(Path.cwd()/'Assets/Game/Resources/BloodChip.png')
+img.filepath_raw=str(Path.cwd()/'Assets/Game/Resources'/(name+'.png'))
 img.file_format='PNG'
 img.save()

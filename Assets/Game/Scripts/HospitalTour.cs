@@ -120,6 +120,7 @@ namespace Ponyeo {
             if(trayLight)Destroy(trayLight);
             if(chipPrint)Destroy(chipPrint);
             if(pawnPrint)Destroy(pawnPrint);
+            if(knightPrint)Destroy(knightPrint);
             if(pawnIcon)Destroy(pawnIcon);
             if(chipMesh)Destroy(chipMesh);
             if(padClick)Destroy(padClick);
@@ -205,6 +206,10 @@ namespace Ponyeo {
         void LateUpdate(){
             UpdateChaseMusic();
             TrackPulseHealth();
+            if(level==1&&corridorPatients!=null){
+                PoseCorridor();
+                if(gripped)return;
+            }
             if(spiderIntro!=null){spiderIntro.Pose();return;}
             if(lounge!=null){PoseLoungePlayer();return;}
             if(onTitle){PoseTitleIdle();return;}
@@ -347,6 +352,7 @@ namespace Ponyeo {
         void ShowEnding(bool clear){
             if(ending)return;
             ending=true;
+            if(mainsHum)mainsHum.Stop();
             StopWardenMusic();
             clearedDemo=clear;
             endingStarted=Time.unscaledTime;
@@ -361,7 +367,10 @@ namespace Ponyeo {
         void Update(){
             var k=Keyboard.current;
 #if !HORORA_DEMO
-            if(Entered&&!onTitle&&!ending&&!InFlashback&&!BlockInput)UpdateStairs();
+            if(Entered&&!onTitle&&!ending&&!InFlashback&&!BlockInput){
+                UpdateStairs();
+                if(!InSequence)CheckGrip();
+            }
 #endif
             if(guidePage!=0){UpdateSurvivalGuide(k);return;}
             if(EatingCheese&&!paused)UpdateCheese();
@@ -370,7 +379,7 @@ namespace Ponyeo {
                 UpdateEndingInput(k,clearedDemo,Time.unscaledTime-endingStarted);
                 return;
             }
-            if(oxygenSequence)return;
+            if(oxygenSequence||gripped)return;
             float z=player.transform.position.z,x=player.transform.position.x;
             if(!InFlashback)AmbienceFrame(Time.deltaTime);
             for(int i=0;i<rain.Length;i++)rain[i].localPosition=new Vector3(rain[i].localPosition.x,Mathf.Repeat(11-Time.time*9.8f,11)-(i%2)*11,rain[i].localPosition.z);
@@ -464,6 +473,10 @@ namespace Ponyeo {
             }
         }
         void OnGUI(){
+            if(gripped&&!ending){
+                if(showGripGauge)GripGauge.Draw((float)gripClicks/gripTaps,gripPull);
+                return;
+            }
             if(!paused&&!onTitle&&!oxygenSequence)DrawBiteBlood();
             if(!ending&&!cheatsOpen&&whisper>0){DrawWhisper();return;}
             if(!ending&&!cheatsOpen&&yelpScale>0){DrawYelp();return;}
@@ -509,7 +522,7 @@ namespace Ponyeo {
             if(Time.time<linenNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"치즈 {cheesePerLoad}개 획득",style);
             else if(Time.time<readerNoticeUntil)GUI.Label(new Rect(390,58,500,36),"아무 효과가 없었다.",style);
             else if(Time.time<labNoticeUntil)GUI.Label(new Rect(390,58,500,36),"제2 진료실 열쇠 획득",style);
-            else if(Time.time<chipNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{(pickedPawn?pawnName:ChipName)} 획득    [{Binding(Key.I)} / Tab] 인벤토리",style);
+            else if(Time.time<chipNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{chipNotice} 획득    [{Binding(Key.I)} / Tab] 인벤토리",style);
             else if(Time.time<mapNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{firstFloorMapName} 획득    [{Binding(Key.M)}] 지도 열기",style);
             if(nearReader)KeyPrompt(PromptAction.UseItem);
             else if(nearGeneratorFuse||nearPowerSwitch||selectedMedicine){

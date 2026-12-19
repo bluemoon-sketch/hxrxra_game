@@ -285,13 +285,13 @@ public static class HaewolReview {
         }
         Check($"Pharmacy shelf pan, max beam step {maxStep:F3} m",aligned&&maxStep<.025f);
         p.Teleport(new Vector3(0,.026f,4.1f));yield return new WaitForSeconds(.35f);
+        Check("Torch starts on",p.TorchEquipped&&p.lightOn&&p.flashlight.enabled);
         p.Equip(0);
-        Check("Light unequips",!p.TorchEquipped&&!p.flashlight.enabled&&p.torchParts.Length>0&&p.torchParts.All(r=>!r.enabled));
         yield return new WaitForEndOfFrame();
-        var wrist=p.leftPalm;
-        Check("Relaxed left wrist",Vector3.Angle(wrist.position-p.leftElbow.position,(p.leftIndex.position+p.leftLittle.position)*.5f-wrist.position)<10);
+        Check("Unlit torch stays in grip",p.TorchEquipped&&!p.lightOn&&!p.flashlight.enabled&&p.torchParts.Length>0&&p.torchParts.All(r=>r.enabled)&&WristAngle()<12);
         p.Equip(1);p.Equip(0);
         yield return new WaitForEndOfFrame();
+        Check("Torch power restored",p.TorchEquipped&&p.lightOn&&p.flashlight.enabled);
         p.view.transform.position=p.transform.position+new Vector3(1.7f,1.1f,.45f);p.view.transform.LookAt(p.rightPalm.position);
         HaewolBuilder.Capture(p.view,"Grip");
         p.view.transform.position=p.leftPalm.position+new Vector3(-.54f,.094f,.193f);p.view.transform.LookAt(p.leftPalm.position);

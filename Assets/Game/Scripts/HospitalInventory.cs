@@ -8,7 +8,7 @@ namespace Ponyeo {
         Texture2D inventorySlots;
         RenderTexture pawnIcon;
         const int inventoryColumns=6,itemsPerPage=inventoryColumns*4;
-        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge, PharmacyKey, StorageKey, InjectionKey, Medicine, GeneratorKey, Fuse }
+        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge, PharmacyKey, StorageKey, InjectionKey, Medicine, GeneratorKey, Fuse, Knight }
         const string cheeseKey=checkpoint+".cheese";
         const int startingCheese=20,cheeseHealing=50;
         int cheeseCount=startingCheese;
@@ -40,6 +40,7 @@ namespace Ponyeo {
                 inventory.Add(("제2 진료실 열쇠",Resources.Load<Texture2D>("ExamKey/InventoryClean"),full,ItemView.CleanExamKey));
             if(chipState!=ChipState.Missing)inventory.Add((ChipName,chipArt,ChipFace(ItemView.Chip),ItemView.Chip));
             if(pawnLocation==pawnInBag)inventory.Add((pawnName,pawnArt,ChipFace(ItemView.Pawn),ItemView.Pawn));
+            if(hasKnight)inventory.Add((knightName,knightArt,ChipFace(ItemView.Knight),ItemView.Knight));
             // The badge print atlas contains both sides. Show only the front in the grid.
             if(HasStaffBadge)inventory.Add(("피가 묻은 사원증",badgeArt,new Rect(.003f,.003f,.494f,.994f),ItemView.Badge));
             if(HasParkBadge)inventory.Add(("박정호의 사원증",parkArt,new Rect(.003f,.003f,.494f,.994f),ItemView.ParkBadge));
@@ -132,7 +133,7 @@ namespace Ponyeo {
         void DrawItemIcon(int index,Vector2 center,bool selected){
             var item=inventory[index];
             if(!item.icon)return;
-            bool chip=item.view is ItemView.Chip or ItemView.Pawn;
+            bool chip=IsChip(item.view);
             float size=selected&&!chip?76:70;
             float aspect=item.icon.width*item.uv.width/(item.icon.height*item.uv.height);
             var icon=new Rect(0,0,size*Mathf.Min(1,aspect),size/Mathf.Max(1,aspect)){center=center};
@@ -170,6 +171,7 @@ namespace Ponyeo {
                 ItemView.Map=>"1층의 약도야.\n특이사항이 있으면 직접 마커로 표시할게.",
                 ItemView.Chip when chipState==ChipState.Identified=>"체스 게임의 룩 문양이 그려져 있어.\n사실 체스 잘 몰라, 헤헷.",
                 ItemView.Chip=>"피가 묻어있어.\n어디에 쓰는걸까?",
+                ItemView.Knight=>"체스의 나이트 문양이 새겨진 칩이야.\n계단 잔해에서 주웠어.",
                 ItemView.Pawn=>"체스의 폰 말이 그려진 칩이야.\n어디에 쓰는걸까?",
                 ItemView.Badge=>"김수진 간호사의 사원증이야.\n모퉁이에 피가 묻은 흔적이 있어.",
                 ItemView.ParkBadge=>"흉부외과 과장 박정호의 사원증이야.\n이것도 피가 묻어 있어.",

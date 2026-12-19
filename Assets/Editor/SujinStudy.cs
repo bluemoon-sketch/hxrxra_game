@@ -86,6 +86,10 @@ public static class SujinStudy {
         var faces=AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"SujinExpressions.png");
         if(!faces)throw new System.Exception("Missing Sujin expressions.");
         mat.SetTexture("_Expressions",faces);
+        var grin=AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"SujinGrin.png");
+        if(!grin)throw new System.Exception("Missing Sujin grin.");
+        mat.SetTexture("_GrinMap",grin);
+        mat.SetFloat("_Smile",0);
         mat.SetFloat("_Scream",0);
         EditorUtility.SetDirty(mat);
         var go=Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Model));

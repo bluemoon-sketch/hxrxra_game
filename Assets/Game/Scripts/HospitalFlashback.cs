@@ -51,7 +51,6 @@ namespace Ponyeo {
             var stand=body.position;
             var facing=body.rotation;
             int carried=player.Tool;
-            bool torch=player.TorchEquipped,lit=player.lightOn;
             var view=player.view;
             float fov=view.fieldOfView;
             var oldAmbient=RenderSettings.ambientLight;
@@ -98,8 +97,7 @@ namespace Ponyeo {
             player.Teleport(stand);
             body.rotation=facing;
             if(carried!=0)player.ToggleEquipment(carried);
-            if(torch)player.ToggleEquipment(0);
-            player.lightOn=lit;
+            player.SetRoomTorch(true);
             player.flashlight.enabled=false;
             player.ShowEquipment(false);
             player.SetPlayerVisible(true);

@@ -79,12 +79,15 @@ namespace Ponyeo {
             Decorate(entries);
             spray=new SilkLayer(transform,silk,"Broken threads");
             PrepareNestSounds();
+            // Only the silk and encounter actors disappear on defeat or checkpoint load.
+            var sacs=new GameObject("Orthopedics - egg sacs").transform;
+            sacs.SetParent(transform.parent,false);
             for(int i=0;i<eggs.Length;i++){
                 var spot=i<4?Corner(i)+(center-Corner(i)).normalized*1.25f:Point(.876f,i==4?.33f:.71f);
                 spot.y=.015f;
                 foreach(var entry in entries)if((spot-entry).sqrMagnitude<2.56f)spot=Vector3.Lerp(spot,center,.4f);
                 var egg=eggs[i]=new GameObject("Egg sac "+i).transform;
-                egg.SetParent(transform,false);egg.position=spot;
+                egg.SetParent(sacs,false);egg.position=spot;
                 egg.rotation=Quaternion.Euler(0,Range(0,360),0);
                 Instantiate(eggModel,egg,false);
                 rest[i]=egg.localScale=Vector3.one*Range(.79f,1.19f);

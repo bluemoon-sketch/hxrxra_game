@@ -148,7 +148,10 @@ namespace Ponyeo {
             var body=player.transform;
             var start=body.position;
             var facing=body.rotation;
-            bool torch=player.TorchEquipped,lit=player.lightOn;
+            var torch=player.torchLens.Find("WardTorch");
+            var gripPosition=torch.localPosition;
+            var gripRotation=torch.localRotation;
+            var gripScale=torch.localScale;
             var lamp=player.flashlight;
             var view=player.view;
             try{
@@ -157,7 +160,9 @@ namespace Ponyeo {
                 stand.y=start.y;
                 body.SetPositionAndRotation(stand,Quaternion.LookRotation(Vector3.back));
                 player.Animate("Idle",0);
-                if(torch)player.ToggleEquipment(0);
+                // Keep the torch on the waistband while the left hand holds the phone.
+                torch.SetParent(body,true);
+                torch.SetLocalPositionAndRotation(new Vector3(-.114f,1.02f,.049f),Quaternion.Euler(0,0,162));
                 lamp.enabled=true;
                 lamp.transform.position=roster.position+new Vector3(.54f,-.18f,1.18f);
                 lamp.transform.LookAt(roster.position);
@@ -185,8 +190,9 @@ namespace Ponyeo {
                 SetMobileGrip(false);
                 if(mobile)Destroy(mobile.gameObject);
                 mobile=null;
-                if(torch)player.ToggleEquipment(0);
-                player.lightOn=lit;
+                torch.SetParent(player.torchLens,false);
+                torch.SetLocalPositionAndRotation(gripPosition,gripRotation);
+                torch.localScale=gripScale;
                 body.SetPositionAndRotation(start,facing);
                 player.UpdateGait(0,false);
                 rosterSparkle.SetActive(!records.Contains(RecordId.GuardPhoto));

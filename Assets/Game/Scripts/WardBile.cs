@@ -18,6 +18,8 @@ namespace Ponyeo {
         WardMonster owner;
         HospitalTour scene;
         Transform head;
+        Collider bed;
+        RaycastHit[] crossings;
         AudioClip sound;
         Vector3 origin,direction;
         float damagePerSecond,time,distance,landed,lastWet;
@@ -26,27 +28,30 @@ namespace Ponyeo {
         Material liquid;
         PatientParticles particles;
 
-        internal static void Launch(WardMonster actor,Transform face,float damage,AudioClip sound){
+        internal static void Launch(WardMonster actor,Transform face,float damage,AudioClip sound,Collider bed){
             var go=new GameObject("IV discharge");
             go.transform.SetParent(actor.transform.parent,false);
             var stream=go.AddComponent<WardBile>();
             stream.owner=actor;stream.scene=actor.tour;stream.head=face;
             stream.damagePerSecond=damage/Duration;stream.sound=sound;
+            stream.bed=bed;
+            if(bed)stream.crossings=new RaycastHit[8];
             stream.origin=actor.transform.position;
             stream.direction=actor.transform.forward;
             stream.liquid=new Material(Resources.Load<Shader>("WardBile"));
             stream.particles=new PatientParticles(go.transform,stream.liquid,Sectors+Count*Spray);
             // Aim once. Lateral movement after the wind-up does not bend the stream.
             stream.distance=Mathf.Clamp(Vector3.Dot(stream.scene.player.transform.position-stream.origin,
-                stream.direction),2f,Range);
+                stream.direction),bed?1f:2f,Range);
         }
 
         void Emit(int i){
             var pos=head.TransformPoint(0,.077f,.125f);
             float flight=Mathf.Max(.1f,(distance-Vector3.Dot(pos-origin,direction))/Speed);
-            // Compensate for the animated mouth moving sideways. Aim at the same point
-            // just above the floor throughout the volley, even if the player moves away.
-            var target=origin+direction*distance+Vector3.up*.235f;
+            // Compensate for the animated mouth moving sideways without tracking the player.
+            // Give the stream enough hang time to crest above the 1.11 m rail.
+            if(bed)flight=Mathf.Max(flight,.54f);
+            var target=origin+direction*distance+Vector3.up*(bed?1.12f:.235f);
             var vel=(target-pos)/flight+Vector3.up*(Gravity*flight*.5f+.083f*Mathf.Sin(i*.73f))
                 +Vector3.Cross(Vector3.up,direction)*(.105f*Mathf.Sin(i*.43f));
             blobs[i]=new Glob{position=pos,velocity=vel,flight=flight};
@@ -70,14 +75,33 @@ namespace Ponyeo {
             liquid.SetVectorArray("_Rim",rim);
             liquid.SetVector("_Stain",new Vector4(stain.x,stain.y,stain.z,StainRadius));
         }
+        bool Impact(Vector3 pos,Vector3 step,out RaycastHit hit){
+            const int mask=1|(1<<9);
+            if(!bed)return Physics.SphereCast(pos,Radius,step.normalized,out hit,step.magnitude,
+                mask,QueryTriggerInteraction.Ignore);
+            // Ignore only the invisible top of this bed's seal. Keep the first real
+            // collision, including the player, a door or a cart in the same step.
+            int count=Physics.SphereCastNonAlloc(pos,Radius,step.normalized,crossings,step.magnitude,
+                mask,QueryTriggerInteraction.Ignore);
+            hit=default;
+            float nearest=float.PositiveInfinity;
+            for(int i=0;i<count;i++){
+                var h=crossings[i];
+                // A cast starting inside a seal can report a zero contact point.
+                if(h.collider==bed&&pos.y+step.normalized.y*h.distance>bed.transform.position.y+1.11f)continue;
+                if(h.distance>=nearest)continue;
+                hit=h;
+                nearest=h.distance;
+            }
+            return hit.collider;
+        }
         void Advance(ref Glob drop,float dt){
             if(drop.splash>0){drop.splash+=dt;return;}
             drop.age+=dt;
             var step=(drop.velocity-Vector3.up*(.5f*Gravity*dt))*dt;
             drop.velocity.y-=Gravity*dt;
             if(step.sqrMagnitude<.00000001f)return;
-            if(Physics.SphereCast(drop.position,Radius,step.normalized,out var impact,step.magnitude,
-                1|(1<<9),QueryTriggerInteraction.Ignore)){
+            if(Impact(drop.position,step,out var impact)){
                 drop.position=impact.point+impact.normal*.04f;
                 drop.velocity=impact.normal;
                 drop.splash=.001f;
@@ -92,7 +116,8 @@ namespace Ponyeo {
             float dt=Time.deltaTime;
             time+=dt;
             if(!finished&&emitted<Count&&(!head||!owner||!owner.isActiveAndEnabled||owner.Motion!="AttackRetch"||
-                Physics.Linecast(origin+Vector3.up,head.position,1,QueryTriggerInteraction.Ignore)))finished=true;
+                (Physics.Linecast(origin+Vector3.up,head.position,out var obstruction,1,QueryTriggerInteraction.Ignore)
+                 &&obstruction.collider!=bed)))finished=true;
             int previous=emitted;
             while(!finished&&emitted<Count&&time>=emitted*Interval)Emit(emitted++);
             int visible=0;

@@ -252,7 +252,6 @@ namespace Ponyeo {
             }
             // LimitDrive can start a dialogue in the middle of this movement frame.
             if(!tour.BlockInput)UpdateTravelGait(before,axes,run);
-            if(input&&TorchEquipped&&tour.Down(Key.F))lightOn=!lightOn;
             flashlight.enabled=lightOn&&!tour.BlockInput;
         }
         public void Attack(bool strong)=>QueueStrike();
@@ -399,7 +398,7 @@ namespace Ponyeo {
                 else {PoseUltimate();return;}
             }
 #endif
-            if(!tour.InFlashback&&!tour.InWardenThrow)SupportTorch();
+            if(!tour.InFlashback&&!tour.InWardenThrow&&!tour.HoldingMobile)SupportTorch();
             if(!view||tour.InSequence||tour.opening&&tour.opening.Active)return;
             PoseEquipment();
             PlaceCamera(Time.deltaTime);

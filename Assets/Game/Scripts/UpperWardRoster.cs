@@ -22,7 +22,6 @@ namespace Ponyeo {
                 tour.lockers[^1]=unit;
             }
             Shelter(-13.8f,31.22f); // CT
-            Shelter(13.3f,24.02f);  // Thoracic surgery
             Shelter(.45f,9.42f);    // Blood collection
             Shelter(8.7f,41.38f);   // Neurology
             WardMonster Spawn(GameObject model,UpperKind kind,int hits,float radius,float height,

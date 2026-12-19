@@ -102,6 +102,54 @@ public sealed partial class UpperWardRig
         return Save(skin,Folder+"/"+kind+".asset");
     }
 
+    // The sleeve meets the torso behind the left elbow. Carry the inner forearm
+    // with the arm and soften its transition into the fabric at the seam.
+    void BindSpiderElbow(Mesh mesh)
+    {
+        var weights=mesh.boneWeights;
+        var vertices=mesh.vertices;
+        int chest=joints.IndexOf(bone["Chest"]);
+        int upper=joints.IndexOf(bone["ArmL"]);
+        int lower=joints.IndexOf(bone["ArmLMid"]);
+        for(int i=0;i<vertices.Length;i++){
+            var p=vertices[i];
+            if(p.y<.71f||p.y>1.01f||p.x<-.19f||p.x>.003f||p.z<.405f)continue;
+            float arm=Rise(p.z,.406f,.45f)*(1-Rise(p.x,-.036f,.003f));
+            if(p.y<.86f && p.z>.446f)arm=1;
+            float elbow=1-Rise(p.y,.814f,.915f);
+            weights[i]=new BoneWeight{
+                boneIndex0=upper,weight0=arm*(1-elbow),
+                boneIndex1=lower,weight1=arm*elbow,
+                boneIndex2=chest,weight2=1-arm
+            };
+        }
+        mesh.boneWeights=weights;
+    }
+
+    // Project the lining in the undeformed neck. Only the front wall folds inward.
+    void BakeSpiderThroat(Mesh mesh)
+    {
+        var vertices=mesh.vertices;
+        var offsets=new Vector3[vertices.Length];
+        var lining=new System.Collections.Generic.List<Vector3>(vertices.Length);
+        for(int i=0;i<vertices.Length;i++)
+        {
+            var p=vertices[i];
+            float y=(p.y-1.313f)/.082f;
+            float x=(p.x+.005f+.14f*(p.y-1.313f))/.066f;
+            float front=Rise(p.z,.45f,.504f);
+            lining.Add(new Vector3(x,y,front));
+            float radius=Sqrt(x*x+y*y);
+            float rim=front*(1-Rise(radius,.72f,1.34f));
+            float hollow=1-Rise(radius,.18f,.88f);
+            offsets[i]=V(.032f*x,.012f*y,.018f-.058f*hollow)*rim;
+        }
+        BindSpiderElbow(mesh);
+        mesh.SetUVs(2,lining);
+        mesh.AddBlendShapeFrame("Throat",100,offsets,null,null);
+        EditorUtility.SetDirty(mesh);
+    }
+
     void BindModel()
     {
         string prefix=Folder+"/"+kind;
@@ -111,6 +159,7 @@ public sealed partial class UpperWardRig
             mesh=ImportSkin(Path.Combine(source??"ArtSource/Tripo/UpperWard",kind+".skin"));
         if(hose!=null && mesh.bindposes.Length!=joints.Count)ReskinHose(mesh);
         if(mesh.bindposes.Length!=joints.Count) throw new InvalidOperationException(prefix);
+        if(Spider && mesh.GetBlendShapeIndex("Throat")<0)BakeSpiderThroat(mesh);
         var mat=AssetDatabase.LoadAssetAtPath<Material>(prefix+".mat");
         if(!mat)
         {

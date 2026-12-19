@@ -7,7 +7,8 @@ namespace Ponyeo {
         enum ChipState { Missing, Collected, Identified }
         ChipState chipState;
         string ChipName=>chipState==ChipState.Identified?"룩 문양 칩":"피가 묻은 칩";
-        bool ShowChipSymbol(ItemView kind)=>kind==ItemView.Pawn||(kind==ItemView.Chip&&chipState==ChipState.Identified);
+        static bool IsChip(ItemView kind)=>kind is ItemView.Chip or ItemView.Pawn or ItemView.Knight;
+        bool ShowChipSymbol(ItemView kind)=>kind is ItemView.Pawn or ItemView.Knight||(kind==ItemView.Chip&&chipState==ChipState.Identified);
         Rect ChipFace(ItemView kind)=>new(ShowChipSymbol(kind)?.5f:0,0,.5f,1);
         GameObject floatingChip;
         static readonly Vector3 chipRest=new(.034f,.554f,-.085f);
@@ -51,24 +52,25 @@ namespace Ponyeo {
             return mesh;
         }
 
-        GameObject PlaceChip(Transform parent,Vector3 position,bool pawn,Texture2D art,out Material print){
+        GameObject PlaceChip(Transform parent,Vector3 position,ItemView kind,Texture2D art,out Material print){
             if(!chipMesh)chipMesh=MakeChip();
             print=new Material(Shader.Find("Universal Render Pipeline/Lit"));
             print.SetTexture("_BaseMap",art);
             print.SetFloat("_Smoothness",.43f);
-            var chip=new GameObject(pawn?"Pawn chip":"Bloodstained chip"){layer=11};
+            var chip=new GameObject(kind==ItemView.Chip?"Bloodstained chip":kind+" chip"){layer=11};
             chip.transform.SetParent(parent,false);
             chip.transform.localPosition=position;
-            chip.transform.localRotation=pawn?Quaternion.Euler(-90,108,0):Quaternion.Euler(90,-15,0);
+            chip.transform.localRotation=kind!=ItemView.Chip?Quaternion.Euler(-90,108,0):Quaternion.Euler(90,-15,0);
             chip.AddComponent<MeshFilter>().sharedMesh=chipMesh;
             chip.AddComponent<MeshRenderer>().sharedMaterial=print;
             var glow=PickupSparkle(chip.transform,chip.transform.position);
-            if(pawn)pawnGlow=glow;
+            if(kind==ItemView.Pawn)pawnGlow=glow;
+            if(kind==ItemView.Knight)knightGlow=glow;
             return chip;
         }
         void PrepareChip(){
             chipArt=Resources.Load<Texture2D>("BloodChip");
-            floatingChip=PlaceChip(pool.transform,chipRest,false,chipArt,out chipPrint);
+            floatingChip=PlaceChip(pool.transform,chipRest,ItemView.Chip,chipArt,out chipPrint);
         }
         void SaveChip(ChipState state){
             chipState=state;
@@ -96,7 +98,7 @@ namespace Ponyeo {
             if(chipState!=ChipState.Missing)return;
             SaveChip(sawRookOnPickup?ChipState.Identified:ChipState.Collected);
             PlayItemPickup();
-            pickedPawn=false;
+            chipNotice=ChipName;
             chipNoticeUntil=Time.time+2.2f;
         }
         void IdentifyChip(){
@@ -114,7 +116,8 @@ namespace Ponyeo {
         const string sujinKey=checkpoint+".sujin",pawnName="폰 문양의 칩";
         const int pawnInBag=-1;
         int pawnLocation;
-        bool nearPawn,pickedPawn;
+        bool nearPawn;
+        string chipNotice;
         GameObject pawnDrop,pawnGlow;
         Material pawnPrint;
         Texture2D pawnArt;
@@ -127,7 +130,7 @@ namespace Ponyeo {
             if(!chipMesh)chipMesh=MakeChip();
             if(pawnLocation==pawnInBag)return;
             var floor=floors[pawnLocation-1].transform;
-            if(!pawnDrop)pawnDrop=PlaceChip(floor,new Vector3(-11.98f,.012f,7.05f),true,pawnArt,out pawnPrint);
+            if(!pawnDrop)pawnDrop=PlaceChip(floor,new Vector3(-11.98f,.012f,7.05f),ItemView.Pawn,pawnArt,out pawnPrint);
             pawnDrop.transform.SetParent(floor,false);
             pawnGlow.SetActive(true);
             pawnDrop.SetActive(true);
@@ -141,7 +144,7 @@ namespace Ponyeo {
                 PlayerPrefs.Save();
             }
             PlayItemPickup();
-            pickedPawn=true;
+            chipNotice=pawnName;
             chipNoticeUntil=Time.time+2.2f;
             opening.Begin(player,badgeBeforeSujin?ArrivalDialogue.Scene.PawnAfterBadge:ArrivalDialogue.Scene.PawnPickup);
         }

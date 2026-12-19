@@ -102,7 +102,7 @@ GameObject:
   - component: {fileID: 2384023519173172444}
   - component: {fileID: 6047452094701940571}
   m_Layer: 11
-  m_Name: StairShell_Teal
+  m_Name: LandingSigns
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -130,7 +130,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 145882990819304970}
-  m_Mesh: {fileID: 7545393356575754054, guid: e68b36a1dc4db42469bc14e927c01f6a, type: 3}
+  m_Mesh: {fileID: -3962378217516501593, guid: 9d846b11f30c5c0408d6b2287881bb9f, type: 3}
 --- !u!23 &6047452094701940571
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -156,7 +156,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 49d1d567bb794c345a0f7c2bb18af6c2, type: 2}
+  - {fileID: 2100000, guid: 1a842752751fdda42b329c4df8c7fc22, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

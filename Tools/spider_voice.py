@@ -85,6 +85,10 @@ def bake(name, x, peak=.72, room=.18, drive=1.9):
         x *= np.interp(t, [a-.045, a, b+.08, b+.21], [1, .62, .62, 1])
     clips[name] = x
     path = folder / (name + ".wav")
+    # Preserve the hand-edited adult steps after consuming the seeded draws
+    # so regenerating the voices leaves both the steps and brood timing intact.
+    if name.startswith("Steps/SpiderStep") and path.is_file():
+        return
     with wave.open(str(path), "wb") as out:
         out.setparams((1, 2, rate, 0, "NONE", "PCM"))
         out.writeframes(np.rint(x * 32767).astype("<i2").tobytes())

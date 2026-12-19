@@ -16,7 +16,7 @@ namespace Ponyeo {
         internal bool HasSlot(int slot)=>!InFlashback||!supplies[2-slot].gameObject.activeSelf;
         void StowRoomEquipment(){
             if(player.Tool!=0)player.ToggleEquipment(player.Tool);
-            if(player.TorchEquipped)player.ToggleEquipment(0);
+            if(player.TorchEquipped)player.SetRoomTorch(false);
         }
 
         void PlaceSupplies(){
@@ -103,10 +103,10 @@ namespace Ponyeo {
                 yield return null;
                 if(paused||Time.frameCount==resumeFrame||Keyboard.current==null)continue;
                 player.MoveInRoom();
-                for(int slot=0;slot<3;slot++)
+                if(HasSlot(0)&&Down(Key.Digit1))player.SetRoomTorch(!player.TorchEquipped);
+                for(int slot=1;slot<3;slot++)
                     if(HasSlot(slot)&&Down(Key.Digit1+slot))player.ToggleEquipment(slot);
-                if(player.TorchEquipped&&Down(Key.F))
-                    player.flashlight.enabled=player.lightOn=!player.lightOn;
+                if(Down(Key.F))player.ToggleEquipment(0);
                 var target=LookForSupplies();
                 roomSelection=target switch{
                     HomeTarget.Bar or HomeTarget.Cutters or HomeTarget.Torch or HomeTarget.Cheese
@@ -149,7 +149,7 @@ namespace Ponyeo {
                     player.view.fieldOfView=lens;
                     if(tool!=0)player.ToggleEquipment(tool);
                     if(torch){
-                        player.ToggleEquipment(0);
+                        player.SetRoomTorch(true);
                         player.flashlight.enabled=player.lightOn=lit;
                     }
                     player.PlaceCamera(1);

@@ -212,11 +212,11 @@ namespace Ponyeo {
         bool Clear(Vector3 target,float height){
             return !Physics.Linecast(transform.position+Vector3.up*height,target+Vector3.up*height,1,QueryTriggerInteraction.Ignore);
         }
-        bool InSight(Vector3 target,float height,bool requireFacing){
+        bool InSight(Vector3 target,float height,bool requireFacing,bool overBed=false){
             var delta=Flat(target-transform.position);
             return tour.Entered&&target.z>.35f&&delta.magnitude<(Pursuing?PursuitSight:7.6f)
                 &&(Vector3.Dot(transform.forward,delta.normalized)>.26f||!requireFacing&&(Pursuing||delta.magnitude<2.1f))
-                &&Clear(target,height)&&(!Upper||tour.SoundPathOpen(transform.position));
+                &&(overBed||Clear(target,height))&&(!Upper||tour.SoundPathOpen(transform.position));
         }
         void Update(){
             if(inLoungeScene)return;
@@ -305,7 +305,9 @@ namespace Ponyeo {
             var delta=Flat(target-transform.position);
             float distance=delta.magnitude;
             float facing=Vector3.Dot(transform.forward,delta.normalized);
-            bool visible=InSight(target,p.Crouched?.72f:1.02f,false);
+            if(upperKind==UpperKind.IV&&!attacking)
+                retchBed=distance<=PursuitSight?tour.RetchAcrossBed(transform.position,target):null;
+            bool visible=InSight(target,p.Crouched?.72f:1.02f,false,retchBed);
             bool inReach=visible&&distance<=Reach&&Clear(target,.73f);
             // Sight starts a pursuit and gates contact. Losing sight never ends a pursuit.
             if(visible||Pursuing)Track(target);
@@ -368,6 +370,8 @@ namespace Ponyeo {
                 // Match the run stride to the faster return without speeding up the search.
                 if(!ducking){running=true;baseSpeed=RunSpeed;}
             }
+            float pace=upperKind==UpperKind.Spider?SpiderPace:1f;
+            speed*=pace;
             float alignment=Mathf.Clamp01(Vector3.Dot(transform.forward,step.normalized));
             var start=transform.position;
             body.Move(Vector3.ClampMagnitude(step,speed*alignment*dt)+Vector3.down*(2*dt));
@@ -377,7 +381,7 @@ namespace Ponyeo {
             else{
                 string gait=ducking?"DuckWalk":running&&!Upper?"Run":"Walk";
                 Play(gait);
-                clips[Motion].speed=(Upper?Mathf.Clamp(speed/.96f,.8f,1.85f):speed/baseSpeed)*Mathf.Clamp(rate,.33f,1.1f);
+                clips[Motion].speed=(Upper?Mathf.Clamp(speed/.96f,.8f,1.85f*pace):speed/baseSpeed)*Mathf.Clamp(rate,.33f,1.1f);
             }
         }
         void Turn(Vector3 dir,float dt){

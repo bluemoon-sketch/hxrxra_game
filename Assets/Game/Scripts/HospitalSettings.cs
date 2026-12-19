@@ -173,6 +173,8 @@ namespace Ponyeo {
             SaveFuses();
             PlayerPrefs.SetInt(bowlSave,BowlFilled?1:0);
             PlayerPrefs.SetInt(chipKey,(int)chipState);
+            PlayerPrefs.SetInt(knightKey,hasKnight?1:0);
+            PlayerPrefs.SetInt(gripKey,escapedGrip?1:0);
             PlayerPrefs.SetInt(patientKey,PatientGimmickCleared?1:0);
             PlayerPrefs.SetInt(wardenKey,wardenGone?1:0);
             PlayerPrefs.SetInt(checkpoint+".defeatedUpper",defeatedUpper);
@@ -284,6 +286,14 @@ namespace Ponyeo {
             knownHallBlocks=firstFloorComplete?firstFloorBlockMask:Progress(hallKey,0b111);
             washroomVisit=(WashroomVisit)Progress(washroomKey,(int)WashroomVisit.MenVisited);
             RestorePawn(examSkip?pawnInBag:Progress(sujinKey));
+            // Direct upstairs starts and legacy upstairs saves have already passed the landing.
+            hasKnight=mode==EntryMode.Outpatient||
+                (mode==EntryMode.Load&&PlayerPrefs.GetInt(knightKey,id is >=2 and <=7?1:0)==1);
+            if(hasKnight){
+                knightArt=Resources.Load<Texture2D>("KnightChip");
+                if(!chipMesh)chipMesh=MakeChip();
+            }
+            escapedGrip=mode==EntryMode.Load&&Progress(gripKey)==1;
             badgeBeforeSujin=HasStaffBadge&&pawnLocation!=0&&Progress(badgeFirstKey)==1;
             SetMarkedPane(Progress(mirrorKey,1));
             RestoreTrialSafe(generatorSkip?TrialState.FuseTaken:(TrialState)Progress(trialSave));
@@ -329,6 +339,7 @@ namespace Ponyeo {
             }
             id=Mathf.Clamp(id,0,7);
             open=true;SealEntrance();EnterLevel(id/2,(id&1)==1);
+            if(mode==EntryMode.Outpatient)SaveEntry(id);
             RefreshMapPickup();
         }
         static void Quit(){

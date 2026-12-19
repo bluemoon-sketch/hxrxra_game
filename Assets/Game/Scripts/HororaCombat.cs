@@ -76,15 +76,20 @@ namespace Ponyeo {
         float ChainDelay=>Bar?.125f*(UsingCutters?cutterDurationScale:1f):.145f;
         static readonly string[] arcs={"ArcIn","ArcOut","ArcDown"};
         public void Equip(int slot){
-            if(Busy||TurningBack||!tour||tour.BlockInput||tour.EatingCheese||slot<0||slot>2)return;
+            if(TurningBack||!tour||tour.BlockInput||slot<0||slot>2)return;
+            if(slot!=0&&(Busy||tour.EatingCheese))return;
             ToggleEquipment(slot);
+        }
+        // Only the bedroom lets the player pick up and put away the flashlight.
+        internal void SetRoomTorch(bool held){
+            TorchEquipped=held;
+            RelaxLeftHand(!held);
+            foreach(var part in torchParts)part.enabled=held;
+            flashlight.enabled=lightOn=held;
         }
         internal void ToggleEquipment(int slot){
             if(slot==0){
-                TorchEquipped=!TorchEquipped;
-                RelaxLeftHand(!TorchEquipped);
-                foreach(var part in torchParts)part.enabled=TorchEquipped;
-                lightOn=TorchEquipped;flashlight.enabled=lightOn;
+                if(TorchEquipped)flashlight.enabled=lightOn=!lightOn;
                 return;
             }
             Tool=slot==Tool?0:slot;
@@ -143,7 +148,7 @@ namespace Ponyeo {
                 else if(Time.time>=attackUntil){Combo=0;ShowEquipment(true);}
             }
             if(!input)return;
-            if(tour.Down(Key.Digit1))Equip(0);
+            if(tour.Down(Key.Digit1)||tour.Down(Key.F))Equip(0);
             if(tour.Down(Key.Digit2))Equip(1);
             if(tour.Down(Key.Digit3))Equip(2);
         }
@@ -248,6 +253,7 @@ namespace Ponyeo {
             leftPalm.rotation=target*Quaternion.Inverse(basis)*leftPalm.rotation;
             AlignLeftWrist(true);
         }
+        internal float webGrip;
         internal void SupportTorch(){
             if(!TorchEquipped||!leftPalm)return;
             RelaxLeftHand(false);
@@ -271,6 +277,13 @@ namespace Ponyeo {
             leftPalm.rotation=Quaternion.LookRotation(straight,transform.forward)
                 *Quaternion.Inverse(Quaternion.LookRotation(axis,barrel))*leftPalm.rotation;
             AlignLeftWrist();
+            if(webGrip>0){
+                // The web pulls the torch arm down against the hip, clear of the bite.
+                var upper=Quaternion.FromToRotation(leftElbow.position-shoulder,-up-transform.right*.28f);
+                leftShoulder.rotation=Quaternion.Slerp(Quaternion.identity,upper,webGrip)*leftShoulder.rotation;
+                var hinge=Vector3.Cross(up,transform.forward*.76f-transform.right*.65f);
+                leftElbow.rotation=Quaternion.AngleAxis(117*webGrip,hinge)*leftElbow.rotation;
+            }
         }
         // WardTorch's rear cap sits 181 mm behind the glass (HaewolBuilder).
         // Check it after aiming, including the backswing of the run.
@@ -470,7 +483,7 @@ namespace Ponyeo {
                 var slot=new Rect(right-size-(tools-i)*(size+gap),top,size,size);
                 bool cheese=i==tools;
                 bool available=cheese?remaining>0:tour.HasSlot(i);
-                bool active=available&&(cheese?tour.EatingCheese:i==0?TorchEquipped:i==Tool&&!tour.EatingCheese);
+                bool active=available&&(cheese?tour.EatingCheese:i==0?TorchEquipped&&(tour.InFlashback||lightOn):i==Tool&&!tour.EatingCheese);
 
                 BeltPanel(slot,active?new Color(.03f,.16f,.16f,.86f):new Color(.025f,.055f,.082f,available?.79f:.52f),7);
                 BeltPanel(slot,active?beltMint:new Color(.68f,.80f,.85f,available?.48f:.22f),7,active?1.6f:1);

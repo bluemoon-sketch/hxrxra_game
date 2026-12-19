@@ -3,6 +3,51 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 
 namespace Ponyeo {
+    // The introduction and the web grab share the same neck hinge and lining.
+    sealed class SpiderThroat : System.IDisposable {
+        readonly SkinnedMeshRenderer skin;
+        readonly Material[] bodyMaterials;
+        readonly Material lining;
+        readonly int shape;
+        readonly Transform skull;
+        readonly Vector3 rest, chestRest;
+        bool visible;
+
+        internal SpiderThroat(WardMonster monster){
+            skin=monster.GetComponent<SkinnedMeshRenderer>();
+            bodyMaterials=skin.sharedMaterials;
+            shape=skin.sharedMesh.GetBlendShapeIndex("Throat");
+            skull=monster.transform.Find("Hip/Chest/Neck/Head");
+            rest=skull.localPosition;
+            chestRest=skull.parent.parent.localPosition;
+            lining=new Material(Resources.Load<Shader>("SpiderThroat")){
+                mainTexture=Resources.Load<Texture2D>("SpiderFangs")
+            };
+        }
+        internal void Pose(float stretch,float open){
+            // Only rotations are keyed on the chest. Undo the previous bite alignment.
+            skull.parent.parent.localPosition=chestRest;
+            skull.localPosition=rest+Vector3.up*(.115f*stretch);
+            if(visible!=(open>0)){
+                visible=open>0;
+                skin.sharedMaterials=visible?new[]{bodyMaterials[0],lining}:bodyMaterials;
+            }
+            skin.SetBlendShapeWeight(shape,100*open);
+            lining.SetFloat("_Open",open);
+        }
+        public void Dispose(){
+            if(skull){
+                skull.localPosition=rest;
+                skull.parent.parent.localPosition=chestRest;
+            }
+            if(skin){
+                skin.SetBlendShapeWeight(shape,0);
+                if(visible)skin.sharedMaterials=bodyMaterials;
+            }
+            Object.Destroy(lining);
+        }
+    }
+
     public sealed partial class WardMonster {
         internal void DenMotion(string motion,float rate=1){
             body.enabled=false;
@@ -10,7 +55,7 @@ namespace Ponyeo {
             clips[motion].speed=rate;
         }
         internal void DenPose(float hold,float roar,float time){
-            // Fold the long neck over the forelegs. The jaw remains attached to the animated head.
+            // Fold the long neck over the forelegs.
             var right=transform.right;
             var trunk=patientHead.parent.parent;
             trunk.rotation=Quaternion.AngleAxis(53*hold-21*roar,right)*trunk.rotation;
@@ -36,8 +81,6 @@ namespace Ponyeo {
             InSequence=true;
             player.PrepareForBite();
             float lens=player.view.fieldOfView;
-            bool torch=player.TorchEquipped,lit=player.lightOn;
-            if(torch)player.ToggleEquipment(0);
             bool complete=false;
             try{
                 var scene=spiderIntro=new SpiderIntro(this,monster);
@@ -55,8 +98,6 @@ namespace Ponyeo {
                     player.view.fieldOfView=lens;
                     if(!ending){
                         InSequence=false;
-                        if(torch&&!player.TorchEquipped)player.ToggleEquipment(0);
-                        player.lightOn=lit;
                         player.ShowEquipment(true);
                         player.flashlight.enabled=player.lightOn;
                         player.PlaceCamera(1);
@@ -73,15 +114,17 @@ namespace Ponyeo {
             readonly HororaTumble reaction;
             readonly SpiderAcid acid;
             readonly Camera camera;
+            readonly SpiderThroat throat;
             readonly Light fill;
             readonly Vector3 stand,axis,side,impact,retreat,stain;
             readonly Quaternion facing;
             readonly int first;
-            readonly AudioClip land,hiss,cry,roar,shove;
+            readonly AudioClip land,hiss,roar,shove;
             internal float time;
             internal SpiderIntro(HospitalTour owner,WardMonster actor){
                 tour=owner;monster=actor;nest=actor.nest;
                 hero=tour.player;camera=hero.view;
+                throat=new SpiderThroat(monster);
                 reaction=new HororaTumble(hero);
                 acid=new SpiderAcid(nest.transform);
                 // Keep both closing leaves clear. Stage the same action from either entry.
@@ -109,7 +152,6 @@ namespace Ponyeo {
                 fill.color=new Color(.73f,.85f,.89f);
                 land=Resources.Load<AudioClip>("WardAudio/SpiderLand");
                 hiss=Resources.Load<AudioClip>("WardAudio/SpiderAcid");
-                cry=Resources.Load<AudioClip>("Foley/LoungeYelp");
                 roar=Resources.Load<AudioClip>("WardAudio/SpiderRoar");
                 shove=Resources.Load<AudioClip>("WardAudio/SpiderImpact");
                 tour.sujinYelp=Resources.Load<Texture2D>("HororaArarak");
@@ -127,7 +169,6 @@ namespace Ponyeo {
                 }
                 if(At(1.78f))monster.DenMotion("Idle");
                 if(At(2.98f))tour.cues.PlayOneShot(hiss,.79f);
-                if(At(3.66f))tour.cues.PlayOneShot(cry,.46f);
                 if(At(4.55f))tour.opening.Begin(hero,ArrivalDialogue.Scene.SpiderPush);
                 if(At(5.81f)){
                     monster.DenMotion("HitHeavy");
@@ -138,7 +179,9 @@ namespace Ponyeo {
                     monster.DenMotion("Idle");
                     tour.cues.PlayOneShot(roar,.83f);
                 }
-                if(At(8.1f))monster.DenMotion("AttackWeb",1.25f);
+                if(At(8.1f)){
+                    monster.DenMotion("AttackWeb",1.25f);
+                }
                 if(At(9.54f))monster.DenMotion("AttackWeb",1.25f);
                 if(At(10.96f)){
                     monster.DenMotion("Idle");
@@ -159,6 +202,11 @@ namespace Ponyeo {
                 root.SetPositionAndRotation(pos,Quaternion.Slerp(rotation,facing,E(10.77f,11.32f)));
                 float hold=E(1.29f,1.91f)*(1-E(5.77f,6.11f));
                 monster.DenPose(hold,E(6.47f,6.88f)*(1-E(7.49f,8.04f)),time);
+                // Lift the head off the collar, then split the throat on the first vocal hit.
+                float stretch=E(6.4f,6.76f)*(1-E(7.66f,8.06f));
+                float open=E(6.52f,6.72f)*(1-E(7.56f,7.96f));
+                open*=.95f+.035f*Sin(29*time)+.015f*Sin(47*time);
+                throat.Pose(stretch,open);
                 reaction.SpiderBrace(time);
                 acid.Sample(monster.Mouth,stain,time-1.98f);
                 tour.yelpScale=E(3.65f,3.74f)*(1+.13f*Sin(PI*E(3.65f,3.88f)))*(1-E(4.33f,4.48f));
@@ -195,7 +243,8 @@ namespace Ponyeo {
                     Shot(P(1.96f+wide*1.47f,.67f+wide*.68f,-.22f),P(0,.59f+wide*.27f,.22f+wide*.96f),49+wide*7,-4+wide*7,3.7f+wide);
                 }else if(time<8.1f){
                     float roar=E(6.52f,6.86f);
-                    Shot(face-axis*(1.29f-.39f*roar)+side*.16f+Vector3.up*.16f,face,44,roar*Sin(time*49)*.89f,1.27f);
+                    var throatCenter=face-Vector3.up*(.049f*roar);
+                    Shot(throatCenter-axis*(1.29f-.46f*roar)+side*.11f+Vector3.up*.11f,throatCenter,44,roar*Sin(time*49)*.89f,1.27f);
                 }else if(time<10.98f){
                     int i=time<9.54f?first:1-first;
                     float start=i==first?8.51f:9.94f;
@@ -213,6 +262,7 @@ namespace Ponyeo {
                     tour.opening.Next();
                 tour.sujinYelp=null;
                 tour.yelpScale=0;
+                throat.Dispose();
                 acid.Dispose();
                 if(fill)Destroy(fill.gameObject);
             }

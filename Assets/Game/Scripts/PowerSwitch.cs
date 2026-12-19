@@ -39,15 +39,15 @@ namespace Ponyeo {
             legend.localScale=new Vector3(.676f/.084f,.338f/.126f,2);
             switchPlate=legend.GetComponentInChildren<MeshFilter>();
 
-            // The same ceramic frame as the fuse bank, with the grip's foot recessed behind it.
-            var socket=Instantiate(floor.Find("FuseBase"),assembly,false);
-            socket.name="Disconnect socket";
-            socket.localPosition=new Vector3(0,-.14f,.016f);
-            socket.localScale=new Vector3(1.54f,1.07f,.94f);
+            // The two meshes share a pivot at the retaining nut on the MAIN plate.
+            var toggle=Instantiate(Resources.Load<GameObject>("FuseCase/MainSwitch"),assembly,false).transform;
+            toggle.localPosition=new Vector3(0,0,-.025f);
+            var finish=Resources.Load<Material>("FuseCase/MainSwitch");
+            foreach(var face in toggle.GetComponentsInChildren<MeshRenderer>())face.sharedMaterial=finish;
             powerLever=new GameObject("Switch pivot").transform;
             powerLever.SetParent(assembly,false);
-            var grip=WardProp.Place(powerLever,"StampPad",Vector3.down*.185f,0,1,false,Vector3.one);
-            grip.localScale=new Vector3(1.92f,2.7f,1.06f);
+            powerLever.localPosition=toggle.localPosition;
+            toggle.Find("Toggle").SetParent(powerLever,false);
             SetPowerLever(0);
         }
 
@@ -95,8 +95,7 @@ namespace Ponyeo {
         SkinnedMeshRenderer caseJaws;
         MeshFilter caseBrass;
         GameObject lockGlint,fuseGlint;
-        MeshFilter caseLoop;
-        Mesh intactLoop,brokenLoop;
+        Mesh intactLock,cutLock;
         bool CanCutFuseLock=>fuseCaseState==CaseState.Inspected&&player.Tool==2;
         MeshFilter GeneratorSelection=>fuseCaseState==CaseState.Open?generatorFuse:caseBrass;
 
@@ -120,22 +119,19 @@ namespace Ponyeo {
                 surface.sharedMaterial=enamel;
                 door.SetParent(surface.bounds.center.x<hardware.position.x?caseLeft:caseRight,true);
             }
-            caseBrass=hardware.Find("Brass").GetComponent<MeshFilter>();
-            caseBrass.GetComponent<MeshRenderer>().sharedMaterial=Resources.Load<Material>("FuseCase/Brass");
-            caseBrass.transform.SetParent(caseLock,true);
-            var loop=hardware.Find("Loop");
-            loop.GetComponent<MeshRenderer>().sharedMaterial=Resources.Load<Material>("FuseCase/Steel");
-            loop.SetParent(caseLock,true);
-            caseLoop=loop.GetComponent<MeshFilter>();
-            intactLoop=caseLoop.sharedMesh;
-            var snipped=hardware.Find("Snipped");
-            brokenLoop=snipped.GetComponent<MeshFilter>().sharedMesh;
-            snipped.gameObject.SetActive(false);
+            // Retain the original cabinet hinges and animated cutters only.
+            foreach(var old in new[]{"Brass","Loop","Snipped"})
+                hardware.Find(old).gameObject.SetActive(false);
+            var padlock=Instantiate(Resources.Load<GameObject>("FuseCase/FuseLock"),caseLock,false);
+            caseBrass=padlock.GetComponentInChildren<MeshFilter>();
+            caseBrass.GetComponent<MeshRenderer>().sharedMaterial=Resources.Load<Material>("FuseCase/FuseLock");
+            intactLock=caseBrass.sharedMesh;
+            cutLock=Resources.Load<GameObject>("FuseCase/FuseLockCut").GetComponentInChildren<MeshFilter>().sharedMesh;
             caseJaws=hardware.Find("Cut").GetComponent<SkinnedMeshRenderer>();
             caseJaws.sharedMaterial=player.cutters.GetComponentInChildren<MeshRenderer>(true).sharedMaterial;
             caseJaws.transform.SetParent(caseTool,true);
             caseTool.gameObject.SetActive(false);
-            lockGlint=PickupSparkle(caseLock,caseLock.TransformPoint(-.054f,-.116f,-.071f));
+            lockGlint=PickupSparkle(caseLock,caseLock.TransformPoint(-.047f,-.121f,-.074f));
             SetCaseDoors(0);
         }
 
@@ -181,7 +177,7 @@ namespace Ponyeo {
                 yield return null;
             }
             caseJaws.SetBlendShapeWeight(0,100);
-            caseLoop.sharedMesh=brokenLoop;
+            caseBrass.sharedMesh=cutLock;
             cues.PlayOneShot(Resources.Load<AudioClip>("Foley/CutterHitA"),.72f);
             var toolStart=caseTool.position;
             var twist=caseTool.rotation;
@@ -245,7 +241,7 @@ namespace Ponyeo {
         }
 
         void SetPowerLever(float fraction){
-            powerLever.localRotation=Quaternion.Euler(Mathf.Lerp(-137,-43,fraction),0,0);
+            powerLever.localRotation=Quaternion.Euler(Mathf.Lerp(-39,39,fraction),0,0);
         }
 
         Material litFluorescent;
@@ -271,7 +267,7 @@ namespace Ponyeo {
                     litFluorescent.SetTexture("_EmissionMap",litFluorescent.GetTexture("_BaseMap"));
                 }
                 lens.sharedMaterial=litFluorescent;
-                float distance=Vector2.Distance(Position(fixture),Position(powerLever.parent));
+                float distance=Vector3.Distance(fixture.position,powerLever.position);
                 lamps.Add((lens,pool,distance*.014f));
             }
             mainsHum=AmbienceSource();
@@ -279,7 +275,7 @@ namespace Ponyeo {
             mainsHum.loop=true;
             mainsHum.volume=0;
             mainsHum.Play();
-            if(startUp)cues.PlayOneShot(Resources.Load<AudioClip>("WardAudio/MainsStart"),.46f);
+            if(startUp)cues.PlayOneShot(Resources.Load<AudioClip>("WardAudio/MainsStart"),.28f);
 
             var props=new MaterialPropertyBlock();
             var cool=new Color(.76f,.93f,.91f);
@@ -287,7 +283,8 @@ namespace Ponyeo {
                 foreach(var lamp in lamps){
                     float age=t-lamp.delay;
                     // A weak strike, a short dip, then a steady cool-white glow.
-                    float glow=age<0?0:age<.09f?.42f:age<.16f?.06f:Mathf.SmoothStep(.06f,1,(age-.16f)/.35f);
+                    float glow=age<0?0:age<.09f?.42f:age<.16f?.06f:
+                        Mathf.SmoothStep(.06f,1,(age-.16f)/.35f);
                     lamp.pool.color=Color.Lerp(new Color(.46f,.69f,.88f),cool,glow);
                     lamp.pool.intensity=Mathf.Lerp(.02f,1.85f,glow);
                     props.SetColor("_EmissionColor",cool*(2.2f*glow));
@@ -312,7 +309,7 @@ namespace Ponyeo {
                 load?(CaseState)PlayerPrefs.GetInt(fuseCaseKey):CaseState.Locked;
             bool openCase=fuseCaseState==CaseState.Open;
             SetCaseDoors(openCase?1:0);
-            caseLoop.sharedMesh=intactLoop;
+            caseBrass.sharedMesh=intactLock;
             caseLock.localPosition=Vector3.zero;
             caseLock.localRotation=Quaternion.identity;
             caseLock.gameObject.SetActive(!openCase);

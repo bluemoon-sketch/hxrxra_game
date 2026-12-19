@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Linq;
+using System.Collections;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
@@ -13,6 +14,10 @@ namespace Ponyeo {
         GameObject ultrasound;
         GameObject pediatrics;
         GameObject internalMedicine;
+        GameObject neurology;
+        GameObject thoracic;
+        GameObject endoscopy;
+        GameObject fluoroscopy;
         WardMonster[] upperActors;
         int defeatedUpper;
         // Older checkpoints also marked repeatable patients as permanently defeated.
@@ -78,8 +83,18 @@ namespace Ponyeo {
                 pediatrics=Instantiate(Resources.Load<GameObject>("Pediatrics"),floors[1].transform,false);
             if(dest==1&&!internalMedicine)
                 internalMedicine=Instantiate(Resources.Load<GameObject>("InternalMedicine"),floors[1].transform,false);
-            if(dest==1&&upperActors==null)
+            if(dest==1&&!neurology)
+                neurology=Instantiate(Resources.Load<GameObject>("Neurology"),floors[1].transform,false);
+            if(dest==1&&!thoracic)
+                thoracic=Instantiate(Resources.Load<GameObject>("Thoracic"),floors[1].transform,false);
+            if(dest==1&&!endoscopy)
+                endoscopy=Instantiate(Resources.Load<GameObject>("Endoscopy"),floors[1].transform,false);
+            if(dest==1&&!fluoroscopy)
+                fluoroscopy=Instantiate(Resources.Load<GameObject>("Fluoroscopy"),floors[1].transform,false);
+            if(dest==1&&upperActors==null){
                 upperActors=Resources.Load<UpperWardRoster>("UpperWardRoster").Place(this);
+                PrepareCorridor();
+            }
             if(dest==1)
                 foreach(var actor in upperActors)
                     if((defeatedUpper&(1<<(int)actor.upperKind))!=0){
@@ -101,6 +116,126 @@ namespace Ponyeo {
             stairwell.localPosition=Vector3.down*(dest*StoreyHeight);
         }
 
+        const string knightKey=checkpoint+".knight",knightName="나이트 문양의 칩";
+        bool hasKnight;
+        Texture2D knightArt;
+        Material knightPrint;
+        GameObject knightGlow;
+
+        void TakeKnight(){
+            if(hasKnight)return;
+            hasKnight=true;
+            if(ReadControls){PlayerPrefs.SetInt(knightKey,1);PlayerPrefs.Save();}
+            PlayItemPickup();
+            chipNotice=knightName;
+            chipNoticeUntil=Time.time+2.2f;
+            opening.Begin(player,ArrivalDialogue.Scene.KnightPickup);
+        }
+
+        IEnumerator FindKnight(){
+            InSequence=true;
+            var body=player.transform;
+            var view=player.view;
+            var cam=view.transform;
+            var beam=player.flashlight;
+            float wide=view.fieldOfView,brightness=beam.intensity;
+            var start=body.position;
+            var initial=body.rotation;
+            var eye=cam.position;
+            var angle=cam.rotation;
+            var stand=new Vector3(-.37f,.02f,44.74f);
+            // The broken slab on the third step slopes up towards the blocked flight.
+            var drop=new Vector3(-.37f,.793f,45.88f);
+            var facing=Quaternion.Euler(0,-20,0);
+            var pickup=drop-facing*new Vector3(.16f,0,.415f);
+            pickup.y=.36f;
+            knightArt=Resources.Load<Texture2D>("KnightChip");
+            var chip=PlaceChip(floors[1].transform,drop,ItemView.Knight,knightArt,out knightPrint);
+            chip.transform.rotation=Quaternion.FromToRotation(Vector3.up,new Vector3(-.25f,1,-1.44f))*Quaternion.Euler(-90,180,0);
+            knightGlow.SetActive(false);
+            void Shot(Vector3 lens,Vector3 aim,float fov,float light){
+                cam.SetPositionAndRotation(lens,Quaternion.LookRotation(aim-lens));
+                view.fieldOfView=fov;
+                beam.transform.SetPositionAndRotation(lens,cam.rotation);
+                beam.intensity=light;
+            }
+            try{
+                if(player.Crouched||player.Busy){
+                    player.Teleport(start);
+                    body.rotation=initial;
+                }
+                player.SetPlayerVisible(true);
+                beam.enabled=true;
+                player.Animate("Walk",.12f);
+                // Round the end of the handrail before turning back up the next flight.
+                var corner=new Vector3(1.97f,.02f,43.68f);
+                float walk=Mathf.Max(.3f,Vector3.Distance(start,corner)/1.65f);
+                for(float t=0;t<walk;t+=Time.deltaTime){
+                    var pos=Vector3.Lerp(start,corner,t/walk);
+                    pos.y=.02f+Mathf.Min(0,(44.8f-pos.z)*.5f);
+                    body.SetPositionAndRotation(pos,Quaternion.Slerp(initial,Quaternion.Euler(0,190,0),Phase(t,0,.3f)));
+                    var lens=eye+pos-start;
+                    var rot=Quaternion.Slerp(angle,Quaternion.Euler(7,188,0),Phase(t,0,.54f));
+                    Shot(lens,lens+rot*Vector3.forward,wide,brightness);
+                    yield return null;
+                }
+                for(float t=0;t<1.95f;t+=Time.deltaTime){
+                    float u=Mathf.Clamp01(t/1.8f);
+                    var a=Vector3.Lerp(corner,new Vector3(-.37f,.02f,43.23f),u);
+                    var b=Vector3.Lerp(new Vector3(-.37f,.02f,43.23f),stand,u);
+                    body.SetPositionAndRotation(Vector3.Lerp(a,b,u),Quaternion.LookRotation(b-a));
+                    Shot(new Vector3(1.56f-.72f*u,1.52f,42.39f),Vector3.Lerp(new Vector3(.62f,1.17f,44.45f),new Vector3(-.28f,1.53f,46.6f),u),57-9*u,brightness);
+                    yield return null;
+                }
+                player.Animate("Idle",.16f);
+                opening.Begin(player,ArrivalDialogue.Scene.StairCollapse);
+                while(opening.BlocksInput){
+                    if(opening.Line==2&&!knightGlow.activeSelf)knightGlow.SetActive(true);
+                    yield return null;
+                }
+                knightGlow.SetActive(false);
+                for(float t=0;t<1.1f;t+=Time.deltaTime){
+                    float focus=Phase(t,0,1.1f);
+                    Shot(drop+new Vector3(.18f,.34f,-.52f)*(1-.35f*focus),drop,40-7*focus,.51f-.28f*focus);
+                    yield return null;
+                }
+                player.ShowEquipment(false);
+                player.Animate("Walk",.1f);
+                pawnRest=drop;
+                liftedChip=chip.transform;
+                for(float t=0;t<2.54f;t+=Time.deltaTime){
+                    float step=Phase(t,0,.62f);
+                    body.SetPositionAndRotation(Vector3.Lerp(stand,pickup,step),Quaternion.Slerp(Quaternion.identity,facing,step));
+                    if(t>=.44f&&tumble==null){
+                        player.Animate("Idle",.14f);
+                        tumble=new HororaTumble(player,holdingTool:false);
+                    }
+                    ReachForChip(t,knightGlow,.58f);
+                    var aim=Vector3.Lerp(body.position+Vector3.up*.97f,drop+Vector3.up*.17f,pawnBend);
+                    Shot(new Vector3(.72f,1.58f,45.84f),aim+Vector3.up*(pawnLift*.22f),56-9*pawnBend,brightness*.23f);
+                    yield return null;
+                }
+            }finally{
+                pawnReach=pawnBend=pawnLift=0;
+                liftedChip=null;
+                tumble=null;
+                Destroy(chip);
+                player.Teleport(pickup);
+                player.yaw=facing.eulerAngles.y;
+                player.pitch=12;
+                body.rotation=facing;
+                player.ShowEquipment(true);
+                beam.intensity=brightness;
+                beam.enabled=player.lightOn;
+                view.fieldOfView=wide;
+                player.PlaceCamera(1);
+                resumeFrame=Time.frameCount;
+                InSequence=false;
+            }
+            Resume(true);
+            BeginItemView(ItemView.Knight);
+        }
+
         // All ward meshes share y=0. Rebase on the far landing, out of sight
         // of both doors. Keep the controller velocity, pose and camera orbit.
         void UpdateStairs(){
@@ -108,6 +243,10 @@ namespace Ponyeo {
             if(arrivalFrom>=0&&p.z<42&&Mathf.Abs(p.y)<.5f){
                 if(arrivalFrom!=level)SaveEntry(level*2+1);
                 arrivalFrom=-1;
+            }
+            if(level==1&&arrivalFrom==0&&!hasKnight&&player.hp>0&&p.z<=46.2f&&p.z>=42&&p.y>=-.82f){
+                StartCoroutine(FindKnight());
+                return;
             }
             if(p.z<48.8f)return;
             int step=p.y>1&&p.x>1.18f?1:p.y< -1&&p.x<.82f?-1:0;

@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Ponyeo {
     public sealed partial class WardMonster {
         AudioClip spiderRake, spiderPrime, spiderClamp, spiderLift, spiderDrop, spiderDeath;
-        AudioClip spiderBite, spiderLand;
+        AudioClip spiderBite, spiderBitePull, spiderLand;
         void PrepareSpiderSounds(){
             AudioClip Get(string name)=>Resources.Load<AudioClip>("WardAudio/Spider"+name);
             spiderRake=Get("Rake");
@@ -13,6 +13,7 @@ namespace Ponyeo {
             spiderDrop=Get("Drop");
             spiderDeath=Get("Death");
             spiderBite=Get("Bite");
+            spiderBitePull=Get("BitePull");
             spiderLand=Get("Land");
         }
 

@@ -18,7 +18,12 @@ namespace Ponyeo {
         };
         static readonly int[] faces={Curious,Smile,Smile,Serious,Serious};
         public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys, LinenCheese, MatronEscape, InspectFuseLock, CutFuseLock, BothFuses,
-            DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored }
+            DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup }
+        static readonly (string speaker,string text,int face)[] stairCollapse={
+            (Hero,"막혔네... 한 번에 보내주는 꼴을 못봤어.",Serious),
+            (Hero,"일단 2층부터 돌아봐야할까나?",Curious),
+            (Hero,"잠깐...",Curious)
+        };
         static readonly (string speaker,string text,int face)[] dutyLog={
             (Hero,"맨날 굳이 비번을 왜 바꾸는 거야, 갑자기...",Serious),
             (Hero,"요즘 공포겜은 항상 비번을 바꿔가지구...\n투덜투덜...",Serious)
@@ -340,6 +345,8 @@ namespace Ponyeo {
         }
 #endif
         int Count=>Current switch{
+            Scene.StairCollapse=>stairCollapse.Length,
+            Scene.KnightPickup=>1,
             Scene.DutyLog=>dutyLog.Length,
             Scene.PharmacyShapes=>pharmacyShapes.Length,
             Scene.PharmacyAfterBadge=>pharmacyAfterBadge.Length,
@@ -394,6 +401,8 @@ namespace Ponyeo {
         }
         void Display(){
             var (name,text,cell)=Current switch{
+                Scene.StairCollapse=>stairCollapse[Line],
+                Scene.KnightPickup=>(Hero,"이건 대체 어디 쓰는걸까...",Curious),
                 Scene.DutyLog=>dutyLog[Line],
                 Scene.PharmacyShapes=>pharmacyShapes[Line],
                 Scene.PharmacyAfterBadge=>pharmacyAfterBadge[Line],

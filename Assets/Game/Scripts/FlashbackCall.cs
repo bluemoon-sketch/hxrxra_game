@@ -6,6 +6,7 @@ namespace Ponyeo {
         float mobileLift,screenTouch,handVibration;
         Vector3 touchPoint;
         bool holdingMobile;
+        internal bool HoldingMobile=>holdingMobile;
         SkinnedMeshRenderer mobileSkin;
         int mobileGrip=-1;
 

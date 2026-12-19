@@ -38,6 +38,7 @@ public sealed partial class UpperWardRig
             Rotate("Head",-2*sw,5*Sin(phase*2),sw*4);
             foreach(int s in Sides)
             {
+                if(Spider && walk) continue;
                 string a="Arm"+Side(s);
                 float arc=walk ? 13*s*wave : 3*Sin(phase+s);
                 if((kind==Kind.IVPatient && s==1) || (kind==Kind.Internist && s==-1)) arc*=.15f;
@@ -59,7 +60,9 @@ public sealed partial class UpperWardRig
                 case Kind.Surgeon:
                     Rotate("Head",6*BeatNod(u),-7*sw,6*breath);break;
                 case Kind.SpiderPatient:
-                    Rotate("Chest",3*wave,4*sw,-6*wave);break;
+                    Rotate("Chest",3*wave,4*sw,-6*wave);
+                    if(walk) SpiderWalkArms(phase);
+                    break;
                 case Kind.OxygenPatient:
                     if(walk)
                     {
@@ -404,6 +407,24 @@ public sealed partial class UpperWardRig
         else Feet(walk,u,lift,pin,slash);
     }
 
+    // Reach opposite the leading foreleg. Fold the elbow first, then let the wrist
+    // drop as the arm extends, keeping both claws inside the front pair of legs.
+    void SpiderWalkArms(float phase)
+    {
+        foreach(int s in Sides)
+        {
+            string arm="Arm"+Side(s);
+            float t=phase+(s>0?PI:0);
+            float reach=Sin(t-.96f);
+            float fold=Sin(t+.21f);
+            float trail=Sin(t-1.52f);
+            float flare=12+5*Sin(t+.66f);
+            bone[arm].localRotation=Quaternion.Euler(-4-14*reach,0,s*flare);
+            bone[arm+"Mid"].localRotation=Quaternion.Euler(-32-19*fold,s*5,-s*(8+5*fold));
+            bone[arm+"Tip"].localRotation=Quaternion.Euler(25+16*trail+8*fold,s*(9-8*trail),-s*7);
+        }
+    }
+
     void SpiderPose(string move,float u,ref float lift,ref float pin){
         var hip=bone["Hip"];
         if(move=="AttackWeb"){
@@ -425,9 +446,11 @@ public sealed partial class UpperWardRig
         }else if(move=="AttackBite"){
             float hold=Beat(u,0,.22f,.78f,1);
             float bite=Beat(u,.19f,.31f,.39f,.5f)+Beat(u,.5f,.6f,.68f,.85f);
-            hip.position+=V(0,.06f*hold-.05f*bite,.19f*hold+.11f*bite);
-            Rotate("Chest",14*hold+23*bite,8*hold*Sin(17*u));
-            Rotate("Head",-11*hold+27*bite,14*bite,-19*bite);
+            // Lead with the open throat and keep the face tilted back over the shoulders.
+            hip.position+=V(0,.022f*hold-.092f*bite,.16f*hold+.14f*bite);
+            Rotate("Chest",8*hold+19*bite,3*hold*Sin(17*u));
+            Rotate("Neck",-23*hold-9*bite);
+            Rotate("Head",-16*hold+5*bite,6*bite,-8*bite);
             pin=.83f*hold;
             foreach(int s in Sides){
                 string arm="Arm"+Side(s);

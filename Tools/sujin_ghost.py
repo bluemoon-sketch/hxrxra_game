@@ -117,7 +117,7 @@ def free_head():
     # This keeps the cap, hair and facial details aligned without changing the take.
     pivot=rig.data.bones['Head'].head_local
     for v in head:
-        v.co=pivot+(v.co-pivot)*.85
+        v.co=pivot+(v.co-pivot)*.765
     mesh.normal_update()
     mesh.to_mesh(skin.data)
     mesh.free()

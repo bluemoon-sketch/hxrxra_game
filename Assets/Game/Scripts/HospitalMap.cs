@@ -185,6 +185,22 @@ namespace Ponyeo {
             (1,-3.22f,33.65f,3.7f,true),(1,-6.75f,26f,3.5f,false),(1,2.92f,16.75f,3.5f,true),
             (1,6.75f,24.55f,3.5f,false),(1,-6.25f,14.42f,3.5f,false)
         };
+        BoxCollider lungBedBarrier,southBedBarrier;
+
+        // Both seals still block navigation at full height. Only the IV patient's
+        // arcing shot can clear the rail, and only over the actual width of the bed.
+        internal Collider RetchAcrossBed(Vector3 from,Vector3 to){
+            var up=Vector3.up*1.36f;
+            if(!Physics.Linecast(from+up,to+up,out var entry,1,QueryTriggerInteraction.Ignore))return null;
+            var wall=entry.collider;
+            if(wall!=lungBedBarrier&&wall!=southBedBarrier)return null;
+            if(!Physics.Linecast(to+up,from+up,out var exit,1,QueryTriggerInteraction.Ignore)||exit.collider!=wall)return null;
+            var frame=wall.transform;
+            float center=wall==lungBedBarrier?.46f:-.51f;
+            return Mathf.Abs(frame.InverseTransformPoint(entry.point).x-center)<1.04f&&
+                   Mathf.Abs(frame.InverseTransformPoint(exit.point).x-center)<1.04f?wall:null;
+        }
+
         // Local X crosses the hall, local +Z follows it. Floor 1 props already have
         // their materials and mesh variants set up, with collision stored separately.
         void PrepareClinicPassages(){
@@ -234,12 +250,14 @@ namespace Ponyeo {
 
             // Between the old pulmonary doorway and the new changing-room bypass.
             var lung=Seal(lungBlock,"2F - Abandoned transport",.97f);
+            lungBedBarrier=lung.GetComponent<BoxCollider>();
             Place(lung,"WardBed",.46f,0,-91);
             Place(lung,"LinenCart",-1.15f,0,177);
             Stand(lung,-.86f,-.74f);
 
             // Across the link from recovery to the lift, clear of the south exit.
             var south=Seal(southBed,"2F - Stranded bed",1.14f);
+            southBedBarrier=south.GetComponent<BoxCollider>();
             Place(south,"WardBed",-.51f,0,88);
             Place(south,"LinenCart",1.13f,.08f,-6);
             Stand(south,.65f,-.85f);

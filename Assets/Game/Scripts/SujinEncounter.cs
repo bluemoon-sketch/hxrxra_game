@@ -134,6 +134,13 @@ namespace Ponyeo {
 
         float pawnReach,pawnBend,pawnLift;
         Vector3 pawnRest;
+        Transform liftedChip;
+        void ReachForChip(float t,GameObject glow,float bend){
+            pawnReach=Phase(t,.54f,1.31f);
+            pawnBend=bend*Phase(t,.44f,1.25f)*(1-Phase(t,1.52f,2.35f));
+            pawnLift=Phase(t,1.4f,2.34f);
+            if(t>=1.19f&&glow.activeSelf)glow.SetActive(false);
+        }
         void PosePawnPickup(){
             var body=player.transform;
             tumble.BendForChip(pawnBend,pawnReach);
@@ -153,7 +160,7 @@ namespace Ponyeo {
             }
             if(pawnLift>0){
                 var held=Vector3.Lerp(pawnRest,hand.position-offset,Phase(pawnLift,0,.12f));
-                pawnDrop.transform.SetPositionAndRotation(held,body.rotation*Quaternion.Euler(-90-61*pawnLift,0,0));
+                liftedChip.SetPositionAndRotation(held,body.rotation*Quaternion.Euler(-90-61*pawnLift,0,0));
             }
         }
 
@@ -326,12 +333,23 @@ namespace Ponyeo {
                 var launch=Walk(attackAt);
                 var closeLens=launch+toPlayer*1.5f+Vector3.up*1.54f;
                 var stare=launch+Vector3.up*1.48f;
-                // The first beat is at 0.23 s, on the first tilt. The score falls silent before attackAt.
+                var surface=actor.GetComponentInChildren<SkinnedMeshRenderer>();
+                var props=new MaterialPropertyBlock();
+                surface.GetPropertyBlock(props);
+                // Counter the roll baked into the hover pose so both eyes level out on the snap.
+                Twist(5,0);
+                var across=right.position-left.position;
+                if(Vector3.Dot(across,side)<0)across=-across;
+                float levelRoll=-Mathf.Atan2(across.y,Vector3.Dot(across,side))*Mathf.Rad2Deg;
+                const float straighten=2.92f;
                 if(sobs.clip)sobs.Play();
                 float elapsed=0;
                 for(;elapsed<attackAt;elapsed+=Time.deltaTime){
                     float t=elapsed;
-                    float cant=3+24*Ease(t,.23f,1.43f)-36*Ease(t,1.84f,2.94f)+22*Ease(t,4.15f,attackAt);
+                    float cant=Mathf.Lerp(3,levelRoll+27,Ease(t,.23f,1.36f));
+                    cant=Mathf.Lerp(cant,levelRoll,Ease(t,straighten,straighten+.085f));
+                    props.SetFloat("_Smile",Ease(t,straighten+.30f,4.82f));
+                    surface.SetPropertyBlock(props);
                     float step=Ease(t,3.05f,4.04f),lift=Mathf.Sin(Mathf.PI*step);
                     actor.position=Walk(t);
                     // Unroll the toe-down hover pose into a flat step without driving
@@ -363,9 +381,7 @@ namespace Ponyeo {
                 var hanging=wrists[1].localRotation;
                 sobs.Stop();
                 // The ghost vanishes mid-scream, so keep the orchestral hit and voice on the player.
-                var surface=actor.GetComponentInChildren<SkinnedMeshRenderer>();
-                var props=new MaterialPropertyBlock();
-                surface.GetPropertyBlock(props);
+                props.SetFloat("_Smile",0);
                 props.SetFloat("_Scream",1);
                 surface.SetPropertyBlock(props);
                 if(lunge)cues.PlayOneShot(lunge);
@@ -375,7 +391,7 @@ namespace Ponyeo {
                 for(float t=elapsed-attackAt;t<.52f;t+=Time.deltaTime){
                     float rush=Ease(t,0,.245f),hit=Ease(t,.095f,.19f);
                     if(t>=vanish&&actor.gameObject.activeSelf)actor.gameObject.SetActive(false);
-                    Twist(5,13-19*rush);
+                    Twist(5,levelRoll-6*rush);
                     actor.position=launch+toPlayer*(1.07f*rush+.24f*t*(1-rush))+Vector3.up*(.086f*Mathf.Sin(rush*Mathf.PI)-.185f*rush);
                     elbow.localRotation=Quaternion.Slerp(bent,elbowRest,rush);
                     wrists[1].localRotation=Quaternion.Slerp(hanging,wristRest,rush);
@@ -422,6 +438,7 @@ namespace Ponyeo {
                 sujinActive=false;
                 player.ShowEquipment(false);
                 pawnRest=drop;
+                liftedChip=pawnDrop.transform;
                 var pickupFacing=Quaternion.LookRotation(Vector3.ProjectOnPlane(drop-stand,Vector3.up))*Quaternion.Euler(0,-20,0);
                 var pickup=drop-pickupFacing*new Vector3(.16f,0,.415f);
                 pickup.y=stand.y;
@@ -432,10 +449,7 @@ namespace Ponyeo {
                     float step=Phase(t,0,.62f);
                     body.SetPositionAndRotation(Vector3.Lerp(stand,pickup,step),Quaternion.Slerp(facing,pickupFacing,step));
                     if(!planted&&t>=.55f){planted=true;player.Animate("Idle",.14f);}
-                    pawnReach=Phase(t,.54f,1.31f);
-                    pawnBend=Phase(t,.44f,1.25f)*(1-Phase(t,1.52f,2.35f));
-                    pawnLift=Phase(t,1.4f,2.34f);
-                    if(t>=1.19f&&pawnGlow.activeSelf)pawnGlow.SetActive(false);
+                    ReachForChip(t,pawnGlow,1);
                     var at=Vector3.Lerp(body.position+Vector3.up*.84f,drop+Vector3.up*.45f,pawnBend);
                     var pickupLens=eyePickup-Vector3.up*(.34f*pawnBend);
                     Shot(pickupLens,at+Vector3.up*(pawnLift*.23f),53-10*pawnBend-8*pawnLift);
@@ -446,6 +460,7 @@ namespace Ponyeo {
                 facing=pickupFacing;
             }finally{
                 pawnReach=pawnBend=pawnLift=0;
+                liftedChip=null;
                 sujinActive=false;
                 ReleaseSujinFx();
                 tumble=null;

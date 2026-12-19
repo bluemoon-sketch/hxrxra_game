@@ -694,7 +694,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1743747915548682207}
-  m_Mesh: {fileID: 7951170718318566863, guid: 7f3e2a78e77e4120a9cec64e803e4c07, type: 3}
+  m_Mesh: {fileID: -198201019370643511, guid: 897623856e4e61c438c70aed09293921, type: 3}
 --- !u!23 &6589297019725714942
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -720,7 +720,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 0823b6f63b714222a1af0ebe993b6028, type: 2}
+  - {fileID: 2100000, guid: 3bbe85a435d22b84298015ead0e40112, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -3092,7 +3092,7 @@ GameObject:
   m_Component:
   - component: {fileID: 122936388204744422}
   m_Layer: 0
-  m_Name: GuardLog
+  m_Name: ShiftLog
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

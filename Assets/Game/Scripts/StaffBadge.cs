@@ -96,9 +96,15 @@ namespace Ponyeo {
                 inspectionPose=Matrix4x4.Rotate(pose*part.transform.localRotation)*
                     Matrix4x4.Scale(Vector3.one*(.069f/bounds.extents.magnitude))*Matrix4x4.Translate(-bounds.center);
             }else{
-                bool chip=kind is ItemView.Chip or ItemView.Pawn;
+                bool chip=IsChip(kind);
                 inspectionMesh=chip?chipMesh:badgeModel.sharedMesh;
-                badgeViewer.mainTexture=kind==ItemView.ParkBadge?parkArt:kind==ItemView.Pawn?pawnArt:chip?chipArt:badgeArt;
+                badgeViewer.mainTexture=kind switch{
+                    ItemView.ParkBadge=>parkArt,
+                    ItemView.Pawn=>pawnArt,
+                    ItemView.Knight=>knightArt,
+                    ItemView.Chip=>chipArt,
+                    _=>badgeArt
+                };
                 inspectionPose=chip?Matrix4x4.Scale(Vector3.one*1.82f):badgeModel.transform.localToWorldMatrix;
                 if(ShowChipSymbol(kind))inspectionPose=Matrix4x4.Rotate(Quaternion.Euler(0,180,0))*inspectionPose;
             }
@@ -119,6 +125,8 @@ namespace Ponyeo {
                 TakeGeneratorFuse();
             }else if(rotatingItem==ItemView.Chip){
                 FinishBloodChipPickup();
+            }else if(rotatingItem==ItemView.Knight){
+                TakeKnight();
             }else if(rotatingItem==ItemView.Pawn){
                 TakePawn();
             }else if(rotatingItem==ItemView.RustyExamKey){

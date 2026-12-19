@@ -3,6 +3,8 @@ Shader "Horora/Sujin Apparition" {
         [MainTexture] _BaseMap ("Rodin Albedo", 2D) = "white" {}
         [Normal] _BumpMap ("Surface", 2D) = "bump" {}
         [NoScaleOffset] _Expressions ("Closed / scream", 2D) = "white" {}
+        [NoScaleOffset] _GrinMap ("Approach smile", 2D) = "white" {}
+        _Smile ("Smile", Range(0,1)) = 0
         _Scream ("Lunge", Range(0,1)) = 0
         _Visibility ("Visibility", Range(0,1)) = 1
         _Glow ("Cold rim", Range(0,2)) = .37
@@ -21,8 +23,9 @@ Shader "Horora/Sujin Apparition" {
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
             TEXTURE2D(_Expressions); SAMPLER(sampler_Expressions);
+            TEXTURE2D(_GrinMap); SAMPLER(sampler_GrinMap);
             CBUFFER_START(UnityPerMaterial)
-              float _Visibility, _Glow, _FloorY, _Scream;
+              float _Visibility, _Glow, _FloorY, _Scream, _Smile;
             CBUFFER_END
             struct Varyings {
                 float4 pos : SV_POSITION;
@@ -43,7 +46,7 @@ Shader "Horora/Sujin Apparition" {
                 float3 q=o.portrait.xyz;
                 float jaw=step(1.5,depth.y)*smoothstep(12,78,q.z)*(1-smoothstep(46,89,abs(q.x-9)));
                 jaw*=1-smoothstep(-52,21,q.y);
-                o.world.y-=.042*jaw*_Scream;
+                o.world.y-=jaw*lerp(.004*_Smile,.038,_Scream);
                 o.pos=TransformWorldToHClip(o.world);
                 o.normal=TransformObjectToWorldNormal(normal);
                 o.uv=uv;
@@ -65,8 +68,27 @@ Shader "Horora/Sujin Apparition" {
                 return lerp(lerp(Fleck(p),Fleck(p+float2(1,0)),u.x),
                             lerp(Fleck(p+float2(0,1)),Fleck(p+1),u.x),u.y);
             }
+            // Bind-space mottling follows the skin through the neck turn and the reach.
+            half3 SkinTone(float3 bind, float pixel, bool head) {
+                float2 p=bind.xy+float2(.38,-.24)*bind.z;
+                float wash=Stain(p*.018);
+                float2 q=bind.xy+float2(-.52,.33)*bind.z;
+                float2 crossgrain=float2(.8*q.x-.6*q.y,.6*q.x+.8*q.y);
+                float patches=Stain(crossgrain*.048+wash*1.7);
+                float detail=1-smoothstep(1,4,pixel);
+                float grit=lerp(.5,Stain(p*.21+patches*1.7),detail);
+                float specks=lerp(.5,Stain(crossgrain*.67+wash),detail);
+                float dirt=.44*wash+.32*patches+.18*grit+.06*specks;
+                float bruising=smoothstep(.34,.78,dirt);
+                float soot=smoothstep(.59,.82,dirt+.22*(specks-.5));
+                float flecks=smoothstep(.77,.95,specks);
+                float edges=head ? smoothstep(32,93,abs(bind.x-9)) : 0;
+                half3 ash=lerp(half3(.51,.50,.48),half3(.235,.19,.21),bruising);
+                return ash*(1-.68*soot-.25*flecks)*(1-.29*edges);
+            }
+
             // Rest coordinates in millimetres keep both portraits registered through the neck turn.
-            half3 Expression(half3 lit, half3 base, float3 bind, float3 normal) {
+            half3 Expression(half3 lit, half3 base, float3 bind, float3 normal, half3 tone) {
                 float2 p=bind.xy-float2(9,0);
                 float face=smoothstep(36,94,bind.z)*(1-smoothstep(60,94,abs(p.x)));
                 face*=smoothstep(-63,-42,p.y)*(1-smoothstep(115,148,p.y));
@@ -85,9 +107,24 @@ Shader "Horora/Sujin Apparition" {
                 float2 uv=clamp(float2(u,1-v),.01,.99);
                 uv.x=(uv.x+scream)*.5;
                 half3 skin=SAMPLE_TEXTURE2D(_Expressions,sampler_Expressions,uv).rgb;
+                // Part the lips along the curved seam. The cheeks and eyes keep their original UVs.
+                if(_Smile>0 && scream<.5) {
+                    float x=u-.5;
+                    float seam=.744-.70*x*x;
+                    float opening=lerp(.24,1.12,_Smile);
+                    float offset=(v-seam)/opening;
+                    float lips=(1-smoothstep(.055,.107,abs(offset)))*(1-smoothstep(.3,.38,abs(x)));
+                    float2 grinUV=float2(.51+x*1.08,1-(.773-1.33*x*x+offset));
+                    half3 grin=SAMPLE_TEXTURE2D(_GrinMap,sampler_GrinMap,grinUV).rgb;
+                    skin=lerp(skin,grin,lips*smoothstep(0,.43,_Smile));
+                }
                 // The original normal map includes a permanent row of teeth.
                 float key=saturate(.55+.46*dot(normalize(normal),normalize(float3(.6,.84,.52))));
                 skin*=half3(1.26,1.32,1.4)*(.68+.48*key);
+                // Leave the pinpoints and yellowed teeth readable in the dark.
+                float eyes=1-smoothstep(12,27,length(float2(abs(p.x)-45,p.y-84)));
+                float mouth=(1-smoothstep(23,42,abs(p.y)))*(1-smoothstep(29,55,abs(p.x)));
+                skin*=lerp(tone,half3(1,1,1),max(eyes,.54*mouth));
                 return lerp(lit,skin,face);
             }
 
@@ -176,14 +213,13 @@ Shader "Horora/Sujin Apparition" {
                 }
                 return strength*(.79+.32*fine.x+.26*bend.y);
             }
-            half3 ChalkSkin(half3 lit, half3 base, float paint, float veins, float neckInset) {
+            half3 ChalkSkin(half3 lit, half3 base, float paint, float veins, float neckInset, half3 tone) {
                 // Use the original cool albedo to separate skin from hair, trim and dark fingers.
                 float skin=smoothstep(.005,.027,base.b-base.r)*smoothstep(.007,.038,base.r);
                 skin*=smoothstep(.44,.63,base.r/max(base.g,.001));
-                // The soft shoulder keeps highlights white without flattening the sculpt.
-                float value=1-exp2(-5.9*Luminance(lit));
+                float value=1-exp2(-3.2*Luminance(lit));
                 // Softer blue edges and an inky core, retaining the original skin lighting.
-                half3 pale=value*exp2(-half3(4.2,3.52,2.54)*veins);
+                half3 pale=tone*value*exp2(-half3(4.2,3.52,2.54)*veins);
                 return lerp(lit,pale,max(neckInset,skin*(1-saturate(paint*1.35))));
             }
             float Spatter(float2 p) {
@@ -319,15 +355,16 @@ Shader "Horora/Sujin Apparition" {
                         inset=smoothstep(80,89,-bind.y-bind.z)*(1-smoothstep(59,64,abs(bind.x-6)));
                         inset*=smoothstep(-138,-120,bind.y)*smoothstep(-41,-26,bind.z);
                     }
-                    tint=ChalkSkin(tint,c,paint,veins,inset);
+                    half3 tone=SkinTone(bind.xyz,pixel,head);
+                    tint=ChalkSkin(tint,c,paint,veins,inset,tone);
+                    if(head && bind.z>36 && abs(bind.x-9)<94 && bind.y>-65 && bind.y<148)
+                        tint=Expression(tint,c,bind.xyz,i.normal,tone);
                 }
-                if(head && bind.z>36 && abs(bind.x-9)<94 && bind.y>-65 && bind.y<148)
-                    tint=Expression(tint,c,bind.xyz,i.normal);
                 float joint=bind.w-2*step(1.5,bind.w);
                 float throat=(1-smoothstep(42,70,abs(bind.x-5)))*(1-smoothstep(0,48,abs(bind.y+62)));
                 throat*=1-smoothstep(44,71,abs(bind.z+23));
                 tint*=1-.6*throat;
-                tint=lerp(tint,half3(.19,.19,.19)*(.5+.6*key),saturate(joint));
+                tint=lerp(tint,half3(.074,.069,.068)*(.5+.6*key),saturate(joint));
                 return half4(MixFog(tint,i.fog),1);
             }
             ENDHLSL

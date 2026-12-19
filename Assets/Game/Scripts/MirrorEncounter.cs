@@ -49,9 +49,8 @@ namespace Ponyeo {
             var reveal=Resources.Load<AudioClip>("MirrorAudio/Reveal");
             void Play(AudioClip clip){if(clip)sound.PlayOneShot(clip);}
             float Ease(float t,float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
-            if(!player.TorchEquipped)player.Equip(0);
             player.SetCrouch(false);
-            player.lightOn=beam.enabled=true;
+            beam.enabled=true;
             player.ShowEquipment(false);
             InSequence=true;
             try{
@@ -94,7 +93,7 @@ namespace Ponyeo {
 
                 sound.Stop();
                 Play(cut);
-                player.lightOn=beam.enabled=false;
+                beam.enabled=false;
                 view.clearFlags=CameraClearFlags.SolidColor;
                 view.backgroundColor=Color.black;
                 view.cullingMask=0;
@@ -115,7 +114,7 @@ namespace Ponyeo {
                 var endFade=player.CameraFade;
                 // Let the recorded tail fade after the camera returns to gameplay.
                 if(reveal)cues.PlayOneShot(reveal);
-                player.lightOn=beam.enabled=true;
+                beam.enabled=true;
                 for(float t=0;t<3.12f;t+=Time.deltaTime){
                     float back=Ease(t,1.98f,3.12f);
                     var eye=new Vector3(stand.x,1.58f,1.18f+.20f*Ease(t,0,2));
@@ -136,7 +135,7 @@ namespace Ponyeo {
                 view.cullingMask=mask;
                 view.fieldOfView=wide;
                 beam.intensity=brightness;
-                player.lightOn=beam.enabled=true;
+                beam.enabled=player.lightOn;
                 player.ShowEquipment(true);
                 player.PlaceCamera(1);
                 InSequence=false;

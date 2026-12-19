@@ -203,7 +203,8 @@ namespace Ponyeo {
                 bool active=edit&&(waiting==i||waiting<0&&row.Contains(mouse));
                 if(active)DrawMenuFocus(new Rect(row.x,row.y+1,width,step-2));
                 else if(i%rows!=0)SafeRect(new Rect(row.x,row.y,width,1),new Color(.66f,.75f,.8f,.14f));
-                OptionText(new Rect(row.x+13,row.y,245,step),commands[i],controlLabel,active?rose:Color.white);
+                var command=InFlashback&&defaults[i]==Key.Digit1?"손전등 장착 / 해제":commands[i];
+                OptionText(new Rect(row.x+13,row.y,245,step),command,controlLabel,active?rose:Color.white);
                 float right=row.xMax-12;
                 if(waiting==i)OptionText(new Rect(right-100,row.y,110,step),"입력 대기",optionChoice,rose);
                 else{

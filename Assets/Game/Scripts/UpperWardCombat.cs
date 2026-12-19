@@ -61,6 +61,7 @@ namespace Ponyeo {
         float rushSkip,rushRate,nextRetch,backTime;
         Vector3 backDirection;
         bool backing;
+        Collider retchBed;
         bool CastCharging=>upperKind==UpperKind.Cast&&attacking&&strike.clip=="AttackHammer"
             &&rushRate>0&&attackTime>=RushStart&&attackTime<RushEnd;
         int moveIndex;
@@ -73,6 +74,7 @@ namespace Ponyeo {
             transform.SetPositionAndRotation(home,homeFacing);
             waypoint=moveIndex=0;
             nextRetch=0;
+            retchBed=null;
             if(!hip){
                 hip=transform.Find("Hip");
                 hipRest=hip.localPosition;
@@ -91,6 +93,10 @@ namespace Ponyeo {
             }
             if(HP>0){
                 Track(tour.player.transform.position);
+                if(upperKind==UpperKind.Spider){
+                    if(BroodDue)BeginBroodRecoil();
+                    return;
+                }
                 if(!flinch)return;
             }
             if(strokes!=null)foreach(var stroke in strokes)stroke.Hide();
@@ -106,7 +112,7 @@ namespace Ponyeo {
                 Play("HitHeavy",.04f,true);
                 return;
             }
-            // The doctors and spider commit to the wind-up.
+            // The doctors commit to the wind-up.
             if(attacking&&UpperBoss)return;
             attacking=false;
             left=!left;
@@ -193,7 +199,7 @@ namespace Ponyeo {
                 if(!contact&&before<=strike.end&&phase>=strike.start){
                     if(strike.clip=="AttackRetch"){
                         contact=true;
-                        WardBile.Launch(this,patientHead,strike.damage,contactSound);
+                        WardBile.Launch(this,patientHead,strike.damage,contactSound,retchBed);
                     }else TryUpperContact();
                 }
                 if(latch&&phase>=strike.end&&phase<.75f&&!draining){
@@ -210,13 +216,13 @@ namespace Ponyeo {
             float distance=delta.magnitude;
             if(nest&&TryVolley(visible,delta,distance))return;
             var next=Moves[moveIndex];
-            if(upperKind==UpperKind.IV)next=drip[distance<=drip[0].reach?0:1];
+            if(upperKind==UpperKind.IV)next=drip[!retchBed&&distance<=drip[0].reach?0:1];
             if(upperKind==UpperKind.Cast)next=plaster[distance>=2?1:0];
             float range=next.clip switch {
                 "AttackPounce" or "AttackLatch"=>3.65f,"AttackHammer"=>7.03f,
                 "AttackSweep" or "AttackIV" or "AttackRetch" or "AttackHose"=>next.reach,_=>next.reach-.16f
             };
-            if(!visible||distance>range||!Clear(tour.player.transform.position,.73f)){
+            if(!visible||distance>range||(!retchBed&&!Clear(tour.player.transform.position,.73f))){
                 FollowRoute(dt);
                 return;
             }
