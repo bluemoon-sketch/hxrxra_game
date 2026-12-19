@@ -17,7 +17,25 @@ namespace Ponyeo {
             "준비는 됐고... 그럼 가보자!"
         };
         static readonly int[] faces={Curious,Smile,Smile,Serious,Serious};
-        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys, LinenCheese, MatronEscape }
+        public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys, LinenCheese, MatronEscape, InspectFuseLock, CutFuseLock, BothFuses,
+            DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored }
+        static readonly (string speaker,string text,int face)[] dutyLog={
+            (Hero,"맨날 굳이 비번을 왜 바꾸는 거야, 갑자기...",Serious),
+            (Hero,"요즘 공포겜은 항상 비번을 바꿔가지구...\n투덜투덜...",Serious)
+        };
+        static readonly (string speaker,string text,int face)[] pharmacyShapes={
+            (Hero,"도형들이야. 이게 무슨 의미일까...??",Curious),
+            (Hero,"필요할지 모르니 챙겨둘게.",Curious)
+        };
+        static readonly (string speaker,string text,int face)[] pharmacyAfterBadge={
+            pharmacyShapes[0],
+            (Hero,"지금은 여기서 얻을 수 있는 건\n이 단서가 전부인 것 같아.",Curious),
+            (Hero,"이제 전기실에 가보자.",Serious)
+        };
+        static readonly (string speaker,string text,int face)[] pharmacyAfterKeypad={
+            (Hero,"전기실 입구에서 봤던 도형들이야.\n이게 입력 순서인 것 같은데.",Curious),
+            (Hero,"역시 나... 조금 천재일지도?",Smile)
+        };
         static readonly (string speaker,string text,int face)[] linenCheese={
             (Hero,"아니, 이런 곳에 왜 치즈가...?",1),
             (Hero,"세상에 나쁜 치즈는 없다! 라는 프로그램도 있잖아?\n챙겨, 챙겨.",3)
@@ -40,6 +58,10 @@ namespace Ponyeo {
             (Hero,"사원증으로 통과하는 문 같아.\n그런데 전기가 들어오지 않나 봐.",Serious),
             (Hero,"지도에 전기실이 있었던 것 같은데.",Serious)
         };
+        static readonly (string speaker,string text,int face)[] bothFuses={
+            (Hero,"드디어 두번째 퓨즈 획득!",Smile),
+            (Hero,"이제 전기실의 퓨즈박스에 이 퓨즈들을 꽂으면\n비상계단 문을 열 수 있을거야, 응!",Laugh)
+        };
         static readonly (string speaker,string text,int face)[] fuseTrip={
             (Hero,"또야... 퓨즈가 필요해.",Serious),
             (Hero,"줄여서 또즈.",Serious)
@@ -54,6 +76,7 @@ namespace Ponyeo {
         };
         public Scene Current {get;private set;}
         internal bool TimedByLounge=>Current is Scene.Matron or Scene.MatronEscape;
+        bool Timed=>TimedByLounge||Current is Scene.SpiderPush or Scene.SpiderChallenge;
         const string Hero="호로라";
         // The first four expressions share a sheet. Additional portraits use a full texture.
         // Keep the same face across a thought. Change it when Horora's reaction shifts.
@@ -317,6 +340,10 @@ namespace Ponyeo {
         }
 #endif
         int Count=>Current switch{
+            Scene.DutyLog=>dutyLog.Length,
+            Scene.PharmacyShapes=>pharmacyShapes.Length,
+            Scene.PharmacyAfterBadge=>pharmacyAfterBadge.Length,
+            Scene.PharmacyAfterKeypad=>pharmacyAfterKeypad.Length,
             Scene.LinenCheese=>linenCheese.Length,
             Scene.GuardSchedule=>guardSchedule.Length,
             Scene.Matron=>loungeThoughts.Length,
@@ -324,6 +351,8 @@ namespace Ponyeo {
             Scene.ReaderBeforeGuardKeys=>readerBeforeGuardKeys.Length,
             Scene.ReaderOffline=>readerOffline.Length,
             Scene.FuseTrip=>fuseTrip.Length,
+            Scene.InspectFuseLock or Scene.CutFuseLock or Scene.PowerRestored=>1,
+            Scene.BothFuses=>bothFuses.Length,
             Scene.WardenEscape=>wardenEscape.Length,
             Scene.MobileCall=>mobileCall.Length,
             Scene.GetReady=>getReady.Length,
@@ -338,7 +367,7 @@ namespace Ponyeo {
             Scene.PawnAfterBadge=>pawnAfterBadge.Length,
             Scene.BadgeAfterSujin=>badgeAfterSujin.Length,
             Scene.StaffBadge=>staffBadge.Length,
-            Scene.WindowCrawler=>1,
+            Scene.WindowCrawler or Scene.SpiderPush or Scene.SpiderChallenge=>1,
             Scene.WindowFall=>windowFall.Length,
             Scene.ParkBadge=>parkBadge.Length,
             Scene.RustyExamKey=>rustyExamKey.Length,
@@ -365,6 +394,10 @@ namespace Ponyeo {
         }
         void Display(){
             var (name,text,cell)=Current switch{
+                Scene.DutyLog=>dutyLog[Line],
+                Scene.PharmacyShapes=>pharmacyShapes[Line],
+                Scene.PharmacyAfterBadge=>pharmacyAfterBadge[Line],
+                Scene.PharmacyAfterKeypad=>pharmacyAfterKeypad[Line],
                 Scene.LinenCheese=>linenCheese[Line],
                 Scene.GuardSchedule=>guardSchedule[Line],
                 Scene.Matron=>loungeThoughts[Line],
@@ -372,6 +405,10 @@ namespace Ponyeo {
                 Scene.ReaderBeforeGuardKeys=>readerBeforeGuardKeys[Line],
                 Scene.ReaderOffline=>readerOffline[Line],
                 Scene.FuseTrip=>fuseTrip[Line],
+                Scene.InspectFuseLock=>(Hero,"드디어 깨살 3호, 절단기가 활약할 때야!",Smile),
+                Scene.CutFuseLock=>(Hero,"절단기로 절단내버려!",Laugh),
+                Scene.BothFuses=>bothFuses[Line],
+                Scene.PowerRestored=>(Hero,"드디어 전기가 들어왔어.\n2층으로 가보자...!",Smile),
                 Scene.WardenEscape=>wardenEscape[Line],
                 Scene.MobileCall=>mobileCall[Line],
                 Scene.GetReady=>getReady[Line],
@@ -407,6 +444,8 @@ namespace Ponyeo {
                 Scene.ClinicRetry=>(Hero,"막혀 있어서 열리지 않아.",Serious),
                 Scene.PatientReaction=>(Hero,"뭐야, 저 사람... 미쳤나봐...!!",Serious),
                 Scene.LockedDoor=>lockedDoor[lastLockedLine],
+                Scene.SpiderPush=>(Hero,"으, 드러워! 제발 저리... 가라구!!",Contempt),
+                Scene.SpiderChallenge=>(Hero,"오늘이 제삿날인줄 알아, 벌레괴물!",Angry),
                 Scene.TurnBack=>(Hero,"지금은 돌아갈 때가 아니야",Serious),
                 _=>(Hero,lines[Line],faces[Line])
             };
@@ -430,7 +469,7 @@ namespace Ponyeo {
             portrait.texture=expression?expression:sheet;
             portrait.uvRect=expression?new Rect(0,0,1,1):new Rect(cell%2*.5f+.002f,cell<2?.506f:.006f,.496f,.492f);
             dialogue.text=text;
-            prompt.text=TimedByLounge?"":"E";
+            prompt.text=Timed?"":"E";
         }
         public void Next(){
             if(!Active)return;
@@ -441,14 +480,14 @@ namespace Ponyeo {
         public void Frame(bool input=true){
             if(!Active)return;
             float time=Time.unscaledTime-began;
-            group.alpha=TimedByLounge?1:Mathf.SmoothStep(0,1,time/.36f);
+            group.alpha=Timed?1:Mathf.SmoothStep(0,1,time/.36f);
             if(Current==Scene.Entrance){
                 var stand=hero.transform.position;
                 var eye=stand+new Vector3(.44f,1.44f,Mathf.Lerp(-3.05f,-2.7f,Mathf.SmoothStep(0,1,time/18)));
                 hero.view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(new Vector3(stand.x*.65f,1.47f,-.7f)-eye));
             }
             var k=Keyboard.current;var m=Mouse.current;
-            if(!input||time<=.36f||TimedByLounge)return;
+            if(!input||time<=.36f||Timed)return;
             bool advance=k!=null&&(k.eKey.wasPressedThisFrame||hero.tour.Down(Key.E)||
                 k.spaceKey.wasPressedThisFrame||k.enterKey.wasPressedThisFrame);
             if(advance||m!=null&&m.leftButton.wasPressedThisFrame)Next();

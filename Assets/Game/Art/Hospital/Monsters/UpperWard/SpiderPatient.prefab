@@ -179,6 +179,10 @@ Animation:
   - {fileID: 7400000, guid: 3176c1b37489bfe42b6d35e9f753c868, type: 2}
   - {fileID: 7400000, guid: fedc792753e0c18478b9bb232b64cfef, type: 2}
   - {fileID: 7400000, guid: 804c4b93f9b3ae74591a4a2f9a8944af, type: 2}
+  - {fileID: 7400000, guid: 760f858872b6c14409d3674962c1c3d4, type: 2}
+  - {fileID: 7400000, guid: b5b2613ab3d2c7a43b9fdfdcf4cb5d5a, type: 2}
+  - {fileID: 7400000, guid: 41a943ccca4fbff4d9faca7367c7ce9a, type: 2}
+  - {fileID: 7400000, guid: b7e55c308753f974d86f702c0521de24, type: 2}
   m_WrapMode: 0
   m_PlayAutomatically: 1
   m_AnimatePhysics: 0

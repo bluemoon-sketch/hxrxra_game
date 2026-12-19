@@ -2,6 +2,8 @@ Shader "Horora/Sujin Apparition" {
     Properties {
         [MainTexture] _BaseMap ("Rodin Albedo", 2D) = "white" {}
         [Normal] _BumpMap ("Surface", 2D) = "bump" {}
+        [NoScaleOffset] _Expressions ("Closed / scream", 2D) = "white" {}
+        _Scream ("Lunge", Range(0,1)) = 0
         _Visibility ("Visibility", Range(0,1)) = 1
         _Glow ("Cold rim", Range(0,2)) = .37
         _FloorY ("Floor elevation", Float) = 0
@@ -18,8 +20,9 @@ Shader "Horora/Sujin Apparition" {
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
+            TEXTURE2D(_Expressions); SAMPLER(sampler_Expressions);
             CBUFFER_START(UnityPerMaterial)
-              float _Visibility, _Glow, _FloorY;
+              float _Visibility, _Glow, _FloorY, _Scream;
             CBUFFER_END
             struct Varyings {
                 float4 pos : SV_POSITION;
@@ -36,6 +39,11 @@ Shader "Horora/Sujin Apparition" {
                 Varyings o;
                 o.portrait=float4(face,depth)*float4(1000,1000,1000,1);
                 o.world=TransformObjectToWorld(p.xyz);
+                // Pull just the chin down during the forward rush. Keep the neck seam stationary.
+                float3 q=o.portrait.xyz;
+                float jaw=step(1.5,depth.y)*smoothstep(12,78,q.z)*(1-smoothstep(46,89,abs(q.x-9)));
+                jaw*=1-smoothstep(-52,21,q.y);
+                o.world.y-=.042*jaw*_Scream;
                 o.pos=TransformWorldToHClip(o.world);
                 o.normal=TransformObjectToWorldNormal(normal);
                 o.uv=uv;
@@ -57,43 +65,32 @@ Shader "Horora/Sujin Apparition" {
                 return lerp(lerp(Fleck(p),Fleck(p+float2(1,0)),u.x),
                             lerp(Fleck(p+float2(0,1)),Fleck(p+1),u.x),u.y);
             }
-            // Millimetres in the original Rodin portrait, fixed to the skin through the snap.
-            half3 Haunt(half3 lit, half3 base, float4 bind, out float paint) {
+            // Rest coordinates in millimetres keep both portraits registered through the neck turn.
+            half3 Expression(half3 lit, half3 base, float3 bind, float3 normal) {
                 float2 p=bind.xy-float2(9,0);
-                float side=sign(p.x);
-                float x=abs(p.x), y=p.y;
-                float coarse=Stain(p*.085);
-                float fine=Stain(p*.38);
-                float grit=Fleck(floor(p*1.5));
-                float blot=.54*coarse+.31*fine+.15*grit;
-                float wobble=(blot-.5)*9;
-                float2 eye=float2(x-45,y-84-side*1.5);
-                float orbit=length(eye*float2(.80,1.1))+wobble;
-                float bruise=1-smoothstep(17,44,orbit);
-                float face=smoothstep(54,83,bind.z)*(1-smoothstep(77,91,x))*(1-smoothstep(115,148,y));
-                half3 skin=lit*lerp(half3(.58,.54,.56),half3(1.09,1.02,.96),blot);
-                skin*=lerp(half3(1,1,1),half3(.44,.19,.26),bruise);
-                // Soot-black sockets with a small, wet, opal centre.
-                float glint=length(eye*float2(.82,1.05));
-                float hollow=1-smoothstep(14,26,orbit);
-                skin=lerp(skin,half3(.001,.001,.002),hollow*.94);
-                skin+=half3(.76,.93,.94)*((1-smoothstep(1.25,3.2,glint))+.14*(1-smoothstep(2,7,glint)));
-                float tracks=Stain(float2((x+.12*(y-60)+wobble*.52)*.41,y*.035+side*5));
-                float run=(1-smoothstep(7,23,abs(x-51)))*smoothstep(13,56,y+wobble)*(1-smoothstep(56,77,y));
-                float tears=run*smoothstep(.26,.71,tracks+.26*blot);
-                skin*=1-tears*half3(.78,.95,.94);
-                // Dark, uneven gums, aged enamel and broken trails from the lip.
-                float mouth=length(float2(x*.41,y-(-4+.0067*x*x)))+wobble*.6;
-                float stain=1-smoothstep(17,32,mouth);
-                float enamel=smoothstep(.32,.78,base.r)*(1-smoothstep(11,16,y))*(1-smoothstep(15,22,mouth));
-                float drip=smoothstep(.53,.78,Stain(float2((p.x+wobble*.28)*.21,y*.015))+.23*fine)
-                    *smoothstep(-67,-20,y+wobble)*(1-smoothstep(-18,-6,y))*(1-smoothstep(17,36,x));
-                float blood=saturate(stain*(1.25-.68*blot)+drip*.94);
-                skin=lerp(skin,skin*half3(.28,.036,.045)+half3(.026,.001,.002)*blot,blood);
-                skin=lerp(skin,lit*half3(.74,.60,.44)*(.35+blot),enamel);
-                paint=face*max(max(bruise,tears),max(blood,smoothstep(0,.35,enamel)));
+                float face=smoothstep(36,94,bind.z)*(1-smoothstep(60,94,abs(p.x)));
+                face*=smoothstep(-63,-42,p.y)*(1-smoothstep(115,148,p.y));
+
+                // The bangs cross the projection above the sockets.
+                float fringe=bind.z+.003*p.x*p.x-.18*(p.y-120);
+                float hair=smoothstep(-.003,.003,base.r-base.g);
+                if(p.x<0)hair=max(smoothstep(138,142,fringe),hair*smoothstep(43,57,-p.x));
+                face*=1-hair*smoothstep(91,101,p.y);
+                // Keep the eyes and nose fixed. Fit the open jaw into the lower face.
+                float scream=step(.5,_Scream);
+                float down=84-p.y;
+                float width=lerp(206,216,scream*(1-smoothstep(15,64,p.y)));
+                float u=.5+p.x/width;
+                float v=.32+lerp(down*.0048,down*.0032+max(0,down-57)*.00295,scream);
+                float2 uv=clamp(float2(u,1-v),.01,.99);
+                uv.x=(uv.x+scream)*.5;
+                half3 skin=SAMPLE_TEXTURE2D(_Expressions,sampler_Expressions,uv).rgb;
+                // The original normal map includes a permanent row of teeth.
+                float key=saturate(.55+.46*dot(normalize(normal),normalize(float3(.6,.84,.52))));
+                skin*=half3(1.26,1.32,1.4)*(.68+.48*key);
                 return lerp(lit,skin,face);
             }
+
             // A tapered vessel with a soft fringe under the skin. Integrate thin
             // tips over the pixel footprint so they fade instead of flickering.
             float Vessel(float2 p, float2 a, float2 b, float width, float pixel) {
@@ -305,8 +302,6 @@ Shader "Horora/Sujin Apparition" {
                     tint=lerp(tint,SoiledCap(tint,bind.xyz),cap);
                 }
                 float paint=0;
-                if(bind.y>-92 && bind.y<150 && bind.z>54 && abs(bind.x-9)<92)
-                    tint=Haunt(tint,c,bind,paint);
                 bool head=bind.w>1.5 && bind.y<100+.57*max(0,bind.z);
                 float neckWidth=clamp((bind.y+236)*.53+4,0,64);
                 bool neck=bind.y<-48 && abs(bind.x-6)<neckWidth;
@@ -326,6 +321,8 @@ Shader "Horora/Sujin Apparition" {
                     }
                     tint=ChalkSkin(tint,c,paint,veins,inset);
                 }
+                if(head && bind.z>36 && abs(bind.x-9)<94 && bind.y>-65 && bind.y<148)
+                    tint=Expression(tint,c,bind.xyz,i.normal);
                 float joint=bind.w-2*step(1.5,bind.w);
                 float throat=(1-smoothstep(42,70,abs(bind.x-5)))*(1-smoothstep(0,48,abs(bind.y+62)));
                 throat*=1-smoothstep(44,71,abs(bind.z+23));

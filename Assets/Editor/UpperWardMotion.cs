@@ -61,17 +61,45 @@ public sealed partial class UpperWardRig
                 case Kind.SpiderPatient:
                     Rotate("Chest",3*wave,4*sw,-6*wave);break;
                 case Kind.OxygenPatient:
+                    if(walk)
+                    {
+                        // Lower the pelvis at contact and transfer weight over the supporting foot.
+                        float load=Cos(2*phase-.36f);
+                        hip.position=bind["Hip"]+V(-.044f*wave,-.047f-.024f*load,.011f*Sin(2*phase));
+                        hip.rotation=Quaternion.Euler(3+2*load,8*sw,-4*wave);
+                        bone["Chest"].localRotation=Quaternion.Euler(3+3*load,-15*sw,7*wave);
+                        Rotate("Neck",-3*load,3*sw,-3*wave);
+                        Rotate("Head",3*Sin(phase*2-.8f),-3*sw,2*wave);
+                        foreach(int side in Sides)
+                        {
+                            string arm="Arm"+Side(side);
+                            bone[arm].localRotation=Quaternion.Euler(-side*19*Cos(phase-.28f),0,side*3);
+                            bone[arm+"Mid"].localRotation=Quaternion.Euler(-7+side*7*Cos(phase-.64f),0,0);
+                        }
+                        break;
+                    }
                     Rotate("Chest",5*breath+5*BeatNod(u));
                     Rotate("Head",-5*breath);break;
                 case Kind.CastPatient:
+                    if(walk){
+                        // The cast drags the left shoulder down as the left foot takes the weight.
+                        float load=Max(0,wave);
+                        hip.position=bind["Hip"]+V(-.052f*wave,-.058f-.026f*Cos(phase*2-.25f)-.018f*load,0);
+                        hip.rotation=Quaternion.Euler(3,8*sw,-4*wave);
+                        bone["Chest"].localRotation=Quaternion.Euler(3+5*load,-13*sw,6*wave);
+                        bone["ArmR"].localRotation=Quaternion.Euler(-20*Cos(phase-.25f),0,4);
+                        bone["ArmL"].localRotation=Quaternion.Euler(6*Cos(phase-.8f),0,-3);
+                        Rotate("Head",5*load,3*sw,-7*wave);
+                        break;
+                    }
                     Rotate("Chest",0,3*sw,-4*sw);
                     Rotate("Head",3*sw,0,-7*sw);break;
                 case Kind.IVPatient:
                     if(walk){
                         float swayStep=Sin(phase-.47f);
                         float limp=Pow(Max(0,Sin(phase+.75f)),2);
-                        hip.position+=V(-.052f*swayStep,-.023f-.042f*limp,.022f*Sin(phase*2));
-                        Rotate("Hip",5*limp,6*wave,6*swayStep);
+                        hip.position=bind["Hip"]+V(-.032f*wave,-.061f-.025f*Cos(phase*2)-.030f*limp,.012f*Sin(phase*2));
+                        hip.rotation=Quaternion.Euler(5*limp,7*sw,4*swayStep);
                         Rotate("Chest",9+6*Sin(2*phase-.5f),-12*swayStep,-10*swayStep+5*limp);
                         Rotate("Neck",5*Cos(phase*2),6*Cos(phase),-8*wave);
                         Rotate("Head",7*Sin(phase*2-.9f),-4*wave,11*limp);
@@ -222,6 +250,12 @@ public sealed partial class UpperWardRig
                     Rotate("ArmR",-21*w-28*h,-44*w+21*h,21*h);
                     Rotate("ArmRMid",44*h,-16*drag);
                     Rotate("ArmRTip",0,43*drag);break;
+                case "AttackWeb":
+                case "Ascend":
+                case "Descend":
+                case "AttackBite":
+                    SpiderPose(move,u,ref lift,ref pin);
+                    break;
                 case "AttackPounce":
                     lift=Beat(u,.25f,.42f,.44f,.6f);
                     float land=Beat(u,.47f,.61f,.66f,1);
@@ -236,7 +270,13 @@ public sealed partial class UpperWardRig
                 case "AttackPin":
                     pin=Beat(u,.03f,.32f,.37f,.54f);
                     Body(-17*pin+26*h,0,0,.21f*h,.22f*h-.026f*pin);
-                    foreach(int s in Sides) Rotate("Arm"+Side(s),-85*pin-39*h,0,s*29*pin);
+                    foreach(int s in Sides){
+                        string arm="Arm"+Side(s);
+                        float rake=Beat(u,.33f,.52f,.57f,.86f);
+                        Rotate(arm,-85*pin-39*h,0,s*29*pin);
+                        Contact(arm,V(s*(.52f-.43f*rake),1.06f-.23f*drag,1.26f),rake);
+                        Rotate(arm+"Tip",38*drag,0,-s*28*h);
+                    }
                     Rotate("Head",19*drag);break;
                 case "AttackHose":
                     Body(-21*w+12*h,10*w-7*h,6*w,-.085f*w+.19f*h,.07f*w+.054f*h);
@@ -342,7 +382,17 @@ public sealed partial class UpperWardRig
             float clear=.028f+.14f*planar/Max(.01f,offset.magnitude);
             if(move=="AttackHammer")clear+=.047f*Beat(u*3.6f,.12f,.48f,.72f,1.26f)
                 +.01f*Beat(u*3.6f,2.60f,2.66f,2.70f,2.76f);
-            if(heel.y<clear)
+            if(walk)
+            {
+                // Keep the loaded arm outside the stride. When it passes vertical,
+                // the projected forearm alone can't define a stable swing direction.
+                float azimuth=(39-19*Cos(phase-.72f))*Deg2Rad;
+                float down=Clamp(shoulder.position.y-.112f-.018f*Cos(phase),0,offset.magnitude);
+                float radius=Sqrt(Max(0,offset.sqrMagnitude-down*down));
+                var target=V(-Cos(azimuth)*radius,-down,Sin(azimuth)*radius);
+                shoulder.rotation=Quaternion.FromToRotation(offset,target)*shoulder.rotation;
+            }
+            else if(heel.y<clear)
             {
                 float target=Acos(Clamp((shoulder.position.y-clear)/offset.magnitude,0,1));
                 float angle=Atan2(planar,-offset.y);
@@ -354,25 +404,92 @@ public sealed partial class UpperWardRig
         else Feet(walk,u,lift,pin,slash);
     }
 
+    void SpiderPose(string move,float u,ref float lift,ref float pin){
+        var hip=bone["Hip"];
+        if(move=="AttackWeb"){
+            // The actor pivots rear-first. Brace on the front legs, then kick the spinnerets three times.
+            float arch=Beat(u,0,.22f,.79f,1);
+            float kick=0;
+            for(int i=0;i<3;i++){
+                float shot=.28f+.22f*i;
+                kick+=Beat(u,shot-.06f,shot+.025f,shot+.04f,shot+.14f);
+            }
+            hip.position+=V(0,.14f*arch+.048f*kick,.085f*kick);
+            Rotate("Hip",29*arch+7*kick);
+            Rotate("Chest",-12*arch+9*kick);
+            Rotate("Neck",16*arch,-32*arch);
+            foreach(int s in Sides){
+                Rotate("Arm"+Side(s),-48*arch+9*kick,0,s*23*arch);
+                Rotate("Arm"+Side(s)+"Mid",18*arch);
+            }
+        }else if(move=="AttackBite"){
+            float hold=Beat(u,0,.22f,.78f,1);
+            float bite=Beat(u,.19f,.31f,.39f,.5f)+Beat(u,.5f,.6f,.68f,.85f);
+            hip.position+=V(0,.06f*hold-.05f*bite,.19f*hold+.11f*bite);
+            Rotate("Chest",14*hold+23*bite,8*hold*Sin(17*u));
+            Rotate("Head",-11*hold+27*bite,14*bite,-19*bite);
+            pin=.83f*hold;
+            foreach(int s in Sides){
+                string arm="Arm"+Side(s);
+                Rotate(arm,-54*hold,0,s*38*Beat(u,0,.12f,.16f,.32f));
+                Contact(arm,V(.18f*s,1.15f-.08f*bite,1.26f),hold);
+                Rotate(arm+"Tip",32*hold,0,-38*s*hold);
+            }
+        }else{
+            bool up=move=="Ascend";
+            float pull=up?Beat(u,.18f,.4f,.85f,1):Beat(u,0,.1f,.5f,.77f);
+            float brace=up?Beat(u,0,.15f,.21f,.35f):Beat(u,.56f,.74f,.79f,1);
+            lift=.78f*pull;
+            hip.position+=V(0,.19f*pull-.14f*brace,0);
+            Rotate("Hip",14*brace-9*pull,0,6*pull*Sin(11*u));
+            Rotate("Chest",-23*pull+14*brace);
+            Rotate("Head",-28*pull+15*brace);
+            foreach(int s in Sides){
+                float reach=pull*(.5f+.5f*s*Sin(19*u));
+                Rotate("Arm"+Side(s),-109*pull-32*reach-13*brace,0,s*(15*pull+26*brace));
+                Rotate("Arm"+Side(s)+"Mid",-37*pull+22*reach);
+            }
+        }
+    }
     static float BeatNod(float u) => Beat(u,.22f,.28f,.3f,.44f)-.6f*Beat(u,.41f,.48f,.49f,.61f);
 
     void Feet(bool walk,float u,float lift,float pin,float slash)
     {
+        float stepLength=kind switch {
+            Kind.CastPatient=>Ponyeo.WardMonster.CastStepLength,
+            Kind.IVPatient=>Ponyeo.WardMonster.IVStepLength,
+            Kind.OxygenPatient=>Ponyeo.WardMonster.OxygenStepLength,
+            _=>0
+        };
+        bool patientWalk=walk&&stepLength>0;
         foreach(int s in Sides)
         for(int pair=0;pair<(Spider?4:1);pair++)
         {
             string leg="Leg"+Side(s)+pair;
             var foot=bind[leg+"Tip"];
-            float stride=new[]{.46f,.31f,.42f,.29f,.34f,.32f}[(int)kind];
-            if(walk)
+            float swingPhase=0;
+            if(patientWalk)
             {
+                float t=Repeat(2*u+(s>0?1:0),2);
+                swingPhase=Max(0,t-1);
+                // Linear stance, then return with matching velocity at toe-off and landing.
+                var (width,center,height)=kind switch {
+                    Kind.CastPatient=>(.218f,-.018f,s<0?.093f:.136f),
+                    Kind.IVPatient=>(.094f,0f,s<0?.058f:.123f),
+                    _=>(.185f,.014f,s<0?.133f:.105f)
+                };
+                foot.x=s*(width+.034f*Sin(PI*swingPhase));
+                foot.z=center+stepLength*(.5f-t+2*Rise(swingPhase,0,1));
+                foot.y+=height*Pow(Sin(PI*swingPhase),2);
+            }
+            else if(walk)
+            {
+                float stride=Chief?.46f:Spider?.42f:.31f;
                 float t=Repeat(u+(s>0?.5f:0)+pair*.5f,1);
                 float swing=Max(0,2*t-1);
                 foot.z+=stride*(t<=.5f ? .5f-2*t : -.5f+Rise(swing,0,1));
                 foot.y+=(Spider?.16f:.102f)*Pow(Sin(PI*swing),2);
                 foot.x+=s*.035f*Sin(PI*swing);
-                if(kind==Kind.IVPatient)
-                    foot+=V(s*.026f,s<0?-.06f:.034f,.013f)*Pow(Sin(PI*swing),2);
             }
             if(Spider)
             {
@@ -400,7 +517,13 @@ public sealed partial class UpperWardRig
                 }
             }
             if(kind==Kind.IVPatient)pole=V(s*.31f,0,1);
+            else if(patientWalk)pole=V(s*(kind==Kind.CastPatient?.24f:.14f),0,1);
             Reach(leg,foot,pole.normalized,true);
+            if(patientWalk)
+            {
+                float roll=kind==Kind.IVPatient&&s<0?6:14;
+                bone[leg+"Tip"].rotation=Quaternion.Euler(roll*Sin(2*PI*swingPhase)*Sin(PI*swingPhase),0,0);
+            }
         }
     }
 }

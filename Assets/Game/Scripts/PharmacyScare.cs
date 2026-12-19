@@ -346,7 +346,9 @@ namespace Ponyeo {
             shove=close;
         }
         void LateUpdate(){
-            if(Upper&&HP<=0){CollapseUpper();return;}
+            if(Upper&&HP<=0&&!RegularPatient){CollapseUpper();return;}
+            if(nest)TraceSpider();
+            if(Upper&&RegularPatient)PlantPatientFeet();
             if(upperKind is UpperKind.Oxygen or UpperKind.Cast)DrawPatientFX();
             MonsterSteps();
             if(pattern!=Pattern.None){PosePattern();return;}

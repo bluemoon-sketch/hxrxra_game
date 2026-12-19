@@ -36,7 +36,7 @@ namespace Ponyeo {
         internal void Stop(){
             if(source)source.Stop();
         }
-        internal bool Contact(Vector3 position,Animation animation,string gait){
+        internal bool Contact(Vector3 position,Animation animation,string gait,bool halfCycleStance=false){
             var travel=position-previous;
             previous=position;
             travel.y=0;
@@ -53,7 +53,7 @@ namespace Ponyeo {
             }
             var clip=animation[gait];
             // In reverse the contact is at the other end of the stance.
-            float offset=clip.speed<0?(gait=="Run"?.35f:.6f):0;
+            float offset=clip.speed<0&&!halfCycleStance?(gait=="Run"?.35f:.6f):0;
             int half=Mathf.FloorToInt((clip.normalizedTime-offset)*2);
             bool hit=!walking||half!=halfCycle;
             walking=true;
@@ -81,7 +81,7 @@ namespace Ponyeo {
     public sealed partial class WardMonster {
         Footsteps footfalls=new();
         void MonsterSteps(){
-            if(showcase||!tour||!tour.player||!footfalls.Contact(transform.position,clips,Motion))return;
+            if(showcase||!tour||!tour.player||!footfalls.Contact(transform.position,clips,Motion,Upper&&RegularPatient))return;
             var target=tour.player.transform.position;
             if((target-transform.position).sqrMagnitude>19*19)return;
             float gain=voice switch{

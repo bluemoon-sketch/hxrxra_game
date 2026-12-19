@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Ponyeo {
@@ -55,9 +56,12 @@ namespace Ponyeo {
             var rack=new GameObject("Generator fuse case").transform;
             rack.SetParent(floor,false);
             rack.localPosition=new Vector3(-14.74f,1.083f,41.788f);
+            var back=rack.gameObject.AddComponent<BoxCollider>();
+            back.center=new Vector3(0,.408f,-.08f);
+            back.size=new Vector3(1,.816f,.18f);
             var shell=Instantiate(floor.Find("FusePanel"),rack,false);
-            shell.localPosition=Vector3.zero;
-            shell.localScale=Vector3.Scale(shell.localScale,new Vector3(.84f,1,1));
+            shell.localPosition=Vector3.back*.062f;
+            shell.localScale=Vector3.Scale(shell.localScale,new Vector3(.84f,1,1.52f));
             var tint=new MaterialPropertyBlock();
             void Stain(Transform part,Color color){
                 var surface=part.GetComponentInChildren<MeshRenderer>();
@@ -78,20 +82,152 @@ namespace Ponyeo {
                 }
                 generatorFuse=fuse.GetComponentInChildren<MeshFilter>();
                 var center=generatorFuse.GetComponent<MeshRenderer>().bounds.center;
-                PickupSparkle(generatorFuse.transform,center-Vector3.forward*.04f);
+                fuseGlint=PickupSparkle(generatorFuse.transform,center-Vector3.forward*.04f);
+                generatorFuse.gameObject.SetActive(false);
+            }
+            MountCaseDoors(rack);
+        }
+
+        enum CaseState { Locked, Inspected, Open }
+        CaseState fuseCaseState;
+        const string fuseCaseKey=checkpoint+".fuseCase";
+        Transform caseLeft,caseRight,caseLock,caseTool;
+        SkinnedMeshRenderer caseJaws;
+        MeshFilter caseBrass;
+        GameObject lockGlint,fuseGlint;
+        MeshFilter caseLoop;
+        Mesh intactLoop,brokenLoop;
+        bool CanCutFuseLock=>fuseCaseState==CaseState.Inspected&&player.Tool==2;
+        MeshFilter GeneratorSelection=>fuseCaseState==CaseState.Open?generatorFuse:caseBrass;
+
+        void MountCaseDoors(Transform rack){
+            var hardware=Instantiate(Resources.Load<GameObject>("FuseCase/Hardware"),rack,false).transform;
+            hardware.localPosition=new Vector3(0,.408f,-.26f);
+            Transform Pivot(string label,float x){
+                var pivot=new GameObject(label).transform;
+                pivot.SetParent(hardware,false);
+                pivot.localPosition=Vector3.right*x;
+                return pivot;
+            }
+            caseLeft=Pivot("Left hinge",-.49f);
+            caseRight=Pivot("Right hinge",.49f);
+            caseLock=Pivot("Shackle",0);
+            caseTool=Pivot("Bolt cutters",0);
+            var enamel=Resources.Load<Material>("FuseCase/Enamel");
+            foreach(var leaf in new[]{"LeafA","LeafB"}){
+                var door=hardware.Find(leaf);
+                var surface=door.GetComponent<MeshRenderer>();
+                surface.sharedMaterial=enamel;
+                door.SetParent(surface.bounds.center.x<hardware.position.x?caseLeft:caseRight,true);
+            }
+            caseBrass=hardware.Find("Brass").GetComponent<MeshFilter>();
+            caseBrass.GetComponent<MeshRenderer>().sharedMaterial=Resources.Load<Material>("FuseCase/Brass");
+            caseBrass.transform.SetParent(caseLock,true);
+            var loop=hardware.Find("Loop");
+            loop.GetComponent<MeshRenderer>().sharedMaterial=Resources.Load<Material>("FuseCase/Steel");
+            loop.SetParent(caseLock,true);
+            caseLoop=loop.GetComponent<MeshFilter>();
+            intactLoop=caseLoop.sharedMesh;
+            var snipped=hardware.Find("Snipped");
+            brokenLoop=snipped.GetComponent<MeshFilter>().sharedMesh;
+            snipped.gameObject.SetActive(false);
+            caseJaws=hardware.Find("Cut").GetComponent<SkinnedMeshRenderer>();
+            caseJaws.sharedMaterial=player.cutters.GetComponentInChildren<MeshRenderer>(true).sharedMaterial;
+            caseJaws.transform.SetParent(caseTool,true);
+            caseTool.gameObject.SetActive(false);
+            lockGlint=PickupSparkle(caseLock,caseLock.TransformPoint(-.054f,-.116f,-.071f));
+            SetCaseDoors(0);
+        }
+
+        void SetCaseDoors(float open){
+            caseLeft.localRotation=Quaternion.Euler(0,95*open,0);
+            caseRight.localRotation=Quaternion.Euler(0,-94*open,0);
+        }
+
+        void SaveCase(CaseState state){
+            fuseCaseState=state;
+            if(ReadControls){
+                PlayerPrefs.SetInt(fuseCaseKey,(int)state);
+                PlayerPrefs.Save();
             }
         }
 
+        IEnumerator CutFuseLock(){
+            InSequence=true;
+            opening.Begin(player,ArrivalDialogue.Scene.CutFuseLock);
+            while(opening.BlocksInput)yield return null;
+            lockGlint.SetActive(false);
+            yield return InspectCloseup(caseLock.position+Vector3.down*.076f,
+                new Vector3(.142f,.071f,-.54f),BreakShackle());
+        }
+
+        IEnumerator BreakShackle(){
+            var cam=player.view.transform;
+            var eye=cam.position;
+            var focus=caseLock.position;
+            var latch=caseLock.localPosition;
+            caseTool.gameObject.SetActive(true);
+            // Slide the open blades over the right leg of the shackle, then squeeze.
+            var contact=focus+new Vector3(.064f,-.046f,-.024f);
+            var across=Quaternion.LookRotation(Vector3.forward, new Vector3(-1,.18f,0));
+            var grip=Quaternion.AngleAxis(47,Vector3.up)*across;
+            for(float t=0;t<.78f;t+=Time.deltaTime){
+                float reach=Mathf.SmoothStep(0,1,t/.54f);
+                float squeeze=Mathf.SmoothStep(0,1,(t-.58f)/.2f);
+                var pose=grip*Quaternion.Euler(0,0,18*(1-reach)-3*squeeze);
+                var tip=contact+new Vector3(.19f,-.39f,-.16f)*(1-reach);
+                caseTool.SetPositionAndRotation(tip-pose*Vector3.up*.498f,pose);
+                caseJaws.SetBlendShapeWeight(0,100*squeeze);
+                yield return null;
+            }
+            caseJaws.SetBlendShapeWeight(0,100);
+            caseLoop.sharedMesh=brokenLoop;
+            cues.PlayOneShot(Resources.Load<AudioClip>("Foley/CutterHitA"),.72f);
+            var toolStart=caseTool.position;
+            var twist=caseTool.rotation;
+            for(float t=0;t<.58f;t+=Time.deltaTime){
+                float pull=Mathf.SmoothStep(0,1,t/.37f);
+                caseTool.SetPositionAndRotation(toolStart+new Vector3(.21f,-.43f,-.12f)*pull,
+                    twist*Quaternion.Euler(0,0,24*pull));
+                caseLock.localPosition=latch+new Vector3(-.21f*t,.48f*t-5.1f*t*t,-.57f*t);
+                caseLock.localRotation=Quaternion.Euler(310*t,95*t,-182*t);
+                cam.position=eye+Vector3.up*(Mathf.Sin(89*t)*.012f*Mathf.Exp(-15*t));
+                yield return null;
+            }
+            caseTool.gameObject.SetActive(false);
+            caseLock.gameObject.SetActive(false);
+            fuseGlint.SetActive(false);
+            generatorFuse.gameObject.SetActive(true);
+            cues.PlayOneShot(Resources.Load<AudioClip>("Foley/ClangB"),.46f);
+            cues.PlayOneShot(Resources.Load<AudioClip>("Doors/LockerOpen"),.57f);
+            for(float t=0;t<.93f;t+=Time.deltaTime){
+                float u=Mathf.SmoothStep(0,1,t/.89f);
+                cam.position=Vector3.Lerp(eye,focus+new Vector3(0,.01f,-1.03f),u);
+                cam.LookAt(focus+Vector3.down*(.076f*(1-u)));
+                SetCaseDoors(Mathf.SmoothStep(0,1,t/.78f)+.032f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((t-.68f)/.25f)));
+                yield return null;
+            }
+            SetCaseDoors(1);
+            SaveCase(CaseState.Open);
+            fuseGlint.SetActive(true);
+            yield return new WaitForSeconds(.39f);
+        }
+
         bool TryGeneratorFuse(bool use){
-            if(generatorFuseTaken||!generatorFuse.gameObject.activeInHierarchy)return false;
+            if(generatorFuseTaken||!GeneratorSelection.gameObject.activeInHierarchy)return false;
             var from=player.transform.position+Vector3.up*1.32f;
-            var to=generatorFuse.GetComponent<MeshRenderer>().bounds.center;
+            var to=GeneratorSelection.GetComponent<MeshRenderer>().bounds.center;
             var delta=to-from;
             if(delta.z<=0||delta.sqrMagnitude>1.48f*1.48f||
                 Vector3.Dot(player.view.transform.forward,delta.normalized)<.32f||
                 Physics.Linecast(from,to,1,QueryTriggerInteraction.Ignore))return false;
             nearGeneratorFuse=!use;
-            if(use){
+            if(!use)return true;
+            if(CanCutFuseLock)StartCoroutine(CutFuseLock());
+            else if(fuseCaseState!=CaseState.Open){
+                SaveCase(CaseState.Inspected);
+                opening.Begin(player,ArrivalDialogue.Scene.InspectFuseLock);
+            }else{
                 generatorFuse.gameObject.SetActive(false);
                 Resume(true);
                 BeginItemView(ItemView.Fuse);
@@ -100,18 +236,70 @@ namespace Ponyeo {
         }
 
         void TakeGeneratorFuse(){
-            if(generatorFuseTaken)return;
+            if(generatorFuseTaken||fuseCaseState!=CaseState.Open)return;
             generatorFuseTaken=true;
             fuseCount++;
             PlayItemPickup();
             if(ReadControls){SaveFuses();PlayerPrefs.Save();}
+            if(TrialFuseTaken)opening.Begin(player,ArrivalDialogue.Scene.BothFuses);
         }
 
         void SetPowerLever(float fraction){
             powerLever.localRotation=Quaternion.Euler(Mathf.Lerp(-137,-43,fraction),0,0);
         }
 
+        Material litFluorescent;
+        AudioSource mainsHum;
+
+        IEnumerator LightFirstFloor(bool startUp){
+            // Match each fixture to its existing pool of light. Some pools sit
+            // lower than the ceiling to reach under the reception canopy.
+            var floor=floors[0].transform;
+            var pools=new Dictionary<Vector2,Light>();
+            Vector2 Position(Transform t)=>new Vector2(t.localPosition.x,t.localPosition.z);
+            foreach(Transform child in floor)
+                if(child.name=="Light"&&child.TryGetComponent(out Light light))
+                    pools[Position(child)]=light;
+
+            var lamps=new List<(Renderer lens,Light pool,float delay)>();
+            foreach(Transform fixture in floor){
+                if(fixture.name!="TwinLight"||!pools.TryGetValue(Position(fixture),out var pool))continue;
+                var lens=fixture.GetComponentInChildren<MeshRenderer>(true);
+                if(!litFluorescent){
+                    litFluorescent=new Material(lens.sharedMaterial);
+                    litFluorescent.EnableKeyword("_EMISSION");
+                    litFluorescent.SetTexture("_EmissionMap",litFluorescent.GetTexture("_BaseMap"));
+                }
+                lens.sharedMaterial=litFluorescent;
+                float distance=Vector2.Distance(Position(fixture),Position(powerLever.parent));
+                lamps.Add((lens,pool,distance*.014f));
+            }
+            mainsHum=AmbienceSource();
+            mainsHum.clip=Resources.Load<AudioClip>("WardAudio/MainsHum");
+            mainsHum.loop=true;
+            mainsHum.volume=0;
+            mainsHum.Play();
+            if(startUp)cues.PlayOneShot(Resources.Load<AudioClip>("WardAudio/MainsStart"),.46f);
+
+            var props=new MaterialPropertyBlock();
+            var cool=new Color(.76f,.93f,.91f);
+            for(float t=startUp?0:1.2f;;t+=Time.deltaTime){
+                foreach(var lamp in lamps){
+                    float age=t-lamp.delay;
+                    // A weak strike, a short dip, then a steady cool-white glow.
+                    float glow=age<0?0:age<.09f?.42f:age<.16f?.06f:Mathf.SmoothStep(.06f,1,(age-.16f)/.35f);
+                    lamp.pool.color=Color.Lerp(new Color(.46f,.69f,.88f),cool,glow);
+                    lamp.pool.intensity=Mathf.Lerp(.02f,1.85f,glow);
+                    props.SetColor("_EmissionColor",cool*(2.2f*glow));
+                    lamp.lens.SetPropertyBlock(props);
+                }
+                if(t>=1.2f)break;
+                yield return null;
+            }
+        }
+
         void SaveFuses(){
+            PlayerPrefs.SetInt(fuseCaseKey,(int)fuseCaseState);
             PlayerPrefs.SetInt(generatorFuseKey,generatorFuseTaken?1:0);
             PlayerPrefs.SetInt(fuseKey,fuseCount);
             PlayerPrefs.SetInt(installedKey,installedFuses);
@@ -120,7 +308,16 @@ namespace Ponyeo {
 
         void RestoreFuses(bool load,bool powered){
             generatorFuseTaken=powered||load&&PlayerPrefs.GetInt(generatorFuseKey)==1;
-            generatorFuse.gameObject.SetActive(!generatorFuseTaken);
+            fuseCaseState=generatorFuseTaken?CaseState.Open:
+                load?(CaseState)PlayerPrefs.GetInt(fuseCaseKey):CaseState.Locked;
+            bool openCase=fuseCaseState==CaseState.Open;
+            SetCaseDoors(openCase?1:0);
+            caseLoop.sharedMesh=intactLoop;
+            caseLock.localPosition=Vector3.zero;
+            caseLock.localRotation=Quaternion.identity;
+            caseLock.gameObject.SetActive(!openCase);
+            lockGlint.SetActive(!openCase);
+            generatorFuse.gameObject.SetActive(openCase&&!generatorFuseTaken);
             installedFuses=load?Mathf.Clamp(PlayerPrefs.GetInt(installedKey),0,replacements.Length):0;
             if(powered)installedFuses=replacements.Length;
             // Older saves only recorded whether the safe was looted.
@@ -129,6 +326,7 @@ namespace Ponyeo {
             for(int i=0;i<replacements.Length;i++)replacements[i].gameObject.SetActive(i<installedFuses);
             mainOn=powered||load&&FusesFull&&PlayerPrefs.GetInt(mainKey)==1;
             SetPowerLever(mainOn?1:0);
+            if(mainOn)StartCoroutine(LightFirstFloor(false));
         }
 
         IEnumerator InsertFuses(){

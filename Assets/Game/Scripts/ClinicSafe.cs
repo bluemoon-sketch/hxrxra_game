@@ -166,6 +166,7 @@ namespace Ponyeo {
         }
         IEnumerator InspectVault(Transform target){
             inTrialSafe=target==trialVault;
+            bool takingLastFuse=inTrialSafe&&generatorFuseTaken&&!TrialFuseTaken;
             var glint=inTrialSafe?trialGlint:safeGlint;
             var hinge=inTrialSafe?trialHinge:safeHinge;
             InSequence=true;safeView=SafeView.Moving;glint.SetActive(false);
@@ -234,7 +235,10 @@ namespace Ponyeo {
                         }else if(inTrialSafe)ScrollReadingPage(Keyboard.current,trialReport);
                         continue;
                     }
-                    if(back)yield break;
+                    if(back){
+                        if(takingLastFuse&&TrialFuseTaken)opening.Begin(player,ArrivalDialogue.Scene.BothFuses);
+                        yield break;
+                    }
                     AimInsideSafe();
                     if(!use)continue;
                     if(inTrialSafe)TakeTrialItem();

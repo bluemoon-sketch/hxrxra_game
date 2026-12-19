@@ -45,20 +45,22 @@ namespace Ponyeo {
                 monster.patrol=System.Array.ConvertAll(route,World);
                 return monster;
             }
+            var nest=SpiderNest.Create(tour,group.transform);
             var monsters=new[]{
                 Spawn(surgeon,UpperKind.Surgeon,52,.42f,2.22f,
                     new(10.5f,10.8f),new(10.5f,12.6f),new(8.9f,12.3f),new(10.5f,10.8f)),
                 Spawn(internist,UpperKind.Internist,24,.34f,2.04f,
                     new(-5.5f,39.6f),new(-5.5f,37.4f),new(-7.4f,39.6f),new(-5.5f,39.6f)),
-                Spawn(spider,UpperKind.Spider,12,.46f,1.63f,
-                    new(0,22.6f),new(0,20),new(3,21.6f),new(-3,21.6f)),
-                Spawn(oxygen,UpperKind.Oxygen,6,.32f,1.72f,
-                    new(-6.3f,27.8f),new(-6.3f,18.3f),new(-6.3f,30.8f)),
-                Spawn(cast,UpperKind.Cast,6,.34f,1.82f,
-                    new(6.3f,21.2f),new(6.3f,30.8f),new(6.3f,18.6f)),
-                Spawn(iv,UpperKind.IV,6,.31f,1.86f,
+                Spawn(spider,UpperKind.Spider,24,.46f,1.63f,nest.StartPoint,nest.Route),
+                Spawn(oxygen,UpperKind.Oxygen,15,.32f,1.72f,
+                    new(-6.3f,27.8f),new(-6.3f,23.32f),new(-6.3f,30.8f)),
+                Spawn(cast,UpperKind.Cast,24,.34f,1.82f,
+                    new(6.3f,21.2f),new(6.3f,23.3f),new(6.3f,18.6f)),
+                Spawn(iv,UpperKind.IV,12,.31f,1.86f,
                     new(-6.1f,7.65f),new(-6.1f,2.3f),new(-6.1f,14.5f))
             };
+            monsters[2].nest=nest;
+            nest.ArmAmbush(monsters[2]);
             group.SetActive(true);
             return monsters;
         }

@@ -493,7 +493,7 @@ namespace Ponyeo {
             WardMonster boss=null;
             if(level==1&&upperActors!=null){
                 foreach(var m in upperActors){
-                    if(!m.Doctor||!m.isActiveAndEnabled||!m.Pursuing)continue;
+                    if(!m.UpperBoss||!m.isActiveAndEnabled||!m.Pursuing)continue;
                     var pos=player.transform.position;
                     if(!boss||(m.transform.position-pos).sqrMagnitude<(boss.transform.position-pos).sqrMagnitude)boss=m;
                 }
@@ -501,7 +501,7 @@ namespace Ponyeo {
                 boss=electricalWarden;
             if(!boss)return;
             string label=boss.upperKind switch {
-                UpperKind.Surgeon=>"수술전문의",UpperKind.Internist=>"내과의사",_=>"워든"
+                UpperKind.Surgeon=>"수술전문의",UpperKind.Internist=>"내과의사",UpperKind.Spider=>"거미 환자",_=>"워든"
             };
             int divisions=boss.Upper?boss.maxHP:WardMonster.WardenEscapeHits;
             float health=boss.Upper?(float)boss.HP/divisions:boss.WardenHealth;

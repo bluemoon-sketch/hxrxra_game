@@ -31,9 +31,14 @@ Material:
         m_Texture: {fileID: 2800000, guid: 29803dd72729a7c4b991b9e8ad5aa2a2, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Expressions:
+        m_Texture: {fileID: 2800000, guid: d22eaf398ff14508969c8d9ad812b624, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Glow: 0.58
+    - _Scream: 0
     - _Visibility: 1
     m_Colors: []
   m_BuildTextureStacks: []

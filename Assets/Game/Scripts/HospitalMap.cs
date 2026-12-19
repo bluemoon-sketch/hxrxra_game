@@ -166,7 +166,8 @@ namespace Ponyeo {
 
         Texture2D floorPlan,outpatientMap,mapElevator;
         public TextAsset outpatientPlan;
-        [System.Serializable] class ClinicPlan {public ClinicRoom[] rooms;}
+        [System.Serializable] class ClinicPlan {public ClinicRoom[] rooms;public ClinicPortal[] doors;}
+        [System.Serializable] class ClinicPortal {public float x,z,width;}
         [System.Serializable] class ClinicRoom {
             public string name;
             public float left,bottom,right,top;
@@ -174,13 +175,83 @@ namespace Ponyeo {
         ClinicPlan clinics;
         [System.NonSerialized] GUIStyle mapText;
 
-        // Save bit order is append-only. Append the transverse staff corridor after the two east blocks.
+        // Indices are persisted in hallKey. Keep existing bits in place.
         const float passageSouth=19.78f,passageNorth=25.11f;
-        const int staffBlock=5;
-        static readonly Vector2[] hallBlocks={
-            new(6.35f,14.408f),new(-6.35f,15.086f),new(-6.35f,24.692f),
-            new(6.35f,passageSouth),new(6.35f,passageNorth),new(4.15f,32.175f)
+        const int staffBlock=5,northRecords=6,westScreen=7,southBed=8,orthoBlock=9,lungBlock=10;
+        const int firstFloorBlockMask=(1<<northRecords)-1;
+        static readonly (int floor,float x,float z,float span,bool across)[] hallBlocks={
+            (0,6.35f,14.408f,3.3f,false),(0,-6.35f,15.086f,3.3f,false),(0,-6.35f,24.692f,3.3f,false),
+            (0,6.35f,passageSouth,3.3f,false),(0,6.35f,passageNorth,3.3f,false),(0,4.15f,32.175f,4.35f,true),
+            (1,-3.22f,33.65f,3.7f,true),(1,-6.75f,26f,3.5f,false),(1,2.92f,16.75f,3.5f,true),
+            (1,6.75f,24.55f,3.5f,false),(1,-6.25f,14.42f,3.5f,false)
         };
+        // Local X crosses the hall, local +Z follows it. Floor 1 props already have
+        // their materials and mesh variants set up, with collision stored separately.
+        void PrepareClinicPassages(){
+            var source=floors[0].transform;
+            var floor=floors[1].transform;
+            Transform Seal(int index,string name,float depth){
+                var site=hallBlocks[index];
+                var group=new GameObject(name).transform;
+                group.SetParent(floor,false);
+                group.localPosition=new Vector3(site.x,0,site.z);
+                if(site.across)group.localRotation=Quaternion.Euler(0,90,0);
+                var barrier=group.gameObject.AddComponent<BoxCollider>();
+                barrier.center=Vector3.up*1.84f;
+                barrier.size=new Vector3(site.span+.02f,3.76f,depth);
+                return group;
+            }
+            Transform Place(Transform parent,string model,float x,float z,float angle,float width=1){
+                var item=Instantiate(source.Find(model),parent,false);
+                item.localPosition=new Vector3(x,.002f,z);
+                item.localRotation=Quaternion.Euler(0,angle,0);
+                item.localScale=new Vector3(width,1,1);
+                item.gameObject.SetActive(true);
+                return item;
+            }
+
+            // Face the filing shelves toward the stairs.
+            var north=Seal(northRecords,"2F - Records and supplies",.84f);
+            Place(north,"SupplyRack",.708f,0,180,.965f);
+            Place(north,"Files",-1.027f,0,178,.82f);
+
+            // Between CT and ultrasound. Keep the approaches to both doors clear.
+            var west=Seal(westScreen,"2F - Imaging screens",1.07f);
+            Place(west,"FoldingScreen",0,0,177,1.095f);
+            var chair=Place(west,"Wheelchair",.51f,-.95f,121);
+            var body=chair.gameObject.AddComponent<BoxCollider>();
+            body.center=Vector3.up*.54f;
+            body.size=new Vector3(.78f,1.08f,1.09f);
+            WardProp.Place(west,"DressingCart",new Vector3(-.64f,.002f,-.96f),-11,1,true,new Vector3(.95f,1,.95f));
+
+            // The two orthopedics entries form the only bypass, even after the fight.
+            var east=Seal(orthoBlock,"2F - Orthopedics records",1.02f);
+            Place(east,"Files",-.874f,-.09f,180,.84f);
+            Place(east,"SupplyRack",.785f,.045f,-3,.88f);
+            var cart=Place(east,"LinenCart",-.87f,.63f,7).gameObject.AddComponent<BoxCollider>();
+            cart.center=Vector3.up*.86f;
+            cart.size=new Vector3(.72f,1.72f,.72f);
+
+            // Between the old pulmonary doorway and the new changing-room bypass.
+            var lung=Seal(lungBlock,"2F - Abandoned transport",.97f);
+            Place(lung,"WardBed",.46f,0,-91);
+            Place(lung,"LinenCart",-1.15f,0,177);
+            Stand(lung,-.86f,-.74f);
+
+            // Across the link from recovery to the lift, clear of the south exit.
+            var south=Seal(southBed,"2F - Stranded bed",1.14f);
+            Place(south,"WardBed",-.51f,0,88);
+            Place(south,"LinenCart",1.13f,.08f,-6);
+            Stand(south,.65f,-.85f);
+            void Stand(Transform parent,float x,float z){
+                var stand=Place(parent,"IVStand",x,z,0).gameObject.AddComponent<BoxCollider>();
+                stand.center=Vector3.up*1.025f;
+                stand.size=new Vector3(.46f,2.05f,.46f);
+            }
+            WardProp.Place(south,"LinenShelves",new Vector3(-.78f,.002f,.96f),180,1,true,Vector3.one);
+            WardProp.Place(south,"LinenQuilts",new Vector3(.79f,.002f,.96f),177,1,true,Vector3.one);
+        }
+
         void PrepareEastPassage(Transform floor){
             // Always present, including before the map is picked up and after a checkpoint.
             void Obstruction(string label,float z,float depth){
@@ -214,7 +285,7 @@ namespace Ponyeo {
             var staff=hallBlocks[staffBlock];
             var block=new GameObject("Staff corridor records").transform;
             block.SetParent(floor,false);
-            block.localPosition=new Vector3(staff.x,1.84f,staff.y);
+            block.localPosition=new Vector3(staff.x,1.84f,staff.z);
             block.gameObject.AddComponent<BoxCollider>().size=new Vector3(.82f,3.76f,4.36f);
             Place("SupplyRack",staff.x,31.14f,90);
             Place("SupplyRack",staff.x,33.21f,-90);
@@ -237,19 +308,19 @@ namespace Ponyeo {
         }
         int knownHallBlocks;
         void CheckHallBlocks(){
-            if(level!=0||!Entered||BlockInput||knownHallBlocks==(1<<hallBlocks.Length)-1)return;
-            var floor=floors[0].transform;
+            if(level>1||!Entered||BlockInput)return;
+            var floor=floors[level].transform;
             var pos=floor.InverseTransformPoint(player.transform.position);
             var look=floor.InverseTransformDirection(player.view.transform.forward);
             for(int i=0;i<hallBlocks.Length;i++){
                 int bit=1<<i;
-                if((knownHallBlocks&bit)!=0)continue;
+                if(hallBlocks[i].floor!=level||(knownHallBlocks&bit)!=0)continue;
                 var block=hallBlocks[i];
                 // Stay between the two corridor walls. Allow approaches from either end.
-                bool across=i==staffBlock;
-                float distance=across?block.x-pos.x:block.y-pos.z;
-                float offset=across?block.y-pos.z:block.x-pos.x;
-                if(Mathf.Abs(offset)>(across?2.17f:1.65f)||Mathf.Abs(distance)>2.8f||
+                bool across=block.across;
+                float distance=across?block.x-pos.x:block.z-pos.z;
+                float offset=across?block.z-pos.z:block.x-pos.x;
+                if(Mathf.Abs(offset)>block.span*.5f||Mathf.Abs(distance)>2.8f||
                    Mathf.Sign(distance)*(across?look.x:look.z)<.45f)continue;
                 knownHallBlocks|=bit;
                 if(ReadControls){PlayerPrefs.SetInt(hallKey,knownHallBlocks);PlayerPrefs.Save();}
@@ -309,11 +380,21 @@ namespace Ponyeo {
         static Vector2 PlanPoint(float x,float z)=>new(Mathf.Lerp(138,989,(x+16)/32),Mathf.Lerp(1263,143,z/42));
 
         void DrawMapNotes(Vector2 start,float scale,Vector2 here){
-            if(level!=0)return;
+            if(level>1)return;
             void Stamp(Texture2D mark,Vector2 center,float width,float height){
                 var p=start+center*scale;
                 GUI.DrawTexture(new Rect(p.x-width*scale*.5f,p.y-height*scale*.5f,width*scale,height*scale),mark);
             }
+            for(int i=0;i<hallBlocks.Length;i++){
+                var block=hallBlocks[i];
+                if(block.floor!=level||(knownHallBlocks&(1<<i))==0)continue;
+                var point=PlanPoint(block.x,block.z);
+                var saved=GUI.matrix;
+                if(block.across)GUIUtility.RotateAroundPivot(90,start+point*scale);
+                Stamp(MapInk.Hatching,point,block.span*1120f/42,36);
+                GUI.matrix=saved;
+            }
+            if(level!=0)return;
             void DoorMark(HospitalDoor door,Texture2D mark){
                 var location=door.transform.localPosition;
                 var center=PlanPoint(location.x,location.z);
@@ -347,15 +428,6 @@ namespace Ponyeo {
             if(HasMap)Stamp(MapInk.Destination,upstairs+new Vector2(0,-35),56,72);
             if((knownLocks&DoorLock.Upstairs)!=0)Stamp(MapInk.Padlock,upstairs+new Vector2(49,-24),52,54);
             if((knownLocks&DoorLock.StorageLink)!=0)DoorMark(storageLink,MapInk.Padlock);
-            for(int i=0;i<hallBlocks.Length;i++){
-                if((knownHallBlocks&(1<<i))==0)continue;
-                var block=hallBlocks[i];
-                var point=PlanPoint(block.x,block.y);
-                var saved=GUI.matrix;
-                if(i==staffBlock)GUIUtility.RotateAroundPivot(90,start+point*scale);
-                Stamp(MapInk.Hatching,point,i==staffBlock?115:88,36);
-                GUI.matrix=saved;
-            }
         }
 
         // Derive the ink from saved puzzle outcomes. Empty rooms never auto-complete.
@@ -414,7 +486,6 @@ namespace Ponyeo {
                     var door=start+PlanPoint(16,16.75f)*scale;
                     GUI.DrawTexture(new Rect(door.x-83*scale,door.y-42*scale,88*scale,84*scale),mapElevator);
                 }
-                DrawMapNotes(start,scale,here);
                 void Place(string text,Vector2 point,Color color){
                     if(!outside&&Mathf.Abs(here.x-point.x)<100&&Mathf.Abs(here.y-point.y)<36)
                         point.y+=here.y>=point.y?-36:36;
@@ -429,6 +500,7 @@ namespace Ponyeo {
                 Place(level==0?"↑ 2층":level==2?"↓ 2층  ↑ 4층":"↓ 3층",PlanPoint(1,40),teal);
                 if(level==0)Print("정문",new Vector2(564,1301),29,rust);
             }
+            DrawMapNotes(start,scale,here);
             if(outside)Print("현재 위치   정문 밖",new Vector2(239,1301),25,rust);
             else{
                 Print("현재 위치",new Vector2(258,1301),25,rust);

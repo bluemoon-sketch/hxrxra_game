@@ -108,10 +108,15 @@ public static class HaewolBuilder {
         foreach(string n in Plan(0).fixtures.Concat(Plan(2).fixtures).Select(x=>x.name).Concat(new[]{"ExitCase","PryIron","Shears","WardTorch","StepsDoor","PortalLeaf","ClinicLeaf","Marquee"}).Distinct()){
             if(materials.ContainsKey(n))continue;
             var tex=(TextureImporter)AssetImporter.GetAtPath(Art+n+".png");
-            int cap=n.StartsWith("Remnant")?512:1024;
+            int cap=n=="Cartridge"?2048:n.StartsWith("Remnant")?512:1024;
             if(tex.maxTextureSize!=cap){tex.maxTextureSize=cap;tex.SaveAndReimport();}
             var m=Surface(n,n=="DoctorPC"?new Color(.81f,.828f,.93f):n=="HideLocker"?new Color(.54f,.62f,.64f):Color.white,Art+n+".png");
             m.SetFloat("_Smoothness",n=="PryIron"?.49f:.216f);
+            if(n=="Cartridge"){
+                m.SetTexture("_MetallicGlossMap",AssetDatabase.LoadAssetAtPath<Texture2D>(Art+"CartridgeFinish.png"));
+                m.EnableKeyword("_METALLICSPECGLOSSMAP");
+                m.SetFloat("_Smoothness",1);
+            }
             if(n is "WardTorch" or "PryIron" or "Shears"){
                 var equipment=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Game/Art/Rodin/HororaEquipment.shader");
                 if(!equipment)throw new InvalidOperationException("Missing Horora equipment shader");

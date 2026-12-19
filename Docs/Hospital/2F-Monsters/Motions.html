@@ -17,7 +17,7 @@ hr{border:0;border-top:1px solid #384140;margin:12px 0}footer{margin-top:18px}in
 p{font-size:13px;color:#b9c5bf}#label{color:#d4b29e;font-size:12px}
 @media(max-width:840px){main{grid-template-columns:30% 1fr}aside{grid-column:span 2}aside button{display:inline-block;width:auto}hr{margin:3px 0}section{height:48vh;min-height:320px}nav button{padding:7px}h2{display:none}}
 </style>
-<header><div><small>HXRXRA　 /　 MYEONGSUK HOSPITAL　 /　 02</small><h1>2층 몬스터 동작 연구</h1></div><small>06 RIGS　 /　 49 CLIPS　 /　 30 FPS</small></header>
+<header><div><small>HXRXRA　 /　 MYEONGSUK HOSPITAL　 /　 02</small><h1>2층 몬스터 동작 연구</h1></div><small>06 RIGS　 /　 59 CLIPS　 /　 30 FPS</small></header>
 <nav id="roster"></nav>
 <main>
 <figure><img id="art" alt="선택한 몬스터의 원화"><figcaption>원화</figcaption></figure>
@@ -33,8 +33,8 @@ p{font-size:13px;color:#b9c5bf}#label{color:#d4b29e;font-size:12px}
 <script>
 const $=id=>document.getElementById(id), stage=$('stage'), ctx=stage.getContext('2d');
 const names=['외과의사','내과의사','거미환자','산소마스크 환자','석고 환자','수액 환자'];
-const actions=[['강공격 · 톱 내려치기','강공격 · 교차 베기','약공격 · 메스 베기','약공격 · 겸자 찌르기','잡기 · 끌어올리기'],['청진기 찌르기','목 뻗기','손등 후려치기'],['도약 덮치기','앞다리 휘두르기','양다리 내려찍기'],['호흡관 찌르기','도약 잡기','양팔 휘두르기'],['돌진 올려치기','석고 휘두르기'],['왼손 밀치기','왼손 할퀴기','토악질']];
-const leads=[['AuxR','ArmL ArmR','ArmR','ArmL','AuxR AuxL'],['ArmR','Head','ArmR'],['ArmR ArmL LegR0 LegL0','LegR0','LegR0 LegL0'],['Hose','ArmR ArmL','ArmR ArmL'],['ArmL','ArmL'],['ArmL','ArmL','Head']];
+const actions=[['강공격 · 톱 내려치기','강공격 · 교차 베기','약공격 · 메스 베기','약공격 · 겸자 찌르기','잡기 · 끌어올리기'],['청진기 찌르기','목 뻗기','손등 후려치기'],['도약 덮치기','앞다리 휘두르기','두 손톱 할퀴기','거미줄 3연사','천장으로 오르기','거미줄 타고 내려오기','붙잡고 물기'],['호흡관 찌르기','도약 잡기','양팔 휘두르기'],['돌진 올려치기','석고 휘두르기'],['왼손 밀치기','왼손 할퀴기','토악질']];
+const leads=[['AuxR','ArmL ArmR','ArmR','ArmL','AuxR AuxL'],['ArmR','Head','ArmR'],['ArmR ArmL LegR0 LegL0','LegR0','ArmR ArmL','Hip','Hip','Hip','Head ArmL ArmR'],['Hose','ArmR ArmL','ArmR ArmL'],['ArmL','ArmL'],['ArmL','ArmL','Head']];
 const ref=['01-Chief-Surgeon','03-Internist','04-Spider-Patient','02A-Oxygen','02B-Cast','02C-IV'];
 const region=[[0,695],[36,556],[0,1000],[0,594],[0,580],[117,455]];
 let actor,clip,index,active,frames,f=0,angle=.52,playing=true,last=0,k=0;
@@ -45,6 +45,7 @@ function selectActor(i){
  $('art').src=ref[i]+'.png';
  const layout=()=>{let [x,w]=region[index],box=$('art').parentElement; $('art').style.cssText='width:'+Math.min(box.clientWidth*1536/w,box.clientHeight*1.5)+'px;flex:none;transform:translateX('+((768-x-w*.5)/15.36)+'%)'}; layout();window.onresize=layout;
  let list=['대기','걷기','왼쪽 피격','오른쪽 피격','강한 피격',...actions[i]];
+ if(i>=3)list.push('쓰러지기','일어나기');
  list.forEach((a,j)=>{if(j===2||j===5)$('moves').appendChild(document.createElement('hr'));button('moves',a,()=>selectMove(j))});
  selectMove(5)
 }

@@ -18,7 +18,9 @@ namespace Ponyeo {
         bool fading,voicePaused;
 
         void PrepareVoice(){
-            if(!showcase)footfalls.Prepare(gameObject,voice.ToString(),true);
+            bool spider=upperKind==UpperKind.Spider;
+            if(!showcase)footfalls.Prepare(gameObject,spider?"Spider":voice.ToString(),true);
+            if(spider&&!spiderBite)PrepareSpiderSounds();
             if(!throat){
                 throat=gameObject.AddGameAudio();
                 throat.playOnAwake=false;
@@ -32,7 +34,7 @@ namespace Ponyeo {
             // A Unity script reload can restore a missing array as an empty one.
             if(moans?.Length!=3||attacks?.Length!=2||!contactSound){
                 var bank=upperKind switch {
-                    UpperKind.Surgeon=>WardVoice.Warden,UpperKind.Spider=>WardVoice.Crawler,_=>voice
+                    UpperKind.Surgeon=>nameof(WardVoice.Warden),UpperKind.Spider=>"Spider",_=>voice.ToString()
                 };
                 AudioClip Clip(string suffix)=>Resources.Load<AudioClip>("WardAudio/"+bank+suffix);
                 moans=new[]{Clip("IdleA"),Clip("IdleB"),Clip("IdleC")};
@@ -132,6 +134,7 @@ namespace Ponyeo {
             nextMoan=Random.Range(4.2f,7.3f);
         }
         void OnDisable(){
+            if(nest)StopSpider();
             ReleasePatientFX();
             footfalls.Stop();
             StopPattern();
@@ -177,6 +180,7 @@ namespace Ponyeo {
                     ((Motion=="Attack"||Motion=="DuckAttack")&&!contact))fading=true;
         }
         void VoiceFrame(float dt){
+            if(nest&&voicePaused!=(dt<=0))nest.PauseNestSounds(dt<=0);
             if(dt<=0){
                 if(!voicePaused){throat.Pause();if(alertVoice)alertVoice.Pause();if(pounding)pounding.Pause();voicePaused=true;}
                 return;

@@ -115,7 +115,7 @@ namespace Ponyeo {
             bool pending=!records.Contains(RecordId.Appeal);
             appealSheet.gameObject.SetActive(pending);
             appealGlow.SetActive(done&&pending);
-            Shader.SetGlobalFloat(fracture,done?1:0);
+            Shader.SetGlobalFloat(fracture,level==0&&done?1:0);
         }
         bool CheckInjectionRoom(Vector3 pos){
             if(HasParkBadge||!Entered||level!=0||BlockInput||player.Busy||Hidden)return false;

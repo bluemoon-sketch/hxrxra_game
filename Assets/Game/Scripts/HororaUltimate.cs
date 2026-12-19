@@ -3,12 +3,14 @@ using UnityEngine;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         internal void AlignCutterWrist(float phase){
-            // ArcDown rolls the hand almost half a turn during the raised hold.
-            // Share that twist along the arm before fitting the handle to the fingers.
+            // As ArcDown straightens the arm, let the upper arm follow the forearm
+            // so the elbow doesn't pinch under the raised cutter.
             float lift=Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,.075f,phase));
             float settle=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.59f,.95f,phase));
             float relax=.58f*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.25f,.46f,phase)));
-            AlignRightWrist(relax*lift,lift*settle);
+            float overhead=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.16f,phase))
+                          *(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.27f,.43f,phase)));
+            AlignRightWrist(relax*lift,lift*settle,Mathf.Lerp(50,118,overhead));
         }
     }
 

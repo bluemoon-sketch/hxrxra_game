@@ -64,6 +64,9 @@ namespace Ponyeo {
             if(!InventoryOpen)player.StopLocomotion();
             rotatingItem=kind;
             inspectingItem=true;
+            badgeViewer.SetTexture("_Finish",kind==ItemView.Fuse
+                ?fuseMesh.GetComponent<MeshRenderer>().sharedMaterial.GetTexture("_MetallicGlossMap")
+                :Texture2D.blackTexture);
             int key=System.Array.FindIndex(guardKeys,k=>k.view==kind);
             if(medicine||key>=0||kind is ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.Fuse or ItemView.RustyExamKey or ItemView.CleanExamKey or ItemView.Cheese){
                 // Read the imported mesh even when unequipped. Ignore the player's hand pose.

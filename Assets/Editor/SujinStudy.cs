@@ -83,6 +83,10 @@ public static class SujinStudy {
             normal.SaveAndReimport();
         }
         mat.SetTexture("_BumpMap",AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"SujinNormal.png"));
+        var faces=AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"SujinExpressions.png");
+        if(!faces)throw new System.Exception("Missing Sujin expressions.");
+        mat.SetTexture("_Expressions",faces);
+        mat.SetFloat("_Scream",0);
         EditorUtility.SetDirty(mat);
         var go=Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Model));
         try{

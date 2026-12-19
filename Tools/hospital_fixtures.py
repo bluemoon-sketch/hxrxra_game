@@ -22,7 +22,8 @@ dims.update(WardTorch=(.052,.052,.181),TallUrinal=(.419,.445,1.315),ScreenPanel=
  WardBed=(1.069,2.167,1.11),Drape=(2.79,.145,2.165),IVStand=(.48,.48,2.05),
  DoctorDesk=(1.76,.857,.788),DoctorPC=(.593,.629,.495),BreakTable=(1.66,.776,.823),VisitorSeat=(.553,.54,.859),
  Roster=(2.23,.104,1.17),Distribution=(.95,.78,2.318),SupplyRack=(2.081,.766,2.227),LabUnit=(.943,.912,1.431),
- StepsDoor=(1.271,.142,2.435),ExitCase=(.826,.115,.354),FusePanel=(1.189,.231,.814),FuseBase=(.125,.093,.264),Cartridge=(.039,.039,.182),
+ # Cartridge now uses the reworked Rodin mesh and UVs in ArtSource/Hospital/Cartridge.blend.
+ StepsDoor=(1.271,.142,2.435),ExitCase=(.826,.115,.354),FusePanel=(1.189,.231,.814),FuseBase=(.125,.093,.264),
  Generator=(1.402,1.876,1.217),SupplyCrate=(1.036,1.016,1.112),LinenCart=(.708,.697,1.725),PryIron=(.127,.035,.679),Shears=(.168,.053,.531))
 dims.update(FallenRecords=(2.16,1.195,1.052),FoldingScreen=(2.916,1.03,1.876))
 for j,width in enumerate([.216,.33,.43,.16,.32,.36,.117,.165,.283,.193,.219,.139,.118,.219,.327,.377,.172,.493,.136,.123],1):

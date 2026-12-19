@@ -135,7 +135,8 @@ public sealed partial class UpperWardRig
         new[]{("AttackHeavySaw",2.4f),("AttackHeavyCross",2.1f),("AttackScalpel",.87f),
               ("AttackForceps",1.03f),("AttackGrab",2.53f)},
         new[]{("AttackStethoscope",1.23f),("AttackNeck",1.57f),("AttackBackhand",1.07f)},
-        new[]{("AttackPounce",1.57f),("AttackScythe",1.23f),("AttackPin",1.8f)},
+        new[]{("AttackPounce",1.57f),("AttackScythe",1.23f),("AttackPin",1.8f),
+              ("AttackWeb",2.6f),("Ascend",1.7f),("Descend",1.6f),("AttackBite",2.4f)},
         new[]{("AttackHose",1.43f),("AttackLatch",2.33f),("AttackTwin",1.37f)},
         new[]{("AttackHammer",3.6f),("AttackSweep",1.87f)},
         new[]{("AttackIV",1.2f),("AttackClaw",.83f),("AttackRetch",2.7f)}
@@ -155,6 +156,8 @@ public sealed partial class UpperWardRig
             foreach(var move in Moves[id]) BakeClip(move.Item1,move.Item2);
 
             BindModel();
+            if(kind is Kind.OxygenPatient or Kind.CastPatient or Kind.IVPatient)
+                PatientRecoveryClips.Append(root,Folder,clips);
             var anim = root.AddComponent<Animation>();
             AnimationUtility.SetAnimationClips(anim,clips.ToArray());
             anim.clip = clips[0];
@@ -169,6 +172,13 @@ public sealed partial class UpperWardRig
     public static void BakeCast()
     {
         new UpperWardRig(Kind.CastPatient).Build();
+        AssetDatabase.SaveAssets();
+    }
+
+    [MenuItem("Horora/Hospital/Bake spider patient")]
+    public static void BakeSpider()
+    {
+        new UpperWardRig(Kind.SpiderPatient).Build();
         AssetDatabase.SaveAssets();
     }
 

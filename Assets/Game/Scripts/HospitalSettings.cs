@@ -162,6 +162,7 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(clinicCrossKey,clinicCross?1:0);
             PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);
             PlayerPrefs.SetInt(releasedKey,(int)releasedDoors);
+            PlayerPrefs.SetInt(inspectedTerminalsKey,(int)inspectedTerminals);
             PlayerPrefs.SetInt(hallKey,knownHallBlocks);
             PlayerPrefs.SetInt(washroomKey,(int)washroomVisit);
             PlayerPrefs.SetInt(sujinKey,pawnLocation);
@@ -175,6 +176,11 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(patientKey,PatientGimmickCleared?1:0);
             PlayerPrefs.SetInt(wardenKey,wardenGone?1:0);
             PlayerPrefs.SetInt(checkpoint+".defeatedUpper",defeatedUpper);
+            foreach(var kind in patientKinds){
+                PlayerPrefs.SetFloat(checkpoint+".patientRemaining."+(int)kind,PatientRemaining(kind));
+                PlayerPrefs.SetString(checkpoint+".patientSpot."+(int)kind,
+                    patientSpots[(int)kind] is Vector4 spot?JsonUtility.ToJson(spot):"");
+            }
             PlayerPrefs.SetInt(loungeKey,LoungeSeen?1:0);
             var local=floors[level].transform.InverseTransformPoint(player.transform.position);
             PlayerPrefs.SetString(locationKey,id is storageCheckpoint or generatorCheckpoint?LegacySaveLocation(id):MapLocation(level,local));
@@ -219,6 +225,13 @@ namespace Ponyeo {
             else
                 RestoreCheese(mode==EntryMode.Load?PlayerPrefs.GetInt(cheeseKey,startingCheese):startingCheese,Progress(linenCheeseKey));
             // The reception checkpoint predates the escape, even in saves with a stale flag.
+            if(mode==EntryMode.Load)
+                foreach(var kind in patientKinds){
+                    patientWakeAt[(int)kind]=Time.time+Mathf.Clamp(PlayerPrefs.GetFloat(
+                        checkpoint+".patientRemaining."+(int)kind,0),0,WardMonster.PatientRespawnSeconds);
+                    var spot=PlayerPrefs.GetString(checkpoint+".patientSpot."+(int)kind,"");
+                    if(spot.Length>0)patientSpots[(int)kind]=JsonUtility.FromJson<Vector4>(spot);
+                }
             SetPatientGimmick(id!=afterCallCheckpoint&&Progress(patientKey,1)==1);
             LoungeSeen=guardSkip||Progress(loungeKey)==1;
             HasMap=Progress(mapKey,1)==1;
@@ -250,7 +263,7 @@ namespace Ponyeo {
             knownLocks=(DoorLock)Progress(knownLocksKey,(int)DoorLock.Reception);
             releasedDoors=(DoorLock)Progress(releasedKey);
             RestoreWarden(generatorSkip||mode==EntryMode.AfterWarden||Progress(wardenKey)==1);
-            defeatedUpper=Progress(checkpoint+".defeatedUpper");
+            defeatedUpper=Progress(checkpoint+".defeatedUpper")&PermanentUpper;
             if(enteredGenerator)releasedDoors|=DoorLock.Generator;
             if(firstFloorComplete)releasedDoors|=DoorLock.TreatmentWest|DoorLock.TreatmentSouth|DoorLock.Upstairs;
             if(id is >=1 and <=7)releasedDoors|=DoorLock.Upstairs;
@@ -259,12 +272,16 @@ namespace Ponyeo {
             if(guardSkip)releasedDoors|=guardDoors;
             if(lab.Complete)releasedDoors|=examKeyDoors;
             knownLocks&=~releasedDoors;
+            // Older checkpoints only tracked door attempts and unlocks.
+            inspectedTerminals=mode==EntryMode.Load
+                ?(DoorLock)PlayerPrefs.GetInt(inspectedTerminalsKey,(int)((knownLocks|releasedDoors)&(DoorLock.Upstairs|DoorLock.StorageLink)))
+                :DoorLock.None;
             RestoreGuardKeys();
             dutySheet.gameObject.SetActive(!records.Contains(RecordId.DutyLog));
             RestoreDispensaryBoards();
             clinicCross=Progress(clinicCrossKey)==1;
             // Only the three original obstructions are known at the emergency skip.
-            knownHallBlocks=firstFloorComplete?(1<<hallBlocks.Length)-1:Progress(hallKey,0b111);
+            knownHallBlocks=firstFloorComplete?firstFloorBlockMask:Progress(hallKey,0b111);
             washroomVisit=(WashroomVisit)Progress(washroomKey,(int)WashroomVisit.MenVisited);
             RestorePawn(examSkip?pawnInBag:Progress(sujinKey));
             badgeBeforeSujin=HasStaffBadge&&pawnLocation!=0&&Progress(badgeFirstKey)==1;

@@ -72,6 +72,7 @@ namespace Ponyeo {
             UpdatePhoneCord();
             PrepareEntranceBoards();
             PrepareFirstFloor();
+            PrepareClinicPassages();
             PrepareLinenCheese();
             PrepareLoungeToys();
             PreparePatientEscape();
@@ -108,6 +109,7 @@ namespace Ponyeo {
             if(cheeseMaterial)Destroy(cheeseMaterial);
             if(biteInk)Destroy(biteInk);
             if(boardTimber)Destroy(boardTimber);
+            if(litFluorescent)Destroy(litFluorescent);
             wreck?.Release();
             storageWreck?.Release();
             patientActor?.Release();
@@ -203,6 +205,7 @@ namespace Ponyeo {
         void LateUpdate(){
             UpdateChaseMusic();
             TrackPulseHealth();
+            if(spiderIntro!=null){spiderIntro.Pose();return;}
             if(lounge!=null){PoseLoungePlayer();return;}
             if(onTitle){PoseTitleIdle();return;}
             if(inspectingItem)RenderItemView();
@@ -225,7 +228,7 @@ namespace Ponyeo {
             if(parkReach>0){PoseParkPickup();return;}
             if(prying){PosePry();return;}
             if(InspectingSafe&&!paused)UpdateSelectionOutline(SafeSelection);
-            else if(nearGeneratorFuse&&!BlockInput)UpdateSelectionOutline(generatorFuse);
+            else if(nearGeneratorFuse&&!BlockInput)UpdateSelectionOutline(GeneratorSelection);
             else if(nearPowerSwitch&&!BlockInput)UpdateSelectionOutline(aimingFuses?fusePanel:switchPlate);
             else if(selectedMedicine&&!BlockInput)UpdateSelectionOutline(selectedMedicine);
             else if(!InspectingSafe&&selectionOutline)ReleaseSelectionOutline();
@@ -511,7 +514,8 @@ namespace Ponyeo {
             if(nearReader)KeyPrompt(PromptAction.UseItem);
             else if(nearGeneratorFuse||nearPowerSwitch||selectedMedicine){
                 DrawSelectionOutline();
-                KeyPrompt(nearPowerSwitch&&aimingFuses?PromptAction.UseFuse:PromptAction.Inspect);
+                KeyPrompt(nearGeneratorFuse&&CanCutFuseLock?PromptAction.Use:
+                    nearPowerSwitch&&aimingFuses?PromptAction.UseFuse:PromptAction.Inspect);
             }
             else if(nearPawn||nearLinenCheese)KeyPrompt(PromptAction.Pickup);
             else if(nearChip||nearMap||nearSafe||nearBadge||nearGuardKey||nearExamKey||nearLab||nearSheet)KeyPrompt(PromptAction.Inspect);

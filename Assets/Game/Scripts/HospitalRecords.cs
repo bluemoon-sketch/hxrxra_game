@@ -11,6 +11,8 @@ namespace Ponyeo {
         RecordId? openSheet;
         bool nearSheet;
         const string recordsKey=checkpoint+".records";
+        const string inspectedTerminalsKey=checkpoint+".inspectedTerminals";
+        DoorLock inspectedTerminals;
         readonly List<RecordId> records=new();
         bool recordsTab,recordLetterOpen;
         int selectedRecord;
@@ -20,6 +22,25 @@ namespace Ponyeo {
         [System.NonSerialized] GUIStyle recordLabel;
 
         void SaveRecords()=>PlayerPrefs.SetString(recordsKey,string.Join(",",records));
+
+        // Trying a locked door alone doesn't reveal what its reader or keypad shows.
+        void RememberTerminal(DoorLock terminal){
+            if((inspectedTerminals&terminal)!=0)return;
+            inspectedTerminals|=terminal;
+            if(!ReadControls)return;
+            PlayerPrefs.SetInt(inspectedTerminalsKey,(int)inspectedTerminals);
+            PlayerPrefs.Save();
+        }
+
+        ArrivalDialogue.Scene? SheetReaction(RecordId id){
+            bool tagged=(inspectedTerminals&DoorLock.Upstairs)!=0;
+            return id switch{
+                RecordId.DutyLog=>ArrivalDialogue.Scene.DutyLog,
+                RecordId.PharmacyNote when (inspectedTerminals&DoorLock.StorageLink)!=0=>ArrivalDialogue.Scene.PharmacyAfterKeypad,
+                RecordId.PharmacyNote=>tagged?ArrivalDialogue.Scene.PharmacyAfterBadge:ArrivalDialogue.Scene.PharmacyShapes,
+                _=>null
+            };
+        }
 
         void RegisterRecord(RecordId id){
             if(records.Contains(id))return;
@@ -122,6 +143,7 @@ namespace Ponyeo {
                 Resume(false);
                 return;
             }
+            var reaction=records.Contains(id)?null:SheetReaction(id);
             RegisterRecord(id);
             if(id is RecordId.DutyLog or RecordId.PharmacyNote){
                 var sheet=id==RecordId.DutyLog?dutySheet:pharmacyNote;
@@ -132,6 +154,7 @@ namespace Ponyeo {
                 appealGlow.SetActive(false);
             }
             Resume(false);
+            if(reaction.HasValue)opening.Begin(player,reaction.Value);
         }
 
         void OpenRecord(){

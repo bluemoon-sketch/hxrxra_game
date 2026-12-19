@@ -320,6 +320,8 @@ Animation:
   - {fileID: 7400000, guid: e2b59f4894ce3714f8663e8e48189e16, type: 2}
   - {fileID: 7400000, guid: 3a2a73fea9544b247ae156f6e214a282, type: 2}
   - {fileID: 7400000, guid: b54931a24d074bb4ea373cc8df6f3593, type: 2}
+  - {fileID: 7400000, guid: 73742c63ed69f8543ab940324dc3baf4, type: 2}
+  - {fileID: 7400000, guid: e961becbfdd1a2e48b688e89fe2c890c, type: 2}
   m_WrapMode: 0
   m_PlayAutomatically: 1
   m_AnimatePhysics: 0

@@ -11,13 +11,16 @@ namespace Ponyeo {
         public bool heldOpen;
         internal bool Sliding {get;set;}
         void OnEnable(){if(heldOpen)Swing(1,1);}
+        internal bool SilkSealed {get;set;}
         public float Side{get;private set;}
         public bool Open {get;private set;}
         internal bool OpeningByMonster {get;private set;}
         internal float SwingDuration=>Sliding?1.29f:.46f;
         internal IEnumerator PushOpen(float side,float duration){
+            if(SilkSealed)yield break;
             OpeningByMonster=true;
             for(float t=0;t<duration;t+=Time.deltaTime){
+                if(SilkSealed){OpeningByMonster=false;yield break;}
                 Swing(t/duration,side);
                 yield return null;
             }
@@ -30,6 +33,7 @@ namespace Ponyeo {
             OpeningByMonster=false;
         }
         public void Swing(float t,float side){
+            if(SilkSealed&&t>=1)return;
             if(heldOpen){t=1;side=1;}
             Side=side;
             if(Sliding){
@@ -133,12 +137,13 @@ namespace Ponyeo {
             return GUI.Button(button,GUIContent.none,GUIStyle.none);
         }
         // Interaction prompts take only the action. Never reveal the target before inspection.
-        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pry, Pet, Broadcast, Pose, UseItem, UseFuse }
+        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pry, Pet, Broadcast, Pose, UseItem, UseFuse, Use }
         void KeyPrompt(PromptAction action){
             string label=action switch{
                 PromptAction.Inspect=>"조사",
                 PromptAction.UseItem=>"아이템 사용",
                 PromptAction.UseFuse=>"퓨즈 사용",
+                PromptAction.Use=>"사용",
                 PromptAction.Pry=>"빠루 사용",
                 PromptAction.Pickup=>"줍기",
                 PromptAction.Pet=>"쓰다듬기",
@@ -203,7 +208,7 @@ namespace Ponyeo {
             HospitalDoor choice=null;
             var view=Vector3.ProjectOnPlane(player.view.transform.forward,Vector3.up).normalized;
             foreach(var door in doors){
-                if(SealedForWarden(door))continue;
+                if(door.SilkSealed||SealedForWarden(door))continue;
                 if(door.OpeningByMonster||(door==pharmacy&&!PharmacyBroken)||!door.gameObject.activeInHierarchy)continue;
                 float d=door.Distance(pos);
                 // A small release margin avoids flicker at the edge of reach.
@@ -275,7 +280,7 @@ namespace Ponyeo {
             player.ShowEquipment(true);
             InSequence=false;
         }
-        internal bool DoorLocked(HospitalDoor door)=>SealedForWarden(door)||door==pharmacy||Boarded(door)
+        internal bool DoorLocked(HospitalDoor door)=>door.SilkSealed||SealedForWarden(door)||door==pharmacy||Boarded(door)
             ||(door==clinicEntrance&&!PharmacyBroken)
             ||(door==emergencyLink?safeState!=SafeState.DoorUnlocked:(LockFor(door)&~releasedDoors)!=DoorLock.None);
         internal bool CanMonsterOpen(HospitalDoor door)=>door&&door.isActiveAndEnabled&&!door.Open

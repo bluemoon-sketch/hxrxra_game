@@ -54,8 +54,7 @@ namespace Ponyeo {
             if(!use)return true;
             if(aimingFuses)StartCoroutine(InspectCloseup(powerLever.position+Vector3.up*.53f,
                 new Vector3(-.06f,.04f,-1.04f),InsertFuses()));
-            else StartCoroutine(InspectCloseup(powerLever.position+Vector3.up*.37f,
-                new Vector3(-.22f,.02f,-1.43f),TripBreaker(),FusesFull?null:ArrivalDialogue.Scene.FuseTrip));
+            else StartCoroutine(UseBreaker());
             return true;
         }
 
@@ -68,6 +67,7 @@ namespace Ponyeo {
                 knownLocks|=DoorLock.Upstairs;
                 if(ReadControls){PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);PlayerPrefs.Save();}
             }
+            RememberTerminal(DoorLock.Upstairs);
             StartCoroutine(ReadDoctorBadge());
         }
 
@@ -204,6 +204,13 @@ namespace Ponyeo {
             }
         }
 
+        IEnumerator UseBreaker(){
+            bool wasOn=mainOn;
+            yield return InspectCloseup(powerLever.position+Vector3.up*.37f,
+                new Vector3(-.22f,.02f,-1.43f),TripBreaker(),FusesFull?null:ArrivalDialogue.Scene.FuseTrip);
+            if(!wasOn&&mainOn)opening.Begin(player,ArrivalDialogue.Scene.PowerRestored);
+        }
+
         IEnumerator TripBreaker(){
             try{
                 yield return new WaitForSeconds(.26f);
@@ -217,9 +224,10 @@ namespace Ponyeo {
                 if(FusesFull){
                     mainOn=true;
                     if(ReadControls){SaveFuses();PlayerPrefs.Save();}
+                    yield return LightFirstFloor(true);
+                    yield break;
                 }
                 yield return new WaitForSeconds(.47f);
-                if(mainOn)yield break;
                 for(float t=0;t<.32f;t+=Time.deltaTime){
                     float x=t/.14f;
                     SetPowerLever(x<1?1-x*x:.14f*Mathf.Abs(Mathf.Sin((x-1)*5))*Mathf.Exp(-2*(x-1)));

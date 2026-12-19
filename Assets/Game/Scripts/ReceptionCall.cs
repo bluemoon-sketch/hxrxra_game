@@ -110,7 +110,7 @@ namespace Ponyeo {
             }
         }
 
-        void AlignRightWrist(float arc,float weight){
+        void AlignRightWrist(float arc,float weight,float upperRollLimit=50f){
             // Preserve the IK joint positions. Transfer axial twist up the arm so
             // opposing bone rotations cannot collapse the skin at the wrist.
             var held=hand.rotation;
@@ -119,7 +119,7 @@ namespace Ponyeo {
             fore=Quaternion.Slerp(elbow.rotation,fore,weight);
             var upper=fore*Quaternion.Inverse(elbowRest);
             upper=Quaternion.FromToRotation(upper*elbow.localPosition,elbow.position-arm.position)*upper;
-            arm.rotation=Quaternion.RotateTowards(arm.rotation,upper,50*weight);
+            arm.rotation=Quaternion.RotateTowards(arm.rotation,upper,upperRollLimit*weight);
             elbow.rotation=fore;
             hand.rotation=Quaternion.Slerp(held,fore*wristRest,.76f*arc);
         }

@@ -8,6 +8,7 @@ namespace Ponyeo {
         [SerializeField] internal UpperKind upperKind;
         internal bool Upper=>upperKind!=UpperKind.None;
         internal bool Doctor=>upperKind is UpperKind.Surgeon or UpperKind.Internist;
+        internal bool UpperBoss=>Doctor||upperKind==UpperKind.Spider;
         internal int HealthDivisions=>Upper?maxHP:PatientKnockdownHits;
         float ChaseSpeed=>upperKind switch {
             UpperKind.Surgeon=>2.24f, UpperKind.Spider=>3.18f,
@@ -79,17 +80,24 @@ namespace Ponyeo {
             }
             if(partitions)partitions.SetFade(0);
             patientHead=hip.Find("Chest/Neck/Head");
+            if(nest)ResetSpider();
             if(upperKind==UpperKind.Oxygen)hose=new OxygenHose(transform,patientHead.Find("Hose"));
         }
-        void UpperHit(int units,int damage){
-            if(strokes!=null)foreach(var stroke in strokes)stroke.Hide();
+        void UpperHit(int units,int damage,bool flinch){
             HP=Mathf.Max(0,HP-units);
-            StopPounding();
-            if(!Doctor){
+            if(!UpperBoss){
                 HealthVisibleUntil=Time.time+3;
                 tour.ShowPatientHealth(this);
             }
+            if(HP>0){
+                Track(tour.player.transform.position);
+                if(!flinch)return;
+            }
+            if(strokes!=null)foreach(var stroke in strokes)stroke.Hide();
+            StopPounding();
             if(HP==0){
+                if(RegularPatient){KnockDown();return;}
+                if(nest){StopSpider();nest.Dissolve();}
                 tour.MarkDefeated(upperKind);
                 ClearDoors();
                 Pursuing=attacking=false;
@@ -98,13 +106,12 @@ namespace Ponyeo {
                 Play("HitHeavy",.04f,true);
                 return;
             }
-            Track(tour.player.transform.position);
-            // The doctors and spider commit to the wind-up. Ordinary patients can be interrupted.
-            if(attacking&&(Doctor||upperKind==UpperKind.Spider))return;
+            // The doctors and spider commit to the wind-up.
+            if(attacking&&UpperBoss)return;
             attacking=false;
             left=!left;
             Play(damage>=38?"HitHeavy":left?"HitLeft":"HitRight",.035f,true);
-            recover=clips[Motion].length*(Doctor?.52f:1f);
+            recover=clips[Motion].length*(UpperBoss?.52f:1f);
             cooldown=recover+.18f;
         }
         void CollapseUpper(){
@@ -154,8 +161,6 @@ namespace Ponyeo {
             if(!backing){
                 backing=true;
                 backTime=0;
-                Play("Walk",.22f,true);
-                clips[Motion].speed=-clips[Motion].length*2/duration;
             }
             float step=Mathf.Min(duration-backTime,dt);
             var start=transform.position;
@@ -165,7 +170,7 @@ namespace Ponyeo {
                 attacking=backing=false;
                 cooldown=.36f;
                 Play("Idle",.25f);
-            }
+            }else if(dt>0)WalkPatient(-Flat(transform.position-start).magnitude/dt);
         }
         void UpperCombat(float dt,bool visible,Vector3 delta){
             if(attacking){
@@ -203,6 +208,7 @@ namespace Ponyeo {
                 return;
             }
             float distance=delta.magnitude;
+            if(nest&&TryVolley(visible,delta,distance))return;
             var next=Moves[moveIndex];
             if(upperKind==UpperKind.IV)next=drip[distance<=drip[0].reach?0:1];
             if(upperKind==UpperKind.Cast)next=plaster[distance>=2?1:0];

@@ -107,6 +107,12 @@ namespace Ponyeo {
             struggleTaps++;
         }
 
+        void ReadEscape(){
+            if(!ReadControls||Time.deltaTime<=0||Keyboard.current==null)return;
+            var k=Keyboard.current;
+            TapEscape(Down(Key.A)||(k.leftArrowKey.wasPressedThisFrame&&System.Array.IndexOf(keys,Key.LeftArrow)<0),
+                Down(Key.D)||(k.rightArrowKey.wasPressedThisFrame&&System.Array.IndexOf(keys,Key.RightArrow)<0));
+        }
         internal IEnumerator OxygenDrain(WardMonster hunter,float rate,AudioClip impact){
             if(InSequence||oxygenSequence)yield break;
             InSequence=oxygenSequence=true;
@@ -142,11 +148,7 @@ namespace Ponyeo {
                     float elapsed=Mathf.Clamp(t-PierceTime,0,DrainLimit);
                     hunter.DrainFrame(t,0);
                     victim.rotation=Quaternion.Slerp(from,face,Mathf.SmoothStep(0,1,t/.16f));
-                    if(t>=PierceTime&&ReadControls&&Time.deltaTime>0&&Keyboard.current!=null){
-                        var k=Keyboard.current;
-                        TapEscape(Down(Key.A)||(k.leftArrowKey.wasPressedThisFrame&&System.Array.IndexOf(keys,Key.LeftArrow)<0),
-                            Down(Key.D)||(k.rightArrowKey.wasPressedThisFrame&&System.Array.IndexOf(keys,Key.RightArrow)<0));
-                    }
+                    if(t>=PierceTime)ReadEscape();
                     if(t>=nextBeat){
                         player.Struggle();
                         if(beat%2==0)bloodAt=Time.time;

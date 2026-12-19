@@ -363,6 +363,11 @@ namespace Ponyeo {
                 var hanging=wrists[1].localRotation;
                 sobs.Stop();
                 // The ghost vanishes mid-scream, so keep the orchestral hit and voice on the player.
+                var surface=actor.GetComponentInChildren<SkinnedMeshRenderer>();
+                var props=new MaterialPropertyBlock();
+                surface.GetPropertyBlock(props);
+                props.SetFloat("_Scream",1);
+                surface.SetPropertyBlock(props);
                 if(lunge)cues.PlayOneShot(lunge);
                 else Sound("SujinScream");
                 // Cut her out at peak shake, before the face settles into focus.

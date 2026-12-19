@@ -1,0 +1,11 @@
+# 내과 벽면 도표
+
+내장 이미지 생성 도구로 제작한 게임 배경용 삽화 두 점이다. 심장 도표는 진찰대 위, 호흡기 도표는 상담석 옆 벽에 걸었다. 생성한 그림은 의료 자료로 사용하지 않는다.
+
+## [심장과 혈관](../../Assets/Game/Art/InternalMedicine/HeartChart.png)
+
+One portrait 2:3 full bleed flat scan of a 1980s Korean internal medicine clinic teaching wall chart. An elegant vintage medical illustration on warm aged ivory paper, dark blue-green border hairlines, title at top in dark teal printed Korean type exactly "심장과 혈관". Large exquisitely detailed historical textbook lithograph of an anatomical human heart in faded terracotta, pale ochre and muted blue ink, cutaway chambers, large aortic arch and branches at top, many fine engraved hatching lines. Two smaller round inset drawings of artery cross sections at lower right. A horizontal sample ECG tracing strip in a cream and muted red ruled grid across the bottom. Small number callouts only with careful leader lines, no additional words, no brand or logo. Tiny foxing stains around the outer margin, one horizontal fold near lower quarter. Worn wall chart from an abandoned hospital. All four corners visible, no surrounding room, no frame, no perspective, no lighting gradient, no shadows. Flat paper artwork texture, illustration only, no people, no photographic tissue or gore.
+
+## [호흡기](../../Assets/Game/Art/InternalMedicine/LungChart.png)
+
+A vintage Korean clinic wall poster, vertical 2:3 aspect. Full-bleed flat scan of the original paper print. Text at top exactly "호흡기" in heavy dark blue Korean lettering. Entire central illustration is two pale terracotta pink lungs, anatomically illustrated like a classic old school 1980s textbook, with central pale ringed trachea and branching ivory bronchial tree cutaway in the right lung. Below a circular inset of magnified grape-like alveoli and small explanatory arrows, numbered fine callouts without words, several very fine teal parallel rules. Tasteful spare old offset lithograph printing, yellowing ivory stock, thin double blue-green border, muted faded palette, subtle vertical crease and slight scuffs at corners. Perfectly orthographic, all four corners shown. Image consists of the design of the poster only, no background, no mockup or wall, shadows, frame, logos, no other words. Purely schematic educational medical illustration, no gore, no people.

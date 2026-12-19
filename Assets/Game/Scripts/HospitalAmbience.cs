@@ -45,6 +45,7 @@ namespace Ponyeo {
             weather.volume=.58f*wet*rainGain;
             roomGain=Mathf.MoveTowards(roomGain,inside?1:0,dt*.69f);
             roomTone.volume=.27f*roomGain*(Hidden?.58f:1f)*Mathf.Lerp(.65f,1,rainGain);
+            if(mainsHum)mainsHum.volume=level==0&&!ending?roomGain*(Hidden?.055f:.12f):0;
             UpdatePharmacyKnocks(dt);
             if(ambientFloor!=level||inside!=wasInside){
                 ambientFloor=level;

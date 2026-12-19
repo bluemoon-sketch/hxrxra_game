@@ -56,7 +56,8 @@ public sealed partial class UpperWardRig
                 }
                 var animation=go.GetComponent<Animation>();
                 var files=AnimationUtility.GetAnimationClips(go);
-                if(files.Length!=Moves[(int)k].Length+5||animation.clip.name!="Idle")
+                bool patient=k is Kind.OxygenPatient or Kind.CastPatient or Kind.IVPatient;
+                if(files.Length!=Moves[(int)k].Length+(patient?7:5)||animation.clip.name!="Idle")
                     throw new Exception("Clip count or default "+k);
                 var rig=go.GetComponentsInChildren<Transform>().Skip(1).ToArray();
                 var feet=rig.Where(t=>t.name.StartsWith("Leg")&&t.name.EndsWith("Tip")).ToArray();
@@ -100,10 +101,19 @@ public sealed partial class UpperWardRig
                             }
                         }
                     }
+                    bool recovery=clip.name is "Fall" or "GetUp";
+                    if(recovery){
+                        // These two shots join each other, not their own first frame.
+                        var other=files.Single(c=>c.name==(clip.name=="Fall"?"GetUp":"Fall"));
+                        other.SampleAnimation(go,0);
+                        first=rig.Select(t=>t.localRotation).ToArray();
+                        hip=rig[0].position;
+                        clip.SampleAnimation(go,clip.length);
+                    }
                     if(amplitude<1 || rig.Where((t,i)=>Quaternion.Angle(t.localRotation,first[i])>.1f).Any()
                         || Vector3.Distance(hip,rig[0].position)>.0001f)
                         throw new Exception("Empty or discontinuous motion "+k+" "+clip.name);
-                    if(jump>50 || low<-.015f || delta>.02f)
+                    if(jump>50 || (recovery?minHeight:low)<-.015f || delta>.02f)
                         throw new Exception($"Unexpected pose in {k} {clip.name}, step {jump}, foot {low}, drift {delta}");
                     Debug.Log($"2F {k} {clip.name} angle={amplitude:F1} step={jump:F1} low={low:F3} slide={delta:F3} bottom={minHeight:F3}");
                     count++;
@@ -112,7 +122,7 @@ public sealed partial class UpperWardRig
             }
             finally { UnityEngine.Object.DestroyImmediate(sample); UnityEngine.Object.DestroyImmediate(go); }
         }
-        if(count!=49||attacks!=19) throw new Exception("Missing motion");
+        if(count!=59||attacks!=21) throw new Exception("Missing motion");
         Debug.Log($"2F verified {count} clips including {attacks} attacks.");
     }
 }

@@ -13,7 +13,7 @@ namespace Ponyeo {
         internal float HealthVisibleUntil {get;private set;}
         Transform patientHead;
         internal Vector3 PatientHealthAnchor=>patientHead?patientHead.position+Vector3.up*.41f:transform.position+Vector3.up*(standingHeight+.18f);
-        public bool Stunned=>Motion=="Fall"||Motion=="GetUp";
+        public bool Stunned=>Motion=="Fall"||Motion=="GetUp"||(Upper&&HP==0);
         const float Reach=1.62f,RunSpeed=2.58f,PursuitSight=11f;
         static readonly string[] Samples={"HitLeft","HitRight","HitHeavy","Attack","Fall"};
         [Tooltip("World-space patrol points. Leave empty to guard the spawn position.")]
@@ -27,12 +27,17 @@ namespace Ponyeo {
         WardPath path;
         Vector3 lastSeen;
         const int PatientKnockdownHits=6;
+        internal const float PatientRespawnSeconds=30f;
+        bool RegularPatient=>!showcase&&(Upper?upperKind is UpperKind.Oxygen or UpperKind.Cast or UpperKind.IV
+            :voice==WardVoice.WardPatient);
+        int patientContacts;
         internal const int WardenEscapeHits=52;
         int waypoint,sample,receivedHits;
         bool left,attacking,contact;
         float recover,cooldown,idle,preview,attackTime,downTime;
         void Awake(){
             body=GetComponent<CharacterController>();clips=GetComponent<Animation>();
+            if(RegularPatient)stunSeconds=PatientRespawnSeconds;
             home=transform.position;homeFacing=transform.rotation;
             if(voice==WardVoice.Matron&&!showcase&&patrol.Length==0)SetLoungePatrol();
             if(voice==WardVoice.Matron)PrepareVeil();
@@ -46,24 +51,46 @@ namespace Ponyeo {
             PrepareVoice();
             HP=maxHP;
             HealthVisibleUntil=0;
-            matronHits=receivedHits=0;
+            matronHits=receivedHits=patientContacts=0;
             lastPattern=lastHeavy=Pattern.None;
             lastChargeWasFeint=false;
             wardenEscaping=false;
             if(voice==WardVoice.Matron)ResetHunt();
             else ClearDoors();
             Biting=false;
-            body.enabled=!PharmacyActor;
+            float remaining=0;
+            if(RegularPatient&&tour){
+                body.enabled=false;
+                tour.RestorePatientSpot(upperKind,transform);
+                remaining=tour.PatientRemaining(upperKind);
+                if(remaining<=0)tour.FinishPatientRecovery(upperKind);
+            }
+            body.enabled=!PharmacyActor&&remaining<=0;
             transform.Find("Hip").localRotation=Quaternion.identity;
             Pursuing=attacking=contact=false;
             recover=cooldown=idle=0;preview=.7f;sample=0;
             path.Reset();Play("Idle",0,true);
+            if(remaining>0){
+                // A floor change can disable a patient mid-fall. Resume the same countdown.
+                HP=0;
+                if(remaining<clips["GetUp"].length&&!PlayerOverlapsPatient()){
+                    body.enabled=true;
+                    Play("GetUp",0,true);
+                    clips[Motion].time=clips[Motion].length-remaining;
+                    downTime=remaining;
+                }
+                else{
+                    Play("Fall",0,true);
+                    clips[Motion].time=Mathf.Min(clips[Motion].length,PatientRespawnSeconds-remaining);
+                }
+            }
         }
         void Play(string motion,float fade=.12f,bool restart=false){
             if(ducking&&motion=="Idle")motion="Crouch";
             if(ducking&&motion=="Attack")motion="DuckAttack";
             if(!restart&&motion==Motion)return;
-            VoiceMotion(motion=="DuckAttack"||Upper&&motion.StartsWith("Attack")?"Attack":motion);
+            if(upperKind==UpperKind.Spider)SpiderMotionVoice(motion);
+            else VoiceMotion(motion=="DuckAttack"||Upper&&motion.StartsWith("Attack")?"Attack":motion);
             bool gait=motion is "Walk" or "Run" or "DuckWalk";
             float phase=gait&&Motion is ("Walk" or "Run" or "DuckWalk")?Mathf.Repeat(clips[Motion].normalizedTime,1):0;
             Motion=motion;
@@ -74,9 +101,11 @@ namespace Ponyeo {
         public void Hit(int damage,Vector3 point,int hitUnits=1){
             if(damage<=0||hitUnits<=0||!CanReceiveStrike)return;
             if(TryGetComponent<WardPartitions>(out var surface))surface.FlashAt(point,damage>=38);
-            if(Upper){UpperHit(hitUnits,damage);return;}
+            // A cutter takes two segments but makes one contact. Invulnerable blows never count.
+            bool flinch=!RegularPatient||++patientContacts%3==0;
+            if(Upper){UpperHit(hitUnits,damage,flinch);return;}
             bool pushed=false;
-            if(voice!=WardVoice.Warden)StopPounding();
+            if(flinch&&voice!=WardVoice.Warden)StopPounding();
             if(voice==WardVoice.Matron){
                 CancelRush();
                 if(tour&&!showcase)AlertMatron(tour.player.transform.position);
@@ -106,6 +135,10 @@ namespace Ponyeo {
                     KnockDown();
                     return;
                 }
+                if(!flinch){
+                    if(tour)Track(tour.player.transform.position);
+                    return;
+                }
             }else{
                 HP=Mathf.Max(0,HP-damage);
                 if(HP==0){KnockDown();return;}
@@ -122,7 +155,7 @@ namespace Ponyeo {
         }
         void KnockDown(){
             // Knockdown breaks the patient's pursuit and cancels any queued door search.
-            if(voice==WardVoice.WardPatient)Pursuing=false;
+            if(RegularPatient||voice==WardVoice.WardPatient)Pursuing=false;
             if(!Pursuing)ClearDoors();
             HP=0;
             attacking=contact=false;
@@ -130,23 +163,30 @@ namespace Ponyeo {
             path.Reset();
             body.enabled=false;
             Play("Fall",.06f,true);
-            downTime=clips["Fall"].length+(showcase?1.6f:stunSeconds);
+            if(RegularPatient&&tour)tour.StartPatientRecovery(upperKind,transform);
+            else downTime=clips["Fall"].length+(showcase?1.6f:stunSeconds);
         }
+        bool PlayerOverlapsPatient()=>tour&&tour.player&&Flat(tour.player.transform.position-transform.position).magnitude<body.radius+.3f;
         void Recover(float dt){
-            if((downTime-=dt)>0)return;
+            if(RegularPatient&&tour&&Motion=="Fall"){
+                // Include the get-up clip in the thirty seconds from the last hit.
+                if(tour.PatientRemaining(upperKind)>clips["GetUp"].length)return;
+            }else if((downTime-=dt)>0)return;
             if(Motion=="Fall"){
-                if(tour&&Flat(tour.player.transform.position-transform.position).magnitude<body.radius+.3f)return;
+                if(PlayerOverlapsPatient())return;
                 body.enabled=true;
                 Play("GetUp",0,true);
                 downTime=clips["GetUp"].length;
                 return;
             }
-            receivedHits=0;
+            receivedHits=patientContacts=0;
+            if(RegularPatient&&tour)tour.FinishPatientRecovery(upperKind);
             HP=maxHP;cooldown=.7f;preview=.8f;
             Play("Idle",.08f);
         }
         void Track(Vector3 p){
             if(!Pursuing&&sweep==Sweep.None){
+                if(nest)nest.AlertSound(transform.position);
                 patrolOrigin=transform.position;
                 wayBack.Clear();
             }
@@ -180,7 +220,7 @@ namespace Ponyeo {
         }
         void Update(){
             if(inLoungeScene)return;
-            if(Upper&&HP<=0)return;
+            if(Upper&&HP<=0&&!RegularPatient)return;
             float dt=Time.deltaTime;
             if(PharmacyActor){
                 if(dt<=0&&!voicePaused){throat.Pause();voicePaused=true;}
@@ -191,6 +231,7 @@ namespace Ponyeo {
             if(dt<=0||wardenEscaping)return;
 
             if(Stunned){Recover(dt);return;}
+            if(nest&&UpdateSpider(dt))return;
             if(showcase){
                 preview-=dt;
                 if(preview<=0){
@@ -332,6 +373,7 @@ namespace Ponyeo {
             body.Move(Vector3.ClampMagnitude(step,speed*alignment*dt)+Vector3.down*(2*dt));
             float rate=Flat(transform.position-start).magnitude/(speed*dt);
             if(rate<.12f)Play("Idle");
+            else if(Upper&&RegularPatient)WalkPatient(speed*rate);
             else{
                 string gait=ducking?"DuckWalk":running&&!Upper?"Run":"Walk";
                 Play(gait);

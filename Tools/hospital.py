@@ -375,12 +375,12 @@ def outpatient_floor(openings):
  wall('x',-16,-2.5,35.5,[(-11.6,1.8),(-5.5,1.8)])
  wall('x',4.5,16,35.5,[(7,1.65),(12.7,1.8)])
  for x in (-9,-2.5,4.5,10.5):wall('z',35.5,42,x)
- wall('z',0,16.5,-8,[(1.65,1.64),(6.65,1.64),(13.6,1.8)])
+ wall('z',0,16.5,-8,[(1.65,1.64),(6.65,1.64),(11.55,1.8)])
  for z in (5,10,16.5):wall('x',-16,-8,z)
  wall('z',16.5,31.8,-8.5,[(17.9,1.8),(24,1.75),(28.5,2)])
  for z in (22,26,31.8):wall('x',-16,-8.5,z)
  wall('z',18.5,31.8,8.5,[(22.2,1.65),(27.7,1.8)])
- for z in (18.5,24.6,31.8):wall('x',8.5,16,z)
+ for z in (18.5,31.8):wall('x',8.5,16,z)
 
  # Two exam rooms share a recovery room with observation windows flanking the door.
  wall('x',-5,5,31.8)
@@ -388,7 +388,7 @@ def outpatient_floor(openings):
  wall('z',24.5,31.8,0)
  wall('x',-5,5,24.5,[(-2.5,1.9),(2.5,1.9)])
  wall('x',-5,5,18.5,[(0,2.1)],glazing=[(-2.95,2.75),(2.95,2.75)])
- wall('z',0,15,-4.5,[(2.95,1.8),(7.65,1.7)])
+ wall('z',0,15,-4.5,[(2.95,1.8),(7.65,1.7),(12.02,1.8)])
  wall('z',0,15,2)
  for z in (5,10):wall('x',-4.5,2,z)
  wall('x',-4.5,16,15,[(-2.5,1.6),(10.5,2.4)])
@@ -420,6 +420,7 @@ def outpatient_floor(openings):
  sign(1,42,'비상계단',0)
  letters('2F',1,3.26,41.89,.48,0,accent)
  sign(16,16.75,'승강기',-1)
+ sign(-4.5,12.02,'탈의실',-1)
  for x in (-2.5,2.5):sign(x,24.5,'내시경 회복실',2)
 
  # Room extents, primary doorway and the outward-facing side of its header.
@@ -427,27 +428,31 @@ def outpatient_floor(openings):
   ('소아청소년과',-16,35.5,-9,42,-11.6,35.5,0),
   ('내과',-9,35.5,-2.5,42,-5.5,35.5,0),
   ('신경과',4.5,35.5,10.5,42,7,35.5,0),
-  ('신경외과',10.5,35.5,16,42,12.7,35.5,0),
+  ('흉부외과',10.5,35.5,16,42,12.7,35.5,0),
   ('CT실',-16,26,-8.5,31.8,-8.5,28.5,1),
   ('초음파실',-16,22,-8.5,26,-8.5,24,1),
   ('채혈실',-4.5,5,2,10,-4.5,7.65,-1),
-  ('흉부외과',8.5,18.5,16,24.6,8.5,22.2,-1),
+  ('정형외과',8.5,18.5,16,31.8,8.5,22.2,-1),
   ('제1내시경실',-5,24.5,0,31.8,-5,27.7,-1),
   ('제2내시경실',0,24.5,5,31.8,5,27.7,1),
   ('중앙수술실',2,0,16,15,10.5,15,2),
   ('내시경 회복실',-5,18.5,5,24.5,0,18.5,0),
   ('탈의실',-4.5,10,2,15,-2.5,15,2),
-  ('폐기능검사실',-16,10,-8,16.5,-8,13.6,1),
+  ('폐기능검사실',-16,10,-8,16.5,-8,11.55,1),
   ('여자 화장실',-16,5,-8,10,-8,6.65,1),
   ('남자 화장실',-16,0,-8,5,-8,1.65,1),
   ('처치실',-4.5,0,2,5,-4.5,2.95,-1),
-  ('정형외과',8.5,24.6,16,31.8,8.5,27.7,-1),
   ('특수촬영실',-16,16.5,-8.5,22,-8.5,17.9,1),
  ]:
   x,z=(left+right)/2,(bottom+top)/2
   room(name,x,z,ex,ez,face)
   info['rooms'][-1].update(left=left,bottom=bottom,right=right,top=top)
-  if name!='중앙수술실':lamp(x,z)
+  if name=='정형외과':
+   # Both entrances serve one room. Keep fixtures aligned with the two bays.
+   lamp(x,21.55)
+   sign(8.5,27.7,'정형외과',-1)
+   lamp(12.25,28.2)
+  elif name!='중앙수술실':lamp(x,z)
  join_wall_ends()
  save()
 
@@ -456,12 +461,56 @@ def pillar(x,z):
  block(x,1.325,z,.64,.083,.69,'Skirt')
  letters(str(deck+1)+'F',x,1.87,z-.314,.265,0,accent)
 
+def ortho_ceiling():
+ # The collapse is centred between the two fixtures in orthopedics. Return
+ # the four slab edges and the shaft instead of leaving a view of the sky.
+ x,z=12.25,25.15
+ def slab(a,b,c,e):
+  block((a+b)/2,3.76,(c+e)/2,b-a,.2,e-c,'Ivory',True)
+ slab(-16,x-1.8,0,42);slab(x+1.8,16,0,42)
+ slab(x-1.8,x+1.8,0,z-1.8);slab(x-1.8,x+1.8,z+1.8,42)
+ # Hand chipped plaster lip. Each edge follows a different break line.
+ lip=[(-1.52,-1.19),(-.97,-1.31),(-.92,-1.48),(-.3,-1.53),(-.19,-1.38),(.41,-1.42),(.94,-1.66),(1.4,-1.44),
+      (1.36,-.94),(1.55,-.71),(1.49,-.31),(1.63,-.25),(1.39,.4),(1.50,.84),(1.18,1.35),
+      (.83,1.31),(.68,1.54),(.21,1.45),(-.36,1.63),(-.47,1.5),(-1.21,1.43),(-1.57,1.27),
+      (-1.49,.79),(-1.36,.54),(-1.51,.12),(-1.44,-.19),(-1.68,-.36),(-1.6,-.76)]
+ border=[(max(-1.8,min(1.8,a*1.8/max(abs(a),abs(b)))),max(-1.8,min(1.8,b*1.8/max(abs(a),abs(b))))) for a,b in lip]
+ for i,a,b in [(0,-1,-1),(7,1,-1),(14,1,1),(21,-1,1)]:border[i]=(a*1.8,b*1.8)
+ n=len(lip)
+ def ring(coords,y,scale=1):return [(x+a*scale,y,z+b*scale) for a,b in coords]
+ def band(a,b,m):
+  # Closed ring using quads so each chip catches a slightly different light.
+  faces=[]
+  for i in range(n):
+   j=(i+1)%n
+   for k in range(4):
+    l=(k+1)%4
+    faces.append((k*n+i,k*n+j,l*n+j,l*n+i))
+  add(m,a+b,faces)
+ broken=[(x+a,3.69+.039*math.sin(i*7.45),z+b) for i,(a,b) in enumerate(lip)]
+ band(ring(border,3.66)+ring(lip,3.66,1.059),broken+ring(border,3.73),'Ivory')
+ band(broken+ring(lip,3.94,1.07),ring(border,3.94)+ring(border,3.74),'Plinth')
+ # Recessed, dark plenum with exposed lengths of bent reinforcement.
+ for s in (-1,1):
+  block(x+s*1.87,5.36,z,.14,3.1,3.88,'Skirt')
+  block(x,5.36,z+s*1.87,3.6,3.1,.14,'Skirt')
+ block(x,6.92,z,3.9,.15,3.9,'Plinth',True)
+ for a,b,c in [((-1.65,3.79,-.78),(-1.36,3.64,-.76),(-1.29,3.37,-.73)),
+               ((-1.63,3.79,-.52),(-1.33,3.71,-.55),(-1.14,3.63,-.57)),
+               ((.48,3.82,1.68),(.48,3.68,1.33),(.57,3.32,1.19)),
+               ((.71,3.79,1.65),(.73,3.64,1.39),(.77,3.53,1.31)),
+               ((1.64,3.78,-.46),(1.37,3.68,-.48),(1.26,3.36,-.34))]:
+  for p,q in [(a,b),(b,c)]:tube((x+p[0],p[1],z+p[2]),(x+q[0],q[1],z+q[2]),.013,'Nickel')
+ for j in range(3):tube((x-1.83,5.86+j*.23,z-.93+j*.24),(x+1.83,5.86+j*.23,z-.93+j*.24),.086,'Skirt')
+
 def roomset(floor):
  global accent,patterns,deck
  deck=floor
  accent=['Teal','Blue','Mauve','Blood'][floor]
  start('Ward'+str(floor+1))
- bounds(0,-.16,21,32,.32,42);block(0,3.76,21,32,.2,42,'Ivory',True)
+ bounds(0,-.16,21,32,.32,42)
+ if floor==1:ortho_ceiling()
+ else:block(0,3.76,21,32,.2,42,'Ivory',True)
  def openings(side):
   if floor==1:return (2.8,7.5,13,37.8) if side<0 else (21.5,27.5,38.38)
   return (2.8,7.5,13,20.5,27.5,37.8) if side<0 else (3.42,11.65,21.5,27.5,38.38)

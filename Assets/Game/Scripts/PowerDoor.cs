@@ -42,6 +42,7 @@ namespace Ponyeo {
         }
 
         void OpenPowerPad(){
+            RememberTerminal(DoorLock.StorageLink);
             if(!powerTerminal)powerTerminal=Resources.Load<Texture2D>("Doors/PowerTerminal");
             canOpen=false;
             powerPadOpen=true;

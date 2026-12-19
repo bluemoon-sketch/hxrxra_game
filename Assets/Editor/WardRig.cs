@@ -480,7 +480,8 @@ public sealed class WardRig {
             if(species==3){
                 Clip("DuckWalk",1.28f,true);Clip("Crouch",1.8f,true);Clip("DuckAttack",1.1f*time);
             }
-            Clip("Fall",.8f*time);Clip("GetUp",1.2f*time);
+            if(species==0)PatientRecoveryClips.Append(root,Prefix,motions);
+            else {Clip("Fall",.8f*time);Clip("GetUp",1.2f*time);}
             var anim=root.GetComponent<Animation>();
             AnimationUtility.SetAnimationClips(anim,motions.ToArray());
             anim.clip=motions[0];

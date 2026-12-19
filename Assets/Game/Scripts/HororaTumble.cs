@@ -68,6 +68,27 @@ namespace Ponyeo {
             rightLeg.Reach(root,right,new Vector3(.54f,.2f,1),1,true);
             leftArm.Reach(root,new Vector3(-.32f,.51f,.41f),new Vector3(-.76f,-.4f,-.3f),bend);
         }
+        // Brace the monster's chest, glance down at the splash and drive the knee up.
+        internal void SpiderBrace(float t){
+            float E(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+            float hold=E(1.15f,1.66f)*(1-E(5.94f,6.56f));
+            float look=E(2.98f,3.36f)*(1-E(4.32f,4.77f));
+            float strain=E(4.6f,5.47f)*(1-E(5.6f,5.84f));
+            float shove=E(5.51f,5.83f)*(1-E(6,6.44f));
+            float kick=E(5.36f,5.77f)*(1-E(5.85f,6.23f));
+            float tilt=E(0,.58f)*(1-E(1.15f,1.49f));
+            head.rotation=Quaternion.AngleAxis(-28*tilt,root.right)*head.rotation;
+            if(t<1.15f||t>=7.61f)return;
+            float tremor=.009f*Mathf.Sin(t*39)*strain;
+            float fall=E(1.27f,1.72f)*(1-E(5.98f,6.93f));
+            Pose(Mathf.Lerp(Mathf.Min(1.12f,t-1.15f),3.12f,E(6.02f,7.61f)),fall*.54f);
+            spine.rotation=Quaternion.AngleAxis(19*shove-5*strain,root.right)*spine.rotation;
+            head.rotation=Quaternion.AngleAxis(53*look,root.up)*Quaternion.AngleAxis(23*look-14*hold,root.right)*head.rotation;
+            var palms=new Vector3(.154f,.77f+tremor+.11f*shove,.16f-.047f*strain+.29f*shove);
+            rightArm.Reach(root,palms, new Vector3(.7f,-1,-.42f),hold);
+            leftArm.Reach(root,new Vector3(-.159f,palms.y+.042f,palms.z+.026f),new Vector3(-.7f,-1,-.42f),hold);
+            rightLeg.Reach(root,new Vector3(.14f,.086f+.39f*kick,.32f-.25f*kick),new Vector3(.19f,1,.86f),hold,true);
+        }
         public void Pose(float time,float recline=0){
             float Ease(float start,float finish)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,finish,time));
             float weight=Ease(0,.14f)*(1-Ease(2.57f,3.06f));

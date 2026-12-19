@@ -174,16 +174,17 @@ public static class WardReview {
             motions.Add(m.Motion);
             Capture();
         }
-        Check("Three consecutive contacts "+string.Join(",",motions)+" impacts "+p.Impacts,
-            motions.Contains("HitLeft")&&motions.Contains("HitRight")&&motions.Contains("HitHeavy"));
-        Face();p.Equip(1);p.Attack(false);
-        yield return new WaitForSeconds(.16f);p.Attack(false);
-        yield return new WaitForSeconds(.22f);
-        Check("Punch interrupts",m.Motion=="HitLeft"||m.Motion=="HitRight");
-        yield return new WaitForSeconds(.49f);
-        Check("Kick stagger",m.Motion=="HitHeavy");
+        Check("Only the third bar contact interrupts "+string.Join(",",motions)+" impacts "+p.Impacts,
+            !motions.Contains("HitLeft")&&!motions.Contains("HitRight")&&motions.Contains("HitHeavy"));
+        // The patient can now counter before a second combo finishes. Deliver the two
+        // contacts during the same swing to test its armour independently of player recoil.
+        p.Equip(1);
         for(int i=0;i<80&&m.Motion!="Attack";i++)yield return null;
         Check("Readies second attack",m.Motion=="Attack");
+        m.Hit(20,m.transform.position);
+        Check("Fourth hit does not interrupt",m.Motion=="Attack");
+        m.Hit(38,m.transform.position);
+        Check("Fifth hit does not interrupt",m.Motion=="Attack");
         p.Teleport(new Vector3(0,.02f,.72f));
         yield return new WaitForSeconds(.65f);
         Check("Out of reach swing misses",!p.animationPlayer.IsPlaying("Hit"));
@@ -193,14 +194,15 @@ public static class WardReview {
         Check("Five mixed combat contacts leave patient standing",!m.Stunned&&m.HP==Mathf.CeilToInt(m.maxHP/6f));
         m.Hit(1,m.transform.position);
         var grounded=m.transform.position;
+        float fellAt=Time.time;
         Check("Sixth contact drops the patient and clears pursuit",m.Stunned&&m.HP==0&&!m.Pursuing&&m.Motion=="Fall");
         yield return new WaitForSeconds(m.GetComponent<Animation>()["Fall"].length+.2f);
         m.Hit(20,m.transform.position);
         Check("Prone, not blocking",m.Motion=="Fall"&&!m.GetComponent<CharacterController>().enabled);
-        yield return new WaitForSeconds(m.stunSeconds);
+        yield return new WaitForSeconds(29.4f-(Time.time-fellAt));
         Check("Gets up in place",m.Motion=="GetUp"&&Vector3.Distance(m.transform.position,grounded)<.01f);
         m.Hit(1,m.transform.position);
-        yield return new WaitForSeconds(m.GetComponent<Animation>()["GetUp"].length);
+        yield return new WaitForSeconds(30.15f-(Time.time-fellAt));
         Check("Returns to patrol without a pursuit lock",!m.Stunned&&!m.Pursuing&&m.HP==m.maxHP&&m.GetComponent<CharacterController>().enabled);
         for(int n=1;n<=6;n++){
             m.Hit(m.maxHP+1,m.transform.position);
@@ -215,7 +217,10 @@ public static class WardReview {
         t.SetLevel(0,true);yield return null;
         Check("Only unlocked monsters return",monsters.All(x=>x.gameObject.activeInHierarchy==(x!=crawler)&&!x.Pursuing)&&!passage.Open);
         if(Application.isBatchMode){
+            Check("Returning to floor does not bypass knockdown",m.Stunned&&m.HP==0);
+            yield return new WaitForSeconds(30.2f);
             yield return CutterChecks(t,m,Check);
+            if(m.Stunned)yield return new WaitForSeconds(30.2f);
             // The boss now starts with its AI disabled. Enable it for the isolated
             // shared pursuit checks only, then restore its actual entrance mark.
             warden.enabled=true;
@@ -257,11 +262,16 @@ public static class WardReview {
         check("Cutter first hit removes two health segments",p.Impacts==before+1&&patient.HP==Mathf.CeilToInt(patient.maxHP*4/6f));
         yield return new WaitForSeconds(.55f);
         check("One press stops after one cutter strike",p.Combo==0&&p.Impacts==before+1&&patient.HP==Mathf.CeilToInt(patient.maxHP*4/6f));
+        // Wait out the counterattack before testing the buffered return sweep.
+        for(int i=0;i<60&&(patient.Motion=="Attack"||p.Busy);i++)yield return null;
+        p.Teleport(patient.transform.position-Vector3.forward*1.28f);
+        yield return new WaitForSeconds(.10f);
         p.Attack(false);
+        check("Grounded and ready after the counterattack",p.Combo==1);
         yield return new WaitForSeconds(.18f);
         p.Attack(false);
-        yield return new WaitForSeconds(.42f);
-        check("Second press starts the cutter return sweep",p.Combo==2&&p.Impacts==before+2);
+        for(int i=0;i<24&&p.Combo!=2;i++)yield return null;
+        check($"Second press starts the cutter return sweep ({p.Combo}, {p.Impacts-before} impacts)",p.Combo==2&&p.Impacts==before+2);
         p.Attack(false);
         yield return new WaitForSeconds(.78f);
         check("Return sweep hits once and cannot chain a third swing",p.Combo==0&&p.Impacts==before+3&&patient.Stunned);
