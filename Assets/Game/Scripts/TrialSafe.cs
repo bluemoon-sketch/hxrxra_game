@@ -64,15 +64,16 @@ namespace Ponyeo {
                 case SafeTarget.Key:
                     ReleaseDoor(DoorLock.Generator);
                     generatorKeyMesh.gameObject.SetActive(false);
-                    safeNotice="비상발전기실 열쇠를 획득했다.";
+                    PlayItemPickup(generatorKeyName);
                     break;
                 case SafeTarget.Fuse:
                     AdvanceTrialSafe(TrialState.FuseTaken);
                     spareFuse.gameObject.SetActive(false);
-                    safeNotice="퓨즈를 획득했다.";
+                    PlayItemPickup("퓨즈");
                     break;
                 case SafeTarget.Note:
                     RegisterRecord(RecordId.TrialReport);
+                    PlayPickupSound();
                     trialPaper.gameObject.SetActive(false);
                     pageScroll=0;
                     Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
@@ -81,8 +82,6 @@ namespace Ponyeo {
                 default:return;
             }
             safeTarget=SafeTarget.None;
-            PlayItemPickup();
-            keyNoticeUntil=safeView==SafeView.Letter?0:Time.time+2;
         }
 
         const string trialCode="TRIAL",trialKeys="QWERTYUIOPASDFGHJKLZXCVBNM←";

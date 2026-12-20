@@ -122,8 +122,10 @@ namespace Ponyeo {
             }
             if(dest==1&&!endoscopy)
                 endoscopy=Instantiate(Resources.Load<GameObject>("Endoscopy"),floors[1].transform,false);
-            if(dest==1&&!fluoroscopy)
+            if(dest==1&&!fluoroscopy){
                 fluoroscopy=Instantiate(Resources.Load<GameObject>("Fluoroscopy"),floors[1].transform,false);
+                fluoroscopy.transform.Find("Luminol").gameObject.AddComponent<LuminolReveal>().Bind(this);
+            }
             if(dest==1&&!pulmonary)
                 pulmonary=Instantiate(Resources.Load<GameObject>("Pulmonary"),floors[1].transform,false);
             if(dest==1&&!southSuite)
@@ -179,9 +181,7 @@ namespace Ponyeo {
             // This arrival is already saved. Crossing the ward door must not replace it.
             arrivalFrom=-1;
             SaveEntry(knightLandingCheckpoint);
-            PlayItemPickup();
-            chipNotice=knightName;
-            chipNoticeUntil=Time.time+2.2f;
+            PlayItemPickup(knightName);
             opening.Begin(player,ArrivalDialogue.Scene.KnightPickup);
         }
 

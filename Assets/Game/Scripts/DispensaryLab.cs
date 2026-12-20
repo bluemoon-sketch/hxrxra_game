@@ -52,7 +52,6 @@ namespace Ponyeo {
         readonly GameObject[] labGlints=new GameObject[basin+1];
         int labSlot;
         Texture2D labPaper;
-        float labNoticeUntil;
 
         void PrepareDispensaryLab(){
             labPaper=Resources.Load<Texture2D>("Dispensary/LabSheet");
@@ -152,8 +151,7 @@ namespace Ponyeo {
                 SetRustyExamKey(false);
                 SaveLab();
                 ReleaseDoor(examKeyDoors);
-                labNoticeUntil=Time.time+2.7f;
-                PlayItemPickup();
+                PlayItemPickup(cleanKeyName);
             }finally{
                 Destroy(key);
                 Destroy(lightRig);

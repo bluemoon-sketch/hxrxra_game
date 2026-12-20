@@ -9,7 +9,9 @@ namespace Ponyeo {
         const float Cell=.4f;
         readonly float Radius;
         readonly Vector3 bottom,top;
-        public WardPath(float radius,float height){
+        readonly System.Predicate<Vector3> permitted;
+        public WardPath(float radius,float height,System.Predicate<Vector3> permitted=null){
+            this.permitted=permitted;
             Radius=radius+.015f;
             bottom=Vector3.up*(Radius+.06f);
             top=Vector3.up*Mathf.Max(bottom.y,height-Radius);
@@ -90,6 +92,7 @@ namespace Ponyeo {
                     int j=i+dir;
                     if(j<Width||j>=Count-Width||j%Width==0||j%Width==Width-1||from[j]!=-1)continue;
                     var p=World(j);
+                    if(permitted!=null&&!permitted(p)){from[j]=-2;continue;}
                     if(Physics.CheckCapsule(p+bottom,p+top,Radius,1,QueryTriggerInteraction.Ignore)){
                         from[j]=-2;continue;
                     }

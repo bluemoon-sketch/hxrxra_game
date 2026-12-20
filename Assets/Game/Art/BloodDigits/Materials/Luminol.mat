@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Luminol
+  m_Shader: {fileID: 4800000, guid: 760ee62fc3f54757a20734548fa7ab07, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties:
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Mark1:
+        m_Texture: {fileID: 2800000, guid: a7f450716e6bb46429c38933a95df2f1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mark2:
+        m_Texture: {fileID: 2800000, guid: c65dbaacd143ec84fa521dd4bec8caad, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mark3:
+        m_Texture: {fileID: 2800000, guid: cb5bbab2fd4044eb8a2fd34bd0ddb502, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mark4:
+        m_Texture: {fileID: 2800000, guid: a81d4fe17ad4d5743897a097eb2cdb0e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mark5:
+        m_Texture: {fileID: 2800000, guid: b68aee6f992b409296dd599304f983b8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mark6:
+        m_Texture: {fileID: 2800000, guid: 956feed74ada40a1a9a24825001b5d93, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mark7:
+        m_Texture: {fileID: 2800000, guid: 9411c8f87e888d9489ac3a7a0f51afb7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mark8:
+        m_Texture: {fileID: 2800000, guid: 117d569c6c158f14ca5a1b7c6b726839, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mark9:
+        m_Texture: {fileID: 2800000, guid: 27b8569b66481c64ebd25bab2e9bef9e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MarkNumbers:
+        m_Texture: {fileID: 2800000, guid: 779425fbc7974d3baa807f7d893f2f7c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats: []
+    m_Colors: []
+  m_BuildTextureStacks: []

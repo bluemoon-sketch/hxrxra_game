@@ -1,7 +1,5 @@
 using System;
-using System.IO;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Ponyeo
 {
@@ -32,100 +30,31 @@ namespace Ponyeo
             this.actor = actor;
             skin = actor.GetComponentInChildren<SkinnedMeshRenderer>(true);
             original = skin ? skin.sharedMesh : null;
-            if (!original) return;
+            if (!original || original.vertexCount != 33278) return;
             var bones = skin.bones;
             int index = Array.FindIndex(bones, b => b && b.name == "Head");
             if (index < 0) return;
             head = bones[index];
             bind = original.bindposes[index];
-            var data = Resources.Load<TextAsset>("WatcherFace");
+            var sculpt = Resources.Load<Mesh>("WatcherPortrait");
             var shader = Resources.Load<Shader>("WatcherDetail");
-            if (!data || !shader || !original.isReadable) return;
-            using var stream = new BinaryReader(new MemoryStream(data.bytes));
-            if (stream.ReadInt32() != 0x31434657 || stream.ReadInt32() != original.vertexCount)
+            if (!sculpt || !shader || sculpt.bindposes.Length != bones.Length ||
+                sculpt.blendShapeCount != 2)
             {
-                Debug.LogWarning("WatcherFace needs rebaking for this internist mesh.", actor);
+                Debug.LogWarning("Missing or incompatible internist portrait.", actor);
                 return;
             }
             originalMaterials = skin.sharedMaterials;
-            portrait = ReadSculpt(stream, index);
+            portrait = sculpt;
             detail = new Material(shader) { name = "Internist • enamel & metal" };
+            detail.SetTexture("_BaseMap", originalMaterials[0].GetTexture("_BaseMap"));
             skin.sharedMesh = portrait;
             skin.sharedMaterials = new[] { originalMaterials[0], detail };
         }
 
-        static Vector3[] Vectors(BinaryReader input, int count)
-        {
-            var result = new Vector3[count];
-            for (int i=0; i<count; i++)
-                result[i] = new Vector3(input.ReadSingle(),input.ReadSingle(),input.ReadSingle());
-            return result;
-        }
-
-        static int[] Indices(BinaryReader input)
-        {
-            var indices = new int[input.ReadInt32()];
-            for (int i=0; i<indices.Length; i++) indices[i] = input.ReadInt32();
-            return indices;
-        }
-
-        // Blender exports three absolute poses in the original skin's bind
-        // space. Only new dental, facial and instrument details are rigid.
-        Mesh ReadSculpt(BinaryReader input, int bone)
-        {
-            int count = input.ReadInt32();
-            var mesh = new Mesh { name = "Internist • portrait",
-                indexFormat = count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-            var basis = Vectors(input, count);
-            mesh.vertices = basis;
-            var uv = original.uv;
-            var weights = original.boneWeights;
-            var colors = new Color32[count];
-            Array.Resize(ref uv, count);
-            Array.Resize(ref weights, count);
-            for (int i=original.vertexCount; i<count; i++)
-            {
-                colors[i] = new Color32(input.ReadByte(),input.ReadByte(),input.ReadByte(),input.ReadByte());
-                weights[i] = new BoneWeight { boneIndex0=bone, weight0=1 };
-            }
-            mesh.colors32 = colors;
-            mesh.uv = uv;
-            mesh.bindposes = original.bindposes;
-            mesh.boneWeights = weights;
-            mesh.subMeshCount = 2;
-            mesh.SetTriangles(Indices(input),0);
-            mesh.SetTriangles(Indices(input),1);
-            mesh.RecalculateNormals();
-            var rest = mesh.normals;
-            var sourceNormals = original.normals;
-            var sourceVertices = original.vertices;
-            for (int i=0; i<sourceVertices.Length; i++)
-                if (sourceVertices[i] == basis[i]) rest[i] = sourceNormals[i];
-            var tangents = original.tangents;
-            Array.Resize(ref tangents, count);
-            foreach (string name in new[] { "Unhinge", "Rictus" })
-            {
-                var pose = Vectors(input, count);
-                mesh.vertices = pose;
-                mesh.RecalculateNormals();
-                var normals = mesh.normals;
-                for (int i=0; i<count; i++)
-                {
-                    pose[i] -= basis[i];
-                    normals[i] = pose[i].sqrMagnitude > 1e-12f ? normals[i]-rest[i] : Vector3.zero;
-                }
-                mesh.AddBlendShapeFrame(name, 100, pose, normals, null);
-            }
-            mesh.vertices = basis;
-            mesh.normals = rest;
-            mesh.tangents = tangents;
-            mesh.RecalculateBounds();
-            return mesh;
-        }
-
         internal void Sample(float seconds)
         {
-            if (!portrait || !skin) return;
+            if (!portrait || !skin || skin.sharedMesh != portrait) return;
             float t = seconds;
             float Ease(float a, float b) => Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
             float active = t < 0 ? 0 : 1 - Ease(.9f,1.41f);
@@ -145,8 +74,11 @@ namespace Ponyeo
                 skin.sharedMesh = original;
                 skin.sharedMaterials = originalMaterials;
             }
-            if (portrait) UnityEngine.Object.Destroy(portrait);
-            if (detail) UnityEngine.Object.Destroy(detail);
+            if (detail)
+            {
+                if (Application.isPlaying) UnityEngine.Object.Destroy(detail);
+                else UnityEngine.Object.DestroyImmediate(detail);
+            }
             portrait = null;
             detail = null;
         }

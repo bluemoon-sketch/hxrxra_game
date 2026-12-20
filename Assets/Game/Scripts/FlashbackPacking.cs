@@ -113,6 +113,7 @@ namespace Ponyeo {
                         =>supplies[(int)target].GetComponent<MeshFilter>(),
                     HomeTarget.Display=>wallDisplay.GetComponent<MeshFilter>(),
                     HomeTarget.Fridge=>room.FridgeDoor,
+                    HomeTarget.Door=>room.ExitDoor,
                     HomeTarget.Mochi=>room.MochiSkin,
                     HomeTarget.Computer=>room.Computer,
                     HomeTarget.Mirror=>room.MirrorFrame,
@@ -302,7 +303,13 @@ namespace Ponyeo {
                 grabbing=1-k;
             });
             item.gameObject.SetActive(false);
-            PlayItemPickup();
+            PlayItemPickup((HomeTarget)i switch{
+                HomeTarget.Cutters=>cuttersName,
+                HomeTarget.Bar=>crowbarName,
+                HomeTarget.Torch=>torchName,
+                HomeTarget.Cheese=>$"치즈 {startingCheese}개",
+                _=>throw new System.ArgumentOutOfRangeException(nameof(i))
+            });
             player.Animate("Idle",.17f);
             if(i==3){
                 cheeseCount=startingCheese;

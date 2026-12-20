@@ -2,7 +2,6 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-            UnityEngine.Rendering.RenderPipelineManager.endCameraRendering-=RenderRoomOutline;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         static readonly string[] titleEntries={"게임 시작","불러오기","설정","게임 종료"};
@@ -129,6 +128,7 @@ namespace Ponyeo {
         }
         void StopTitleMusic()=>StopMusic(ref titleMusic);
         void OnDisable(){
+            UnityEngine.Rendering.RenderPipelineManager.endCameraRendering-=RenderRoomOutline;
             StopTitleMusic();
             StopWardenMusic();
             StopMusic(ref bedroomMusic);

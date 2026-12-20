@@ -51,6 +51,7 @@ namespace Ponyeo {
         void RegisterRecord(RecordId id){
             if(records.Contains(id))return;
             records.Add(id);
+            NotifyAcquisition(RecordName(id));
             foreach(var notice in clinicNotices)
                 if(notice.id==id)notice.glow.SetActive(false);
             if(!ReadControls)return;
@@ -284,7 +285,7 @@ namespace Ponyeo {
             }else if(id is RecordId.DutyLog or RecordId.PharmacyNote){
                 var sheet=id==RecordId.DutyLog?dutySheet:pharmacyNote;
                 sheet.gameObject.SetActive(false);
-                PlayItemPickup();
+                PlayPickupSound();
             }else if(id==RecordId.Appeal){
                 appealSheet.gameObject.SetActive(false);
                 appealGlow.SetActive(false);

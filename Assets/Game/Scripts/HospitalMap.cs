@@ -7,7 +7,6 @@ namespace Ponyeo {
         public GameObject mapPickup,mapSparkle;
         public bool HasMap {get;private set;}
         bool mapOpen;
-        float mapNoticeUntil;
         const string mapKey=checkpoint+".map";
         const string firstFloorMapName="명숙 병원 1F 약도";
 
@@ -127,7 +126,7 @@ namespace Ponyeo {
                 yield return null;
             }
             HasMap=true;
-            PlayItemPickup();
+            PlayItemPickup(firstFloorMapName);
             RefreshMapPickup();
             paper.SetPositionAndRotation(paperRest,paperRotation);
             if(ReadControls){PlayerPrefs.SetInt(mapKey,1);PlayerPrefs.Save();}
@@ -157,7 +156,6 @@ namespace Ponyeo {
             player.PlaceCamera(1);
             opening.Begin(player,ArrivalDialogue.Scene.MapPickup);
             while(opening.BlocksInput)yield return null;
-            mapNoticeUntil=Time.time+2.6f;
             InSequence=false;
         }
 
@@ -487,6 +485,18 @@ namespace Ponyeo {
             _=>false
         };
 
+        void DrawLocationLegend(Rect close,bool outside){
+            float width=outside?208:152;
+            var row=new Rect(close.xMax-width,close.yMax+8,width,44);
+            GUI.DrawTexture(row,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.018f,.024f,.03f,.88f),0,8);
+            if(outside){
+                SafeText(row,"현재 위치   정문 밖",20,Color.white);
+                return;
+            }
+            GUI.DrawTexture(new Rect(row.x+12,row.y+6,26,32),MapInk.Arrow);
+            SafeText(new Rect(row.x+38,row.y,106,row.height),"현재 위치",20,Color.white);
+        }
+
         void DrawFloorMap(){
             if(Event.current.type!=EventType.Repaint)return;
             if(level==1){
@@ -499,9 +509,12 @@ namespace Ponyeo {
             GUI.color=new Color(.012f,.025f,.038f,.87f);
             GUI.DrawTexture(uiBounds,Texture2D.whiteTexture);
             GUI.color=Color.white;
+            var close=DrawSafeExit(Binding(Key.M),"닫기");
             var previous=GUI.matrix;
-            float scale=Mathf.Min(Screen.width/1127f,Screen.height/1396f)*.96f;
-            var start=new Vector2((Screen.width-1127*scale)*.5f,(Screen.height-1396*scale)*.5f);
+            // On narrow displays keep the plan clear of the controls and legend.
+            float right=(close.xMin-uiBounds.xMin-12)*Screen.width/uiBounds.width;
+            float scale=Mathf.Min(right/1127f,Screen.height/1396f)*.96f;
+            var start=new Vector2(Mathf.Min((Screen.width-1127*scale)*.5f,right-1127*scale),(Screen.height-1396*scale)*.5f);
             GUI.matrix=Matrix4x4.identity;
             GUI.DrawTexture(new Rect(start.x,start.y,1127*scale,1396*scale),level==1?outpatientMap:floorPlan);
             Color ink=new Color32(16,48,51,255),teal=new Color32(29,91,84,255),rust=new Color32(145,49,24,255);
@@ -540,10 +553,7 @@ namespace Ponyeo {
                 if(level==0)Print("정문",new Vector2(564,1301),29,rust);
             }
             DrawMapNotes(start,scale,here);
-            if(outside)Print("현재 위치   정문 밖",new Vector2(239,1301),25,rust);
-            else{
-                Print("현재 위치",new Vector2(258,1301),25,rust);
-                GUI.DrawTexture(new Rect(start.x+168*scale,start.y+1281*scale,32.5f*scale,40*scale),MapInk.Arrow);
+            if(!outside){
                 var look=floors[level].transform.InverseTransformDirection(player.view.transform.forward);
                 var pivot=start+here*scale;
                 GUIUtility.RotateAroundPivot(Mathf.Atan2(look.x,look.z)*Mathf.Rad2Deg,pivot);
@@ -552,7 +562,7 @@ namespace Ponyeo {
             }
             GUI.matrix=previous;
             GUI.contentColor=Color.white;
-            DrawSafeExit(Binding(Key.M),"닫기");
+            DrawLocationLegend(close,outside);
         }
     }
 }

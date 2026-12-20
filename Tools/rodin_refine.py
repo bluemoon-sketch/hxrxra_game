@@ -252,14 +252,14 @@ def temple_locks(trim):
         lock(trim,s,[(104,18,1455,5,3,62),(113,11,1412,9,7,65),
             (105,13,1379,6,5,68),(90,22,1351,.16,.13,56)],1)
         # The broad side sweep starts at the part, not halfway down the bang.
-        lock(trim,s,[(4,63,1611,1,2,12),(39,81,1614,15,11,22),
-            (71,95,1595,21,13,32),(97,98,1557,22,14,41),
-            (114,88,1512,22,15,50),(119,75,1469,21,15,59),
-            (116,68,1438,19,14,65),(108,67,1417,15,12,70),
-            (97,70,1403,10,8,73),(84,77,1395,5,4,72),
-            (71,84,1393,.17,.13,70)])
-        lock(trim,s,[(5,55,1613,1,1,15),(44,64,1619,21,14,24),
-            (84,67,1603,29,15,42),(111,68,1565,29,14,56),
+        lock(trim,s,[(4,67,1617,1,2,12),(40,82,1614,16,11,22),
+            (73,96,1597,21,14,32),(96,96,1552,22,15,41),
+            (110,87,1510,22,16,50),(116,70,1464,21,15,60),
+            (113,57,1436,19,14,66),(106,58,1411,16,13,70),
+            (95,67,1397,12,10,74),(82,74,1390,6,5,72),
+            (68,84,1387,.17,.13,70)])
+        lock(trim,s,[(5,55,1613,1,1,15),(44,64,1617,20,13,24),
+            (84,67,1601,28,15,42),(111,68,1565,29,14,56),
             (126,60,1522,25,14,68),(130,46,1474,23,12,76),
             (126,38,1441,21,11,78),(117,37,1421,17,10,78),
             (108,44,1407,10,8,74),(92,59,1396,.17,.12,72)],1)
@@ -269,10 +269,10 @@ def temple_locks(trim):
             (126,29,1532,20,13,73),(130,23,1499,15,10,78),
             (127,20,1470,6,5,81),(119,19,1450,.18,.12,83)],1)
         # Short inner curl and the fine flyaway on the far side of the ear.
-        lock(trim,s,[(35,91,1606,4,3,24),(67,110,1578,14,9,31),(87,113,1542,16,11,39),
-            (102,103,1504,15,11,47),(109,89,1469,13,11,52),
-            (106,80,1439,10,8,58),(96,79,1418,6,5,60),
-            (81,85,1407,.17,.13,61)],2)
+        lock(trim,s,[(35,93,1609,4,3,24),(70,111,1578,14,9,31),(88,112,1540,16,11,39),
+            (98,101,1502,15,11,47),(106,82,1465,14,12,52),
+            (106,67,1434,11,9,58),(98,69,1415,7,6,60),
+            (82,81,1402,.17,.13,61)],2)
         lock(trim,s,[(86,50,1583,4,4,51),(116,44,1549,13,9,72),
             (128,32,1517,14,10,77),(132,20,1480,11,8,80),
             (128,18,1450,7,6,84),(116,29,1426,.18,.14,82)],1)
@@ -1258,6 +1258,98 @@ def tail_follow(root):
     for e in defs.elems:
         if e.id==b'ObjectType':child(e,'Count').props[0]+=added[e.props[0]]
 
+def anchor_nape(root,body):
+    # The bib is bound to Chest. Keep the skin under its back edge on the
+    # same bone, then restore the original neck bend above the neckline.
+    x,y,z=coords(body).T
+    def ramp(a,b,u):
+        t=np.clip((u-a)/(b-a),0,1)
+        return t*t*(3-2*t)
+    shoulder=ramp(41,78,np.abs(x))
+    anchor=ramp(5,29,y+33*shoulder)*ramp(128,112,np.abs(x))*ramp(1363,1331,z)*ramp(1240,1270,z)
+    parents={c.props[1]:c.props[2] for c in child(root,'Connections').elems if c.props[0]==b'OO'}
+    clusters={c.props[1].split(b'\0')[0]:c for c in child(root,'Objects').elems
+              if c.props[2]==b'Cluster' and parents.get(parents.get(c.props[0]))==body.props[0]}
+    transfer=np.zeros(len(x))
+    for bone in (b'Head',b'Neck'):
+        cluster=clusters[bone]
+        ids=np.array(child(cluster,'Indexes').props[0])
+        weights=np.array(child(cluster,'Weights').props[0])
+        delta=weights*anchor[ids]
+        transfer[ids]+=delta
+        weights-=delta
+        write(cluster,'Indexes',ids[weights>0])
+        write(cluster,'Weights',weights[weights>0])
+    chest=clusters[b'Chest']
+    transfer[np.array(child(chest,'Indexes').props[0])]+=child(chest,'Weights').props[0]
+    write(chest,'Indexes',np.flatnonzero(transfer>0))
+    write(chest,'Weights',transfer[transfer>0])
+
+def mark_back_hair(body):
+    # Alpha above .73 in the inverted hair mask is free on the body atlas.
+    # Include the pale highlight strokes, which overlap skin tones in RGB.
+    x,y,z=coords(body).T
+    def ramp(a,b,t):
+        u=np.clip((t-a)/(b-a),0,1)
+        return u*u*(3-2*u)
+    cap=ramp(138,112,np.abs(x))*ramp(-26,15,y)*ramp(1410,1490,z)
+    cap*=ramp(1440,1515,z+np.minimum(y,65))
+    layer=child(body,'LayerElementColor')
+    colors=np.array(child(layer,'Colors').props[0]).reshape(-1,4)
+    # Face, brows and fringe occupy slot 1 and have their own shading.
+    faces=polys(body)
+    atlas=np.zeros(len(x),bool)
+    atlas[np.concatenate([f for f,m in zip(faces,material_ids(body)) if m==0])]=True
+    region=atlas&(cap>0)&(colors[:,3]==1)
+    colors[region,3]=.25*(1-cap[region])
+    write(layer,'Colors',colors)
+
+def blend_crown(body,tailor):
+    # The cap, fringe and temple locks have different UV projections. Give
+    # them one shared root projection in bind space, preserving hair alpha.
+    def ramp(a,b,x):
+        t=np.clip((x-a)/(b-a),0,1)
+        return t*t*(3-2*t)
+    for part in (body,tailor):
+        p=coords(part)
+        x,y,z=p.T
+        d=-y
+        a=np.abs(x)
+        layer=child(part,'LayerElementColor')
+        colors=np.array(child(layer,'Colors').props[0]).reshape(-1,4)
+        assert len(colors)==len(p)
+        # A curved band, wide at the middle and tapering toward the ties.
+        front=d+.0055*a*a
+        mask=ramp(-41,-9,d)*ramp(124,94,front)*ramp(123,93,a)*ramp(1555,1592,z)
+        mask*=ramp(103,79,a-.60*d) # clear of the navy bands
+        if part is tailor:
+            mask*=colors[:,3]<.999
+        # Roll the original ridges into a smooth dome. Keep the underside
+        # and the free lengths of the locks out of the deformation.
+        dome=1637-.0052*(d-20)**2-.00345*x*x-.000000035*x**4
+        before=z.copy()
+        if part is body:
+            cap=(colors[:,3]>.999)&(z>1570)
+            delta=dome-z
+            z+=cap*mask*ramp(-27,2,d)*ramp(91,57,d)*np.clip(delta,-8,8)*.78*ramp(23,9,np.abs(delta))
+        else:
+            z-=mask*ramp(115,78,front)*ramp(10,45,a)*ramp(120,89,a)*4.8
+        changed=before!=z
+        points=np.array(child(part,'Vertices').props[0]).reshape(-1,3)
+        points[changed,2]=z[changed]*.001
+        write(part,'Vertices',points)
+        faces=polys(part)
+        ids=np.concatenate(faces)
+        smooth_loops(part,p,ids,changed[ids])
+        # One byte per millimetre. Pad the transition so interpolating
+        # across its last triangle cannot pull in an unrelated coordinate.
+        start=np.cumsum([0]+[len(f) for f in faces[:-1]])
+        active=np.maximum.reduceat(mask[ids],start)>0
+        region=np.unique(ids[np.repeat(active,np.diff(np.r_[start,len(ids)]))])
+        colors[region,:2]=np.clip(np.stack([x[region]+128,d[region]+55],axis=1)/255,0,1)
+        colors[region,2]=1-mask[region]
+        write(layer,'Colors',colors)
+
 def finish(source,dest):
     assert os.path.abspath(source)!=os.path.abspath(dest)
     root,ver=parse_fbx.parse(source)
@@ -1330,6 +1422,9 @@ def finish(source,dest):
     blend_mobile_knuckles(root,tailor)
     refine_arms(root,tailor)
     fit_shorts(body,atlas)
+    anchor_nape(root,body)
+    blend_crown(body,tailor)
+    mark_back_hair(body)
     encode_bin.write(dest,serialize(root),ver)
 
 if __name__=='__main__':

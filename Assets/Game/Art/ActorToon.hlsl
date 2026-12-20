@@ -74,6 +74,13 @@ half3 PortraitFace(half3 base, float3 world, half3 normalWS, half3 viewWS, float
         half shadow=1-smoothstep(cutoff-.17,cutoff+.17,direct);
         shadow *= (1-.94*map.b)*lerp(.52,.64,cool);
         half3 shade=lerp(LightRamp(ROW_FACE,.94,cool).rgb,LightRamp(ROW_FACE,.19,cool).rgb,shadow);
+        // Follow the painted cheek strokes just below the lower eyelids.
+        // Tint the albedo so the fine lines and the beauty mark stay visible.
+        half2 cheek=half2(abs(face.x)-.58,face.y-.36);
+        cheek.y+=.12*cheek.x;
+        cheek/=half2(.49,.245);
+        half blush=saturate(1-dot(cheek,cheek));
+        base*=1+blush*blush*half3(.04,-.23,-.10);
     #else
         half light=FaceLight(map,dot(key,right),.49+.18*dot(normalWS,key));
         half3 shade=LightRamp(ROW_FACE,light,cool).rgb;

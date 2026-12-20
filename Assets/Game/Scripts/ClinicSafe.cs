@@ -25,7 +25,7 @@ namespace Ponyeo {
         Texture2D letter;
         readonly Dictionary<string,Material> safeMaterials=new();
         string pin="";
-        float wrongUntil,keyNoticeUntil;
+        float wrongUntil;
         AudioClip padClick;
         Vector2 safeAim;
         bool InspectingSafe=>safeView!=SafeView.None;
@@ -128,7 +128,6 @@ namespace Ponyeo {
         }
         bool inTrialSafe;
         bool VaultLocked=>inTrialSafe?trialState==TrialState.Locked:safeState==SafeState.Locked;
-        string safeNotice;
         Texture2D alphaTerminal;
         Transform numberPanel,letterPanel;
         int safePressed=-1;
@@ -170,7 +169,7 @@ namespace Ponyeo {
             var lamp=player.flashlight;
             float fov=cam.fieldOfView,beam=lamp.intensity,cone=lamp.spotAngle,inner=lamp.innerSpotAngle;
             lamp.spotAngle=80;lamp.innerSpotAngle=50;
-            pin="";wrongUntil=keyNoticeUntil=0;safeAim=Vector2.zero;
+            pin="";wrongUntil=0;safeAim=Vector2.zero;
             safeTarget=SafeTarget.None;
             try{
                 for(float t=0;t<.32f;t+=Time.deltaTime){
@@ -243,11 +242,9 @@ namespace Ponyeo {
                     }
                     else if(safeTarget==SafeTarget.Key){
                         AdvanceSafe(SafeState.CarryingKey);
-                        PlayItemPickup();
+                        PlayItemPickup(emergencyKeyName);
                         emergencyKey.SetActive(false);
                         safeTarget=SafeTarget.None;
-                        safeNotice="응급실 열쇠를 획득했다.";
-                        keyNoticeUntil=Time.time+2f;
                     }
                 }
             }finally{
@@ -424,7 +421,7 @@ namespace Ponyeo {
                 ScaleMode.StretchToFill,true,0,new Color(.08f,.09f,.1f),0,4);
             SafeText(key,label,19,Color.white);
         }
-        void DrawSafeExit(string alternate=null,string label="나가기"){
+        Rect DrawSafeExit(string alternate=null,string label="나가기"){
             float extra=0;
             if(alternate!=null){
                 int old=style.fontSize;style.fontSize=19;
@@ -440,6 +437,7 @@ namespace Ponyeo {
             }
             DrawEscapeKey(key);
             SafeText(new Rect(key.xMax+4,panel.y,84,54),label,23,Color.white);
+            return panel;
         }
         void DrawLetter(){
             SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
@@ -450,8 +448,6 @@ namespace Ponyeo {
         void DrawSafe(){
             if(safeView==SafeView.Moving)return;
             if(safeView==SafeView.Letter){DrawLetter();return;}
-            var white=new Color(.96f,.94f,.85f);
-            var dark=new Color(.02f,.026f,.027f,.9f);
             if(safeView==SafeView.Keypad){
                 SafeRect(uiBounds,new Color(.006f,.01f,.014f,.64f));
                 DrawSafeExit();
@@ -463,10 +459,7 @@ namespace Ponyeo {
             DrawSafeExit();
             bool focus=safeTarget!=SafeTarget.None;
             DrawAimDot();
-            if(Time.time<keyNoticeUntil){
-                var bar=new Rect(450,48,380,42);
-                SafeRect(bar,dark);SafeText(bar,safeNotice,19,white);
-            }
+            DrawAcquisition();
             if(focus)KeyPrompt(PromptAction.Inspect);
         }
     }

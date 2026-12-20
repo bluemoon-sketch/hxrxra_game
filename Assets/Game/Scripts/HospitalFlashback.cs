@@ -27,6 +27,7 @@ namespace Ponyeo {
             }else if(exploring){
                 DrawSelectionOutline();
                 player.DrawToolbelt(style,uiBounds);
+                DrawAcquisition();
                 if(roomPrompt.HasValue){
                     DrawAimDot();
                     KeyPrompt(roomPrompt.Value);

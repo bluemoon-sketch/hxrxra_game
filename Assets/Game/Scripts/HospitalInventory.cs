@@ -26,8 +26,53 @@ namespace Ponyeo {
         AudioClip itemPickup;
         AudioClip ItemPickupClip=>itemPickup?itemPickup:itemPickup=Resources.Load<AudioClip>("Foley/ItemPickup");
         const float itemPickupGain=.53f;
-        void PlayItemPickup(){
+        void PlayPickupSound(){
             if(cues&&ItemPickupClip)cues.PlayOneShot(ItemPickupClip,itemPickupGain);
+        }
+
+        const string emergencyKeyName="응급실 열쇠",generatorKeyName="비상발전기실 열쇠";
+        const string rustyKeyName="두껍게 녹슨 열쇠",cleanKeyName="제2 진료실 열쇠";
+        const string badgeName="피가 묻은 사원증",parkBadgeName="박정호의 사원증";
+        const string torchName="손전등",crowbarName="깨살 1호",cuttersName="깨살 3호";
+        readonly Queue<string> acquisitions=new();
+        float acquisitionElapsed;
+
+        void PlayItemPickup(string itemName){
+            PlayPickupSound();
+            NotifyAcquisition(itemName);
+        }
+
+        void NotifyAcquisition(string itemName){
+            char last=itemName[itemName.Length-1];
+            bool finalConsonant=last>='가'&&last<='힣'&&(last-'가')%28!=0;
+            acquisitions.Enqueue(itemName+(finalConsonant?"을":"를")+" 획득했다.");
+        }
+
+        // Count only visible time. Dialogue and close-ups can follow a pickup immediately.
+        void DrawAcquisition(){
+            if(acquisitions.Count==0||Event.current.type!=EventType.Repaint)return;
+            GUI.color=GUI.contentColor=Color.white;
+            string message=acquisitions.Peek();
+            int old=style.fontSize;
+            style.fontSize=19;
+            float width=Mathf.Max(380,Mathf.Ceil(style.CalcSize(new GUIContent(message)).x)+40);
+            style.fontSize=old;
+            float top=displayedBoss&&displayedBoss.HP>0?72:48;
+            var bar=new Rect(640-width*.5f,top,width,42);
+            SafeRect(bar,new Color(.02f,.026f,.027f,.9f));
+            SafeText(bar,message,19,new Color(.96f,.94f,.85f));
+
+            var key=new Rect(563,bar.yMax+10,60,36);
+            DrawKeycap(key,"TAB");
+            var label=new Rect(key.xMax+6,key.y,88,key.height);
+            SafeText(new Rect(label.x+1,label.y+2,label.width,label.height),"인벤토리",19,Color.black);
+            SafeText(label,"인벤토리",19,Color.white);
+
+            acquisitionElapsed+=Time.unscaledDeltaTime;
+            if(acquisitionElapsed>=2f){
+                acquisitions.Dequeue();
+                acquisitionElapsed=0;
+            }
         }
 
         void SelectInventoryTab(InventoryTab tab){
@@ -55,13 +100,13 @@ namespace Ponyeo {
             if((releasedDoors&scopeLocks)==scopeLocks)
                 inventory.Add((scopeKeyName,Resources.Load<Texture2D>("WardClutter/EndoscopyKeyIcon"),full,ItemView.EndoscopyKey));
             if(HasRustyExamKey)
-                inventory.Add(("두껍게 녹슨 열쇠",Resources.Load<Texture2D>("ExamKey/InventoryKey"),full,ItemView.RustyExamKey));
+                inventory.Add((rustyKeyName,Resources.Load<Texture2D>("ExamKey/InventoryKey"),full,ItemView.RustyExamKey));
             if(lab.Complete)
-                inventory.Add(("제2 진료실 열쇠",Resources.Load<Texture2D>("ExamKey/InventoryClean"),full,ItemView.CleanExamKey));
+                inventory.Add((cleanKeyName,Resources.Load<Texture2D>("ExamKey/InventoryClean"),full,ItemView.CleanExamKey));
             if(safeState>=SafeState.CarryingKey)
-                inventory.Add(("응급실 열쇠",Resources.Load<Texture2D>("ClinicSafe/InventoryKey"),full,ItemView.EmergencyKey));
+                inventory.Add((emergencyKeyName,Resources.Load<Texture2D>("ClinicSafe/InventoryKey"),full,ItemView.EmergencyKey));
             if((releasedDoors&DoorLock.Generator)!=0)
-                inventory.Add(("비상발전기실 열쇠",Resources.Load<Texture2D>("ClinicSafe/GeneratorKeyIcon"),full,ItemView.GeneratorKey));
+                inventory.Add((generatorKeyName,Resources.Load<Texture2D>("ClinicSafe/GeneratorKeyIcon"),full,ItemView.GeneratorKey));
         }
 
         void CollectItems(Rect full){
@@ -71,17 +116,17 @@ namespace Ponyeo {
                 inventory.Add((ringName,Resources.Load<Texture2D>("WardClutter/KeepsakeIcon"),full,ItemView.DiamondRing));
             if(hasKnight)inventory.Add((knightName,knightArt,ChipFace(ItemView.Knight),ItemView.Knight));
             // The badge print atlas contains both sides. Show only the front in the grid.
-            if(HasStaffBadge)inventory.Add(("피가 묻은 사원증",badgeArt,new Rect(.003f,.003f,.494f,.994f),ItemView.Badge));
-            if(HasParkBadge)inventory.Add(("박정호의 사원증",parkArt,new Rect(.003f,.003f,.494f,.994f),ItemView.ParkBadge));
+            if(HasStaffBadge)inventory.Add((badgeName,badgeArt,new Rect(.003f,.003f,.494f,.994f),ItemView.Badge));
+            if(HasParkBadge)inventory.Add((parkBadgeName,parkArt,new Rect(.003f,.003f,.494f,.994f),ItemView.ParkBadge));
             if(fuseCount>0)inventory.Add(("퓨즈",Resources.Load<Texture2D>("Doors/FuseIcon"),full,ItemView.Fuse));
             if(HasMap){
                 if(!floorPlan)floorPlan=Resources.Load<Texture2D>("HospitalPlan");
                 inventory.Add((firstFloorMapName,floorPlan,full,ItemView.Map));
             }
             var belt=player.toolbelt;
-            if(HasSlot(0))inventory.Add(("손전등",belt,new Rect(0,0,1f/3,1),ItemView.Torch));
-            if(HasSlot(1))inventory.Add(("깨살 1호",belt,new Rect(1f/3,0,1f/3,1),ItemView.Crowbar));
-            if(HasSlot(2))inventory.Add(("깨살 3호",belt,new Rect(2f/3,0,1f/3,1),ItemView.Cutters));
+            if(HasSlot(0))inventory.Add((torchName,belt,new Rect(0,0,1f/3,1),ItemView.Torch));
+            if(HasSlot(1))inventory.Add((crowbarName,belt,new Rect(1f/3,0,1f/3,1),ItemView.Crowbar));
+            if(HasSlot(2))inventory.Add((cuttersName,belt,new Rect(2f/3,0,1f/3,1),ItemView.Cutters));
             if(cheeseCount>0)inventory.Add(("치즈",CheeseIcon,full,ItemView.Cheese));
         }
 
@@ -105,14 +150,15 @@ namespace Ponyeo {
         void CloseInventory(){
             usingReader=InventoryOpen=inventoryMapOpen=recordLetterOpen=false;
             inventory.Clear();
-            Resume(false);
+            Resume(ViewingBoard);
             resumeFrame=Time.frameCount;
         }
+        bool BrowsingLoot=>ViewingBoard||safeView==SafeView.Contents;
         bool InventoryPressed(Keyboard k)=>Down(Key.I)||(k.tabKey.wasPressedThisFrame&&!k.altKey.isPressed);
         bool HandleInventory(Keyboard k){
             bool toggle=InventoryPressed(k);
             if(!InventoryOpen){
-                if((BlockInput&&!exploring)||!toggle)return false;
+                if((BlockInput&&!exploring&&!BrowsingLoot)||!toggle)return false;
                 CollectInventory();
                 InventoryOpen=true;
                 Resume(true);

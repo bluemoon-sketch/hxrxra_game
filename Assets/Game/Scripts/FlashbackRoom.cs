@@ -13,6 +13,7 @@ namespace Ponyeo {
         public SkinnedMeshRenderer MochiSkin {get;private set;}
         public MeshFilter Computer {get;}
         public MeshFilter FridgeDoor {get;}
+        public MeshFilter ExitDoor {get;}
         public MeshFilter MirrorFrame {get;}
         public Transform Mirror {get;}
         public Matrix4x4 ComputerMask {get;}
@@ -58,6 +59,7 @@ namespace Ponyeo {
             Solid(cooler,new Vector3(.019f,.556f,-.272f),new Vector3(.079f,.93f,.544f));
             Place("Exit",new Vector3(.10f,0,-2.04f),180);
             exit=Place("ExitLeaf",new Vector3(.568f,0,-2.04f),180,"Exit");
+            ExitDoor=exit.GetComponentInChildren<MeshFilter>();
             Solid(exit,new Vector3(.468f,1.05f,0),new Vector3(.934f,2.1f,.062f));
 
             var key=Lamp("Warm ceiling",new Vector3(-.23f,2.49f,-.18f),new Color(1,.84f,.77f),4.3f,5.6f,1u);

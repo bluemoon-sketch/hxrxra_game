@@ -88,7 +88,8 @@ namespace Ponyeo {
             page=destination;
             if(!MenuPromptOpen)return;
             if(page==LoadPrompt&&PlayerPrefs.HasKey(checkpoint)){
-                saveLocation=PlayerPrefs.GetString(locationKey,LegacySaveLocation(PlayerPrefs.GetInt(checkpoint)));
+                int id=PlayerPrefs.GetInt(checkpoint);
+                saveLocation=id==scopeTwoCheckpoint?LegacySaveLocation(id):PlayerPrefs.GetString(locationKey,LegacySaveLocation(id));
                 saveTime=PlayerPrefs.GetString(saveTimeKey,"기록 없음");
             }
             confirmSelected=false;

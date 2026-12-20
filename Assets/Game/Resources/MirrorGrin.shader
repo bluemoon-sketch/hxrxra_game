@@ -8,50 +8,70 @@ Shader "Horora/MirrorGrin" {
         _Tears("Tears",Range(0,1))=0
     }
     SubShader {
-        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" }
-        Pass {
-            Cull Off
-            HLSLPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
+        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "UniversalMaterialType"="Unlit" }
+        Cull Off
+        HLSLINCLUDE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            #include "../Art/ActorToon.hlsl"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             CBUFFER_START(UnityPerMaterial)
             float4 _BaseColor;
             float4x4 _WorldToHead;
             float _Grin,_Tears;
             CBUFFER_END
-            struct V { float4 position:SV_POSITION; float2 uv:TEXCOORD0; float3 normal:TEXCOORD1; float3 world:TEXCOORD2; };
-            V vert(float4 p:POSITION,float3 normal:NORMAL,float2 uv:TEXCOORD0){
+            float3 MirrorWorld(float3 p, out float lift) {
                 // Round the chin only on the reflected face. Fade before the neck seam and lower lip.
                 float3 world=TransformObjectToWorld(p.xyz);
                 float3 jaw=mul(_WorldToHead,float4(world,1)).xyz;
                 float arc=-.0063+6.5*jaw.x*jaw.x;
                 float weight=smoothstep(.047,.057,abs(jaw.z))*(1-smoothstep(.032,.048,abs(jaw.x)));
                 weight*=1-smoothstep(0,.007,jaw.y-arc);
-                float lift=(arc-jaw.y)*weight*.94*smoothstep(0,.52,_Grin);
-                world+=_WorldToHead[1].xyz*lift;
+                lift=(arc-jaw.y)*weight*.94*smoothstep(0,.52,_Grin);
+                return world+_WorldToHead[1].xyz*lift;
+            }
+        ENDHLSL
+        Pass {
+            Tags { "LightMode"="UniversalForwardOnly" }
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #define _PORTRAIT 1
+            #include "../Art/Rodin/HororaSurface.hlsl"
+            struct V { float4 position:SV_POSITION; float2 uv:TEXCOORD0; float2 edge:TEXCOORD1; float3 world:TEXCOORD2; half3 paint:TEXCOORD3; half fog:TEXCOORD4; };
+            V vert(float4 p:POSITION,float3 normal:NORMAL,float2 uv:TEXCOORD0,half4 paint:COLOR){
+                float lift;
+                float3 world=MirrorWorld(p.xyz,lift);
                 // Keep the original planar face projection locked to the mouth.
                 uv.y+=lift*(973.0/1586.0);
                 V o;o.position=TransformWorldToHClip(world);o.uv=uv;
-                o.normal=TransformObjectToWorldNormal(normal);
                 o.world=world;
+                o.edge=float2(dot(TransformObjectToWorldNormal(normal),GetWorldSpaceNormalizeViewDir(world)),1-paint.a);
+                o.paint=half3(paint.rg,1-paint.b);
+                o.fog=ComputeFogFactor(o.position.z);
                 return o;
             }
             float disk(float2 d,float r){return 1-smoothstep(r-.6,r+.6,length(d));}
             half4 frag(V i):SV_Target{
                 // The Twins_Body face patch is projected in the front design's pixel space.
-                float2 p=float2(i.uv.x*992-495.5,(1-i.uv.y)*1586-214);
+                float2 p=PortraitPixels(i.uv);
                 float a=abs(p.x);
                 float s=_Grin;
                 float3 tex=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).rgb;
-                float3 view=GetWorldSpaceNormalizeViewDir(i.world);
-                float3 n=normalize(i.normal);
-                n*=dot(n,view)<0?-1:1;
-                float3 color=PortraitFace(tex,i.world,n,view,p/92,1)*PortraitExposure(_BaseColor.rgb);
+                half cool=1-smoothstep(.14,.67,_BaseColor.g);
+                half3 lit=tex*PortraitHairTint(i.edge);
+                float3 color=ApplyCrown(lit,tex,i.paint,cool)*PortraitExposure(_BaseColor.rgb);
+                #if defined(_SCREEN_SPACE_OCCLUSION)
+                    half ao=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.position)).directAmbientOcclusion;
+                    color*=ao;
+                #endif
+                half fog=InitializeInputDataFog(float4(i.world,1),i.fog);
+                color=MixFog(color,fog);
+                if (IsFringe(i.uv)) return half4(color,1);
                 float mask=1-smoothstep(.64,1.05,length((p-float2(0,26))/float2(87,81)));
-                float3 cold=tex*float3(.49,.49,.55);
+                float3 cold=color*float3(.94,.92,.99);
                 float2 eye=float2(a-47,p.y-2);
                 float hollow=length(eye/float2(32,23));
                 cold*=.16+.84*smoothstep(.42,1.36,hollow);
@@ -87,6 +107,37 @@ Shader "Horora/MirrorGrin" {
                 float3 blood=float3(.28,.002,.008)+float3(.37,.018,.014)*saturate(.42+x*.28)+shine*float3(.74,.36,.31);
                 color=lerp(color,blood,spill*smoothstep(0,.06,_Tears));
                 return half4(color,1);
+            }
+            ENDHLSL
+        }
+        // Keep the same occlusion as the player when the mirror swaps materials.
+        // Both prepasses must also follow the reflected chin as the smile grows.
+        Pass {
+            Tags { "LightMode"="DepthOnly" }
+            ColorMask R
+            HLSLPROGRAM
+            #pragma vertex MirrorDepth
+            #pragma fragment Depth
+            float4 MirrorDepth(float3 p:POSITION):SV_POSITION {
+                float lift;
+                return TransformWorldToHClip(MirrorWorld(p,lift));
+            }
+            half Depth(float4 p:SV_POSITION):SV_Target { return p.z; }
+            ENDHLSL
+        }
+        Pass {
+            Tags { "LightMode"="DepthNormalsOnly" }
+            HLSLPROGRAM
+            #pragma vertex MirrorNormals
+            #pragma fragment DepthNormalsFragment
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/UnlitDepthNormalsPass.hlsl"
+            Varyings MirrorNormals(Attributes input) {
+                Varyings o=DepthNormalsVertex(input);
+                float lift;
+                o.positionCS=TransformWorldToHClip(MirrorWorld(input.positionOS.xyz,lift));
+                return o;
             }
             ENDHLSL
         }

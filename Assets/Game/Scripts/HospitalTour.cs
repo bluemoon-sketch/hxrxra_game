@@ -1,5 +1,3 @@
-
-            UnityEngine.Rendering.RenderPipelineManager.endCameraRendering+=RenderRoomOutline;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using System.Collections;
@@ -58,6 +56,7 @@ namespace Ponyeo {
         public AudioClip wind,swish,blow;
         DoorAudio doorAudio;
         void OnEnable(){
+            UnityEngine.Rendering.RenderPipelineManager.endCameraRendering+=RenderRoomOutline;
             entrance=Resources.Load<AudioClip>("Foley/Entrance");
             doorAudio??=new DoorAudio();
         }
@@ -154,13 +153,13 @@ namespace Ponyeo {
             EnterLevel(dest,descending);
             SaveEntry(level*2+(descending?1:0));
         }
-        void EnterLevel(int dest,bool descending,bool beforeWardDoor=false,bool atNeurology=false,bool atRecovery=false){
+        void EnterLevel(int dest,bool descending,bool beforeWardDoor=false,bool atNeurology=false,bool atScopeTwo=false){
             arrivalFrom=-1;
             ActivateLevel(dest);
             bool northLanding=descending||dest!=0;
             var entry=northLanding?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f);
-            if(atRecovery){
-                entry=scopeTwo.transform.TransformPoint(0,.01f,-1.06f);
+            if(atScopeTwo){
+                entry=scopeHall.transform.position+Vector3.left*1.06f+Vector3.up*.01f;
                 if(player.Tool!=1)player.ToggleEquipment(1);
             }else if(atNeurology){
                 // Resume on the corridor side, facing into the room, clear of the puzzle trigger.
@@ -175,7 +174,10 @@ namespace Ponyeo {
                 entry=new Vector3(door.transform.position.x,.03f,door.transform.position.z+1.1f);
             }
             player.Teleport(entry);
-            if(northLanding){player.yaw=180;player.transform.rotation=Quaternion.Euler(0,180,0);}
+            if(northLanding){
+                player.yaw=atScopeTwo?270:180;
+                player.transform.rotation=Quaternion.Euler(0,player.yaw,0);
+            }
             SetAtmosphere(true);Physics.SyncTransforms();
         }
         public bool PatientGimmickCleared {get;private set;}
@@ -393,7 +395,7 @@ namespace Ponyeo {
 #endif
             if(guidePage!=0){UpdateSurvivalGuide(k);return;}
             if(EatingCheese&&!paused)UpdateCheese();
-            if(player.hp<=0&&Entered&&!onTitle&&!ending)ShowEnding(false);
+            if(player.hp<=0&&Entered&&!onTitle&&!ending&&!watcherStrike)ShowEnding(false);
             if(ending){
                 UpdateEndingInput(k,clearedDemo,Time.unscaledTime-endingStarted);
                 return;
@@ -427,12 +429,13 @@ namespace Ponyeo {
                 else if(openSheet==RecordId.ParkJournal)ScrollReadingPage(k);
                 return;
             }
+            if(labView!=LabView.None){UpdateLabView(k);return;}
+            if(BrowsingLoot&&ReadControls&&!opening.BlocksInput&&HandleInventory(k))return;
             if(ViewingBoard){
                 if(opening.BlocksInput)opening.Frame(ReadControls);
                 else UpdateBoard(k);
                 return;
             }
-            if(labView!=LabView.None){UpdateLabView(k);return;}
 #if !HORORA_DEMO
             if(ReadControls&&HandleCheats(k))return;
 #endif
@@ -456,7 +459,7 @@ namespace Ponyeo {
             CheckHallBlocks();
             CheckStorageEntry();
             CheckGeneratorEntry();
-            CheckRecoveryEntry();
+            CheckScopeTwoEntry();
             ScanInteractions();
         }
         float quickSaveUntil;
@@ -525,14 +528,15 @@ namespace Ponyeo {
                 DrawSafeExit();
                 return;
             }
+            if(labView!=LabView.None){DrawLabView();return;}
+            if(InventoryOpen){DrawInventory();return;}
             if(ViewingBoard){
                 DrawSelectionOutline();
                 DrawSafeExit();
+                DrawAcquisition();
                 if(hoveredPaper)KeyPrompt(PromptAction.Inspect,uiBounds.yMax-38f);
                 return;
             }
-            if(labView!=LabView.None){DrawLabView();return;}
-            if(InventoryOpen){DrawInventory();return;}
             if(mapOpen){DrawFloorMap();return;}
             if(Hidden&&!paused){DrawSlit();return;}
             if(paused){Menu();return;}
@@ -544,11 +548,8 @@ namespace Ponyeo {
             DrawCheeseBubble();
             player.DrawToolbelt(style,uiBounds);
             DrawQuickSave();
-            if(Time.time<linenNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"치즈 {cheesePerLoad}개 획득",style);
-            else if(Time.time<readerNoticeUntil)GUI.Label(new Rect(390,58,500,36),"아무 효과가 없었다.",style);
-            else if(Time.time<labNoticeUntil)GUI.Label(new Rect(390,58,500,36),"제2 진료실 열쇠 획득",style);
-            else if(Time.time<chipNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{chipNotice} 획득    [{Binding(Key.I)} / Tab] 인벤토리",style);
-            else if(Time.time<mapNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{firstFloorMapName} 획득    [{Binding(Key.M)}] 지도 열기",style);
+            if(Time.time<readerNoticeUntil)GUI.Label(new Rect(390,58,500,36),"아무 효과가 없었다.",style);
+            else DrawAcquisition();
             if(neuroPick!=null){
                 if(preview>=0)KeyPrompt(PromptAction.Place);
                 OptionText(new Rect(1000,615,240,38),"ESC   취소",InteractionLabel(17),Color.white);

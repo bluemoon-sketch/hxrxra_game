@@ -234,7 +234,7 @@ namespace Ponyeo {
             if(generatorFuseTaken||fuseCaseState!=CaseState.Open)return;
             generatorFuseTaken=true;
             fuseCount++;
-            PlayItemPickup();
+            PlayItemPickup("퓨즈");
             if(ReadControls){SaveFuses();PlayerPrefs.Save();}
             if(TrialFuseTaken)opening.Begin(player,ArrivalDialogue.Scene.BothFuses);
         }
@@ -288,8 +288,8 @@ namespace Ponyeo {
             foreach(var (fixture,lens,pool) in Fluorescents(floors[1].transform)){
                 pool.color=FluorescentWhite;
                 var at=fixture.localPosition;
-                // Older scenes still have the original fixture inside the neurology ceiling breach.
-                if(at.x==breach.x&&at.z==breach.z){
+                // Previously loaded scenes can retain fixtures across the two ceiling openings.
+                if((at.x==breach.x&&at.z==breach.z)||(at.x== -12.25f&&at.z==19.25f)){
                     fixture.gameObject.SetActive(false);
                     pool.gameObject.SetActive(false);
                     continue;

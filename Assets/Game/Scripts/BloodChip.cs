@@ -16,7 +16,6 @@ namespace Ponyeo {
         Texture2D chipArt;
         Material chipPrint;
         bool sawRookOnPickup;
-        float chipNoticeUntil;
 
         // The two prints share a single atlas. Carry the edge inserts around the bevel.
         static Mesh MakeChip(){
@@ -95,9 +94,7 @@ namespace Ponyeo {
         void FinishBloodChipPickup(){
             if(chipState!=ChipState.Missing)return;
             SaveChip(sawRookOnPickup?ChipState.Identified:ChipState.Collected);
-            PlayItemPickup();
-            chipNotice=ChipName;
-            chipNoticeUntil=Time.time+2.2f;
+            PlayItemPickup(ChipName);
         }
         void IdentifyChip(){
             // During pickup the chip has no inventory slot yet. Commit both states on ESC.
@@ -114,7 +111,6 @@ namespace Ponyeo {
         const string sujinKey=checkpoint+".sujin",pawnName="폰 문양의 칩";
         const int pawnInBag=-1;
         int pawnLocation;
-        string chipNotice;
         GameObject pawnDrop,pawnGlow;
         Material pawnPrint;
         Texture2D pawnArt;
@@ -139,9 +135,7 @@ namespace Ponyeo {
                 PlayerPrefs.SetInt(badgeFirstKey,badgeBeforeSujin?1:0);
                 PlayerPrefs.Save();
             }
-            PlayItemPickup();
-            chipNotice=pawnName;
-            chipNoticeUntil=Time.time+2.2f;
+            PlayItemPickup(pawnName);
             opening.Begin(player,badgeBeforeSujin?ArrivalDialogue.Scene.PawnAfterBadge:ArrivalDialogue.Scene.PawnPickup);
         }
         void FindPawn(Vector3 pos){

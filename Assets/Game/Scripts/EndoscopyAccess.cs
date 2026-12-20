@@ -15,41 +15,42 @@ namespace Ponyeo {
         float scopeErrorUntil,scopePressUntil;
         int scopePressed=-1;
 
-        bool enteredRecovery,approachingRecovery;
-        const string recoveryDoorsKey=checkpoint+".recoveryDoors";
+        bool enteredScopeTwo,approachingScopeTwo;
+        const string scopeDoorsKey=checkpoint+".recoveryDoors";
 
-        void CheckRecoveryEntry(){
-            if(enteredRecovery)return;
-            if(level!=1||!Entered||!scopeTwo.Open){
-                approachingRecovery=false;
+        void CheckScopeTwoEntry(){
+            if(enteredScopeTwo)return;
+            if(level!=1||!Entered||!scopeHall.Open){
+                approachingScopeTwo=false;
                 return;
             }
-            var p=scopeTwo.transform.InverseTransformPoint(player.transform.position);
-            if(Mathf.Abs(p.x)>scopeTwo.span*.5f||Mathf.Abs(p.z)>1.6f){
-                approachingRecovery=false;
+            // The east entrance faces the corridor. Save only on a westbound crossing.
+            var p=player.transform.position-scopeHall.transform.position;
+            if(Mathf.Abs(p.z)>scopeHall.span*.5f||Mathf.Abs(p.x)>1.6f){
+                approachingScopeTwo=false;
                 return;
             }
-            if(p.z>0)approachingRecovery=true;
-            if(!approachingRecovery||p.z>-.22f)return;
-            enteredRecovery=true;
-            SaveEntry(recoveryCheckpoint);
+            if(p.x>0)approachingScopeTwo=true;
+            if(!approachingScopeTwo||p.x>-.22f)return;
+            enteredScopeTwo=true;
+            SaveEntry(scopeTwoCheckpoint);
         }
 
         // Keep the physical swing independent of badge permissions. The route is open on a skip.
-        HospitalDoor[] RecoveryRoute()=>new[]{stairDoors[1],neuroDoor,thoracicDoor,scopeHall,scopeTwo};
-        void SaveRecoveryDoors(){
-            var route=RecoveryRoute();
+        HospitalDoor[] ScopeRoute()=>new[]{stairDoors[1],neuroDoor,thoracicDoor,scopeHall};
+        void SaveScopeDoors(){
+            var route=ScopeRoute();
             int state=0;
             for(int i=0;i<route.Length;i++)
                 if(route[i].Open)state|=(route[i].Side>0?1:2)<<(2*i);
-            PlayerPrefs.SetInt(recoveryDoorsKey,state);
+            PlayerPrefs.SetInt(scopeDoorsKey,state);
         }
-        void RestoreRecoveryDoors(bool skip){
-            var route=RecoveryRoute();
-            int state=PlayerPrefs.GetInt(recoveryDoorsKey);
+        void RestoreScopeDoors(bool skip){
+            var route=ScopeRoute();
+            int state=PlayerPrefs.GetInt(scopeDoorsKey);
             for(int i=0;i<route.Length;i++){
                 int swing=(state>>(2*i))&3;
-                if(skip||swing!=0)route[i].Swing(1,skip||swing==1?1:-1);
+                if(skip||swing!=0||route[i]==scopeHall)route[i].Swing(1,!skip&&swing==2?-1:1);
             }
         }
 

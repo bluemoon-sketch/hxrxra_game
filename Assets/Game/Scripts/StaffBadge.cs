@@ -125,17 +125,17 @@ namespace Ponyeo {
             int key=System.Array.FindIndex(guardKeys,k=>k.view==rotatingItem);
             if(key>=0){
                 ReleaseDoor(guardKeys[key].door,guardKeyCheckpoint);
-                PlayItemPickup();
+                PlayItemPickup(guardKeys[key].label);
             }else if(rotatingItem==ItemView.PediatricKey){
                 ReleaseDoor(DoorLock.Pediatrics);
-                PlayItemPickup();
+                PlayItemPickup(pediatricKeyName);
                 BeginCrawlerEncounter();
             }else if(rotatingItem==ItemView.EndoscopyKey){
                 ReleaseDoor(scopeLocks);
-                PlayItemPickup();
+                PlayItemPickup(scopeKeyName);
             }else if(rotatingItem==ItemView.DiamondRing){
                 RememberLoot(CrawlerLoot.Ring);
-                PlayItemPickup();
+                PlayItemPickup(ringName);
             }else if(rotatingItem==ItemView.Fuse){
                 TakeGeneratorFuse();
             }else if(rotatingItem==ItemView.Chip){
@@ -146,12 +146,12 @@ namespace Ponyeo {
                 TakePawn();
             }else if(rotatingItem==ItemView.RustyExamKey){
                 SetRustyExamKey(true);
-                PlayItemPickup();
+                PlayItemPickup(rustyKeyName);
                 if(ReadControls){PlayerPrefs.SetInt(examKeySave,1);PlayerPrefs.Save();}
                 opening.Begin(player,ArrivalDialogue.Scene.RustyExamKey);
             }else if(rotatingItem==ItemView.Badge){
                 SetStaffBadge(true);
-                PlayItemPickup();
+                PlayItemPickup(badgeName);
                 if(ReadControls){PlayerPrefs.SetInt(badgeKey,1);PlayerPrefs.Save();}
                 opening.Begin(player,pawnLocation!=0?ArrivalDialogue.Scene.BadgeAfterSujin:ArrivalDialogue.Scene.StaffBadge);
             }

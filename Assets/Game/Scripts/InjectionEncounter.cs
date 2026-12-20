@@ -449,7 +449,7 @@ namespace Ponyeo {
                 }
                 // The card is in her hand. Show its front before the first line.
                 HasParkBadge=true;
-                PlayItemPickup();
+                PlayItemPickup(parkBadgeName);
                 appealGlow.SetActive(true);
                 if(ReadControls){PlayerPrefs.SetInt(parkBadgeKey,1);PlayerPrefs.Save();}
                 opening.Begin(player,ArrivalDialogue.Scene.ParkBadge);

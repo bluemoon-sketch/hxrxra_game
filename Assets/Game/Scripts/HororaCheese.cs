@@ -13,7 +13,7 @@ namespace Ponyeo {
         float wedgeScale;
         internal bool EatingCheese {get;private set;}
         bool CanEatCheese=>!EatingCheese&&cheeseCount>0&&player.hp>0&&player.hp<100
-            &&!player.Busy&&!player.TurningBack&&!InSequence;
+            &&!player.Busy&&!player.TurningBack&&!InSequence&&!ViewingBoard;
 
         const string linenCheeseKey=cheeseKey+".linen";
         const int cheesePerLoad=3;
@@ -27,7 +27,6 @@ namespace Ponyeo {
         };
         readonly Transform[] linenCheese=new Transform[linenSpots.Length];
         int collectedLinen;
-        float linenNoticeUntil;
 
         Material CheeseFinish(){
             if(!cheeseMaterial){
@@ -100,9 +99,8 @@ namespace Ponyeo {
             collectedLinen|=1<<best;
             linenCheese[best].gameObject.SetActive(false);
             cheeseCount+=cheesePerLoad;
-            PlayItemPickup();
+            PlayItemPickup($"치즈 {cheesePerLoad}개");
             if(ReadControls){SaveCheese();PlayerPrefs.Save();}
-            linenNoticeUntil=Time.time+2f;
             if(first)opening.Begin(player,ArrivalDialogue.Scene.LinenCheese);
         }
 
