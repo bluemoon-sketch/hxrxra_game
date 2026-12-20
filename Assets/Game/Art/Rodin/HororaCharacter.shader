@@ -2,6 +2,7 @@ Shader "Horora/Character" {
     Properties {
         [MainTexture] _BaseMap("Texture", 2D) = "white" {}
         [MainColor] _BaseColor("Tint", Color) = (1,1,1,1)
+        [NoScaleOffset] _FringeMap("Bangs", 2D) = "white" {}
         [NoScaleOffset] _FaceMap("Face light thresholds", 2D) = "black" {}
         [NoScaleOffset] _ActorLUT("Actor lighting", 2D) = "white" {}
         [Toggle(_PONYEO)] _Ponyeo("Ponyeo", Float) = 0
@@ -40,6 +41,9 @@ Shader "Horora/Character" {
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            TEXTURE2D(_FringeMap);
+            SAMPLER(sampler_FringeMap);
 
             struct CharacterData {
                 float4 positionCS : SV_POSITION;
@@ -151,11 +155,42 @@ Shader "Horora/Character" {
             }
             #endif
 
-            // RGB is white outside the crown and sports shorts. Alpha remains the hair mask.
-            half3 FinishDetails(half3 color, half3 data, float3 n, half cool, float height) {
+            // Vertex RGB carries material masks and local shading on the hair and clothing.
+            half3 FinishDetails(half3 color, half3 data, float2 uv, float3 view, float3 n, half cool, float height) {
                 half3 field = 1 - data;
                 half light = .5 + .5 * dot(n, PortraitKey());
                 #if !defined(_PORTRAIT) && !defined(_TAILOR)
+                // Tail vertices reserve R=.02 to .055, below the clothing mask.
+                if (data.r > .014 && data.r < .062 && data.b > .99) {
+                    half taper = saturate((data.r-.02)/.035);
+                    float2 distanceToStroke = abs(data.g - float2(.522,.421));
+                    float aa = clamp(.5*fwidth(data.g),.002,.035);
+                    half2 strokes = 1-smoothstep(-aa,aa,distanceToStroke-float2(.013,.006)*taper);
+                    return color * (1 - dot(strokes,half2(.32,.19))*taper);
+                }
+                // The loafers and stocking cuffs share the body material. G stores the
+                // leather value, B marks seam or penny strap, UV follows each strip.
+                if (data.r < .01) {
+                    half3 shade = LightRamp(ROW_CLOTH,.42+.35*light,cool).rgb * CostumeGradient(height);
+                    if (data.g > .9) {
+                        half3 sock = half3(.921,.829,.851) * shade * (.77 + .27*saturate(dot(view,n)) + .09*light);
+                        return lerp(sock,color,data.b);
+                    }
+                    half value = data.g * (.9 + .26 * light);
+                    half spec = saturate(dot(n, SafeNormalize(view + PortraitKey())));
+                    value += .145 * smoothstep(.938,.997,spec) * smoothstep(.22,.38,data.g);
+                    if (data.b > .9) {
+                        float2 p = abs(uv) - float2(.73,.78);
+                        float d = length(max(p,0)) + min(0,max(p.x,p.y)) - .13;
+                        float aa = clamp(.6*fwidth(d),.035,.5);
+                        value += .105 * (1-smoothstep(.04,.09+aa,abs(d-.09)));
+                        value *= .44+.56*smoothstep(-aa,aa,d);
+                    } else {
+                        half stitch = 1-smoothstep(.24,.38,abs(frac(uv.x)-.5));
+                        value += .66*stitch*data.b*saturate(1-2*fwidth(uv.x));
+                    }
+                    return SRGBToLinear(value*half3(1,.605,.639)) * shade;
+                }
                 // Continuous bind-space distance across triangles and across UV seams.
                 float hem = 112 * field.r - 32;
                 float aa = clamp(.5 * fwidth(hem), .45, 5);
@@ -196,13 +231,19 @@ Shader "Horora/Character" {
                     #endif
                     half3 color = PortraitFace(base,i.world,n,view,face,cool);
                     #ifndef _PONYEO
+                        // The new locks use the second UV tile. Keep the original
+                        // face atlas for expressions and older character meshes.
+                        if (i.uv.x > 1) {
+                            half3 strand = SAMPLE_TEXTURE2D(_FringeMap,sampler_FringeMap,i.uv - float2(1,0)).rgb;
+                            color = Costume(strand,n,view,1,i.world.y-GetObjectToWorldMatrix()._m13,cool,0);
+                        }
                         // The fringe shares the face atlas, but its separate UV island
                         // must use the same light ramp as the locks at the temples.
-                        if (i.uv.x < .33 && i.uv.y > .78)
+                        else if (i.uv.x < .33 && i.uv.y > .78)
                             color = Costume(base,n,view,1,i.world.y-GetObjectToWorldMatrix()._m13,cool,i.uv.y);
                     #endif
                 #else
-                    half3 color = Costume(base,n,view,i.paint,i.world.y-GetObjectToWorldMatrix()._m13,cool,i.uv.y);
+                    half3 color = Costume(base,n,view,i.detail.r < .01 ? 0 : i.paint,i.world.y-GetObjectToWorldMatrix()._m13,cool,i.uv.y);
                     #if defined(_TAILOR)
                         // Skin_L uses one palette strip for the fingers, palm and forearm.
                         // Suppress interior ink where the grip folds the thumb into the palm.
@@ -214,7 +255,7 @@ Shader "Horora/Character" {
                     #endif
                 #endif
                 #ifndef _PONYEO
-                color = FinishDetails(color,i.detail,n,cool,i.world.y-GetObjectToWorldMatrix()._m13);
+                color = FinishDetails(color,i.detail,i.uv,view,n,cool,i.world.y-GetObjectToWorldMatrix()._m13);
                 #endif
                 color *= PortraitExposure(_BaseColor.rgb);
                 #if defined(_SCREEN_SPACE_OCCLUSION)
