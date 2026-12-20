@@ -18,6 +18,9 @@ namespace Ponyeo {
         GameObject thoracic;
         GameObject endoscopy;
         GameObject fluoroscopy;
+        GameObject pulmonary;
+        GameObject southSuite;
+        GameObject hallWaiting;
         WardMonster[] upperActors;
         int defeatedUpper;
         // Older checkpoints also marked repeatable patients as permanently defeated.
@@ -91,6 +94,12 @@ namespace Ponyeo {
                 endoscopy=Instantiate(Resources.Load<GameObject>("Endoscopy"),floors[1].transform,false);
             if(dest==1&&!fluoroscopy)
                 fluoroscopy=Instantiate(Resources.Load<GameObject>("Fluoroscopy"),floors[1].transform,false);
+            if(dest==1&&!pulmonary)
+                pulmonary=Instantiate(Resources.Load<GameObject>("Pulmonary"),floors[1].transform,false);
+            if(dest==1&&!southSuite)
+                southSuite=Instantiate(Resources.Load<GameObject>("SouthSuite"),floors[1].transform,false);
+            if(dest==1&&!hallWaiting)
+                hallWaiting=Instantiate(Resources.Load<GameObject>("HallWaiting"),floors[1].transform,false);
             if(dest==1&&upperActors==null){
                 upperActors=Resources.Load<UpperWardRoster>("UpperWardRoster").Place(this);
                 PrepareCorridor();

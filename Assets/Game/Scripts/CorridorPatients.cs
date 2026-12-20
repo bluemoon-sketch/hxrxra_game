@@ -4,29 +4,20 @@ using static UnityEngine.Mathf;
 
 namespace Ponyeo {
     // Bed space is in metres, centred on the mattress with +Z at the pillow.
-    internal sealed class CorridorPatients {
-        readonly Patient grab,oxygen,cast,drip,crawler;
+    internal sealed partial class CorridorPatients {
+        readonly Patient grab,oxygen,jaw,suture,ribs;
         internal Vector3 Face=>grab.head.position;
 
         internal CorridorPatients(Transform[] beds,WardMonster[] upperActors){
-            var first=upperActors[0].tour.floors[0].GetComponentsInChildren<WardMonster>(true);
-            WardMonster First(WardVoice voice)=>Array.Find(first,m=>m.voice==voice&&!m.showcase);
-            WardMonster Upper(UpperKind kind)=>Array.Find(upperActors,m=>m.upperKind==kind);
-            grab=new Patient(beds[0],First(WardVoice.WardPatient),.84f);
-            oxygen=new Patient(beds[1],Upper(UpperKind.Oxygen),.91f);
-            cast=new Patient(beds[2],Upper(UpperKind.Cast),.91f);
-            drip=new Patient(beds[3],Upper(UpperKind.IV),.84f);
-            crawler=new Patient(beds[4],First(WardVoice.Crawler),1);
-
-            // Distort the bedside silhouettes only. The gas mask and hose keep their original fit.
-            grab.head.localScale=new Vector3(1.09f,1.13f,.98f);
-            grab.right.end.localScale=new Vector3(1.09f,1.06f,1.11f);
-            cast.legR.mid.localScale=new Vector3(1.24f,1,1.19f);
-            cast.head.localScale=new Vector3(.92f,1.08f,1);
-            drip.neck.localScale=new Vector3(.86f,1.28f,.9f);
-            drip.left.mid.localScale=new Vector3(.77f,1.12f,.78f);
-            crawler.chest.localScale=new Vector3(1.13f,.95f,1.08f);
+            SkinnedMeshRenderer Model(string id)=>Resources.Load<GameObject>("LandingPatients/"+id).GetComponent<SkinnedMeshRenderer>();
+            var masked=Array.Find(upperActors,m=>m.upperKind==UpperKind.Oxygen);
+            grab=new Patient(beds[0],Model("Clutch"),.945f);
+            oxygen=new Patient(beds[1],masked.GetComponent<SkinnedMeshRenderer>(),.91f);
+            jaw=new Patient(beds[2],Model("Jaw"),1);
+            suture=new Patient(beds[3],Model("Suture"),1);
+            ribs=new Patient(beds[4],Model("Ribs"),.96f);
             Sample(0,0,Vector3.zero);
+            FitLinen();
         }
 
         // Copy only the skeleton and skinned surface. No controller, animation,
@@ -35,12 +26,11 @@ namespace Ponyeo {
             internal readonly Transform bed,root,hip,chest,head,neck;
             internal readonly Limb left,right,legL,legR;
             internal readonly Transform[] tube;
-            internal Patient(Transform bed,WardMonster actor,float scale){
+            internal Patient(Transform bed,SkinnedMeshRenderer src,float scale){
                 this.bed=bed;
-                root=new GameObject("Bedridden "+actor.name).transform;
+                root=new GameObject("Bedridden "+src.name).transform;
                 root.SetParent(bed,false);
                 root.localScale=Vector3.one*scale;
-                var src=actor.GetComponent<SkinnedMeshRenderer>();
                 var source=src.bones;
                 var bones=new Transform[source.Length];
                 var bind=src.sharedMesh.bindposes;
@@ -54,10 +44,10 @@ namespace Ponyeo {
                 }
                 Transform Bone(string name)=>Array.Find(bones,b=>b.name==name);
                 hip=Bone("Hip");chest=Bone("Chest");head=Bone("Head");neck=Bone("Neck");
-                Limb Arm(string side)=>new(Bone("Arm"+side+"Tip")??Bone("Wrist"+side));
-                Limb Leg(string side)=>new(Bone("Leg"+side+"0Tip")??Bone("Foot"+side));
+                Limb Arm(string side)=>new(Bone("Arm"+side+"Tip"));
+                Limb Leg(string side)=>new(Bone("Leg"+side+"0Tip"));
                 left=Arm("L");right=Arm("R");legL=Leg("L");legR=Leg("R");
-                if(actor.upperKind==UpperKind.Oxygen){
+                if(Bone("Hose")){
                     tube=new Transform[OxygenHose.Count];
                     for(int i=0;i<tube.Length;i++)tube[i]=Bone(OxygenHose.Name(i));
                 }
@@ -76,19 +66,31 @@ namespace Ponyeo {
         readonly struct Limb {
             internal readonly Transform top,mid,end;
             readonly Vector3 lower;
+            internal readonly Vector3 socket;
+            readonly Quaternion upperRest,lowerRest;
             internal Limb(Transform tip){
                 end=tip;mid=end.parent;top=mid.parent;lower=end.localPosition;
+                socket=top.localPosition;
+                upperRest=Quaternion.FromToRotation(mid.localPosition,Vector3.down);
+                lowerRest=Quaternion.FromToRotation(lower,Vector3.down);
             }
             internal void Fold(float lift,float flex,float spread,float curl=0){
-                top.localRotation=Quaternion.Euler(lift,0,spread);
-                mid.localRotation=Quaternion.Euler(flex,0,0);
+                top.localRotation=Quaternion.Euler(lift,0,spread)*upperRest;
+                mid.localRotation=Quaternion.Inverse(upperRest)*Quaternion.Euler(flex,0,0)*lowerRest;
                 end.localRotation=Quaternion.Euler(curl,0,0);
             }
-            internal void Rest(Transform bed,Vector3 upper,Vector3 fore){
-                var rest=top.parent.rotation;
-                top.rotation=Quaternion.FromToRotation(rest*mid.localPosition,bed.TransformDirection(upper))*rest;
-                mid.rotation=Quaternion.FromToRotation(top.rotation*lower,bed.TransformDirection(fore))*top.rotation;
-                end.localRotation=Quaternion.identity;
+            // Lower the elbow and wrist to the sheet independently of the
+            // shoulder's breathing. Preserve both bone lengths and the hand curl.
+            internal void Rest(Transform bed,float side,float height){
+                void Lower(Transform joint,Transform child,float x,float y){
+                    var axis=child.position-joint.position;
+                    var from=bed.InverseTransformPoint(joint.position);
+                    var plane=Vector2.ClampMagnitude(new Vector2(x-from.x,y-from.y),axis.magnitude*.88f);
+                    var dir=bed.TransformDirection(plane.x,plane.y,-Sqrt(Max(0,axis.sqrMagnitude-plane.sqrMagnitude)));
+                    joint.rotation=Quaternion.FromToRotation(axis,dir)*joint.rotation;
+                }
+                Lower(top,mid,side*.92f,height);
+                Lower(mid,end,side,height-.012f);
             }
             internal void Seize(Transform bed,Vector3 wrist,float reach,float strain){
                 var start=top.position;
@@ -109,66 +111,95 @@ namespace Ponyeo {
             }
         }
 
-        void Grab(float t,float r,float strain,Vector3 wrist){
+        // The front patient's reaching arm stays free of the thigh straps.
+        void RestArms(){
+            void Pin(Patient patient,float width,float height){
+                patient.left.Rest(patient.bed,width,height);
+                patient.right.Rest(patient.bed,-width,height);
+            }
+            Pin(oxygen,.288f,.112f);
+            Pin(jaw,.327f,.104f);
+            Pin(suture,.258f,.084f);
+            Pin(ribs,.248f,.086f);
+        }
+
+        void Grab(float t,float r,float strain,Vector3 wrist,float limp){
             float breath=Sin(t*2.7f);
             float wake=SmoothStep(0,1,r*1.55f);
             float pull=SmoothStep(0,1,r);
             float jolt=strain*pull;
-            grab.Lie(-.035f-.12f*pull,.148f+.017f*jolt,-.043f-.054f*pull,8+16*pull,
-                -11+1.4f*breath+31*pull+6*jolt,6+19*pull);
-            grab.head.localRotation=Quaternion.Euler(-17-21*wake+7*jolt,24+23*wake,11-23*pull+8*jolt);
-            grab.legL.Fold(-1,15,3,-4);
-            grab.legR.Fold(-16-10*pull,43+16*pull,-5,-19);
-            grab.left.Fold(19,-14-13*pull,5,14);
-            grab.right.Fold(10,-8,-3,4);
-            if(r>0)grab.right.Seize(grab.bed,wrist,pull,jolt);
+            // The body settles before the head and fingers. At rest no time-driven
+            // motion remains, including the breathing under the idle animation.
+            float drop=SmoothStep(0,1,limp*1.35f);
+            float slack=SmoothStep(0,1,(limp-.15f)/.85f);
+            grab.Lie(-.018f-.16f*pull,.164f+.026f*jolt-.018f*drop,-.026f-.05f*pull,4+25*pull-8*drop,
+                (5+1.6f*breath)*(1-drop)+27*pull+6*jolt,3+12*pull-10*drop);
+            grab.head.localRotation=Quaternion.Euler(4+17*wake-15*slack,32+19*wake+5*jolt-89*slack,8-12*pull-18*slack);
+            grab.legL.Fold(1,8,-3,-8);
+            grab.legR.Fold(-3-3*pull+2*drop,16+6*pull-5*drop,3,-13);
+            grab.left.Fold(-9+19*pull+10*drop,-22-14*pull+23*drop,-2-4*drop,8+17*slack);
+            grab.right.top.localPosition=grab.right.socket;
+            grab.right.Fold(-4+10*drop,-6+13*drop,5+11*drop,13+21*slack);
+            grab.left.Rest(grab.bed,.265f,.09f);
+            grab.right.Rest(grab.bed,-.29f-.052f*drop,.102f-.02f*drop);
+            if(r>0){
+                // Follow the rising wrist through the shoulder before solving the
+                // elbow. Keep both upper and lower arm lengths fixed.
+                var shoulder=grab.right.top;
+                var delta=wrist-shoulder.position;
+                float span=Vector3.Distance(shoulder.position,grab.right.mid.position)
+                    +Vector3.Distance(grab.right.mid.position,grab.right.end.position)+.117f;
+                shoulder.position+=delta.normalized*(pull*Clamp(delta.magnitude-span,0,.095f));
+                grab.right.Seize(grab.bed,wrist,pull,jolt);
+            }
         }
 
-        internal void Sample(float reach,float struggle,Vector3 wrist){
+        internal void Reel(float t){
+            float force=SmoothStep(0,1,t/.085f)*(1-SmoothStep(0,1,(t-.11f)/.42f));
+            grab.head.localRotation*=Quaternion.Euler(-24*force,-51*force,14*force);
+            grab.chest.localRotation*=Quaternion.Euler(-9*force,-14*force,0);
+            grab.right.mid.localRotation*=Quaternion.Euler(-36*force,0,0);
+        }
+
+        internal void Sample(float reach,float struggle,Vector3 wrist,float limp=0){
             float t=Time.time;
-            Grab(t,Clamp01(reach),Clamp01(struggle),wrist);
+            Grab(t,Clamp01(reach),Clamp01(struggle),wrist,limp);
             float wheeze=Pow(.5f+.5f*Sin(t*2.36f),3);
-            oxygen.Lie(.01f,.156f,.006f,-4,-41+3*wheeze,-4);
-            oxygen.neck.localRotation=Quaternion.Euler(11-6*wheeze,9,0);
-            oxygen.head.localRotation=Quaternion.Euler(-7,8,12);
-            oxygen.left.Fold(40,-12,5);
-            oxygen.right.Fold(42,-18,-3);
-            oxygen.legL.Fold(3,-2,-3);
-            oxygen.legR.Fold(-7,28,5);
+            oxygen.Lie(.01f,.146f,.002f,1,-51+1.5f*wheeze,0);
+            oxygen.neck.localRotation=Quaternion.Euler(17-3*wheeze,-12,0);
+            oxygen.head.localRotation=Quaternion.Euler(3,-22,6);
+            oxygen.left.Fold(55,-19,-4,11);
+            oxygen.right.Fold(58,-5,6,9);
+            oxygen.legL.Fold(1,9,5,-9);
+            oxygen.legR.Fold(-3,13,1,-12);
             // Lay the corrugated line back over the ribs and down the flank.
             for(int i=1;i<oxygen.tube.Length;i++){
                 float u=i/(float)(oxygen.tube.Length-1);
                 var link=oxygen.tube[i];
-                var dir=oxygen.bed.TransformDirection(-.56f*Cos(PI*u),-.27f+.15f*wheeze+.46f*Cos(2*PI*u),-1);
+                var dir=oxygen.bed.TransformDirection(-.56f*Cos(PI*u),-.29f+.065f*wheeze-.43f*Cos(PI*u)+.18f*Cos(2*PI*u),-1);
                 link.parent.rotation=Quaternion.FromToRotation(link.localPosition,dir);
             }
-            float spasm=Pow(Max(0,Sin(t*1.57f)),16)*Sin(t*27);
-            cast.Lie(-.04f,.172f,.05f,-4,-17+2*spasm,5);
-            cast.head.localRotation=Quaternion.Euler(-6,19,-17+7*spasm);
-            cast.left.Fold(32,-14,-8,-5);
-            cast.right.Fold(17,-20-14*spasm,7);
-            cast.legL.Fold(-20,22,-6);
-            cast.legR.Fold(-25,57,6,-21);
-            float drift=Sin(t*1.63f);
-            drip.Lie(0,.18f,-.04f,4,16+1.6f*drift,0);
-            drip.head.localRotation=Quaternion.Euler(-9,41+3*drift,16);
-            drip.left.Fold(-4,-19,-5);
-            drip.right.Fold(-9+3*drift,5,5,-19);
-            drip.legL.Fold(-21,45,10);
-            drip.legR.Fold(-1,10,1);
+            jaw.Lie(-.01f,.157f,-.02f,0,1+.95f*Sin(2.14f*t),0);
+            jaw.head.localRotation=Quaternion.Euler(-4,28,-7);
+            jaw.left.Fold(-7,-12,-5,11);
+            jaw.right.Fold(-5,-10,3,6);
+            jaw.legL.Fold(-2,11,-3,-8);
+            jaw.legR.Fold(1,7,2,-7);
 
-            // The crawler curls onto its side, knees drawn up under the ribs.
-            float heave=Pow(Max(0,Sin(1.91f*t)),5);
-            crawler.root.localPosition=new Vector3(.12f,.243f,-.125f);
-            crawler.hip.localRotation=Quaternion.Euler(0,0,-91)*Quaternion.Euler(-22,0,0);
-            crawler.chest.localRotation=Quaternion.Euler(12-9*heave,0,3);
-            crawler.head.localRotation=Quaternion.Euler(-22-7*heave,-24,-12);
-            var bed=crawler.bed;
-            crawler.left.Rest(bed,new Vector3(-.22f,-.046f,-.22f),new Vector3(-.13f,-.23f,.32f));
-            crawler.right.Rest(bed,new Vector3(-.28f,.04f,-.12f),new Vector3(-.02f,.015f,.41f));
-            crawler.legL.Rest(bed,new Vector3(-.23f,-.04f,-.12f),new Vector3(.15f,-.18f,-.21f));
-            crawler.legR.Rest(bed,new Vector3(-.14f,.07f,-.24f),new Vector3(.16f,-.032f,-.24f));
+            suture.Lie(0,.137f,-.012f,-2,2+1.4f*Sin(t*1.8f),4);
+            suture.head.localRotation=Quaternion.Euler(9,28,12);
+            suture.left.Fold(-11,-13,-6,16);
+            suture.right.Fold(-5,-8,5,12);
+            suture.legL.Fold(-4,15,-4,-12);
+            suture.legR.Fold(1,12,-1,-9);
+
+            ribs.Lie(.018f,.135f,.012f,3,2+1.4f*Sin(t*2.18f),6);
+            ribs.head.localRotation=Quaternion.Euler(-5,16,13);
+            ribs.left.Fold(-12,-27,-8,18);
+            ribs.right.Fold(-2,-15,3,12);
+            ribs.legL.Fold(-3,12,-2,-11);
+            ribs.legR.Fold(0,9,2,-10);
+            RestArms();
         }
     }
 }
-

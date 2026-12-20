@@ -1,0 +1,172 @@
+using System.Collections;
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+namespace Ponyeo {
+    internal sealed partial class CorridorPatients {
+        // Sample() restores the lying pose before this offset, including on paused frames.
+        internal void Convulse(int bed,float t,float weight){
+            if(t<=0||t>=1.22f)return;
+            float E(float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,t));
+            float Pulse(float a,float b,float c,float d)=>weight*E(a,b)*(1-E(c,d));
+            float shock=Pulse(.035f,.21f,.26f,.61f);
+            float recoil=Pulse(.28f,.45f,.5f,.75f);
+            float after=Pulse(.54f,.66f,.73f,1.21f);
+            float shake=Sin(39*t+bed)*(.6f*shock+.86f*recoil+.36f*after);
+            void Bend(Transform joint,float x,float y=0,float z=0)=>joint.localRotation*=Quaternion.Euler(x,y,z);
+            void Kick(Limb leg,float amount){
+                amount*=.21f;
+                Bend(leg.top,-amount);
+                Bend(leg.mid,amount*1.87f);
+                Bend(leg.end,-amount*.8f);
+            }
+            switch(bed){
+                case 0: // Twist toward the aisle and clutch at the rail.
+                    Bend(grab.chest,17*shock+9*after,15*shock-8*recoil,5*shake);
+                    Bend(grab.head,-23*shock+19*recoil,24*after+6*shake,-15*recoil);
+                    Bend(grab.right.top,-14*shock-7*after,0,13*recoil);
+                    Bend(grab.right.mid,-34*shock-21*after);
+                    Bend(grab.right.end,28*recoil,0,-13*shake);
+                    Kick(grab.legR,17*recoil);
+                    break;
+                case 1: // Two laboured gulps under the mask.
+                    float gasp=shock+.76f*after;
+                    Bend(oxygen.chest,14*gasp,5*shake);
+                    Bend(oxygen.neck,-14*gasp+11*recoil,16*recoil);
+                    Bend(oxygen.head,18*recoil+11*after,-24*gasp);
+                    Bend(oxygen.right.end,-24*gasp);
+                    Bend(oxygen.left.end,-18*recoil);
+                    Kick(oxygen.legL,11*after);
+                    break;
+                case 2: // The arms drop a beat after the jaw jerks up.
+                    Bend(jaw.chest,8*shock+9*recoil,-13*recoil,4*shake);
+                    Bend(jaw.left.top,-19*shock-9*recoil,0,4*after);
+                    Bend(jaw.left.end,-12*recoil);
+                    Bend(jaw.right.end,-29*after);
+                    Bend(jaw.head,23*recoil,21*shock+6*shake);
+                    Kick(jaw.legR,21*shock+11*after);
+                    break;
+                case 3: // Twist against the sheets and pull the chin inward.
+                    Bend(suture.chest,13*shock+6*after,-9*recoil);
+                    Bend(suture.head,-20*shock+13*recoil,23*shock-24*recoil+7*shake,-14*after);
+                    Bend(suture.right.top,12*recoil+6*after,0,-8*shock);
+                    Bend(suture.left.end,-37*shock-16*after);
+                    Kick(suture.legL,14*recoil);
+                    break;
+                case 4: // Arch the ribs, then scrape at the sheet.
+                    Bend(ribs.chest,9*shock,-9*shock+3*shake);
+                    Bend(ribs.head,16*shock-11*after,-28*recoil+4*shake);
+                    Bend(ribs.left.top,-21*shock,11*recoil);
+                    Bend(ribs.left.end,21*after-13*recoil);
+                    Kick(ribs.legL,16*recoil+9*after);
+                    break;
+            }
+            if(bed!=0)RestArms();
+        }
+    }
+
+    public sealed partial class HospitalTour {
+        const string bedsSeenKey=checkpoint+".landingBeds";
+        bool bedsSeen,showingBeds;
+        int restless=-1;
+        float restDelay;
+        readonly AudioSource[] bedVoices=new AudioSource[5];
+
+        void PrepareBedVoices(Transform[] beds){
+            for(int i=0;i<bedVoices.Length;i++){
+                var s=bedVoices[i]=beds[i].gameObject.AddGameAudio();
+                s.clip=Resources.Load<AudioClip>("Grip/Bed"+i);
+                s.playOnAwake=false;
+                s.spatialBlend=1;
+                s.rolloffMode=AudioRolloffMode.Linear;
+                s.minDistance=1.5f;s.maxDistance=8.5f;
+                s.dopplerLevel=0;
+            }
+        }
+
+        // Each bed has its own rhythm. The camera never cues a patient or a voice.
+        readonly float[] bedPhases=new float[5];
+        void RestlessBeds(){
+            if(!showingBeds&&(!bedsSeen||BlockInput||ending||onTitle))return;
+            int first=escapedGrip?1:0;
+            for(int i=first;i<bedPhases.Length;i++){
+                bedPhases[i]+=Time.deltaTime;
+                if(bedPhases[i]>=1.22f)
+                    bedPhases[i]=-Random.Range(.6f,2.3f);
+                corridorPatients.Convulse(i,bedPhases[i],.68f);
+            }
+            restDelay-=Time.deltaTime;
+            if(restDelay>0)return;
+            bool skipPrevious=restless>=first;
+            int next=Random.Range(first,bedVoices.Length-(skipPrevious?1:0));
+            if(skipPrevious&&next>=restless)next++;
+            restless=next;
+            restDelay=Random.Range(3.6f,7.2f);
+            var voice=bedVoices[next];
+            if(!voice.clip)return;
+            voice.volume=.43f;
+            voice.pitch=Random.Range(.94f,1.04f);
+            voice.Play();
+        }
+
+        // Glide along the aisle, looking down one row on the way in and the other on return.
+        IEnumerator ShowLandingBeds(){
+            InSequence=showingBeds=true;
+            var view=player.view;
+            var cam=view.transform;
+            var beam=player.flashlight;
+            float fov=view.fieldOfView,brightness=beam.intensity;
+            bool lit=beam.enabled;
+            // The 2F shortcut can enter here before the first gameplay camera update.
+            player.PlaceCamera(1);
+            var origin=cam.position;
+            var rotation=cam.rotation;
+            var floor=floors[1].transform;
+            for(int i=0;i<bedPhases.Length;i++)bedPhases[i]=Random.Range(-1.5f,1.18f);
+            restDelay=Random.Range(.3f,1.5f);
+            const float duration=6.4f;
+            try{
+                beam.enabled=true;
+                for(float t=0;t<duration;t+=Time.deltaTime){
+                    if(ending||level!=1||player.hp<=0)yield break;
+                    float u=t/duration;
+                    float arc=Sin(PI*u);
+                    float blend=Phase(u,0,.175f)*(1-Phase(u,.825f,1));
+                    float turn=Phase(u,.315f,.55f);
+                    float yaw=180+83*Phase(u,0,.19f)-165*turn+82*Phase(u,.81f,1);
+                    float pitch=34+5*arc;
+                    float z=41.72f-6.85f*arc*arc;
+                    var lens=floor.TransformPoint(1.02f-.16f*Sin(2*PI*u),2.34f+.19f*arc,z);
+                    var sweep=Quaternion.Euler(pitch,yaw,0);
+                    cam.SetPositionAndRotation(Vector3.Lerp(origin,lens,blend),Quaternion.Slerp(rotation,sweep,blend));
+                    view.fieldOfView=Lerp(fov,57,blend);
+                    player.FadeForBedSweep(Phase(u,0,.1f)*(1-Phase(u,.90f,1)));
+                    beam.transform.SetPositionAndRotation(cam.position,cam.rotation);
+                    beam.intensity=brightness*Lerp(lit?1:0,.56f,blend);
+                    yield return null;
+                }
+                bedsSeen=true;
+                if(ReadControls){PlayerPrefs.SetInt(bedsSeenKey,1);PlayerPrefs.Save();}
+            }finally{
+                showingBeds=false;
+                view.fieldOfView=fov;
+                beam.enabled=lit;beam.intensity=brightness;
+                player.SetPlayerVisible(true);
+                if(!ending&&player.hp>0)player.PlaceCamera(1);
+                resumeFrame=Time.frameCount;
+                InSequence=false;
+            }
+        }
+    }
+
+    public partial class HororaPlayer {
+        internal void FadeForBedSweep(float amount){
+            if(amount>=1){
+                if(!hidden)SetPlayerVisible(false);
+            }else{
+                if(hidden)SetPlayerVisible(true);
+                SetCameraFade(amount);
+            }
+        }
+    }
+}

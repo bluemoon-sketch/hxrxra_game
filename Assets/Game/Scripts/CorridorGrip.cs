@@ -11,12 +11,17 @@ namespace Ponyeo {
         bool escapedGrip,gripped,showGripGauge;
         int gripClicks;
         float gripTime,gripPull,gripReach,gripPose;
+        const float drawBarAt=.48f,raiseBarAt=.92f,gripContact=1.14f;
+        Vector3 releasedWrist;
+        float counterTime=-1;
+        bool counterHit;
         AudioClip gripGrab,gripLoop,gripTug,gripRelease;
 
         void PrepareCorridor(){
             var beds=CorridorBeds.Place(floors[1].transform);
             grabBed=beds[0];
             corridorPatients=new CorridorPatients(beds,upperActors);
+            PrepareBedVoices(beds);
             // The oxygen patient is lying in bed for this encounter.
             foreach(var actor in upperActors)
                 if(actor.upperKind==UpperKind.Oxygen)actor.gameObject.SetActive(false);
@@ -27,21 +32,37 @@ namespace Ponyeo {
         }
 
         void CheckGrip(){
-            if(escapedGrip||!grabBed||player.hp<=0||level!=1)return;
-            // Cover the entire gap between the two rails, even when sprinting or jumping.
+            if(!grabBed||player.hp<=0||level!=1)return;
+            if(!bedsSeen){
+                var p=player.transform.position;
+                if(p.z<41.55f&&p.z>37.8f&&Mathf.Abs(p.x-1)<2.7f&&!player.Busy){
+                    StartCoroutine(ShowLandingBeds());
+                    return;
+                }
+            }
+            if(escapedGrip)return;
+            // Span the whole south passage down to the wall. Height is
+            // deliberately ignored so a running jump still triggers the grab.
             var local=grabBed.InverseTransformPoint(player.transform.position);
-            if(local.x< -1.74f||local.x>-.48f||Mathf.Abs(local.z-.42f)>.57f)return;
+            if(local.x< -2.8f||local.x>-.48f||local.z<-.2f||local.z>.82f)return;
             StartCoroutine(CorridorGrab());
         }
 
         void PoseCorridor(){
             if(!gripped){
-                corridorPatients.Sample(0,0,Vector3.zero);
+                corridorPatients.Sample(0,0,Vector3.zero,escapedGrip?1:0);
+                RestlessBeds();
                 return;
             }
             var body=player.transform;
             float strain=Mathf.Sin(gripTime*9.2f),shudder=Mathf.Sin(gripTime*31);
-            float recoil=gripPull*gripPose;
+            float yank=Phase(counterTime,.035f,.235f);
+            float draw=Phase(counterTime,.21f,drawBarAt);
+            float lift=Phase(counterTime,drawBarAt+.04f,raiseBarAt);
+            float swing=Phase(counterTime,raiseBarAt,gripContact);
+            float follow=Phase(counterTime,gripContact+.045f,gripContact+.31f);
+            float brace=lift-swing,drive=swing-follow;
+            float recoil=gripPull*gripPose+.8f*(yank-draw)+brace-2.1f*drive;
             chest.rotation=Quaternion.AngleAxis(gripPose*(-13+5*strain)-13*recoil,body.right)
                 *Quaternion.AngleAxis(gripPose*(-16+3*shudder)+12*recoil,body.up)*chest.rotation;
             head.rotation=Quaternion.AngleAxis((23+4*strain)*gripPose,body.right)
@@ -49,6 +70,12 @@ namespace Ponyeo {
 
             // Drive both rigs from the actual wrist after the shoulder has twisted.
             var wrist=grabBed.TransformPoint(-.81f-.105f*gripPull+.022f*strain,.34f+.048f*strain+.061f*gripPull,.38f+.031f*shudder);
+            // Snap the bare hand free, reach back to the right hip, then draw.
+            wrist=Vector3.Lerp(wrist,body.TransformPoint(.31f,1.22f,.085f),yank);
+            wrist=Vector3.Lerp(wrist,body.TransformPoint(.32f,.84f,-.035f),draw);
+            wrist=Vector3.Lerp(wrist,grabBed.TransformPoint(-.94f,.805f,.32f),lift);
+            wrist=Vector3.Lerp(wrist,grabBed.TransformPoint(-.51f,.55f,.45f),swing);
+            wrist=Vector3.Lerp(wrist,grabBed.TransformPoint(-1.03f,.32f,.15f),follow);
             var fingers=.5f*(index.position+little.position)-hand.position;
             var aim=Quaternion.FromToRotation(fingers,grabBed.TransformDirection(.8f,.42f,.14f))*hand.rotation;
             PoseRightArm(Vector3.Lerp(hand.position,wrist,gripPose),Quaternion.Slerp(hand.rotation,aim,gripPose),
@@ -58,7 +85,32 @@ namespace Ponyeo {
                 var finger=player.gripJoints[i];
                 finger.localRotation=Quaternion.Slerp(finger.localRotation,player.closedGrip[i],(.32f+.48f*gripPull)*gripPose);
             }
-            corridorPatients.Sample(gripReach,gripPull,Vector3.Lerp(hand.position,elbow.position,.13f));
+            float limp=Mathf.InverseLerp(gripContact+.16f,gripContact+.64f,counterTime);
+            if(counterTime<0)releasedWrist=Vector3.Lerp(hand.position,elbow.position,.13f);
+            corridorPatients.Sample(gripReach,gripPull,releasedWrist,limp);
+            if(counterTime<drawBarAt)return;
+            var bar=player.crowbar;
+            var contact=corridorPatients.Face+Vector3.up*.065f-grabBed.right*.04f;
+            var grip=player.FitToolToHand(1);
+            var shaft=bar.TransformPoint(.014f,.649f,0)-grip;
+            var raised=Vector3.Slerp(grabBed.right*.74f-Vector3.up*.67f,
+                Vector3.up-grabBed.right*.52f,lift);
+            var direction=Vector3.Slerp(raised,(contact-grip).normalized,swing);
+            direction=Vector3.Slerp(direction,grabBed.right-Vector3.up*.84f,follow);
+            hand.rotation=Quaternion.FromToRotation(shaft,direction)*hand.rotation;
+            AlignRightWrist(0,1);
+            player.FitToolToHand(1);
+            if(counterTime>=gripContact&&!counterHit){
+                counterHit=true;
+                bedVoices[0].Stop();
+                if(restless==0)restless=-1;
+                if(gripRelease)cues.PlayOneShot(gripRelease,.72f);
+                player.BedImpact(contact,-grabBed.right);
+            }
+            if(counterHit){
+                player.DrawBedImpact();
+                corridorPatients.Reel(counterTime-gripContact);
+            }
         }
 
         IEnumerator CorridorGrab(){
@@ -80,6 +132,8 @@ namespace Ponyeo {
             float freedAt=-1;
             bool recoiling=false;
             gripClicks=0;
+            counterTime=-1;
+            counterHit=false;
             gripTime=gripPull=0;
             try{
                 player.Teleport(start);
@@ -87,7 +141,7 @@ namespace Ponyeo {
                 player.ShowEquipment(false);
                 beam.enabled=true;
                 if(gripGrab)cues.PlayOneShot(gripGrab,1);
-                while(!ending&&player.hp>0){
+                while(!ending&&player.hp>0&&level==1){
                     float t=gripTime;
                     if(!showGripGauge&&freedAt<0&&t>=.4f){
                         showGripGauge=true;
@@ -104,28 +158,40 @@ namespace Ponyeo {
                         gripPull=1;
                         gripClicks++;
                         if(gripTug)cues.PlayOneShot(gripTug,.44f);
-                        if(gripClicks==gripTaps){
-                            freedAt=t;
-                            loop.Stop();
-                            if(gripRelease)cues.PlayOneShot(gripRelease,1);
-                        }
+                    }
+                    if(showGripGauge&&gripClicks>=gripTaps){
+                        freedAt=t;
+                        loop.Stop();
+                        showGripGauge=false;
                     }
                     float release=freedAt<0?0:t-freedAt;
-                    if(release>=.92f)break;
-                    if(release>.16f)showGripGauge=false;
-                    gripReach=Phase(t,.035f,.4f)*(1-Phase(release,.08f,.63f));
-                    gripPose=Phase(t,.12f,.44f)*(1-Phase(release,.05f,.55f));
+                    if(release>=gripContact+.73f&&counterHit)break;
+                    if(freedAt>=0){
+                        if(counterTime<drawBarAt&&release>=drawBarAt){
+                            player.crowbar.gameObject.SetActive(true);
+                            player.BeginBedStrike();
+                        }
+                        counterTime=release;
+                        if(release>=drawBarAt)player.SwingBedStrike(gripContact-release);
+                    }
+                    float hit=release-gripContact;
+                    gripReach=Phase(t,.035f,.4f)*(1-Phase(release,.025f,.275f));
+                    gripPose=Phase(t,.12f,.44f)*(1-Phase(hit,.29f,.67f));
                     float shock=Phase(t,.35f,.42f)*(1-Phase(t,.42f,.74f));
-                    float retreat=Phase(release,.08f,.52f);
-                    var offset=grabBed.right*(.09f*shock-.065f*gripPull-.11f*retreat);
+                    float retreat=Phase(hit,.05f,.47f);
+                    var offset=grabBed.right*(.09f*shock-.065f*gripPull-.11f*retreat-.085f*(Phase(release,0,.23f)-Phase(release,.52f,.97f)));
+                    // Lean into the rail to reach the patient now lying back on the pillow.
+                    offset+=grabBed.right*(.29f*Phase(release,raiseBarAt-.11f,gripContact)*(1-retreat));
                     body.SetPositionAndRotation(Vector3.Lerp(start,stand,Phase(t,0,.36f))+offset,
                         Quaternion.Slerp(rotation,facing,Phase(t,0,.45f)));
 
-                    float focus=Phase(t,.05f,.53f)*(1-Phase(release,.13f,.86f));
+                    float focus=Phase(t,.05f,.53f)*(1-Phase(release,0,.32f));
                     var target=Vector3.Lerp(stand+Vector3.up*1.22f,corridorPatients.Face,.45f);
                     var lens=grabBed.TransformPoint(-1.19f,1.24f,-1.38f+.45f*focus);
                     float shake=(shock+.23f*gripPull)*Mathf.Sin(t*73);
+                    if(hit>=0)shake+=1.65f*(1-Phase(hit,0,.23f))*Mathf.Cos(hit*94);
                     lens.y+=.035f*shake;
+                    target.y+=.245f*Phase(release,drawBarAt,raiseBarAt)*(1-Phase(hit,-.17f,.16f));
                     cam.SetPositionAndRotation(lens,Quaternion.LookRotation(target-lens)*Quaternion.Euler(0,0,2.3f*shake));
                     view.fieldOfView=54-14*focus;
                     beam.transform.SetPositionAndRotation(lens,cam.rotation);
@@ -133,7 +199,7 @@ namespace Ponyeo {
                     yield return null;
                     gripTime+=Time.deltaTime;
                 }
-                if(freedAt>=0&&!ending&&player.hp>0){
+                if(counterHit&&!ending&&player.hp>0&&level==1){
                     escapedGrip=true;
                     if(ReadControls){PlayerPrefs.SetInt(gripKey,1);PlayerPrefs.Save();}
                 }
@@ -141,12 +207,13 @@ namespace Ponyeo {
                 loop.Stop();
                 Destroy(loop);
                 gripped=showGripGauge=false;
+                counterTime=-1;
                 gripReach=gripPose=gripPull=0;
                 view.fieldOfView=wide;
                 beam.intensity=brightness;
                 beam.enabled=player.lightOn;
                 player.ShowEquipment(true);
-                if(!ending&&player.hp>0){
+                if(!ending&&player.hp>0&&level==1){
                     player.Teleport(stand);
                     player.yaw=Quaternion.LookRotation(-grabBed.forward).eulerAngles.y;
                     player.pitch=9;
@@ -157,5 +224,15 @@ namespace Ponyeo {
                 InSequence=false;
             }
         }
+    }
+
+    public partial class HororaPlayer {
+        internal void BeginBedStrike()=>strikes.Begin(1,true);
+        internal void SwingBedStrike(float remaining)=>strikes.Swing(tour.cues,remaining);
+        internal void BedImpact(Vector3 contact,Vector3 normal){
+            strikes.Impact(tour.cues,true);
+            StrikeBurst(contact,normal,true);
+        }
+        internal void DrawBedImpact()=>DrawStrikeBursts();
     }
 }

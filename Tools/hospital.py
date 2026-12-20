@@ -398,11 +398,6 @@ def outpatient_floor(openings):
    prop('Sash',side*15.79,1.198,z,90*side)
    block(side*15.808,1.939,z,.011,1.369,2.621,'Window')
  for z in (0,5):wc(z,z==0)
- # Preserve the five corridor posts. The operating theatre has a clear span.
- for x in (-7.49,7.49):
-  for z in (9.1,19.3,30.6):
-   if x>0 and z==9.1:continue
-   pillar(x,z)
  # Painted routes and ceiling services follow the two circulation aisles.
  for x,lo in [(-6.25,1.1),(6.75,16.75)]:
   for offset,width,k in [(0,.095,'Teal'),(.18,.055,'Gold')]:

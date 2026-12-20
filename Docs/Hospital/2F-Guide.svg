@@ -40,7 +40,7 @@
 <path d="M350.75 1107.533L350.75 1063.8" stroke="#f7e4bc" stroke-width="7.3"/><path d="M350.75 1107.533L350.75 1063.8" stroke="#ce510d" stroke-width="3.55"/>
 <path d="M350.75 1240.867L350.75 1197.133" stroke="#f7e4bc" stroke-width="7.3"/><path d="M350.75 1240.867L350.75 1197.133" stroke="#ce510d" stroke-width="3.55"/>
 <path d="M810.822 863L874.647 863" stroke="#f7e4bc" stroke-width="7.3"/><path d="M810.822 863L874.647 863" stroke="#ce510d" stroke-width="3.55"/>
-<path d="M789.547 548.333L789.547 500.333" stroke="#f7e4bc" stroke-width="7.3"/><path d="M789.547 548.333L789.547 500.333" stroke="#ce510d" stroke-width="3.55"/><rect x="356.335" y="1012.333" width="15.956" height="16.000" fill="#0a3736"/><rect x="356.335" y="740.333" width="15.956" height="16.000" fill="#0a3736"/><rect x="356.335" y="439" width="15.956" height="16.000" fill="#0a3736"/><rect x="754.709" y="740.333" width="15.956" height="16.000" fill="#0a3736"/><rect x="754.709" y="439" width="15.956" height="16.000" fill="#0a3736"/><g transform="translate(906 774.33)"><g fill="#0b3c3a">
+<path d="M789.547 548.333L789.547 500.333" stroke="#f7e4bc" stroke-width="7.3"/><path d="M789.547 548.333L789.547 500.333" stroke="#ce510d" stroke-width="3.55"/><g transform="translate(906 774.33)"><g fill="#0b3c3a">
     <rect x="6" y="10" width="56" height="64" rx="5"/>
     <path d="M66 39H70V35L78 42L70 49V45H66Z"/>
     <path d="M78 8H88V13H78ZM78 71H88V76H78Z"/>
