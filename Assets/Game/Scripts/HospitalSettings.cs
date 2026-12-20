@@ -187,6 +187,7 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(neuroKey,neuroSave);
             PlayerPrefs.SetInt(neuroSeenKey,neuroSeen?1:0);
             PlayerPrefs.SetInt(crawlerSave,(int)crawlerLoot);
+            PlayerPrefs.SetInt(tubeSave,burstTubes);
             PlayerPrefs.SetInt(watcherKey,watcherAwake&&id!=scopeTwoCheckpoint?1:0);
             PlayerPrefs.SetInt(checkpoint+".defeatedUpper",defeatedUpper);
             foreach(var kind in patientKinds){
@@ -240,6 +241,7 @@ namespace Ponyeo {
                 EntryMode.AfterExamKey=>afterExamKeyCheckpoint,
                 _=>Progress(checkpoint,afterEmergencyCheckpoint)
             };
+            RestoreBurstTubes(Progress(tubeSave));
             watcherAwake=exitSkip||id!=scopeTwoCheckpoint&&Progress(watcherKey)==1;
             if(exitSkip)
                 RestoreCheese(startingCheese+linenSpots.Length*cheesePerLoad+ultrasoundSpots.Length*ultrasoundPerLoad,

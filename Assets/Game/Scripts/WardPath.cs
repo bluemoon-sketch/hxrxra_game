@@ -10,7 +10,10 @@ namespace Ponyeo {
         readonly float Radius;
         readonly Vector3 bottom,top;
         readonly System.Predicate<Vector3> permitted;
-        public WardPath(float radius,float height,System.Predicate<Vector3> permitted=null){
+        readonly System.Func<Vector3,Vector3,bool> crossesBoundary;
+        public WardPath(float radius,float height,System.Predicate<Vector3> permitted=null,
+            System.Func<Vector3,Vector3,bool> crossesBoundary=null){
+            this.crossesBoundary=crossesBoundary;
             this.permitted=permitted;
             Radius=radius+.015f;
             bottom=Vector3.up*(Radius+.06f);
@@ -23,6 +26,8 @@ namespace Ponyeo {
         public void Reset()=>refresh=0;
         static Vector3 World(int index)=>new((index%Width-40)*Cell,0,(index/Width)*Cell);
         bool Blocked(Vector3 start,Vector3 end){
+            // Direct paths and shortcuts can bypass the grid's permitted-cell check.
+            if(crossesBoundary!=null&&crossesBoundary(start,end))return true;
             var delta=end-start;
             return delta.sqrMagnitude>.001f&&Physics.CapsuleCast(start+bottom,start+top,
                 Radius,delta.normalized,delta.magnitude,1,QueryTriggerInteraction.Ignore);

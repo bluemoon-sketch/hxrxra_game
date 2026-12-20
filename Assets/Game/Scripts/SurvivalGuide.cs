@@ -5,7 +5,7 @@ namespace Ponyeo {
     public sealed partial class HospitalTour {
         // Zero means the guide is closed.
         int guidePage;
-        bool guideFromPause;
+        bool guideFromPause,guideCanExit;
         int guideChangedFrame;
         [System.NonSerialized] GUIStyle guideHeading,guideBody;
         static string GuideMark(string phrase)=>$"<color=#FFD17A>{phrase}</color>";
@@ -40,6 +40,7 @@ namespace Ponyeo {
 
         void OpenSurvivalGuide(bool fromPause=false){
             guideFromPause=fromPause;
+            guideCanExit=fromPause;
             if(!fromPause)Resume(true);
             guidePage=1;
             guideChangedFrame=Time.frameCount;
@@ -49,10 +50,11 @@ namespace Ponyeo {
         void ChangeGuidePage(int step){
             if(Time.frameCount==guideChangedFrame)return;
             guidePage=Mathf.Clamp(guidePage+step,1,2);
+            if(guidePage==2)guideCanExit=true;
             guideChangedFrame=Time.frameCount;
         }
         void CloseSurvivalGuide(){
-            if(Time.frameCount==guideChangedFrame)return;
+            if(!guideCanExit||Time.frameCount==guideChangedFrame)return;
             guidePage=0;
             System.Array.Clear(guideShots,0,guideShots.Length);
             if(guideFromPause){
@@ -103,11 +105,13 @@ namespace Ponyeo {
             DrawGuideNavigation();
         }
         void DrawGuideNavigation(){
-            var exit=new Rect(1073,24,121,50);
             var mouse=Event.current.mousePosition;
-            DrawEscapeKey(new Rect(exit.x,31,60,36));
-            OptionText(new Rect(exit.x+75,24,50,50),"종료",optionLabel,exit.Contains(mouse)?rose:Color.white);
-            if(GUI.Button(exit,GUIContent.none,GUIStyle.none)){CloseSurvivalGuide();return;}
+            if(guideCanExit){
+                var exit=new Rect(1073,24,121,50);
+                DrawEscapeKey(new Rect(exit.x,31,60,36));
+                OptionText(new Rect(exit.x+75,24,50,50),"종료",optionLabel,exit.Contains(mouse)?rose:Color.white);
+                if(GUI.Button(exit,GUIContent.none,GUIStyle.none)){CloseSurvivalGuide();return;}
+            }
 
             // The two page numbers double as mouse targets.
             SafeRect(new Rect(613,651,54,1),silverRule);

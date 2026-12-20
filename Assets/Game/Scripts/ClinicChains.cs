@@ -36,7 +36,7 @@ namespace Ponyeo {
             var offset=new Vector3(.092f,.056f,-.455f);
             if(player.Tool!=2){
                 doorAudio.Locked(cues,door);
-                yield return InspectCloseup(target,offset,Rattle());
+                yield return InspectCloseup(target,offset,Rattle(),ArrivalDialogue.Scene.InspectChain);
                 yield break;
             }
             // The original cutters are parented to the inactive 1F fuse cabinet.

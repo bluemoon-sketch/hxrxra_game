@@ -18,7 +18,11 @@ namespace Ponyeo {
         };
         static readonly int[] faces={Curious,Smile,Smile,Serious,Serious};
         public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys, LinenCheese, MatronEscape, InspectFuseLock, CutFuseLock, BothFuses,
-            DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint, NeuroSpider, OxygenDefeated, CrawlerEscaped, ScopeReset, Luminol, WatcherChallenge, WatcherStone, WatcherBravado, WatcherStartled }
+            DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint, NeuroSpider, OxygenDefeated, CrawlerEscaped, ScopeReset, Luminol, WatcherChallenge, WatcherStone, WatcherBravado, WatcherStartled, WatcherDoubt, InspectChain }
+        static readonly (string speaker,string text,int face)[] watcherBravado={
+            (Hero,"에이 우는 천사잖아, 질릴만큼 본 패턴.",Contempt),
+            (Hero,"하나도 안무섭다구!",Smile)
+        };
         static readonly (string speaker,string text,int face)[] missingSuhyeon={
             (Hero,"실종자라니... 역시 이 병원, 뭔가 있어.",Serious),
             (Hero,"포녀가 걱정 돼. 제발 무사해 줘...",Worried)
@@ -258,7 +262,12 @@ namespace Ponyeo {
             "모찌야 야옹 해봐"
         };
         static readonly string[] pryLines={"빠루로 빠루게!","하아압!","쏴앗!"};
-        int lastLockedLine=-1,lastMochiLine=-1,lastPryLine=-1;
+        static readonly (string speaker,string text,int face)[] chainLines={
+            (Hero,"절단기로 해결할 수 있을 것 같아.",Serious),
+            (Hero,"절단기로 절단을 내볼까?",Smile),
+            (Hero,"절단기가 나설 차례야!",Smile)
+        };
+        int lastLockedLine=-1,lastMochiLine=-1,lastPryLine=-1,lastChainLine=-1;
         static int PickLine(int count,int previous){
             int pick=Random.Range(0,count-(previous>=0?1:0));
             return previous>=0&&pick>=previous?pick+1:pick;
@@ -304,6 +313,7 @@ namespace Ponyeo {
             player.StopLocomotion();
             Current=scene;
             if(scene==Scene.PryBoards)lastPryLine=PickLine(pryLines.Length,lastPryLine);
+            if(scene==Scene.InspectChain)lastChainLine=PickLine(chainLines.Length,lastChainLine);
             if(scene==Scene.LockedDoor)lastLockedLine=PickLine(lockedDoor.Length,lastLockedLine);
             if(scene==Scene.PetMochi)lastMochiLine=PickLine(mochiLines.Length,lastMochiLine);
             hero=player;began=Time.unscaledTime;
@@ -367,8 +377,9 @@ namespace Ponyeo {
             Scene.DutyLog=>dutyLog.Length,
             Scene.TrialRecruitment=>trialRecruitment.Length,
             Scene.MissingSuhyeon=>missingSuhyeon.Length,
-            Scene.WatcherStartled or Scene.WatcherChallenge=>1,
-            Scene.WatcherStone or Scene.WatcherBravado=>2,
+            Scene.WatcherStartled or Scene.WatcherChallenge or Scene.WatcherDoubt=>1,
+            Scene.WatcherStone=>2,
+            Scene.WatcherBravado=>watcherBravado.Length,
             Scene.NeuroDark or Scene.NeuroHint or Scene.ScopeReset=>2,
             Scene.NeuroUnease or Scene.NeuroLeave or Scene.NeuroLocked or Scene.NeuroSpider or Scene.OxygenDefeated or Scene.CrawlerEscaped=>1,
             Scene.PharmacyShapes=>pharmacyShapes.Length,
@@ -404,7 +415,7 @@ namespace Ponyeo {
             Scene.RustyExamKey=>rustyExamKey.Length,
             Scene.LabNotes=>labNotes.Length,
             Scene.LabRetry=>labRetry.Length,
-            Scene.InspectBoards or Scene.PryBoards=>1,
+            Scene.InspectBoards or Scene.PryBoards or Scene.InspectChain=>1,
             Scene.ClinicBlocked or Scene.ClinicRetry or Scene.PatientReaction=>1,
             Scene.TurnBack or Scene.BrokenHandle or Scene.LockedDoor=>1,Scene.Ring=>ring.Length,Scene.Call=>call.Length,
             Scene.CallContinued=>callContinued.Length,
@@ -433,7 +444,8 @@ namespace Ponyeo {
                 Scene.WatcherStartled=>(Hero,"깜짝 놀랐잖아요, 개야!",Angry),
                 Scene.WatcherChallenge=>(Hero,"오늘도 한명 더 올라갑니다, 주님! 하이얍~!",Laugh),
                 Scene.WatcherStone=>Line==0?(Hero,"아라라... 돌덩이를 때린것 같아.",Worried):(Hero,"그냥 무시하고 가면 되는걸까? 움직이지도 않잖아.",Curious),
-                Scene.WatcherBravado=>Line==0?(Hero,"에이 우는 천사잖아, 질릴만큼 본 패턴.",Contempt):(Hero,"하나도 안무섭다구!",Shy),
+                Scene.WatcherBravado=>watcherBravado[Line],
+                Scene.WatcherDoubt=>(Hero,"바라보면서 가면 안쫓아오는거... 맞지?",Worried),
                 Scene.NeuroDark=>Line==0?(Hero,"손전등이 왜 꺼진거람?",Worried):(Hero,"일단 손전등을 다시 켜자.",Serious),
                 Scene.NeuroUnease=>(Hero,"음... 뭔가 위화감이 느껴지는데...",Curious),
                 Scene.CrawlerEscaped=>(Hero,"비겁하게 도망가는거야, 개야?",Angry),
@@ -487,6 +499,7 @@ namespace Ponyeo {
                 Scene.LabRetry=>labRetry[Line],
                 Scene.InspectBoards=>(Hero,"드디어 빠루의 위대함을 보여줄 때야.",Laugh),
                 Scene.PryBoards=>(Hero,pryLines[lastPryLine],lastPryLine==0?Smile:Angry),
+                Scene.InspectChain=>chainLines[lastChainLine],
                 Scene.MensRoomFirst=>mensRoomFirst[Line],
                 Scene.MensRoomAfterWomens=>(Hero,"으, 냄새... 남자들이란",Contempt),
                 Scene.BrokenHandle=>(Hero,"손잡이가 완전히 망가졌나봐, 열리지 않아",Serious),

@@ -291,7 +291,65 @@ namespace Ponyeo {
             lens.SetPropertyBlock(tubeGlow);
         }
 
+        const string tubeSave=checkpoint+".burstTubes";
+        const int MedicineTube=1,PediatricTube=2;
+        int burstTubes;
+        readonly List<(int bit,Renderer lens,Light pool,AudioSource sound)> hallTubes=new(2);
+        Mesh shatteredTubes;
+
+        void BreakTubes(Renderer lens,Light pool){
+            lens.GetComponent<MeshFilter>().sharedMesh=shatteredTubes;
+            SetUpperLight(lens,pool,0);
+            pool.enabled=false;
+        }
+
+        void RestoreBurstTubes(int saved){
+            burstTubes=saved;
+            foreach(var tube in hallTubes)
+                if((saved&tube.bit)!=0)BreakTubes(tube.lens,tube.pool);
+        }
+
+        void CheckHallTubes(){
+            if(burstTubes==(MedicineTube|PediatricTube)||!Entered||onTitle||ending||BlockInput||player.hp<=0)return;
+            var p=player.transform.position;
+            // The northbound approach to the T junction, then the west turn by pediatrics.
+            int bit=p.z>=30.6f&&p.z<35.5f&&p.x>=-8.5f&&p.x< -5f?MedicineTube:
+                p.z>=31.8f&&p.z<35.5f&&p.x<=-9.5f&&p.x>=-16f?PediatricTube:0;
+            if(bit==0||(burstTubes&bit)!=0)return;
+            foreach(var tube in hallTubes){
+                if(tube.bit!=bit)continue;
+                burstTubes|=bit;
+                StartCoroutine(BurstTube(tube.lens,tube.pool,tube.sound));
+                break;
+            }
+        }
+
+        IEnumerator BurstTube(Renderer lens,Light pool,AudioSource sound){
+            var origin=lens.bounds.center-Vector3.up*.10f;
+            var fx=new Material(Resources.Load<Shader>("TubeBurst"));
+            fx.SetVector("_Source",origin);
+            var draw=new RenderParams(fx){camera=player.view,worldBounds=new Bounds(origin-Vector3.up*1.7f,new Vector3(5,4,4))};
+            sound.Play();
+            bool broken=false;
+            try{
+                for(float t=0;t<1.15f;t+=Time.deltaTime){
+                    if(t<.09f)SetUpperLight(lens,pool,32f-24f*Mathf.SmoothStep(0,1,t/.09f));
+                    else if(!broken){
+                        BreakTubes(lens,pool);
+                        broken=true;
+                    }
+                    fx.SetFloat("_Age",t);
+                    Graphics.RenderPrimitives(draw,MeshTopology.Triangles,96*6);
+                    yield return null;
+                }
+            }finally{
+                if(!broken)BreakTubes(lens,pool);
+                Destroy(fx);
+            }
+        }
+
         void LightSecondFloor(){
+            shatteredTubes=Resources.Load<GameObject>("BrokenTwinLight").GetComponentInChildren<MeshFilter>(true).sharedMesh;
             tubeGlow=new MaterialPropertyBlock();
             foreach(var (fixture,lens,pool) in Fluorescents(floors[1].transform)){
                 pool.color=FluorescentWhite;
@@ -304,14 +362,24 @@ namespace Ponyeo {
                 }
                 // The second fitting seen from the stairs has two shattered tubes.
                 if(at.x==0&&at.z==33.65f){
-                    var broken=Resources.Load<GameObject>("BrokenTwinLight");
-                    lens.GetComponent<MeshFilter>().sharedMesh=broken.GetComponentInChildren<MeshFilter>(true).sharedMesh;
-                    SetUpperLight(lens,pool,0);
-                    pool.enabled=false;
+                    BreakTubes(lens,pool);
                     continue;
                 }
                 pool.enabled=true;
                 SetUpperLight(lens,pool,1);
+                if(at.z==33.65f&&(at.x== -6.25f||at.x== -12f)){
+                    bool medicine=at.x== -6.25f;
+                    var sound=fixture.gameObject.AddGameAudio();
+                    sound.playOnAwake=false;
+                    sound.spatialBlend=1;
+                    sound.rolloffMode=AudioRolloffMode.Linear;
+                    sound.minDistance=4;
+                    sound.maxDistance=18;
+                    sound.dopplerLevel=0;
+                    sound.volume=.54f;
+                    sound.clip=Resources.Load<AudioClip>(medicine?"Foley/MedicineTubeBurst":"Foley/PediatricTubeBurst");
+                    hallTubes.Add((medicine?MedicineTube:PediatricTube,lens,pool,sound));
+                }
                 // Stagger the faulty tubes along the corridors, starting at the stair door.
                 switch((at.x,at.z)){
                     case (1f,38.4f): flickeringLights.Add((lens,pool,5.8f,.85f));break;
@@ -324,6 +392,7 @@ namespace Ponyeo {
         }
 
         void UpdateUpperLights(float elapsed){
+            if(elapsed>0)CheckHallTubes();
             foreach(var lamp in flickeringLights){
                 float t=Mathf.Repeat(elapsed-lamp.delay,lamp.interval);
                 // Two short dips with an incomplete recovery between them.

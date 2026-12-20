@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         enum FocusKind { None, Board, Neuro, Chip, Pawn, Map, Badge, GuardKey, PediatricKey, CrawlerReward, ExamKey, Lab, Medicine,
-            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push }
+            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push, MusicBox }
 
         struct Focus {
             public FocusKind kind;
@@ -58,6 +58,15 @@ namespace Ponyeo {
             focus=new Focus{kind=kind,root=root,index=index,mesh=mesh,score=score};
         }
 
+        void FindMusicBox(){
+            if(level!=1||!Entered||!musicBox||!musicBox.isActiveAndEnabled)return;
+            var from=player.transform.position+Vector3.up*1.4f;
+            if((musicBox.transform.position-from).sqrMagnitude>1.7f*1.7f)return;
+            var area=musicBox.Area;
+            if(!Physics.Linecast(from,area.center,1,QueryTriggerInteraction.Ignore))
+                Offer(FocusKind.MusicBox,musicBox.transform,area:area);
+        }
+
         void ScanInteractions(){
             previousFocus=focus.root;
             focus=default;
@@ -74,6 +83,7 @@ namespace Ponyeo {
             if(TryStaffBadge(false))Offer(FocusKind.Badge,deskBadge.transform);
             FindGuardKeys();
             FindThoracicItems();
+            FindMusicBox();
             FindOrderNote();
             if(TryRustyExamKey(false))Offer(FocusKind.ExamKey,cartKey.transform,mesh:rustyKeyModel.GetComponent<MeshFilter>());
             FindLabItems();
@@ -137,6 +147,7 @@ namespace Ponyeo {
                     Resume(true);
                     break;
                 case FocusKind.Schedule: TryGuardSchedule(true);break;
+                case FocusKind.MusicBox: musicBox.Toggle();break;
                 case FocusKind.Reader:
                     if(focus.root==scopePadOne)AccessClinicReader(scopeOne);
                     else if(focus.root==scopePadTwo)AccessClinicReader(scopeTwo);
@@ -177,6 +188,8 @@ namespace Ponyeo {
                     if(Chained(lastDoor))chains[lastDoor].GetComponentsInChildren(false,focusParts);
                     else foreach(var hinge in lastDoor.hinges)
                         focusParts.Add(hinge.GetComponentInChildren<MeshFilter>());
+                }else if(focus.kind==FocusKind.MusicBox){
+                    focus.root.GetComponentsInChildren(false,focusParts);
                 }else if(focus.kind==FocusKind.Cheese){
                     for(int i=0;i<CheesePerPickup;i++)
                         focusParts.Add(focus.root.GetChild(i).GetComponentInChildren<MeshFilter>());

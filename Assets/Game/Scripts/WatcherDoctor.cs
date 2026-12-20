@@ -7,6 +7,8 @@ namespace Ponyeo {
         internal bool watcherAwake;
         bool watcherStrike;
         WatcherDoctor internist;
+        internal Transform WatcherKeypad=>scopePadOne;
+        internal bool UsingWatcherKeypad=>scopeView==ScopeView.Pin&&pinDoor==scopeOne;
         HororaTumble pushPose;
         float pushTime,pushReach;
 
@@ -20,7 +22,7 @@ namespace Ponyeo {
                 (d.transform.localPosition-new Vector3(x,.026f,z)).sqrMagnitude<.0025f);
             internist=actor.AddComponent<WatcherDoctor>();
             internist.Bind(this,DoorAt(0,18.5f),scopeTwo,scopeHall,
-                neuroDoor,thoracicDoor,DoorAt(-8.5f,24),DoorAt(-8.5f,17.9f));
+                neuroDoor,thoracicDoor);
         }
 
 #if !HORORA_DEMO
@@ -187,6 +189,8 @@ namespace Ponyeo {
                 player.PlaceCamera(1);
                 yield return new WaitForSeconds(2f);
                 yield return Lines(ArrivalDialogue.Scene.WatcherBravado);
+                yield return SweatReaction(1.5f,sideOffset:.16f);
+                yield return Lines(ArrivalDialogue.Scene.WatcherDoubt);
                 watcherAwake=true;
                 resumeFrame=Time.frameCount;
             }finally{
@@ -253,7 +257,7 @@ namespace Ponyeo {
             var beam=player.flashlight;
             float lens=cam.fieldOfView,clip=cam.nearClipPlane;
             var color=beam.color;
-            float light=beam.intensity;
+            float light=beam.intensity,cone=beam.spotAngle,inner=beam.innerSpotAngle;
             var anchor=watcher.transform.position;
             var delta=anchor-player.transform.position;
             delta.y=0;
@@ -264,35 +268,29 @@ namespace Ponyeo {
             watcher.transform.rotation=Quaternion.LookRotation(-delta);
             // Keep the portrait clear of partitions and swinging door leaves.
             watcher.transform.position=anchor+Vector3.up*60;
-            cam.nearClipPlane=.018f;
+            cam.nearClipPlane=.008f;
+            beam.spotAngle=108;
+            beam.innerSpotAngle=68;
             beam.enabled=true;
             bool struck=false,returned=false;
             try{
                 for(float t=0;t<1.46f;t+=Time.deltaTime){
-                    if(!struck&&t>=.33f){
+                    if(!struck&&t>=WatcherFace.Contact){
+                        // Always render the contact pose, even if a long frame crossed it.
+                        t=WatcherFace.Contact;
                         struck=true;
                         player.WardDamage(null,25);
-                        bloodAt=Time.time;
+                        // Start inside the spray's lead-in so the first beads hit with the jaw.
+                        bloodAt=Time.time-.075f;
                         player.Struggle();
                     }
                     if(t<1.02f){
-                        var face=watcher.Lunge(t);
-                        float E(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
-                        float impact=Mathf.Max(0,t-.33f);
-                        float kick=t<.33f?0:Mathf.Exp(-impact*12);
-                        float reach=.93f+.39f*E(0,.105f)-.29f*E(.11f,.29f)+.52f*E(.29f,.35f)-.82f*E(.52f,1.02f);
-                        cam.fieldOfView=54+9*kick;
-                        float distance=face.Height/(2*reach*Mathf.Tan(cam.fieldOfView*Mathf.Deg2Rad*.5f));
-                        var roll=Quaternion.AngleAxis(-6+10*E(.12f,.33f)+kick*13*Mathf.Cos(impact*52),Vector3.forward);
-                        var aim=Quaternion.LookRotation(-face.Forward,face.Up)*roll;
-                        var eye=face.Center+face.Forward*distance+aim*new Vector3(.012f*Mathf.Sin(9*t),-.003f+kick*.028f*Mathf.Cos(87*impact),0);
-                        cam.transform.SetPositionAndRotation(eye,aim);
-                        beam.transform.SetPositionAndRotation(eye+aim*new Vector3(-.035f,-.05f,-.09f),aim);
-                        beam.intensity=(distance+.09f)*(distance+.09f)*(2.8f+kick*3.8f);
-                        beam.color=Color.Lerp(new Color(.83f,.97f,1),new Color(1,.21f,.11f),kick);
+                        watcher.FrameBite(cam,beam,t);
                     }else{
                         if(!returned){
                             returned=true;
+                            beam.spotAngle=cone;
+                            beam.innerSpotAngle=inner;
                             watcher.transform.position=anchor;
                             watcher.ReleaseFace();
                             player.SetPlayerVisible(true);
@@ -312,6 +310,8 @@ namespace Ponyeo {
                 watcher.ReleaseFace();
                 cam.fieldOfView=lens;
                 cam.nearClipPlane=clip;
+                beam.spotAngle=cone;
+                beam.innerSpotAngle=inner;
                 beam.color=color;
                 beam.intensity=light;
                 beam.enabled=player.lightOn;
@@ -348,7 +348,8 @@ namespace Ponyeo {
             body.height=1.98f;
             body.center=Vector3.up*1.02f;
             playerBody=owner.player.GetComponent<CharacterController>();
-            path=new WardPath(Radius,2.04f,p=>Zone(p)!=Outside);
+            keypad=owner.WatcherKeypad;
+            path=new WardPath(Radius,2.04f,p=>CanStand(p)&&!NearKeypad(p,KeypadLimit),CrossesKeypad);
             clips=GetComponent<Animation>();
             hip=transform.Find("Hip");
             rightThigh=hip.Find("LegR0");
@@ -440,33 +441,30 @@ namespace Ponyeo {
         }
 
         // Each zone except West has one entrance, stored at gates[zone-1].
-        // West -- Recovery -- Scope -- East, with two rooms off each hall.
-        const int Outside=-1,West=0,Recovery=1,Scope=2,East=3,
-            Neurology=4,Thoracic=5,Ultrasound=6,Fluoroscopy=7;
-
-        static int Hall(int room)=>room==Neurology||room==Thoracic?East:West;
+        // Only the east corridor leads into chaseable side rooms.
+        const int Outside=-1,West=0,Recovery=1,Scope=2,East=3,Neurology=4,Thoracic=5;
+        const float ImagingThreshold=-8.5f;
 
         static int NextZone(int from,int to){
-            if(from>East)return Hall(from);
-            if(to>East){
-                if(from==Hall(to))return to;
-                to=Hall(to);
-            }
+            if(from>East)return East;
+            if(from==East&&to>East)return to;
             return from+(from<to?1:-1);
         }
 
         internal static int Zone(Vector3 p){
             float x=p.x,z=p.z;
             if(x>=4.5f&&x<=16&&z>=35.5f&&z<=42)return x<10.5f?Neurology:Thoracic;
-            if(x>=-16&&x< -8.5f&&z>=16.5f&&z<26)return z<22?Fluoroscopy:Ultrasound;
             if(x>=-5&&x<=5&&z>=18.5f&&z<24.5f)return Recovery;
             if(x>=0&&x<=5&&z>=24.5f&&z<31.8f)return Scope;
             if((x>=5&&x<=8.5f&&z>=25.1f&&z<31.8f)||
                (x>=4.5f&&x<=16&&z>=31.8f&&z<35.5f))return East;
-            if((x>=-8.5f&&x< -5&&z>=16.5f&&z<25.45f)||
+            if((x>=ImagingThreshold&&x< -5&&z>=16.5f&&z<25.45f)||
                (x>=-8&&x<=1.95f&&z>=15&&z<18.5f))return West;
             return Outside;
         }
+
+        // Keep the entire navigation capsule in the corridor, including during a shove.
+        static bool CanStand(Vector3 p)=>p.x>=ImagingThreshold+Radius&&Zone(p)!=Outside;
 
         bool Visible(Camera cam){
             bool Seen(Vector3 p){
@@ -680,6 +678,30 @@ namespace Ponyeo {
         CapsuleCollider body;
         readonly Collider[] contacts=new Collider[12];
 
+        // Scope I's reader is mounted above the floor. Measure on the XZ plane
+        // and keep the entire body capsule outside the two-metre input area.
+        const float KeypadRange=2f, KeypadLimit=KeypadRange+Radius+.015f;
+        Transform keypad;
+        bool NearKeypad(Vector3 point,float range){
+            if(!keypad)return false;
+            var delta=point-keypad.position;
+            return delta.x*delta.x+delta.z*delta.z<=range*range;
+        }
+
+        bool ProtectingKeypad(Vector3 playerPosition)=>
+            tour.UsingWatcherKeypad||NearKeypad(playerPosition,KeypadRange);
+
+        bool CrossesKeypad(Vector3 from,Vector3 to){
+            if(!keypad)return false;
+            var step=to-from;
+            var offset=keypad.position-from;
+            step.y=offset.y=0;
+            float along=Vector3.Dot(step,offset);
+            if(along<=0)return false; // Also allow a step back out after a reposition.
+            var nearest=offset-step*Mathf.Min(1f,along/step.sqrMagnitude);
+            return nearest.sqrMagnitude<=KeypadLimit*KeypadLimit;
+        }
+
         internal bool CanPush(){
             if(!isActiveAndEnabled||attacking||tour.player.TurningBack||tour.player.hp<=0)return false;
             var p=tour.player;
@@ -735,7 +757,7 @@ namespace Ponyeo {
             if(Physics.CapsuleCast(bottom,top,Radius,dir,out var hit,max+margin,1,QueryTriggerInteraction.Ignore))
                 max=Mathf.Clamp(hit.distance-margin,0,max);
             var offset=dir*max;
-            if(max<=0||Zone(origin+offset)==Outside)return 0;
+            if(max<=0||!CanStand(origin+offset)||CrossesKeypad(origin,origin+offset))return 0;
             int count=Physics.OverlapCapsuleNonAlloc(bottom,top,Radius,contacts,1,QueryTriggerInteraction.Ignore);
             if(count==0)
                 return Physics.CheckCapsule(bottom+offset,top+offset,Radius,1,QueryTriggerInteraction.Ignore)?0:max;
@@ -800,6 +822,7 @@ namespace Ponyeo {
             face??=new WatcherFace(transform);
             cooldown=Mathf.Max(0,cooldown-Time.deltaTime);
             GuardPose();
+            if(ProtectingKeypad(pos)){Hold();return;}
             if(FreezeIfSeen(p.view))return;
             float previousSpeed=PursuitSpeed(unseen,p.runSpeed);
             unseen+=Time.deltaTime;
@@ -890,10 +913,33 @@ namespace Ponyeo {
             rushing=false;
         }
 
-        internal WatcherFace Lunge(float t){
-            Pose("AttackNeck",Mathf.Lerp(.24f,.72f,Mathf.Clamp01(t/.97f)));
+        internal void FrameBite(Camera cam,Light beam,float t){
+            float Ease(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+            float hit=t-WatcherFace.Contact;
+            float kick=hit<0?0:Mathf.Exp(-hit*13);
+            float drive=Ease(.15f,WatcherFace.Contact);
+            float recoil=Ease(.365f,.54f);
+            float release=Ease(.56f,1.02f);
+
+            // Hold the listening hand still. Only the neck and jaw strike.
+            Pose("Walk",.08f);
+            neck.localRotation*=Quaternion.Euler(-9*Ease(0,.14f)+21*drive-16*recoil,0,0);
+            head.localRotation*=Quaternion.Euler(-10*drive+7*recoil,0,0);
             face.Sample(t);
-            return face;
+
+            // Start on the eyes, then follow the opening jaw all the way to the lens.
+            float lockOn=Ease(.13f,.31f)-Ease(.38f,.61f);
+            var focus=Vector3.Lerp(face.Center,face.Mouth,lockOn);
+            float distance=.31f+.055f*Ease(0,.14f)-.309f*drive+.173f*recoil+.195f*release;
+            float roll=-8+11*drive-9*recoil+kick*9*Mathf.Sin(hit*54);
+            var aim=Quaternion.LookRotation(-face.Forward,face.Up)*Quaternion.Euler(
+                -5*lockOn+kick*5*Mathf.Sin(hit*78),kick*3*Mathf.Sin(hit*63),roll);
+            var eye=focus-aim*Vector3.forward*distance;
+            cam.fieldOfView=54+4*drive+7*kick;
+            cam.transform.SetPositionAndRotation(eye,aim);
+            beam.transform.SetPositionAndRotation(eye+aim*new Vector3(-.025f,-.025f,-.10f),aim);
+            beam.intensity=(distance+.10f)*(distance+.10f)*(2.3f+kick*2.6f);
+            beam.color=Color.Lerp(new Color(.83f,.94f,1),new Color(1,.68f,.51f),kick);
         }
         internal void ReleaseFace(){
             if(!attacking)return;

@@ -24,6 +24,10 @@ namespace Ponyeo
         internal Vector3 Center => Pose.MultiplyPoint3x4(new Vector3(.4994f,1.8276f,.439f)
             - Crown * (.012f + .047f * gape) + Axis * (.006f + .011f * gape));
         internal float Height => Pose.MultiplyVector(Crown).magnitude * (.302f + .103f * gape);
+        // Midpoint between the portrait's upper and lower lip loops, in bind space.
+        internal Vector3 Mouth => Pose.MultiplyPoint3x4(new Vector3(.4994f,1.8276f,.439f)
+            - Crown * (.10f + .033f * gape) + Axis * (.0035f - .004f * gape));
+        internal const float Contact = .33f;
 
         internal WatcherFace(Transform actor)
         {
@@ -57,11 +61,9 @@ namespace Ponyeo
             if (!portrait || !skin || skin.sharedMesh != portrait) return;
             float t = seconds;
             float Ease(float a, float b) => Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
-            float active = t < 0 ? 0 : 1 - Ease(.9f,1.41f);
-            gape = active * (.47f + .27f*Ease(0,.09f) - .12f*Ease(.09f,.21f)
-                + .38f*Ease(.21f,.33f) - .18f*Ease(.38f,.54f) + .15f*Ease(.54f,.69f));
-            float snarl = active * (.4f + .6f*Ease(.16f,.33f) - .42f*Ease(.35f,.49f)
-                + .17f*Mathf.Sin((t-.33f)*47)*Ease(.34f,.48f));
+            // Bare the teeth, drive the open jaw into the lens, then bite down.
+            gape = Ease(.012f,.19f) - Ease(Contact+.018f,Contact+.112f);
+            float snarl = t < 0 ? 0 : (.32f + .68f*Ease(.06f,.29f)) * (1-Ease(.45f,.96f));
             skin.SetBlendShapeWeight(0,gape*100);
             skin.SetBlendShapeWeight(1,snarl*100);
         }

@@ -187,7 +187,7 @@ namespace Ponyeo {
             opening.Begin(player,ArrivalDialogue.Scene.Call);
             while(opening.Active)yield return null;
 
-            yield return LoracarReaction();
+            yield return SweatReaction(3f);
             opening.Begin(player,ArrivalDialogue.Scene.CallContinued);
             while(opening.Active)yield return null;
 
@@ -207,8 +207,7 @@ namespace Ponyeo {
             view.fieldOfView=wide;
         }
 
-        IEnumerator LoracarReaction(){
-            const float duration=3f;
+        IEnumerator SweatReaction(float duration,float sideOffset=.066f){
             var view=player.view;
             var overlay=new GameObject("Horora reaction",typeof(Canvas)).GetComponent<Canvas>();
             overlay.transform.SetParent(transform,false);
@@ -219,12 +218,12 @@ namespace Ponyeo {
             drop.raycastTarget=false;
             drop.texture=Resources.Load<Texture2D>("HororaSweat");
             var rect=drop.rectTransform;
-            // Pop into view, hang for a beat, then slide down the hair behind the receiver.
+            // Pop into view, hang for a beat, then slide down Horora's hair.
             for(float t=0;t<duration;t+=Time.deltaTime){
                 float pop=Mathf.SmoothStep(0,1.14f,t/.16f)-.14f*Mathf.SmoothStep(0,1,(t-.16f)/.13f);
-                float slide=Mathf.SmoothStep(0,1,(t-.48f)/2.4f);
+                float slide=Mathf.SmoothStep(0,1,(t/duration-.16f)/.8f);
                 float stretch=1+.12f*Mathf.Sin(slide*Mathf.PI);
-                var point=head.position-view.transform.right*(.066f+.014f*slide)
+                var point=head.position-view.transform.right*(sideOffset+.014f*slide)
                     +view.transform.up*Mathf.Lerp(.235f,.119f,slide);
                 rect.anchorMin=rect.anchorMax=view.WorldToViewportPoint(point);
                 rect.anchoredPosition=Vector2.zero;

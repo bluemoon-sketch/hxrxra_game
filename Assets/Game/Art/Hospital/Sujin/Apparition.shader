@@ -364,8 +364,13 @@ Shader "Horora/Sujin Apparition" {
                     half3 tone=SkinTone(bind.xyz,pixel,head);
                     tint=ChalkSkin(tint,c,paint,veins,inset,tone);
                     if(head && bind.z>36 && abs(bind.x-9)<94 && bind.y>-65 && bind.y<148) {
-                        half light=FaceLight(faceLight,-.55,.38+.24*key);
-                        tint=Expression(tint,c,bind.xyz,i.normal,tone,LightRamp(ROW_FACE,light,1).rgb);
+                        // Keep the portrait's painted veins and bruises. The shared face ramp
+                        // has a sharp pink shadow band that cuts across the forehead and jaw.
+                        half cutoff=lerp(faceLight.g,faceLight.r,.0875);
+                        half shadow=1-smoothstep(cutoff-.18,cutoff+.18,.38+.24*key);
+                        shadow*=1-.86*faceLight.b;
+                        half3 shade=LightRamp(ROW_FACE,.94,1).rgb*lerp(1,.68,shadow);
+                        tint=Expression(tint,c,bind.xyz,i.normal,tone,shade);
                     }
                 }
                 float joint=bind.w-2*step(1.5,bind.w);

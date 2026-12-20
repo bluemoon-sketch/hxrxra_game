@@ -213,11 +213,13 @@ namespace Ponyeo {
             if(axes.y==0&&((Busy&&!MobileUltimate)||TurningBack||waitForRelease))return Vector2.zero;
             return axes;
         }
+        // Free look is shared by the bedroom and the hospital. Scripted shots set pitch separately.
+        const float MaxLookDown = 38f;
         Vector2 ReadTravelInput(Mouse m){
             if(m!=null){
                 var look=m.delta.ReadValue()*tour.Sensitivity;
                 yaw+=look.x*.12f;
-                pitch=Mathf.Clamp(pitch-look.y*.10f,-25,55);
+                pitch=Mathf.Clamp(pitch-look.y*.10f,-25,MaxLookDown);
             }
             int Axis(Key plus,Key minus)=>(tour.Held(plus)?1:0)-(tour.Held(minus)?1:0);
             return new Vector2(Axis(Key.D,Key.A),Axis(Key.W,Key.S));
@@ -443,7 +445,10 @@ namespace Ponyeo {
             // Use arm compression before the safety slide so lifting the camera
             // above the head doesn't suddenly bring the hair back to full opacity.
             float depth=boom*cameraDistance/delta.magnitude;
-            float fade=Mathf.SmoothStep(0,1,Mathf.InverseLerp(Mathf.Lerp(1.26f,.94f,focus),.36f,depth));
+            // At steep angles the predictive arm briefly retracts under a low ceiling.
+            // Delay fading there while keeping close-wall and aisle clearance.
+            float fadeStart=Mathf.Lerp(1.26f,1.10f,Mathf.InverseLerp(25,MaxLookDown,pitch));
+            float fade=Mathf.SmoothStep(0,1,Mathf.InverseLerp(Mathf.Lerp(fadeStart,.94f,focus),.36f,depth));
             SetCameraFade(.86f*fade);
         }
         public static void ConfigureHospitalBeam(Light beam){

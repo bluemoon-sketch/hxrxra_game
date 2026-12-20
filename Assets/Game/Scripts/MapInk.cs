@@ -75,6 +75,55 @@ namespace Ponyeo {
             Hatching=h.Finish("Map - impassable");
         }
 
+        // Horora copies the shape in the same pen as the blocked passages.
+        // Keep the glyph IDs shared with the doors, but not their blood textures.
+        static readonly Texture2D[] sketches=new Texture2D[10];
+        public static Texture2D RoomMark(int glyph){
+            if(sketches[glyph])return sketches[glyph];
+            var p=new Pen(52,54);
+            switch(glyph){
+                case 1: // Six-pointed star
+                    p.Line(ink,4, 27,4, 20,14, 5,39, 24,38, 46,37, 36,20, 27,6);
+                    p.Line(ink,4, 5,17, 22,16, 47,14, 34,35, 26,49, 16,34, 4,16);
+                    break;
+                case 2: // Omega
+                    p.Line(ink,4.5f, 5,45, 12,44, 20,44, 13,37, 9,30, 8,22, 10,15,
+                        15,10, 22,7, 29,7, 36,9, 41,14, 44,21, 43,29, 39,36, 32,43, 46,42);
+                    p.Line(ink,2, 13,16, 17,12, 24,9);
+                    break;
+                case 4: // Cross
+                    p.Line(ink,5, 28,5, 26,18, 25,34, 25,49);
+                    p.Line(ink,4.6f, 9,21, 18,20, 34,19, 44,19);
+                    p.Line(ink,2, 29,10, 28,28, 26,41);
+                    break;
+                case 7: // Crescent
+                    p.Line(ink,4, 36,7, 28,6, 20,8, 13,13, 9,20, 8,28, 10,36,
+                        15,42, 22,46, 30,47, 37,45, 43,40);
+                    p.Line(ink,3.9f, 37,7, 29,11, 24,17, 22,24, 23,30, 27,36, 34,40, 42,40);
+                    p.Line(ink,1.9f, 12,21, 11,28, 13,35);
+                    break;
+                case 8: // Hourglass
+                    p.Line(ink,4.4f, 7,9, 22,8, 43,7, 34,18, 17,37, 10,46, 25,45, 44,44);
+                    p.Line(ink,4, 10,8, 17,18, 29,30, 41,45);
+                    p.Line(ink,2, 14,43, 26,43, 38,42);
+                    break;
+                case 9: // Eye
+                    p.Line(ink,3.9f, 3,28, 10,22, 18,18, 26,16, 34,17, 42,21, 49,26,
+                        40,33, 32,36, 24,37, 15,35, 7,31, 3,28);
+                    p.Line(ink,3.4f, 24,17, 19,21, 17,27, 19,33, 24,37, 30,35, 34,30, 34,24, 31,19, 26,16);
+                    p.Line(ink,6, 26,25, 26,28);
+                    p.Line(ink,3.6f, 14,20, 9,12);
+                    p.Line(ink,3.6f, 26,16, 25,6);
+                    p.Line(ink,3.6f, 38,19, 44,10);
+                    p.Line(ink,3.6f, 14,35, 9,43);
+                    p.Line(ink,3.6f, 26,37, 27,47);
+                    p.Line(ink,3.6f, 38,34, 44,42);
+                    break;
+                default: throw new System.ArgumentOutOfRangeException(nameof(glyph));
+            }
+            return sketches[glyph]=p.Finish("Map - room sketch "+glyph);
+        }
+
         sealed class Pen {
             const int resolution=3;
             readonly int width,height;

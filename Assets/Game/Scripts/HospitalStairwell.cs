@@ -16,6 +16,7 @@ namespace Ponyeo {
         GameObject ctRoom;
         GameObject ultrasound;
         GameObject pediatrics;
+        PediatricMusicBox musicBox;
         GameObject internalMedicine;
         GameObject neurology;
         GameObject thoracic;
@@ -109,8 +110,10 @@ namespace Ponyeo {
                 ultrasound=Instantiate(Resources.Load<GameObject>("Ultrasound"),floors[1].transform,false);
                 PrepareUltrasoundCheese();
             }
-            if(dest==1&&!pediatrics)
+            if(dest==1&&!pediatrics){
                 pediatrics=Instantiate(Resources.Load<GameObject>("Pediatrics"),floors[1].transform,false);
+                musicBox=pediatrics.GetComponentInChildren<PediatricMusicBox>(true);
+            }
             if(dest==1&&!internalMedicine)
                 internalMedicine=Instantiate(Resources.Load<GameObject>("InternalMedicine"),floors[1].transform,false);
             if(dest==1&&!neurology){

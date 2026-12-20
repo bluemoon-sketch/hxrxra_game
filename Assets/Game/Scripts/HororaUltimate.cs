@@ -34,8 +34,8 @@ namespace Ponyeo {
         float ultimateStart;
         float UltimateTime=>chargingCutter?CutterWindup*Mathf.Clamp01((Time.time-ultimateStart)/ChargeSeconds):Time.time-ultimateStart;
         Vector3 cutterImpact;
-        Transform[] strideJoints;
-        Transform strideHips,strideSpine;
+        [System.NonSerialized] Transform[] strideJoints;
+        [System.NonSerialized] Transform strideHips,strideSpine;
         Pose gaitRoot;
         readonly Quaternion[] stridePose=new Quaternion[6];
         float strideWeight;
@@ -130,6 +130,21 @@ namespace Ponyeo {
             if(ultimateInk)Destroy(ultimateInk);
         }
 
+        // A script reload can leave an empty array or only part of the old rig.
+        // Rebind the whole walking pose together before sampling either weapon.
+        bool EnsureStrideRig(){
+            if(strideHips&&strideSpine&&strideJoints?.Length==stridePose.Length&&
+               System.Array.TrueForAll(strideJoints,joint=>joint))return true;
+
+            var bones=visual.GetComponentsInChildren<Transform>(true);
+            Transform Bone(string name)=>System.Array.Find(bones,b=>b.name==name);
+            strideHips=Bone("Hips");
+            strideSpine=Bone("Spine");
+            strideJoints=new[]{Bone("Thigh.L"),Bone("Shin.L"),Bone("Foot.L"),
+                               Bone("Thigh.R"),Bone("Shin.R"),Bone("Foot.R")};
+            return strideHips&&strideSpine&&System.Array.TrueForAll(strideJoints,joint=>joint);
+        }
+
         // Sample contact poses on the same clock as the hits. Hold extension briefly,
         // then spend the rest of the beat on recoil and the next windup.
         float SampleUltimate(float t){
@@ -185,21 +200,14 @@ namespace Ponyeo {
             var action=animationPlayer[clip].clip;
             visual.localRotation=visualRest;
             // Save the evaluated walk/run legs before sampling the full-body strike.
-            if(Bar){
-                if(strideJoints==null){
-                    var bones=visual.GetComponentsInChildren<Transform>();
-                    var left=System.Array.Find(bones,b=>b.name=="Foot.L");
-                    strideHips=left.parent.parent.parent;
-                    strideSpine=System.Array.Find(bones,b=>b.name=="Spine");
-                    strideJoints=new[]{left.parent.parent,left.parent,left,ankle.parent.parent,ankle.parent,ankle};
-                }
+            if(Bar&&EnsureStrideRig()){
                 // The held attack frame has one foot in the air. Let walk fade
                 // into idle on stops, and only plant for a stationary downswing.
                 bool keepGait=chargingCutter||locomotion is "Walk" or "Run";
                 strideWeight=Mathf.MoveTowards(strideWeight,keepGait?1:0,Time.deltaTime*8);
                 if(UsingCutters)gaitRoot=new Pose(strideHips.position,strideHips.rotation);
                 for(int i=0;i<strideJoints.Length;i++)stridePose[i]=strideJoints[i].localRotation;
-            }
+            }else strideWeight=0; // Fall back to the full-body strike if the gait rig is unavailable.
             action.SampleAnimation(visual.gameObject,phase*action.length);
             if(UsingCutters)tour.AlignCutterWrist(phase);
             if(Bar&&strideWeight>0){

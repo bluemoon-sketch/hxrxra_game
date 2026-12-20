@@ -362,13 +362,13 @@ namespace Ponyeo {
 
         const string roomMarksKey=checkpoint+".roomMarks";
         int knownRoomMarks;
-        readonly System.Collections.Generic.List<(int bit,Transform mark,Texture art,Vector2 label,Vector2 offset)> roomMarks=new();
+        readonly System.Collections.Generic.List<(int bit,Transform mark,int glyph,Vector2 label,Vector2 offset)> roomMarks=new();
 
         void MountRoomMark(HospitalDoor door,GameObject room,int glyph,Vector2 label,Vector2 offset){
             var mark=room.transform.Find("Blood"+glyph);
             door.MountMark(mark);
             // Persist by glyph, independent of visit order or the order in the note.
-            roomMarks.Add((1<<glyph,mark,mark.GetComponent<Renderer>().sharedMaterial.mainTexture,label,offset));
+            roomMarks.Add((1<<glyph,mark,glyph,label,offset));
         }
 
         void CheckRoomMarks(){
@@ -449,7 +449,7 @@ namespace Ponyeo {
 
         void DrawMapNotes(Vector2 start,float scale,Vector2 here){
             if(level>1)return;
-            void Stamp(Texture mark,Vector2 center,float width,float height){
+            void Stamp(Texture2D mark,Vector2 center,float width,float height){
                 var p=start+center*scale;
                 GUI.DrawTexture(new Rect(p.x-width*scale*.5f,p.y-height*scale*.5f,width*scale,height*scale),mark);
             }
@@ -477,7 +477,7 @@ namespace Ponyeo {
                     if((center-here).sqrMagnitude<48*48)center=entry.label-entry.offset;
                     // The short ultrasound room only has space beside its label.
                     float size=entry.offset.x==0?50:41;
-                    Stamp(entry.art,center,size,size*1.04f);
+                    Stamp(MapInk.RoomMark(entry.glyph),center,size,size*1.04f);
                 }
                 foreach(var entry in clinicLocks)
                     if((knownLocks&entry.Value)!=0)DoorMark(entry.Key,MapInk.Padlock);
