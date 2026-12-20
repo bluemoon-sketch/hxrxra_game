@@ -45,6 +45,13 @@ namespace Ponyeo {
             }
             wreck.gameObject.SetActive(false);
         }
+        public void CarryMark(Transform mark){
+            // Cancel the mirrored leaf scale so the crescent stays the same size and handedness.
+            var scale=mark.localScale;
+            mark.SetParent(right,false);
+            mark.localScale=new Vector3(scale.x/right.localScale.x,scale.y,scale.z);
+            mark.SetLocalPositionAndRotation(new Vector3(.37f,1.18f,-.085f),Quaternion.identity);
+        }
         public void Release(){
             if(paint)Object.Destroy(paint);
             if(timber)Object.Destroy(timber);

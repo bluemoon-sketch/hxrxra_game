@@ -8,7 +8,7 @@ namespace Ponyeo {
         const float Contact=1.93f, ClimbStart=2.34f, PullSeconds=.145f, Stride=.37f;
         static readonly Vector3 up=Vector3.up;
         static readonly Vector3 lips=new(-.0577f,.0732f,.149f);
-        static readonly Quaternion faceFrame=Quaternion.LookRotation(new Vector3(-.48f,.43f,.81f),up);
+        internal static readonly Quaternion faceFrame=Quaternion.LookRotation(new Vector3(-.48f,.43f,.81f),up);
         readonly Transform actor,skull,webRoot;
         readonly Transform[] tips=new Transform[10];
         readonly HororaTumble.Limb[] limbs=new HororaTumble.Limb[10];
@@ -102,7 +102,7 @@ namespace Ponyeo {
             mesh.AddBlendShapeFrame(name,100,offsets,null,null);
         }
 
-        static void ShapeJaw(Mesh mesh,int bone){
+        internal static void ShapeJaw(Mesh mesh,int bone){
             // Fit the opening in head-local coordinates. The lips, chin and lower cheeks
             // move together, with zero displacement at the nose, ears and neck.
             var toFace=Matrix4x4.TRS(lips,faceFrame,Vector3.one).inverse*mesh.bindposes[bone];

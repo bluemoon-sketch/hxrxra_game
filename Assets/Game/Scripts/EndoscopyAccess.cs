@@ -48,13 +48,13 @@ namespace Ponyeo {
                 if(route[i].Open)state|=(route[i].Side>0?1:2)<<(2*i);
             PlayerPrefs.SetInt(scopeDoorsKey,state);
         }
-        void RestoreScopeDoors(bool skip){
+        void RestoreScopeDoors(bool skip,bool atFilm){
             var route=ScopeRoute();
             int state=PlayerPrefs.GetInt(scopeDoorsKey);
             for(int i=0;i<route.Length;i++){
                 int swing=(state>>(2*i))&3;
-                bool atRespawn=route[i]==(exitedScopeOne?scopeExit:scopeHall);
-                bool opened=skip?(exitedScopeOne||i<4):swing!=0;
+                bool atRespawn=!atFilm&&route[i]==(exitedScopeOne?scopeExit:scopeHall);
+                bool opened=skip?(exitedScopeOne||i<4||(atFilm&&i<7)):swing!=0;
                 bool fromSouth=skip?route[i]==scopeOne:swing==2;
                 if(opened||atRespawn)route[i].Swing(1,fromSouth?-1:1);
             }

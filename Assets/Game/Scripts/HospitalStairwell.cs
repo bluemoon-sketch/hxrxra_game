@@ -133,7 +133,6 @@ namespace Ponyeo {
                 endoscopy=Instantiate(Resources.Load<GameObject>("Endoscopy"),floors[1].transform,false);
             if(dest==1&&!fluoroscopy){
                 fluoroscopy=Instantiate(Resources.Load<GameObject>("Fluoroscopy"),floors[1].transform,false);
-                fluoroscopy.transform.Find("Luminol").gameObject.AddComponent<LuminolReveal>().Bind(this);
                 // Label centres and free space around them on the 1127 x 1396 plan.
                 MountRoomMark(ClinicDoor(0,18.5f),endoscopy,9,new(564,687),new(0,-42));
                 MountRoomMark(scopeHall,endoscopy,2,new(630,511),new(0,-62));
@@ -141,6 +140,7 @@ namespace Ponyeo {
                 MountRoomMark(thoracicDoor,thoracic,8,new(914,229),new(0,-46));
                 MountRoomMark(ClinicDoor(-8.5f,24),ultrasound,1,new(238,622),new(-74,0));
                 MountRoomMark(ClinicDoor(-8.5f,17.9f),fluoroscopy,7,new(238,748),new(0,-38));
+                fluoroscopy.transform.Find("Luminol").gameObject.AddComponent<LuminolReveal>().Bind(this);
             }
             if(dest==1&&!pulmonary)
                 pulmonary=Instantiate(Resources.Load<GameObject>("Pulmonary"),floors[1].transform,false);

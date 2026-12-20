@@ -18,7 +18,7 @@ namespace Ponyeo {
         };
         static readonly int[] faces={Curious,Smile,Smile,Serious,Serious};
         public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys, LinenCheese, MatronEscape, InspectFuseLock, CutFuseLock, BothFuses,
-            DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint, NeuroSpider, OxygenDefeated, CrawlerEscaped, ScopeReset, Luminol, WatcherChallenge, WatcherStone, WatcherBravado, WatcherStartled, WatcherDoubt, InspectChain }
+            DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint, NeuroSpider, OxygenDefeated, CrawlerEscaped, ScopeReset, Luminol, WatcherChallenge, WatcherStone, WatcherBravado, WatcherStartled, WatcherDoubt, InspectChain, FilmChallenge }
         static readonly (string speaker,string text,int face)[] watcherBravado={
             (Hero,"에이 우는 천사잖아, 질릴만큼 본 패턴.",Contempt),
             (Hero,"하나도 안무섭다구!",Smile)
@@ -59,7 +59,7 @@ namespace Ponyeo {
             (Hero,"세상에 나쁜 치즈는 없다! 라는 프로그램도 있잖아?\n챙겨, 챙겨.",3)
         };
         static readonly (string speaker,string text,int face)[] luminolLines={
-            (Hero,"방 안쪽 문에 새겨진 문양들이랑 똑같아.",Curious),
+            (Hero,"방 안쪽 문에 새겨진 문양이랑 똑같아.",Curious),
             (Hero,"비밀번호와 관계있을지도...?",Serious),
             (Hero,"사진을 찍어둬야겠어.",Smile)
         };
@@ -378,7 +378,7 @@ namespace Ponyeo {
             Scene.TrialRecruitment=>trialRecruitment.Length,
             Scene.MissingSuhyeon=>missingSuhyeon.Length,
             Scene.WatcherStartled or Scene.WatcherChallenge or Scene.WatcherDoubt=>1,
-            Scene.WatcherStone=>2,
+            Scene.WatcherStone or Scene.FilmChallenge=>2,
             Scene.WatcherBravado=>watcherBravado.Length,
             Scene.NeuroDark or Scene.NeuroHint or Scene.ScopeReset=>2,
             Scene.NeuroUnease or Scene.NeuroLeave or Scene.NeuroLocked or Scene.NeuroSpider or Scene.OxygenDefeated or Scene.CrawlerEscaped=>1,
@@ -441,6 +441,7 @@ namespace Ponyeo {
                 Scene.DutyLog=>dutyLog[Line],
                 Scene.TrialRecruitment=>trialRecruitment[Line],
                 Scene.MissingSuhyeon=>missingSuhyeon[Line],
+                Scene.FilmChallenge=>Line==0?(Hero,"야, 너! 신경과에서 놀래켰던 벌레괴물녀잖아!\n줄여서 벌괴녀!",Angry):(Hero,"머리 딱 대, 아주 매콤할거야!",Smile),
                 Scene.WatcherStartled=>(Hero,"깜짝 놀랐잖아요, 개야!",Angry),
                 Scene.WatcherChallenge=>(Hero,"오늘도 한명 더 올라갑니다, 주님! 하이얍~!",Laugh),
                 Scene.WatcherStone=>Line==0?(Hero,"아라라... 돌덩이를 때린것 같아.",Worried):(Hero,"그냥 무시하고 가면 되는걸까? 움직이지도 않잖아.",Curious),

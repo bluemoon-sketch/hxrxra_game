@@ -71,6 +71,46 @@ namespace Ponyeo {
             return path.Next(here,stand);
         }
 
+        IEnumerator GlanceAtCrescent(float heading){
+            if(!filmMoon||!filmMoon.gameObject.activeInHierarchy)yield break;
+            var body=player.transform;
+            var view=player.view;
+            var beam=player.flashlight;
+            float lens=view.fieldOfView,power=beam.intensity;
+            float turn=Quaternion.LookRotation(filmMoon.position-body.position).eulerAngles.y;
+            void Look(float k){
+                player.yaw=Mathf.LerpAngle(heading,turn,k);
+                player.pitch=Mathf.Lerp(-3.1f,filmDoor.heldOpen?14:3,k);
+                body.rotation=Quaternion.Euler(0,player.yaw,0);
+                player.PlaceCamera(Time.deltaTime);
+            }
+            try{
+                yield return Shot(.42f,u=>Look(Mathf.SmoothStep(0,1,u)));
+                // Cut along Horora's eyeline. The marked leaf can already be on the floor.
+                var center=filmMoon.position;
+                var up=filmMoon.up;
+                var outwards=-filmMoon.forward;
+                var eye=center+outwards*1.24f+up*.12f-filmMoon.right*.16f;
+                if(filmDoor.heldOpen)eye=center+outwards*.95f+up*.26f;
+                var gaze=Quaternion.LookRotation(center-eye,up);
+                beam.intensity=1.45f;
+                beam.transform.SetPositionAndRotation(eye,gaze);
+                view.transform.SetPositionAndRotation(eye,gaze);
+                yield return Shot(1.07f,u=>view.fieldOfView=Mathf.Lerp(45,32,1-Mathf.Pow(1-u,3)));
+                beam.intensity=power;
+                view.fieldOfView=lens;
+                yield return Shot(.46f,u=>Look(1-Mathf.SmoothStep(0,1,u)));
+            }finally{
+                view.fieldOfView=lens;
+                beam.intensity=power;
+                player.yaw=heading;
+                player.pitch=-3.1f;
+                body.rotation=Quaternion.Euler(0,heading,0);
+                player.PlaceCamera(1);
+            }
+            yield return new WaitForSeconds(.21f);
+        }
+
         IEnumerator PhotographSymbols(Vector3 target){
             InSequence=true;
             var view=player.view;
@@ -119,6 +159,7 @@ namespace Ponyeo {
                 });
                 player.PlaceCamera(1);
                 yield return null;
+                yield return GlanceAtCrescent(heading);
                 opening.Begin(player,ArrivalDialogue.Scene.Luminol);
                 while(opening.BlocksInput)yield return null;
 

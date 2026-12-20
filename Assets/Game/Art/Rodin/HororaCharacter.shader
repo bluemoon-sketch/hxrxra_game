@@ -3,6 +3,7 @@ Shader "Horora/Character" {
         [MainTexture] _BaseMap("Texture", 2D) = "white" {}
         [MainColor] _BaseColor("Tint", Color) = (1,1,1,1)
         [NoScaleOffset] _FaceMap("Face light thresholds", 2D) = "black" {}
+        [NoScaleOffset] _StrandMap("Hair and ear detail (UV2)", 2D) = "black" {}
         [NoScaleOffset] _ActorLUT("Actor lighting", 2D) = "white" {}
         [Toggle(_PONYEO)] _Ponyeo("Ponyeo", Float) = 0
         [Toggle(_PORTRAIT)] _Portrait("Painted face", Float) = 0
@@ -41,6 +42,8 @@ Shader "Horora/Character" {
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
+            TEXTURE2D(_StrandMap);
+            SAMPLER(sampler_StrandMap);
             struct CharacterData {
                 float4 positionCS : SV_POSITION;
                 float3 world : TEXCOORD0;
@@ -49,8 +52,9 @@ Shader "Horora/Character" {
                 half paint : TEXCOORD3;
                 half fog : TEXCOORD4;
                 half3 detail : TEXCOORD5;
+                float2 strandUV : TEXCOORD6;
             };
-            CharacterData CharacterVertex(float3 p:POSITION, float3 normal:NORMAL, float2 uv:TEXCOORD0, half4 paint:COLOR) {
+            CharacterData CharacterVertex(float3 p:POSITION, float3 normal:NORMAL, float2 uv:TEXCOORD0, float2 strandUV:TEXCOORD1, half4 paint:COLOR) {
                 CharacterData o;
                 o.world = TransformObjectToWorld(p);
                 o.positionCS = TransformWorldToHClip(o.world);
@@ -58,11 +62,12 @@ Shader "Horora/Character" {
                 o.uv = TRANSFORM_TEX(uv, _BaseMap);
                 o.paint = 1 - paint.a;
                 o.detail = paint.rgb;
+                o.strandUV = strandUV;
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
 
-            half3 Costume(half3 base, float3 n, float3 view, half paint, float height, half cool, float atlasV) {
+            half3 Costume(half3 base, float3 n, float3 view, half paint, float height, half cool, float atlasV, half strand) {
                 half3 key = PortraitKey();
                 half light = .5 + .5*dot(n,key);
                 // The long locks share an atlas with the uniform. Use their
@@ -106,6 +111,8 @@ Shader "Horora/Character" {
                 half ribbon = smoothstep(.938,.958,spec) * (.52 + .48*smoothstep(.978,.99,spec));
                 color += sheen * ribbon * hair * .41 * shade.a;
                 color += (.04 + .21*base) * smoothstep(.979,.994,spec) * (1-hair) * shade.a;
+                // Painted strand edges already carry their own outline and taper.
+                ink *= 1 - .88h * strand;
                 return InkContour(color, dot(n,view), ink) * CostumeGradient(height);
             }
 
@@ -219,6 +226,11 @@ Shader "Horora/Character" {
                 n *= dot(n,view)<0 ? -1 : 1;
                 half3 base = SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).rgb;
                 half cool = 1-smoothstep(.14,.67,_BaseColor.g);
+                half strand = 0;
+                #ifndef _PONYEO
+                    // The first six UV2 tiles contain locks, followed by ears and scalp.
+                    strand = i.strandUV.x > 0 && (i.strandUV.y < .5 || i.strandUV.x < .5) ? 1 : 0;
+                #endif
                 #ifdef _PORTRAIT
                     #ifdef _PONYEO
                         float2 face = (float2(i.uv.x,1-i.uv.y)*float2(994,1582)-float2(497,164))/92;
@@ -230,10 +242,10 @@ Shader "Horora/Character" {
                         // The fringe shares the face atlas, but its separate UV island
                         // must use the same light ramp as the locks at the temples.
                         if (i.uv.x < .33 && i.uv.y > .78)
-                            color = Costume(base,n,view,1,i.world.y-GetObjectToWorldMatrix()._m13,cool,i.uv.y);
+                            color = Costume(base,n,view,1,i.world.y-GetObjectToWorldMatrix()._m13,cool,i.uv.y,strand);
                     #endif
                 #else
-                    half3 color = Costume(base,n,view,i.detail.r < .01 ? 0 : i.paint,i.world.y-GetObjectToWorldMatrix()._m13,cool,i.uv.y);
+                    half3 color = Costume(base,n,view,i.detail.r < .01 ? 0 : i.paint,i.world.y-GetObjectToWorldMatrix()._m13,cool,i.uv.y,strand);
                     #if defined(_TAILOR)
                         // Skin_L uses one palette strip for the fingers, palm and forearm.
                         // Suppress interior ink where the grip folds the thumb into the palm.
@@ -245,7 +257,19 @@ Shader "Horora/Character" {
                     #endif
                 #endif
                 #ifndef _PONYEO
-                color = FinishDetails(color,i.detail,i.uv,view,n,cool,i.world.y-GetObjectToWorldMatrix()._m13);
+                float height = i.world.y-GetObjectToWorldMatrix()._m13;
+                color = FinishDetails(color,i.detail,i.uv,view,n,cool,height);
+                // UV2 follows the lock cross sections. The third tile in the upper row is skin.
+                if (i.strandUV.x > 0) {
+                    half4 stroke = SAMPLE_TEXTURE2D_BIAS(_StrandMap,sampler_StrandMap,i.strandUV,-.55);
+                    half ear = (i.strandUV.y > .5 && i.strandUV.x > .5 && i.strandUV.x < .75) ? 1 : 0;
+                    half3 shade = lerp(LightRamp(ROW_HAIR,.78,cool).rgb,LightRamp(ROW_SKIN,.69,cool).rgb,ear);
+                    // Keep the rim soft as the lock turns away from the eye.
+                    half graze = saturate(dot(n,view));
+                    half contour = .44h * (1-smoothstep(.04,.46,graze)) + .17h * (1-smoothstep(.02,.22,graze));
+                    shade *= 1 - strand * contour;
+                    color = lerp(color,stroke.rgb * shade * CostumeGradient(height),stroke.a * step(.01,stroke.r));
+                }
                 #endif
                 color *= PortraitExposure(_BaseColor.rgb);
                 #if defined(_SCREEN_SPACE_OCCLUSION)

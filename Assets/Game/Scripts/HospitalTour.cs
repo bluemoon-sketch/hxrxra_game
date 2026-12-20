@@ -155,12 +155,15 @@ namespace Ponyeo {
             EnterLevel(dest,descending);
             SaveEntry(level*2+(descending?1:0));
         }
-        void EnterLevel(int dest,bool descending,bool beforeWardDoor=false,bool atNeurology=false,bool atScopeTwo=false,bool atScopeExit=false){
+        void EnterLevel(int dest,bool descending,bool beforeWardDoor=false,bool atNeurology=false,bool atScopeTwo=false,bool atScopeExit=false,bool atFilm=false){
             arrivalFrom=-1;
             ActivateLevel(dest);
             bool northLanding=descending||dest!=0;
             var entry=northLanding?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f);
-            if(atScopeTwo||atScopeExit){
+            if(atFilm){
+                entry=filmStand;
+                if(player.Tool!=1)player.ToggleEquipment(1);
+            }else if(atScopeTwo||atScopeExit){
                 var door=atScopeExit?scopeExit:scopeHall;
                 entry=door.transform.position+Vector3.left*(atScopeExit?1.15f:1.06f)+Vector3.up*.01f;
                 if(player.Tool!=1)player.ToggleEquipment(1);
@@ -178,7 +181,7 @@ namespace Ponyeo {
             }
             player.Teleport(entry);
             if(northLanding){
-                player.yaw=atScopeTwo||atScopeExit?270:180;
+                player.yaw=atFilm?90:atScopeTwo||atScopeExit?270:180;
                 player.transform.rotation=Quaternion.Euler(0,player.yaw,0);
             }
             SetAtmosphere(true);Physics.SyncTransforms();
@@ -252,6 +255,7 @@ namespace Ponyeo {
             if(crawlerScene){player.DrawBedImpact();PoseWindowTaunt();}
         }
         void PoseHospitalInteraction(){
+            if(filmRig!=null){PoseFilmFight();return;}
             if(braceReach>0){BraceHand();return;}
             if(pushPose!=null){pushPose.PushDoctor(pushTime,pushReach);return;}
             if(holdingMobile){PoseMobile();return;}
@@ -508,6 +512,16 @@ namespace Ponyeo {
             if(!paused&&!onTitle&&!oxygenSequence)DrawBiteBlood();
             if(!ending&&!cheatsOpen&&whisper>0){DrawWhisper();return;}
             if(!ending&&!cheatsOpen&&yelpScale>0){DrawYelp();return;}
+            if(InSequence&&WaitAtFilmDoor&&Time.unscaledTime<quickSaveUntil&&!paused){
+                float saveScale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
+                if(saveScale>0){
+                    var prior=GUI.matrix;
+                    GUI.matrix=Matrix4x4.Scale(new Vector3(saveScale,saveScale,1));
+                    uiBounds=new Rect(0,0,Screen.width/saveScale,Screen.height/saveScale);
+                    DrawQuickSave();
+                    GUI.matrix=prior;
+                }
+            }
             if(scopeView==ScopeView.None&&!ending&&!InFlashback&&!onTitle&&!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe&&!wardenKnockback)||opening&&opening.Active))return;
             if(style==null)style=new GUIStyle(GUI.skin.label){font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20),fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};
             // Keep the 1280 x 720 layout centered without stretching text on wider screens.

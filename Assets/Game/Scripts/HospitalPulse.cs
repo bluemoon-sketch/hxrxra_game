@@ -51,26 +51,33 @@ namespace Ponyeo {
         }
         void DrawPatientHealth(){
             if(Event.current.type!=EventType.Repaint)return;
-            var camera=player.view;
+            void SpiderBar(FluoroSpider spider){
+                if(spider&&!spider.Dead)
+                    DrawHealthBar(spider.transform.position+Vector3.up*.85f,spider.Remaining,FluoroSpider.MaxHits,FluoroSpider.MaxHits);
+            }
+            SpiderBar(filmLeft);
+            SpiderBar(filmRight);
             for(int i=woundedPatients.Count-1;i>=0;i--){
                 var patient=woundedPatients[i];
                 if(!patient||!patient.isActiveAndEnabled||Time.time>=patient.HealthVisibleUntil){
                     woundedPatients.RemoveAt(i);
                     continue;
                 }
-                var anchor=patient.PatientHealthAnchor;
-                var point=camera.WorldToViewportPoint(anchor);
-                if(point.z<=0||point.x<0||point.x>1||point.y<0||point.y>1||
-                    Physics.Linecast(camera.transform.position,anchor,1,QueryTriggerInteraction.Ignore))continue;
-                float x=uiBounds.xMin+uiBounds.width*point.x-48;
-                float y=uiBounds.yMax-uiBounds.height*point.y-4;
-                float fill=96f*patient.HP/patient.maxHP;
-                SafeRect(new Rect(x-2,y-2,100,10),new Color(.025f,.018f,.018f,.9f));
-                SafeRect(new Rect(x,y,96,6),new Color32(74,51,49,255));
-                if(fill>0)SafeRect(new Rect(x,y,fill,6),new Color32(230,74,76,255));
-                int divisions=patient.HealthDivisions;
-                for(int j=1;j<divisions;j++)SafeRect(new Rect(x+96f*j/divisions,y,1,6),new Color(0,0,0,.65f));
+                DrawHealthBar(patient.PatientHealthAnchor,patient.HP,patient.maxHP,patient.HealthDivisions);
             }
+        }
+        void DrawHealthBar(Vector3 anchor,float hp,float maximum,int divisions){
+            var camera=player.view;
+            var point=camera.WorldToViewportPoint(anchor);
+            if(point.z<=0||point.x<0||point.x>1||point.y<0||point.y>1||
+                Physics.Linecast(camera.transform.position,anchor,1,QueryTriggerInteraction.Ignore))return;
+            float x=uiBounds.xMin+uiBounds.width*point.x-48;
+            float y=uiBounds.yMax-uiBounds.height*point.y-4;
+            float fill=96f*hp/maximum;
+            SafeRect(new Rect(x-2,y-2,100,10),new Color(.025f,.018f,.018f,.9f));
+            SafeRect(new Rect(x,y,96,6),new Color32(74,51,49,255));
+            if(fill>0)SafeRect(new Rect(x,y,fill,6),new Color32(230,74,76,255));
+            for(int j=1;j<divisions;j++)SafeRect(new Rect(x+96f*j/divisions,y,1,6),new Color(0,0,0,.65f));
         }
 
         void DrawPulse(){
