@@ -22,21 +22,23 @@ namespace Ponyeo {
         void CheckScopeCrossings(){
             if(exitedScopeOne)return;
             // Both milestones cross the threshold westward. Opening the door alone never saves.
-            var door=enteredScopeTwo?scopeExit:scopeHall;
-            var p=player.transform.position-door.transform.position;
-            if(level!=1||!Entered||!door.Open||Mathf.Abs(p.z)>door.span*.5f||Mathf.Abs(p.x)>1.6f){
+            var pos=player.transform.position;
+            var door=pos.x<0?scopeExit:scopeHall;
+            var p=pos-door.transform.position;
+            if(level!=1||!Entered||(enteredScopeTwo&&door==scopeHall)||!door.Open||
+               Mathf.Abs(p.z)>door.span*.5f||Mathf.Abs(p.x)>1.6f){
                 approachingScope=null;
                 return;
             }
             if(p.x>0)approachingScope=door;
             if(approachingScope!=door||p.x>-.22f)return;
             approachingScope=null;
-            if(door==scopeExit)exitedScopeOne=true;
-            else enteredScopeTwo=true;
+            exitedScopeOne=door==scopeExit;
+            enteredScopeTwo=true;
             SaveEntry(exitedScopeOne?scopeExitCheckpoint:scopeTwoCheckpoint);
         }
 
-        // Keep the physical swing independent of badge permissions. The route is open on a skip.
+        // Save order is stable. The first four doors form the original Scope II route.
         HospitalDoor[] ScopeRoute()=>new[]{stairDoors[1],neuroDoor,thoracicDoor,scopeHall,scopeTwo,ClinicDoor(0,18.5f),
             ClinicDoor(-8.5f,24),ClinicDoor(-8.5f,17.9f),scopeOne,scopeExit};
         void SaveScopeDoors(){
@@ -53,7 +55,8 @@ namespace Ponyeo {
                 int swing=(state>>(2*i))&3;
                 bool atRespawn=route[i]==(exitedScopeOne?scopeExit:scopeHall);
                 bool opened=skip?(exitedScopeOne||i<4):swing!=0;
-                if(opened||atRespawn)route[i].Swing(1,skip?(route[i]==scopeOne?-1:1):swing==2?-1:1);
+                bool fromSouth=skip?route[i]==scopeOne:swing==2;
+                if(opened||atRespawn)route[i].Swing(1,fromSouth?-1:1);
             }
         }
 

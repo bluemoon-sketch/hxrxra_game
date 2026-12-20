@@ -7,7 +7,7 @@ namespace Ponyeo {
         const DoorLock chainLocks=DoorLock.MedicineChain|DoorLock.PediatricChain;
         readonly Dictionary<HospitalDoor,Transform> chains=new();
 
-        bool Chained(HospitalDoor door)=>chains.ContainsKey(door)&&(clinicLocks[door]&chainLocks&~releasedDoors)!=0;
+        bool Chained(HospitalDoor door)=>door&&clinicLocks.TryGetValue(door,out var locks)&&(locks&chainLocks&~releasedDoors)!=0;
 
         void ChainDoor(HospitalDoor door,DoorLock locks){
             clinicLocks.Add(door,locks);
