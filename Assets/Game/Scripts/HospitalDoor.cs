@@ -141,10 +141,11 @@ namespace Ponyeo {
             return GUI.Button(button,GUIContent.none,GUIStyle.none);
         }
         // Interaction prompts take only the action. Never reveal the target before inspection.
-        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pet, Broadcast, Pose, UseItem, UseFuse, Use, Move }
-        void KeyPrompt(PromptAction action){
+        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pet, Broadcast, Pose, UseItem, UseFuse, Use, Move, Place }
+        void KeyPrompt(PromptAction action,float centerY=546f){
             string label=action switch{
                 PromptAction.Move=>"이동한다",
+                PromptAction.Place=>"배치한다",
                 PromptAction.Inspect=>"조사",
                 PromptAction.UseItem=>"아이템 사용",
                 PromptAction.UseFuse=>"퓨즈 사용",
@@ -163,7 +164,7 @@ namespace Ponyeo {
             };
             keyText??=InteractionLabel(26);
             var text=new GUIContent(label);
-            var textRect=InteractionTextRect(keyText,text,new Vector2(640,546),10,action!=PromptAction.Inspect);
+            var textRect=InteractionTextRect(keyText,text,new Vector2(640,centerY),10,true);
             var shadow=textRect;
             shadow.position+=new Vector2(1,2);
             GUI.contentColor=Color.black;GUI.Label(shadow,text,keyText);
@@ -196,6 +197,10 @@ namespace Ponyeo {
         const float DoorReach=1.35f;
         HospitalDoor lastDoor;
         public void CheckDoors(bool use){
+            focus=default;
+            FindDoors(use);
+        }
+        void FindDoors(bool use){
             canOpen=canClose=knownLock=false;
             var previous=lastDoor;
             lastDoor=null;
@@ -207,9 +212,7 @@ namespace Ponyeo {
             var pos=player.transform.position;
             if(level==0&&PharmacyBroken&&clinicCross&&clinicEntrance.Distance(pos)<=DoorReach)
                 MarkClinicBlocked(false);
-            if(level==0&&Entered&&CheckPharmacy(pos))return;
-            float best=float.PositiveInfinity;
-            HospitalDoor choice=null;
+            if(!focus.root&&level==0&&Entered&&CheckPharmacy(pos))return;
             var view=Vector3.ProjectOnPlane(player.view.transform.forward,Vector3.up).normalized;
             foreach(var door in doors){
                 if(door.SilkSealed||SealedForWarden(door))continue;
@@ -221,12 +224,19 @@ namespace Ponyeo {
                 var delta=center-pos;
                 var right=door.transform.right;
                 var closest=delta-right*Mathf.Clamp(Vector3.Dot(delta,right),-door.span*.5f,door.span*.5f);
-                if(Vector3.Dot(view,closest)<-.08f||delta.sqrMagnitude>=best)continue;
+                if(Vector3.Dot(view,closest)<-.08f)continue;
                 if(Physics.Linecast(pos+Vector3.up,center+Vector3.up,out var hit,1,QueryTriggerInteraction.Ignore)&&!hit.transform.IsChildOf(door.transform))continue;
-                best=delta.sqrMagnitude;choice=door;
+                float height=door.stall?1.84f:2.37f;
+                var size=right*door.span;
+                var zone=new Bounds(center+Vector3.up*(height*.5f),new Vector3(Mathf.Abs(size.x)+.08f,height,Mathf.Abs(size.z)+.08f));
+                Offer(FocusKind.Door,door.transform,area:zone,mesh:door.hinges[0].GetComponentInChildren<MeshFilter>());
             }
-            if(!choice||player.Busy)return;
-            lastDoor=choice;
+            if(focus.kind!=FocusKind.Door||player.Busy)return;
+            lastDoor=focus.root.GetComponent<HospitalDoor>();
+            HandleDoor(lastDoor,use);
+        }
+        void HandleDoor(HospitalDoor choice,bool use){
+            var pos=player.transform.position;
             canOpen=true;
             if(NeuroLocked(choice)){
                 knownLock=true;

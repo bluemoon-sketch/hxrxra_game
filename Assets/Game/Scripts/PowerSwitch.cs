@@ -7,7 +7,7 @@ namespace Ponyeo {
         Transform powerLever;
         MeshFilter fusePanel,switchPlate;
         MeshFilter generatorFuse;
-        bool nearGeneratorFuse,generatorFuseTaken;
+        bool generatorFuseTaken;
         const string generatorFuseKey=checkpoint+".generatorFuse";
         readonly Transform[] replacements=new Transform[2];
         const string fuseKey=checkpoint+".fuses",installedKey=checkpoint+".installedFuses",mainKey=checkpoint+".main";
@@ -217,7 +217,6 @@ namespace Ponyeo {
             if(delta.z<=0||delta.sqrMagnitude>1.48f*1.48f||
                 Vector3.Dot(player.view.transform.forward,delta.normalized)<.32f||
                 Physics.Linecast(from,to,1,QueryTriggerInteraction.Ignore))return false;
-            nearGeneratorFuse=!use;
             if(!use)return true;
             if(CanCutFuseLock)StartCoroutine(CutFuseLock());
             else if(fuseCaseState!=CaseState.Open){
@@ -247,17 +246,18 @@ namespace Ponyeo {
         Material litFluorescent;
         AudioSource mainsHum;
 
-        IEnumerator LightFirstFloor(bool startUp){
+        const float FluorescentIntensity=1.85f,FluorescentEmission=2.2f;
+        static readonly Color FluorescentWhite=new Color(.76f,.93f,.91f);
+
+        IEnumerable<(Transform fixture,Renderer lens,Light pool)> Fluorescents(Transform floor){
             // Match each fixture to its existing pool of light. Some pools sit
             // lower than the ceiling to reach under the reception canopy.
-            var floor=floors[0].transform;
             var pools=new Dictionary<Vector2,Light>();
             Vector2 Position(Transform t)=>new Vector2(t.localPosition.x,t.localPosition.z);
             foreach(Transform child in floor)
                 if(child.name=="Light"&&child.TryGetComponent(out Light light))
                     pools[Position(child)]=light;
 
-            var lamps=new List<(Renderer lens,Light pool,float delay)>();
             foreach(Transform fixture in floor){
                 if(fixture.name!="TwinLight"||!pools.TryGetValue(Position(fixture),out var pool))continue;
                 var lens=fixture.GetComponentInChildren<MeshRenderer>(true);
@@ -267,6 +267,67 @@ namespace Ponyeo {
                     litFluorescent.SetTexture("_EmissionMap",litFluorescent.GetTexture("_BaseMap"));
                 }
                 lens.sharedMaterial=litFluorescent;
+                yield return (fixture,lens,pool);
+            }
+        }
+
+        const float SecondFloorPower=.2f;
+        readonly List<(Renderer lens,Light pool,float interval,float delay)> flickeringLights=new();
+        MaterialPropertyBlock tubeGlow;
+        float lightsSinceEntry;
+
+        void SetUpperLight(Renderer lens,Light pool,float power){
+            float fraction=SecondFloorPower*power;
+            pool.intensity=FluorescentIntensity*fraction;
+            tubeGlow.SetColor("_EmissionColor",FluorescentWhite*(FluorescentEmission*fraction));
+            lens.SetPropertyBlock(tubeGlow);
+        }
+
+        void LightSecondFloor(){
+            tubeGlow=new MaterialPropertyBlock();
+            foreach(var (fixture,lens,pool) in Fluorescents(floors[1].transform)){
+                pool.color=FluorescentWhite;
+                var at=fixture.localPosition;
+                // Older scenes still have the original fixture inside the neurology ceiling breach.
+                if(at.x==breach.x&&at.z==breach.z){
+                    fixture.gameObject.SetActive(false);
+                    pool.gameObject.SetActive(false);
+                    continue;
+                }
+                // The second fitting seen from the stairs has two shattered tubes.
+                if(at.x==0&&at.z==33.65f){
+                    var broken=Resources.Load<GameObject>("BrokenTwinLight");
+                    lens.GetComponent<MeshFilter>().sharedMesh=broken.GetComponentInChildren<MeshFilter>(true).sharedMesh;
+                    SetUpperLight(lens,pool,0);
+                    pool.enabled=false;
+                    continue;
+                }
+                pool.enabled=true;
+                SetUpperLight(lens,pool,1);
+                // Stagger the faulty tubes along the corridors, starting at the stair door.
+                switch((at.x,at.z)){
+                    case (1f,38.4f): flickeringLights.Add((lens,pool,5.8f,.85f));break;
+                    case (-6.25f,29f): flickeringLights.Add((lens,pool,8.7f,3.4f));break;
+                    case (6.75f,24f): flickeringLights.Add((lens,pool,7.3f,2.1f));break;
+                    case (13.7f,16.75f): flickeringLights.Add((lens,pool,9.6f,5.3f));break;
+                    case (-6.25f,4f): flickeringLights.Add((lens,pool,6.9f,4.2f));break;
+                }
+            }
+        }
+
+        void UpdateUpperLights(float elapsed){
+            foreach(var lamp in flickeringLights){
+                float t=Mathf.Repeat(elapsed-lamp.delay,lamp.interval);
+                // Two short dips with an incomplete recovery between them.
+                float power=t<.11f?.06f:t<.25f?.78f:t<.4f?.14f:Mathf.SmoothStep(.14f,1,(t-.4f)/.16f);
+                if(!Mathf.Approximately(lamp.pool.intensity,FluorescentIntensity*SecondFloorPower*power))
+                    SetUpperLight(lamp.lens,lamp.pool,power);
+            }
+        }
+
+        IEnumerator LightFirstFloor(bool startUp){
+            var lamps=new List<(Renderer lens,Light pool,float delay)>();
+            foreach(var (fixture,lens,pool) in Fluorescents(floors[0].transform)){
                 float distance=Vector3.Distance(fixture.position,powerLever.position);
                 lamps.Add((lens,pool,distance*.014f));
             }
@@ -278,16 +339,15 @@ namespace Ponyeo {
             if(startUp)cues.PlayOneShot(Resources.Load<AudioClip>("WardAudio/MainsStart"),.28f);
 
             var props=new MaterialPropertyBlock();
-            var cool=new Color(.76f,.93f,.91f);
             for(float t=startUp?0:1.2f;;t+=Time.deltaTime){
                 foreach(var lamp in lamps){
                     float age=t-lamp.delay;
                     // A weak strike, a short dip, then a steady cool-white glow.
                     float glow=age<0?0:age<.09f?.42f:age<.16f?.06f:
                         Mathf.SmoothStep(.06f,1,(age-.16f)/.35f);
-                    lamp.pool.color=Color.Lerp(new Color(.46f,.69f,.88f),cool,glow);
-                    lamp.pool.intensity=Mathf.Lerp(.02f,1.85f,glow);
-                    props.SetColor("_EmissionColor",cool*(2.2f*glow));
+                    lamp.pool.color=Color.Lerp(new Color(.46f,.69f,.88f),FluorescentWhite,glow);
+                    lamp.pool.intensity=Mathf.Lerp(.02f,FluorescentIntensity,glow);
+                    props.SetColor("_EmissionColor",FluorescentWhite*(FluorescentEmission*glow));
                     lamp.lens.SetPropertyBlock(props);
                 }
                 if(t>=1.2f)break;

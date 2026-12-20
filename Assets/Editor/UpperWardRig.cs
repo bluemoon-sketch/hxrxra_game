@@ -80,7 +80,7 @@ public sealed partial class UpperWardRig
 
     void BakeClip(string name,float duration)
     {
-        bool loop = name=="Walk" || name=="Idle";
+        bool loop = name is "Walk" or "Run" or "Idle";
         int steps = RoundToInt(duration*30);
         var clip = new AnimationClip { name=name, frameRate=30, legacy=true,
             wrapMode=loop ? WrapMode.Loop : WrapMode.Once };
@@ -150,6 +150,10 @@ public sealed partial class UpperWardRig
             int id=(int)kind;
             BakeClip("Idle",new[]{3.4f,3.8f,2.6f,2.8f,3.2f,3.6f}[id]);
             BakeClip("Walk",new[]{1.47f,1.3f,.87f,1.1f,1.43f,1.23f}[id]);
+            if(kind==Kind.OxygenPatient){
+                BakeClip("Launch",10f/30);
+                BakeClip("Run",16f/30);
+            }
             BakeClip("HitLeft",Chief?.6f:.43f);
             BakeClip("HitRight",Chief?.67f:.5f);
             BakeClip("HitHeavy",Chief?.97f:.77f);

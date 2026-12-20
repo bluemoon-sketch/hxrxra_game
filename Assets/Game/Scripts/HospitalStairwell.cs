@@ -5,7 +5,8 @@ using System.Collections;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         const float StoreyHeight=4f;
-        Transform stairwell;
+        Transform stairwell,windowGardens,eastBank;
+        Vector3 bankScale;
         readonly HospitalDoor[] stairDoors=new HospitalDoor[4];
         readonly GameObject[] stairSeals=new GameObject[4];
         int arrivalFrom=-1;
@@ -26,7 +27,7 @@ namespace Ponyeo {
         WardMonster[] upperActors;
         int defeatedUpper;
         // Older checkpoints also marked repeatable patients as permanently defeated.
-        const int PermanentUpper=(1<<(int)UpperKind.Surgeon)|(1<<(int)UpperKind.Internist)|(1<<(int)UpperKind.Spider);
+        const int PermanentUpper=(1<<(int)UpperKind.Surgeon)|(1<<(int)UpperKind.Internist)|(1<<(int)UpperKind.Spider)|OxygenBit;
         internal void MarkDefeated(UpperKind kind)=>defeatedUpper|=1<<(int)kind;
 
         // One patrol per kind. None is the first-floor patient, still gated by the escape event.
@@ -46,6 +47,7 @@ namespace Ponyeo {
         internal float PatientRemaining(UpperKind kind)=>Mathf.Max(0,patientWakeAt[(int)kind]-Time.time);
 
         void PrepareStairwell(){
+            LightSecondFloor();
             // Keep each entrance independently discoverable on the 2F map.
             HospitalDoor ClinicDoor(float x,float z)=>doors.Single(d=>d.transform.parent==floors[1].transform&&
                 (d.transform.localPosition-new Vector3(x,.026f,z)).sqrMagnitude<.0025f);
@@ -101,8 +103,14 @@ namespace Ponyeo {
                 neurology=Instantiate(Resources.Load<GameObject>("Neurology"),floors[1].transform,false);
                 neurology.AddComponent<NeurologyRoom>().Bind(this);
             }
-            if(dest==1&&!thoracic)
-                thoracic=Instantiate(Resources.Load<GameObject>("Thoracic"),floors[1].transform,false);
+            if(dest==1&&!thoracic){
+                var floor=floors[1].transform;
+                thoracic=Instantiate(Resources.Load<GameObject>("Thoracic"),floor,false);
+                // Only the east window in thoracic surgery has both casements missing.
+                var window=floor.Cast<Transform>().Single(t=>t.name=="Sash"&&t.localPosition.x>15&&t.localPosition.z>35.5f);
+                window.GetComponentInChildren<MeshFilter>(true).sharedMesh=
+                    Resources.Load<GameObject>("ThoracicSash").GetComponentInChildren<MeshFilter>(true).sharedMesh;
+            }
             if(dest==1&&!endoscopy)
                 endoscopy=Instantiate(Resources.Load<GameObject>("Endoscopy"),floors[1].transform,false);
             if(dest==1&&!fluoroscopy)
@@ -138,7 +146,16 @@ namespace Ponyeo {
                 stairSeals[i].SetActive(i!=dest);
             }
             grounds.SetActive(dest==0);
-            stairwell.localPosition=Vector3.down*(dest*StoreyHeight);
+            // The gardens and the first landing share the same ground datum.
+            var offset=Vector3.down*(dest*StoreyHeight);
+            stairwell.localPosition=offset;
+            if(windowGardens)windowGardens.position=offset;
+            // The elevated view would otherwise expose the end of the soil at z=38.94.
+            if(eastBank)eastBank.localScale=Vector3.Scale(bankScale,new Vector3(dest==0?1:1.75f,1,1));
+            if(dest==1){
+                lightsSinceEntry=0;
+                UpdateUpperLights(0);
+            }
         }
 
         const string knightKey=checkpoint+".knight",knightName="나이트 문양의 칩";
@@ -309,4 +326,3 @@ namespace Ponyeo {
         }
     }
 }
-

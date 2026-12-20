@@ -10,7 +10,6 @@ namespace Ponyeo {
             ("GuardInjection", "주사실 열쇠", ItemView.InjectionKey, DoorLock.InjectionWest)
         };
         readonly MeshRenderer[] hangingKeys = new MeshRenderer[guardKeys.Length];
-        bool nearGuardKey;
         Transform dutySheet;
         Texture2D dutyArt;
         Transform roster;
@@ -126,7 +125,6 @@ namespace Ponyeo {
             var delta=roster.position-from;
             if(delta.z>=0||Mathf.Abs(delta.x)>1.08f||delta.sqrMagnitude>1.9f*1.9f||
                player.view.transform.forward.z>-.36f||Physics.Linecast(from,roster.position,1,QueryTriggerInteraction.Ignore))return false;
-            nearSheet=!use;
             if(use)StartCoroutine(InspectGuardSchedule());
             return true;
         }
@@ -199,30 +197,23 @@ namespace Ponyeo {
             }
         }
 
-        bool TryGuardKey(bool use) {
-            if (!Entered || level!=0 || BlockInput || player.Busy || (releasedDoors & guardDoors)==guardDoors) return false;
-            int selected=-1;
-            float best=1.48f*1.48f;
+        void FindGuardKeys(){
+            if(!Entered||level!=0||(releasedDoors&guardDoors)==guardDoors)return;
             var from=player.transform.position+Vector3.up*1.25f;
-            for(int i=0;i<hangingKeys.Length;i++) {
+            for(int i=0;i<hangingKeys.Length;i++){
                 var model=hangingKeys[i];
                 if(!model.gameObject.activeInHierarchy)continue;
                 var to=model.bounds.center;
                 var delta=to-from;
-                float score=delta.sqrMagnitude;
-                if(score>best || delta.z<=0 || Vector3.Dot(player.view.transform.forward,delta.normalized)<.32f)continue;
+                if(delta.sqrMagnitude>1.48f*1.48f||delta.z<=0)continue;
                 if(Physics.Linecast(from,to,1,QueryTriggerInteraction.Ignore))continue;
-                selected=i;
-                best=score;
+                Offer(FocusKind.GuardKey,model.transform,i);
             }
-            if(selected<0)return false;
-            nearGuardKey=!use;
-            if(use){
-                hangingKeys[selected].transform.parent.gameObject.SetActive(false);
-                Resume(true);
-                BeginItemView(guardKeys[selected].view);
-            }
-            return true;
+        }
+        void TakeGuardKey(int selected){
+            hangingKeys[selected].transform.parent.gameObject.SetActive(false);
+            Resume(true);
+            BeginItemView(guardKeys[selected].view);
         }
     }
 }

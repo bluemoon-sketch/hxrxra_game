@@ -220,7 +220,7 @@ namespace Ponyeo {
         }
         void Update(){
             if(inLoungeScene)return;
-            if(Upper&&HP<=0&&!RegularPatient)return;
+            if(HP<=0&&FatalUpper)return;
             float dt=Time.deltaTime;
             if(PharmacyActor){
                 if(dt<=0&&!voicePaused){throat.Pause();voicePaused=true;}
@@ -299,6 +299,7 @@ namespace Ponyeo {
             }
             if(tour&&(tour.InSequence||tour.Hidden)){
                 if(matron){CancelRush();pushTime=0;}
+                if(tour.InSequence&&tour.FramingBreakout(this))return;
                 attacking=false;recover=0;path.Reset();Play("Idle");return;
             }
             if(tour&&tour.BlockInput)return;

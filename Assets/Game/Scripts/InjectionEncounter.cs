@@ -48,17 +48,17 @@ namespace Ponyeo {
         static readonly int fracture=Shader.PropertyToID("_InjectionFracture");
 
         void PrepareInjectionRoom(){
-            var gardens=GameObject.Find("Window gardens");
+            windowGardens=GameObject.Find("Window gardens")?.transform;
             // The original exterior terrain ends at the portico. Continue it beneath the east grove.
             var bank=grounds.transform.Find("Banks");
             var mud=bank?bank.Find("Banks_Mud"):null;
-            if(mud&&gardens){
-                var soil=Instantiate(mud,gardens.transform,false);
-                soil.gameObject.layer=13;
-                soil.SetPositionAndRotation(new Vector3(15.98f,.009f,27.5f),Quaternion.Euler(0,-90,0)*mud.rotation);
-                soil.localScale=Vector3.Scale(soil.localScale,new Vector3(.52f,.52f,.18f));
+            if(mud&&windowGardens){
+                eastBank=Instantiate(mud,windowGardens,false);
+                eastBank.gameObject.layer=13;
+                eastBank.SetPositionAndRotation(new Vector3(15.98f,.009f,27.5f),Quaternion.Euler(0,-90,0)*mud.rotation);
+                bankScale=eastBank.localScale=Vector3.Scale(eastBank.localScale,new Vector3(.52f,.52f,.18f));
             }
-            if(gardens)foreach(Transform plant in gardens.transform){
+            if(windowGardens)foreach(Transform plant in windowGardens){
                 if(Mathf.Abs(plant.position.z-26.56f)>.05f||plant.position.x<0)continue;
                 if(plant.name=="Elm")elm=plant;
                 if(plant.name=="Bracken")plant.position+=Vector3.back*1.52f;

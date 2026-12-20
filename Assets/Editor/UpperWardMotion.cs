@@ -23,6 +23,8 @@ public sealed partial class UpperWardRig
 
     void Pose(string move,float u)
     {
+        if(move=="Launch"&&kind==Kind.OxygenPatient){OxygenLaunch(u);return;}
+        if(move=="Run"&&kind==Kind.OxygenPatient){OxygenSprint(u);return;}
         bool walk=move=="Walk", idle=move=="Idle";
         float phase=2*PI*u, wave=Sin(phase), breath=idle?wave:0;
         int id=(int)kind;
@@ -475,6 +477,72 @@ public sealed partial class UpperWardRig
         }
     }
     static float BeatNod(float u) => Beat(u,.22f,.28f,.3f,.44f)-.6f*Beat(u,.41f,.48f,.49f,.61f);
+
+    void SprintFoot(string leg,Vector3 foot,int side,float spread,float lift,float roll)
+    {
+        // Roll around the toe or heel, keeping the sole clear of the floor.
+        float angle=Abs(roll)*Deg2Rad;
+        float clearance=(roll>0?.244f:.08f)*Sin(angle)-.075f*(1-Cos(angle));
+        foot.y+=Max(lift,clearance);
+        Reach(leg,foot,V(side*spread,0,1),true);
+        Rotate(leg+"Tip",roll);
+    }
+
+    // Absorb the drop, plant the rear foot and drive the opposite arm into stride.
+    void OxygenLaunch(float u)
+    {
+        if(u>=1){OxygenSprint(0);return;}
+        float sink=Rise(u,0,.35f), push=Rise(u,.43f,1);
+        float load=sink-.83f*push;
+        var hips=bone["Hip"];
+        hips.position=bind["Hip"]+V(-.02f*push,-.055f-.235f*load,-.115f*sink+.155f*push);
+        hips.rotation=Quaternion.Euler(6+10*load,12*push,4*load);
+        Rotate("Chest",6+9*load,-28*push,-6*load);
+        Rotate("Neck",-8-12*sink,9*push,-3);
+        Rotate("Head",-5*push,8*push,-4*load);
+        foreach(int side in Sides)
+        {
+            string leg="Leg"+Side(side)+"0",arm="Arm"+Side(side);
+            var foot=bind[leg+"Tip"];
+            foot.x=side*.2f;
+            foot.z=-side*(.21f+.15f*push);
+            SprintFoot(leg,foot,side,.4f,0,side>0?28*push:0);
+            Rotate(arm,16+15*load-23*push-side*51*push,side*10,side*(20+15*load-12*push));
+            Rotate(arm+"Mid",-12-17*sink-side*16*push,side*6,side*5);
+            Rotate(arm+"Tip",13+16*load,-side*6);
+        }
+    }
+
+    // Short ground contact followed by a flight interval and a heel recovery.
+    void OxygenSprint(float u)
+    {
+        const float stance=Ponyeo.WardMonster.OxygenStance;
+        const float step=Ponyeo.WardMonster.OxygenStride;
+        float phase=2*PI*u, drive=Cos(phase-.32f), load=Cos(2*phase-1.9f);
+        var hips=bone["Hip"];
+        hips.position=bind["Hip"]+V(-.043f*Sin(phase+.45f),-.088f-.052f*load,.028f);
+        hips.rotation=Quaternion.Euler(7+3*load,12*drive,-6*Sin(phase));
+        Rotate("Chest",7+4*load,-28*drive,9*Sin(phase+.3f));
+        Rotate("Neck",-10-4*load,9*drive,-4);
+        Rotate("Head",-7+3*Sin(2*phase),6*drive,-4*Sin(phase));
+        foreach(int side in Sides)
+        {
+            string leg="Leg"+Side(side)+"0", arm="Arm"+Side(side);
+            float t=Repeat(2*u+(side>0?1:0),2);
+            float swing=InverseLerp(stance,2,t);
+            float lift=Sin(PI*swing);
+            var foot=bind[leg+"Tip"];
+            foot.z=.035f+step*(stance*.5f-t+2*Rise(swing,0,1));
+            foot.x=side*(.17f+.04f*lift);
+            float roll=42*Beat(t,.54f,.92f,1.06f,1.58f)-13*Beat(t,1.44f,1.7f,1.83f,2);
+            SprintFoot(leg,foot,side,.18f,lift*lift*(.33f+.18f*Cos(PI*swing)),roll);
+            // The long arms rake ahead on opposite beats. Keep the mask facing forward.
+            float reach=side*Cos(phase-.23f);
+            Rotate(arm,-7-52*reach,side*9,side*(9+8*Sin(phase)));
+            Rotate(arm+"Mid",-28-16*reach,side*6,side*5);
+            Rotate(arm+"Tip",16+14*Sin(phase*2-.7f),-side*6);
+        }
+    }
 
     void Feet(bool walk,float u,float lift,float pin,float slash)
     {

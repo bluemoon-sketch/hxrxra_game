@@ -18,7 +18,7 @@ namespace Ponyeo {
         };
         static readonly int[] faces={Curious,Smile,Smile,Serious,Serious};
         public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys, LinenCheese, MatronEscape, InspectFuseLock, CutFuseLock, BothFuses,
-            DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint }
+            DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint, NeuroSpider, OxygenDefeated }
         static readonly (string speaker,string text,int face)[] missingSuhyeon={
             (Hero,"실종자라니... 역시 이 병원, 뭔가 있어.",Serious),
             (Hero,"포녀가 걱정 돼. 제발 무사해 줘...",Worried)
@@ -362,7 +362,7 @@ namespace Ponyeo {
             Scene.TrialRecruitment=>trialRecruitment.Length,
             Scene.MissingSuhyeon=>missingSuhyeon.Length,
             Scene.NeuroDark or Scene.NeuroHint=>2,
-            Scene.NeuroUnease or Scene.NeuroLeave or Scene.NeuroLocked=>1,
+            Scene.NeuroUnease or Scene.NeuroLeave or Scene.NeuroLocked or Scene.NeuroSpider or Scene.OxygenDefeated=>1,
             Scene.PharmacyShapes=>pharmacyShapes.Length,
             Scene.PharmacyAfterBadge=>pharmacyAfterBadge.Length,
             Scene.PharmacyAfterKeypad=>pharmacyAfterKeypad.Length,
@@ -423,6 +423,8 @@ namespace Ponyeo {
                 Scene.MissingSuhyeon=>missingSuhyeon[Line],
                 Scene.NeuroDark=>Line==0?(Hero,"손전등이 왜 꺼진거람?",Worried):(Hero,"일단 손전등을 다시 켜자.",Serious),
                 Scene.NeuroUnease=>(Hero,"음... 뭔가 위화감이 느껴지는데...",Curious),
+                Scene.OxygenDefeated=>(Hero,"호로라한테 까불어? 쯧, 별것도 아닌 게.",Contempt),
+                Scene.NeuroSpider=>(Hero,"아씨... 깜짝이야, 대체 뭐냐구!!",Angry),
                 Scene.NeuroLeave=>(Hero,"으으 불길해, 여기서 나가야겠어.",Worried),
                 Scene.NeuroLocked=>(Hero,"역시 이럴 줄 알았어. 내가 뭘 하면 될까?",Serious),
                 Scene.NeuroHint=>Line==0?(Hero,"이 물건들, 원래 위치 기억나...? 일단 나는 기억 안 나.",Worried)

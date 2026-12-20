@@ -15,7 +15,7 @@ namespace Ponyeo {
         Mesh chipMesh;
         Texture2D chipArt;
         Material chipPrint;
-        bool nearChip,sawRookOnPickup;
+        bool sawRookOnPickup;
         float chipNoticeUntil;
 
         // The two prints share a single atlas. Carry the edge inserts around the bevel.
@@ -77,7 +77,6 @@ namespace Ponyeo {
             if(ReadControls){PlayerPrefs.SetInt(chipKey,(int)state);PlayerPrefs.Save();}
         }
         bool TryBloodChip(bool use){
-            nearChip=false;
             if(!Entered||level!=0||chipState!=ChipState.Missing||!BowlFilled||
                !floatingChip.activeInHierarchy||player.Busy||BlockInput)return false;
             var pos=player.transform.position;
@@ -85,7 +84,6 @@ namespace Ponyeo {
             if(Mathf.Abs(local.x)>secondStall.span*.5f||(!secondStall.Open&&local.z<.08f))return false;
             var delta=floatingChip.transform.position-(pos+Vector3.up*1.18f);
             if(delta.sqrMagnitude>1.63f*1.63f||Vector3.Dot(player.view.transform.forward,delta.normalized)<.32f)return false;
-            nearChip=!use;
             if(use){
                 floatingChip.SetActive(false);
                 sawRookOnPickup=false;
@@ -116,14 +114,12 @@ namespace Ponyeo {
         const string sujinKey=checkpoint+".sujin",pawnName="폰 문양의 칩";
         const int pawnInBag=-1;
         int pawnLocation;
-        bool nearPawn;
         string chipNotice;
         GameObject pawnDrop,pawnGlow;
         Material pawnPrint;
         Texture2D pawnArt;
         void RestorePawn(int location){
             pawnLocation=location>=pawnInBag&&location<=floors.Length?location:0;
-            nearPawn=false;
             if(pawnDrop)pawnDrop.SetActive(false);
             if(pawnLocation==0)return;
             if(!pawnArt)pawnArt=Resources.Load<Texture2D>("PawnChip");
@@ -148,17 +144,13 @@ namespace Ponyeo {
             chipNoticeUntil=Time.time+2.2f;
             opening.Begin(player,badgeBeforeSujin?ArrivalDialogue.Scene.PawnAfterBadge:ArrivalDialogue.Scene.PawnPickup);
         }
-        bool TryPawn(Vector3 pos,bool use){
-            if(pawnLocation!=level+1||player.Busy||pos.z>=7.56f&&pos.x< -11.74f)return false;
+        void FindPawn(Vector3 pos){
+            if(pawnLocation!=level+1||player.Busy||pos.z>=7.56f&&pos.x< -11.74f)return;
             var delta=pawnDrop.transform.localPosition-pos;
             delta.y=0;
-            if(delta.sqrMagnitude>1.43f*1.43f)return false;
-            if(!use){nearPawn=true;return true;}
-            InspectPawnPickup();
-            return true;
+            if(delta.sqrMagnitude<=1.43f*1.43f)Offer(FocusKind.Pawn,pawnDrop.transform);
         }
         void InspectPawnPickup(){
-            nearPawn=false;
             pawnDrop.SetActive(false);
             Resume(true);
             BeginItemView(ItemView.Pawn);

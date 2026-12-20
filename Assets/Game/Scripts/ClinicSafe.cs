@@ -24,7 +24,6 @@ namespace Ponyeo {
         Matrix4x4 outlinedProjection;
         Texture2D letter;
         readonly Dictionary<string,Material> safeMaterials=new();
-        bool nearSafe;
         string pin="";
         float wrongUntil,keyNoticeUntil;
         AudioClip padClick;
@@ -103,20 +102,12 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);
             PlayerPrefs.Save();
         }
-        bool TryClinicSafe(bool use){
-            nearSafe=false;
-            if(level!=0||!Entered||BlockInput||player.Busy)return false;
-            return TryVault(vault,use)||TryVault(trialVault,use);
-        }
-        bool TryVault(Transform target,bool use){
+        void FindVault(Transform target){
             var from=player.transform.position+Vector3.up*1.24f;
             var to=target.TransformPoint(0,.24f,0);
-            var delta=to-from;
-            if(delta.sqrMagnitude>1.85f*1.85f||Vector3.Dot(player.view.transform.forward,delta.normalized)<.32f)return false;
-            if(Physics.Linecast(from,to,out var hit,1,QueryTriggerInteraction.Ignore)&&!hit.transform.IsChildOf(target))return false;
-            nearSafe=!use;
-            if(use)StartCoroutine(InspectVault(target));
-            return true;
+            if((to-from).sqrMagnitude>1.85f*1.85f)return;
+            if(Physics.Linecast(from,to,out var hit,1,QueryTriggerInteraction.Ignore)&&!hit.transform.IsChildOf(target))return;
+            Offer(FocusKind.Safe,target,mesh:target.Find("Housing").GetComponent<MeshFilter>());
         }
 
         void VaultCamera(float depth,float fov,Vector2 aim){
@@ -305,7 +296,8 @@ namespace Ponyeo {
             if(selectionOutline&&outlinedMesh)GUI.DrawTexture(uiBounds,selectionOutline);
         }
         // The safe and bedroom share one silhouette, keyed by the actual selected object.
-        void UpdateSelectionOutline(Component target,Matrix4x4 computerMask=default){
+        MaterialPropertyBlock outlinePart;
+        void UpdateSelectionOutline(Component target,Matrix4x4 computerMask=default,List<MeshFilter> parts=null){
             var skin=target as SkinnedMeshRenderer;
             var filter=target as MeshFilter;
             var mesh=skin?skin.sharedMesh:filter?filter.sharedMesh:null;
@@ -321,7 +313,7 @@ namespace Ponyeo {
             int w=Mathf.RoundToInt(h*cam.aspect);
             if(w<1||h<1){ReleaseSelectionOutline();return;}
             if(selectionOutline&&(selectionOutline.width!=w||selectionOutline.height!=h||!selectionOutline.IsCreated()))ReleaseSelectionOutline();
-            if(!skin&&selectionOutline&&outlinedMesh==target&&outlinedProjection==projection)return;
+            if(!skin&&parts==null&&selectionOutline&&outlinedMesh==target&&outlinedProjection==projection)return;
             if(!outlineInk){
                 outlineInk=new Material(Resources.Load<Shader>("ClinicSafe/SelectionOutline"));
                 safeMaterials.Add("SelectionOutline",outlineInk);
@@ -336,7 +328,16 @@ namespace Ponyeo {
                 outlineInk.SetMatrix("_ObjectToDesk",computerMask);
                 cmd.SetRenderTarget(mask);
                 cmd.ClearRenderTarget(false,true,Color.clear);
-                for(int i=0;i<mesh.subMeshCount;i++){
+                if(parts!=null){
+                    outlinePart??=new MaterialPropertyBlock();
+                    var vp=GL.GetGPUProjectionMatrix(cam.projectionMatrix,true)*cam.worldToCameraMatrix;
+                    foreach(var part in parts){
+                        if(!part||!part.gameObject.activeInHierarchy||!part.sharedMesh)continue;
+                        outlinePart.SetMatrix("_ObjectToClip",vp*part.transform.localToWorldMatrix);
+                        for(int i=0;i<part.sharedMesh.subMeshCount;i++)
+                            cmd.DrawMesh(part.sharedMesh,Matrix4x4.identity,outlineInk,i,0,outlinePart);
+                    }
+                }else for(int i=0;i<mesh.subMeshCount;i++){
                     // Draw the current animated silhouette, including Mochi's blend shapes.
                     if(skin)cmd.DrawRenderer(skin,outlineInk,i,0);
                     else cmd.DrawMesh(mesh,Matrix4x4.identity,outlineInk,i,0);
@@ -437,8 +438,7 @@ namespace Ponyeo {
             DrawSelectionOutline();
             DrawSafeExit();
             bool focus=safeTarget!=SafeTarget.None;
-            SafeRect(new Rect(636,356,8,8),dark);
-            SafeRect(new Rect(638,358,4,4),white);
+            DrawAimDot();
             if(Time.time<keyNoticeUntil){
                 var bar=new Rect(450,48,380,42);
                 SafeRect(bar,dark);SafeText(bar,safeNotice,19,white);

@@ -88,6 +88,10 @@ namespace Ponyeo {
             var facing=Quaternion.Euler(0,yaw,0);
             return Vector3.Dot(direction,facing*Vector3.forward)<=.001f ? facing : Quaternion.LookRotation(direction);
         }
+        internal void TurnInPlace(){
+            FaceTravel(Vector3.zero,Time.deltaTime);
+            PlaceCamera(Time.deltaTime);
+        }
         void FaceTravel(Vector3 direction,float dt){
             if(TurningBack){travelYaw=turnSpeed=lensBlend=0;return;}
             bool moving=direction.sqrMagnitude>.01f;
@@ -390,7 +394,7 @@ namespace Ponyeo {
             beam.shadowBias=.1f;beam.shadowNormalBias=0;
         }
         void LateUpdate(){
-            if(!tour)return;
+            if(!tour||tour.ViewingBoard)return;
             PlayerSteps();
 #if !HORORA_DEMO
             if(ultimate){
@@ -399,6 +403,11 @@ namespace Ponyeo {
             }
 #endif
             if(!tour.InFlashback&&!tour.InWardenThrow&&!tour.HoldingMobile)SupportTorch();
+            if(tour.LookingForFigure){
+                PoseEquipment();
+                if(TorchEquipped&&leftPalm)AimHospitalTorch();
+                return;
+            }
             if(!view||tour.InSequence||tour.opening&&tour.opening.Active)return;
             PoseEquipment();
             PlaceCamera(Time.deltaTime);

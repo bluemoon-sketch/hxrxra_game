@@ -8,14 +8,12 @@ namespace Ponyeo {
         enum RecordId { Letter, Reagents, Study, Appeal, DutyLog, PharmacyNote, TrialReport, GuardPhoto, MedicineMemo, SurgeonNotice, TrialRecruitment, VisitingNotice, MissingSuhyeon }
         Transform clinicBoard;
         readonly List<(RecordId id,MeshFilter paper,GameObject glow)> clinicNotices=new();
-        MeshFilter selectedNotice;
         Texture2D surgeonNotice,surgeonProfile;
         Texture2D trialRecruitment,visitingNotice,missingSuhyeon;
         Texture2D SurgeonProfile=>surgeonProfile??=Resources.Load<Texture2D>("WardClutter/KangProfile");
         Transform pharmacyNote;
         Texture2D pharmacyNoteArt;
         RecordId? openSheet;
-        bool nearSheet;
         const string recordsKey=checkpoint+".records";
         const string inspectedTerminalsKey=checkpoint+".inspectedTerminals";
         DoorLock inspectedTerminals;
@@ -66,7 +64,6 @@ namespace Ponyeo {
 
         void RestoreRecords(bool load){
             openSheet=null;
-            nearSheet=false;
             records.Clear();
 
             if(!load)return;
@@ -156,32 +153,93 @@ namespace Ponyeo {
             Post(RecordId.MissingSuhyeon,-.295f,.20f,.219f,-4);
         }
 
-        bool TryClinicNotice(bool use){
-            selectedNotice=null;
-            if(level!=1||!clinicBoard||!Entered||BlockInput||player.Busy)return false;
+        internal bool ViewingBoard {get;private set;}
+        float boardFov,boardIntensity,boardSpot,boardInner,boardStart;
+        Vector3 boardOrigin;
+        Quaternion boardRotation;
+        bool boardLamp;
+        MeshFilter hoveredPaper;
+
+        void FindClinicBoard(){
+            if(level!=1||!clinicBoard||!Entered)return;
             var delta=clinicBoard.position-player.transform.position;
-            if(delta.z<=0||Mathf.Abs(delta.x)>1.3f||delta.x*delta.x+delta.z*delta.z>1.95f*1.95f)return false;
-            // Compare the crosshair to the sheets, not to the offset third-person character.
-            var cam=player.view.transform;
-            float best=.65f;
-            RecordId selected=default;
-            foreach(var (id,paper,_) in clinicNotices){
-                var ray=paper.transform.parent.position-cam.position;
-                if(Vector3.Dot(ray,cam.forward)<=0)continue;
-                float miss=Vector3.Cross(ray,cam.forward).sqrMagnitude;
-                if(miss>=best)continue;
-                best=miss;
-                selected=id;
-                selectedNotice=paper;
+            if(delta.z<=0||Mathf.Abs(delta.x)>1.3f||delta.x*delta.x+delta.z*delta.z>1.95f*1.95f)return;
+            Offer(FocusKind.Board,clinicBoard,area:new Bounds(clinicBoard.TransformPoint(0,.38f,0),new Vector3(1.21f,.76f,.09f)));
+        }
+
+        void OpenBoard(){
+            player.StopLocomotion();
+            Resume(true);
+            ViewingBoard=true;
+            boardStart=Time.unscaledTime;
+            var cam=player.view;
+            boardOrigin=cam.transform.position;
+            boardRotation=cam.transform.rotation;
+            boardFov=cam.fieldOfView;
+            var lamp=player.flashlight;
+            boardLamp=lamp.enabled;
+            boardIntensity=lamp.intensity;
+            boardSpot=lamp.spotAngle;
+            boardInner=lamp.innerSpotAngle;
+            player.SetPlayerVisible(false);
+            hoveredPaper=null;
+            ReleaseSelectionOutline();
+        }
+
+        void CloseBoard(){
+            ViewingBoard=false;
+            hoveredPaper=null;
+            ReleaseSelectionOutline();
+            var lamp=player.flashlight;
+            lamp.enabled=boardLamp;
+            lamp.intensity=boardIntensity;
+            lamp.spotAngle=boardSpot;
+            lamp.innerSpotAngle=boardInner;
+            player.view.fieldOfView=boardFov;
+            player.SetPlayerVisible(true);
+            player.PlaceCamera(0);
+            Resume(false);
+            resumeFrame=Time.frameCount;
+        }
+
+        MeshFilter PaperAt(Ray ray,out RecordId id){
+            id=default;
+            // The badge mesh is mounted on an independently scaled and tilted sheet.
+            foreach(var notice in clinicNotices){
+                var sheet=notice.paper.transform.parent;
+                if(!new Plane(sheet.forward,sheet.position).Raycast(ray,out float d))continue;
+                var p=sheet.InverseTransformPoint(ray.GetPoint(d));
+                if(Mathf.Abs(p.x)>.042f||Mathf.Abs(p.y)>.063f)continue;
+                id=notice.id;
+                return notice.paper;
             }
-            if(!selectedNotice)return false;
-            if(use){
-                selectedNotice=null;
-                player.StopLocomotion();
-                openSheet=selected;
-                Resume(true);
+            return null;
+        }
+
+        void UpdateBoard(Keyboard k){
+            if(k.escapeKey.wasPressedThisFrame){CloseBoard();return;}
+            float u=Mathf.SmoothStep(0,1,(Time.unscaledTime-boardStart)/.23f);
+            var cam=player.view;
+            var lamp=player.flashlight;
+            var center=clinicBoard.TransformPoint(0,.38f,.044f);
+            var rotation=Quaternion.LookRotation(-clinicBoard.forward,clinicBoard.up);
+            float height=Mathf.Max(.95f,1.47f/cam.aspect);
+            var eye=center+clinicBoard.forward*1.08f;
+            cam.fieldOfView=Mathf.Lerp(boardFov,2*Mathf.Rad2Deg*Mathf.Atan(height/2.16f),u);
+            cam.transform.SetPositionAndRotation(Vector3.Lerp(boardOrigin,eye,u),Quaternion.Slerp(boardRotation,rotation,u));
+            lamp.transform.SetPositionAndRotation(cam.transform.position,cam.transform.rotation);
+            lamp.enabled=true;
+            lamp.intensity=Mathf.Lerp(boardLamp?boardIntensity:0,1.1f,u);
+            lamp.spotAngle=Mathf.Lerp(boardSpot,94,u);
+            lamp.innerSpotAngle=Mathf.Lerp(boardInner,60,u);
+            hoveredPaper=null;
+            var mouse=Mouse.current;
+            if(u<1||mouse==null)return;
+            hoveredPaper=PaperAt(cam.ScreenPointToRay(mouse.position.ReadValue()),out var id);
+            if(hoveredPaper&&Down(Key.E)){
+                openSheet=id;
+                hoveredPaper=null;
             }
-            return true;
         }
 
         void DrawSurgeonNotice(){
@@ -202,18 +260,12 @@ namespace Ponyeo {
             RecordId.Appeal=>appealArt,
             _=>null
         };
-        bool TrySheet(RecordId id,Transform sheet,bool use){
-            if(!Entered||level!=0||!sheet.gameObject.activeInHierarchy||BlockInput||player.Busy)return false;
+        void FindSheet(RecordId id,Transform sheet){
+            if(!Entered||level!=0||!sheet||!sheet.gameObject.activeInHierarchy)return;
             var delta=sheet.position-player.transform.position;
             delta.y=0;
-            if(delta.sqrMagnitude>1.4f*1.4f||Vector3.Dot(player.view.transform.forward,delta.normalized)<.15f)return false;
-            nearSheet=!use;
-            if(use){
-                player.StopLocomotion();
-                openSheet=id;
-                Resume(true);
-            }
-            return true;
+            if(delta.sqrMagnitude>1.4f*1.4f)return;
+            Offer(FocusKind.Sheet,sheet,(int)id);
         }
         void CloseSheet(){
             var id=openSheet.Value;
@@ -234,8 +286,11 @@ namespace Ponyeo {
                 appealSheet.gameObject.SetActive(false);
                 appealGlow.SetActive(false);
             }
-            Resume(false);
-            if(reaction.HasValue)opening.Begin(player,reaction.Value);
+            if(!ViewingBoard)Resume(false);
+            if(reaction.HasValue){
+                opening.Begin(player,reaction.Value);
+                if(ViewingBoard)player.SetPlayerVisible(false);
+            }
         }
 
         void OpenRecord(){

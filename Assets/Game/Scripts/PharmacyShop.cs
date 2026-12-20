@@ -12,7 +12,6 @@ namespace Ponyeo {
         };
         readonly MeshRenderer[] samples = new MeshRenderer[displayPacks.Length];
         readonly GameObject[] medicineSparkles = new GameObject[displayPacks.Length];
-        MeshFilter selectedMedicine;
 
         void ShowMedicineSparkles(bool visible) {
             foreach(var sparkle in medicineSparkles)sparkle.SetActive(visible);
@@ -102,30 +101,17 @@ namespace Ponyeo {
             Display(13.42f,.54f,180,6);
         }
 
-        bool TryMedicine(bool use) {
-            if(!Entered||level!=0||BlockInput||player.Busy)return false;
+        void FindMedicines(){
+            if(!Entered||level!=0)return;
             var p=player.transform.position;
-            if(p.x<8||p.x>16||p.z<0||p.z>7.5f)return false;
+            if(p.x<8||p.x>16||p.z<0||p.z>7.5f)return;
             var from=p+Vector3.up*1.23f;
-            var aim=Vector3.ProjectOnPlane(player.view.transform.forward,Vector3.up).normalized;
-            MeshRenderer best=null;
-            float score=float.PositiveInfinity;
-            foreach(var sample in samples) {
+            foreach(var sample in samples){
                 var delta=sample.bounds.center-from;
-                if(delta.sqrMagnitude>1.45f*1.45f || Vector3.Dot(delta.normalized,aim)<.55f ||
-                   Vector3.Dot(delta,sample.transform.parent.forward)<.25f)continue;
-                float miss=Vector3.Cross(delta,aim).sqrMagnitude+.12f*delta.sqrMagnitude;
-                if(miss>=score||Physics.Linecast(from,sample.bounds.center+Vector3.up*.18f,1,QueryTriggerInteraction.Ignore))continue;
-                score=miss;
-                best=sample;
+                if(delta.sqrMagnitude>1.45f*1.45f||Vector3.Dot(delta,sample.transform.parent.forward)<.25f)continue;
+                if(Physics.Linecast(from,sample.bounds.center+Vector3.up*.18f,1,QueryTriggerInteraction.Ignore))continue;
+                Offer(FocusKind.Medicine,sample.transform);
             }
-            if(!best)return false;
-            selectedMedicine=use?null:best.GetComponent<MeshFilter>();
-            if(use){
-                Resume(true);
-                BeginItemView(ItemView.Medicine,best);
-            }
-            return true;
         }
     }
 }

@@ -26,7 +26,11 @@ namespace Ponyeo {
             PrepareBedVoices(beds);
             // The oxygen patient is lying in bed for this encounter.
             foreach(var actor in upperActors)
-                if(actor.upperKind==UpperKind.Oxygen)actor.gameObject.SetActive(false);
+                if(actor.upperKind==UpperKind.Oxygen){
+                    oxygenHunter=actor;
+                    actor.gameObject.SetActive(false);
+                    if(OxygenDead)ClearOxygenBed();
+                }
             gripGrab=Resources.Load<AudioClip>("Grip/Grab");
             gripSting=Resources.Load<AudioClip>("Grip/Sting");
             gripSnarl=Resources.Load<AudioClip>("Grip/Snarl");
@@ -61,6 +65,7 @@ namespace Ponyeo {
 
         void CheckGrip(){
             if(!grabBed||player.hp<=0||level!=1)return;
+            if(CheckOxygenEscape())return;
             if(!bedsSeen){
                 var p=player.transform.position;
                 if(p.z<41.55f&&p.z>37.8f&&Mathf.Abs(p.x-1)<2.7f&&!player.Busy){
@@ -79,7 +84,8 @@ namespace Ponyeo {
         void PoseCorridor(){
             if(!gripped){
                 corridorPatients.Sample(0,0,Vector3.zero,escapedGrip?1:0);
-                RestlessBeds();
+                if(tearingFree)corridorPatients.TearFree(escapeTime);
+                else RestlessBeds();
                 return;
             }
             var body=player.transform;
@@ -282,9 +288,9 @@ namespace Ponyeo {
 
     public partial class HororaPlayer {
         internal void BeginBedStrike()=>strikes.Begin(1,true);
-        internal void SwingBedStrike(float remaining)=>strikes.Swing(tour.cues,remaining);
-        internal void BedImpact(Vector3 contact,Vector3 normal){
-            strikes.Impact(tour.cues,true);
+        internal void SwingBedStrike(float remaining,AudioSource source=null)=>strikes.Swing(source??tour.cues,remaining);
+        internal void BedImpact(Vector3 contact,Vector3 normal,AudioSource source=null){
+            strikes.Impact(source??tour.cues,true);
             StrikeBurst(contact,normal,true);
         }
         internal void DrawBedImpact()=>DrawStrikeBursts();

@@ -6,7 +6,7 @@ namespace Ponyeo {
     public sealed partial class HospitalTour {
         Transform badgeReader,readerFace;
         HospitalDoor stairGate;
-        bool nearReader,usingReader,nearPowerSwitch;
+        bool usingReader;
         float readerNoticeUntil;
 
         void PrepareElectricalRoom(){
@@ -25,37 +25,31 @@ namespace Ponyeo {
             PrepareTrialSafe();
         }
 
-        bool TryElectrical(bool use){
-            if(level!=0||!Entered||BlockInput||player.Busy)return false;
-            if(TryGeneratorFuse(use))return true;
-            bool Facing(Transform target,float reach){
+        void FindElectrical(){
+            if(level!=0||!Entered)return;
+            if(TryGeneratorFuse(false))Offer(FocusKind.GeneratorFuse,GeneratorSelection.transform);
+            bool InFront(Transform target,float reach){
                 var delta=target.position-player.transform.position;
                 delta.y=0;
-                return delta.z>0&&delta.sqrMagnitude<=reach*reach&&
-                    Vector3.Dot(player.view.transform.forward,delta.normalized)>.24f;
+                return delta.z>0&&delta.sqrMagnitude<=reach*reach;
             }
-            if(DoorLocked(stairGate)&&Facing(badgeReader,1.58f)){
-                nearReader=!use;
-                if(use){
-                    player.StopLocomotion();
-                    readerNoticeUntil=0;
-                    usingReader=InventoryOpen=true;
-                    CollectInventory();
-                    Resume(true);
-                }
-                return true;
-            }
-            if(!Facing(powerLever,1.55f)||player.transform.position.x>7.68f)return false;
-            nearPowerSwitch=!use;
-            var view=player.view.transform;
-            var seam=powerLever.position+Vector3.up*.19f;
-            // At arm's length the seam can fall below the lowest reachable camera angle.
-            aimingFuses=fuseCount>0&&!FusesFull&&player.pitch<38f&&Vector3.Dot(seam-view.position,view.up)<0;
-            if(!use)return true;
+            if(DoorLocked(stairGate)&&InFront(badgeReader,1.58f))Offer(FocusKind.Reader,readerFace);
+            if(!InFront(powerLever,1.55f)||player.transform.position.x>7.68f)return;
+            Offer(FocusKind.Switch,switchPlate.transform);
+            if(fuseCount>0&&!FusesFull)Offer(FocusKind.Switch,fusePanel.transform);
+            aimingFuses=focus.root==fusePanel.transform;
+        }
+        void OpenReaderInventory(){
+            player.StopLocomotion();
+            readerNoticeUntil=0;
+            usingReader=InventoryOpen=true;
+            CollectInventory();
+            Resume(true);
+        }
+        void UsePowerSwitch(){
             if(aimingFuses)StartCoroutine(InspectCloseup(powerLever.position+Vector3.up*.53f,
-                new Vector3(-.06f,.04f,-1.04f),InsertFuses()));
+                new Vector3(-.06f,.045f,-.51f),InsertFuses()));
             else StartCoroutine(UseBreaker());
-            return true;
         }
 
         void UseReader(ItemView kind){

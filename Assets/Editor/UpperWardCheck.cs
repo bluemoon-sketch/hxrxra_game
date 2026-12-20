@@ -57,7 +57,7 @@ public sealed partial class UpperWardRig
                 var animation=go.GetComponent<Animation>();
                 var files=AnimationUtility.GetAnimationClips(go);
                 bool patient=k is Kind.OxygenPatient or Kind.CastPatient or Kind.IVPatient;
-                if(files.Length!=Moves[(int)k].Length+(patient?7:5)||animation.clip.name!="Idle")
+                if(files.Length!=Moves[(int)k].Length+(k==Kind.OxygenPatient?9:patient?7:5)||animation.clip.name!="Idle")
                     throw new Exception("Clip count or default "+k);
                 var rig=go.GetComponentsInChildren<Transform>().Skip(1).ToArray();
                 var feet=rig.Where(t=>t.name.StartsWith("Leg")&&t.name.EndsWith("Tip")).ToArray();
@@ -65,7 +65,7 @@ public sealed partial class UpperWardRig
                 var reference=rig.Select(t=>t.position).ToArray();
                 foreach(var clip in files)
                 {
-                    bool loop=clip.name=="Walk" || clip.name=="Idle";
+                    bool loop=clip.name is "Walk" or "Run" or "Idle";
                     if(!clip.legacy || (clip.wrapMode==WrapMode.Loop)!=loop ||
                         AnimationUtility.GetCurveBindings(clip).Any(b=>go.transform.Find(b.path)==null))
                         throw new Exception("Invalid binding "+k+" "+clip.name);
@@ -102,9 +102,10 @@ public sealed partial class UpperWardRig
                         }
                     }
                     bool recovery=clip.name is "Fall" or "GetUp";
-                    if(recovery){
-                        // These two shots join each other, not their own first frame.
-                        var other=files.Single(c=>c.name==(clip.name=="Fall"?"GetUp":"Fall"));
+                    if(recovery||clip.name=="Launch"){
+                        // Check the seam into the next motion for non-looping sequences.
+                        string next=clip.name switch { "Launch"=>"Run", "Fall"=>"GetUp", _=>"Fall" };
+                        var other=files.Single(c=>c.name==next);
                         other.SampleAnimation(go,0);
                         first=rig.Select(t=>t.localRotation).ToArray();
                         hip=rig[0].position;
@@ -122,7 +123,7 @@ public sealed partial class UpperWardRig
             }
             finally { UnityEngine.Object.DestroyImmediate(sample); UnityEngine.Object.DestroyImmediate(go); }
         }
-        if(count!=59||attacks!=21) throw new Exception("Missing motion");
+        if(count!=61||attacks!=21) throw new Exception("Missing motion");
         Debug.Log($"2F verified {count} clips including {attacks} attacks.");
     }
 }

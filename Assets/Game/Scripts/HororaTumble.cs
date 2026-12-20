@@ -10,7 +10,7 @@ namespace Ponyeo {
         readonly bool thrown;
         readonly HororaPlayer toolHolder;
 
-        readonly struct Limb {
+        internal readonly struct Limb {
             readonly Transform top,joint,end;
             public Vector3 FootPosition(Transform root)=>root.InverseTransformPoint(end.position);
             public Limb(Transform a,Transform b,Transform c){top=a;joint=b;end=c;}
@@ -44,6 +44,25 @@ namespace Ponyeo {
             Limb Leg(string s)=>new(Bone("Thigh."+s),Bone("Shin."+s),Bone("Foot."+s));
             Limb Arm(string s)=>new(Bone("UpperArm."+s),Bone("Forearm."+s),Bone("Hand."+s));
             leftLeg=Leg("L");rightLeg=Leg("R");leftArm=Arm("L");rightArm=Arm("R");
+        }
+
+        // Pull the body back against the attack, brace both arms, chamber and kick.
+        internal void RepelSpider(float t,float press,float push,float kick,float gaze){
+            float E(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+            float weight=E(.45f,.84f)*(1-E(2.13f,2.64f));
+            float knee=E(1.44f,1.77f)*(1-E(2.06f,2.37f));
+            float fight=press*Mathf.Sin(31*t);
+            hips.position+=root.TransformDirection(-.085f*knee,-.072f*press+.015f*fight,-.105f*press+.074f*kick);
+            spine.rotation=Quaternion.AngleAxis(-19*press+13*push-28*kick+2*fight,root.right)*
+                Quaternion.AngleAxis(-18*knee+6*fight,root.up)*spine.rotation;
+            head.rotation=Quaternion.AngleAxis(18*press-20*push-37*gaze,root.right)*head.rotation;
+            leftLeg.Reach(root,new Vector3(-.14f,.085f,-.11f),new Vector3(-.34f,0,1),weight,true);
+            var load=Vector3.Lerp(new Vector3(.14f,.086f,.18f),new Vector3(.09f,.57f,.19f),knee);
+            rightLeg.Reach(root,Vector3.Lerp(load,new Vector3(.04f,1.15f,.80f),kick),
+                new Vector3(.1f,1,.7f),weight,true);
+            float z=.24f+.19f*push-.42f*kick;
+            leftArm.Reach(root,new Vector3(-.19f-.22f*kick,1.35f+.022f*fight,z),new Vector3(-1,-.6f,0),weight);
+            rightArm.Reach(root,new Vector3(.17f+.34f*kick,1.29f-.025f*fight,z+.045f),new Vector3(1,-.55f,0),weight);
         }
 
         // Keep the controller grounded while the Warden lifts the rig by both shoulders.

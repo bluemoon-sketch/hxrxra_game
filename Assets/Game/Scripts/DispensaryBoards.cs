@@ -89,6 +89,8 @@ namespace Ponyeo {
             player.FitToolToHand();
         }
 
+        static Vector3 PryStand(Transform face)=>face.TransformPoint(-.22f,0,.765f);
+
         IEnumerator PryBoards(HospitalDoor target){
             var (key,door,planks)=barricades[target];
             if(door.InverseTransformPoint(player.transform.position).z<=0){
@@ -106,7 +108,7 @@ namespace Ponyeo {
             float wide=view.fieldOfView,beam=lamp.intensity;
             var start=body.position;
             var initial=body.rotation;
-            var stand=door.TransformPoint(-.22f,0,.765f);
+            var stand=PryStand(door);
             stand.y=start.y;
             var facing=Quaternion.LookRotation(-door.forward);
             var eye=cam.position;
@@ -171,12 +173,12 @@ namespace Ponyeo {
             }
             prying=false;
             pryReach=pryPull=0;
-            ReleaseDoor(key);
             Destroy(prySound);prySound=null;
             view.fieldOfView=wide;
             lamp.intensity=beam;
             player.PlaceCamera(1);
             yield return OpenDoor(target);
+            ReleaseDoor(key,key==DoorLock.NeurologyBoards?neurologyCheckpoint:(int?)null);
         }
     }
 }

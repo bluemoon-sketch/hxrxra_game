@@ -20,6 +20,7 @@ Shader "Hidden/Horora/WardSkin" {
         Cull [_Cull]
         HLSLINCLUDE
         #include "WardClip.hlsl"
+        #include "OxygenBurn.hlsl"
         ENDHLSL
         Pass {
             Tags {"LightMode"="UniversalForwardOnly"}
@@ -42,6 +43,8 @@ Shader "Hidden/Horora/WardSkin" {
             float4 _DrainPulse;
             half4 SkinFragment(Varyings i):SV_Target {
                 WardClip(i.positionWS);
+                float edge=1;
+                if(_BurnAge>0)edge=BurnMask(TransformWorldToObject(i.positionWS));
                 half4 color;
                 LitPassFragment(i, color);
                 if(_DrainPulse.w>0){
@@ -57,6 +60,16 @@ Shader "Hidden/Horora/WardSkin" {
                     float rim=1-saturate(dot(normalize(i.normalWS),GetWorldSpaceNormalizeViewDir(i.positionWS)));
                     color.rgb+=heat*heat*(half3(.91,.047,.015)*(spot+.053*rim*rim)
                         +half3(1,.55,.22)*spot*spot*heat);
+                }
+                if(_BurnAge>0){
+                    // Scorch, brittle charcoal and finally a thin, uneven incandescent rim.
+                    float3 p=TransformWorldToObject(i.positionWS);
+                    float fleck=BurnNoise(p*74);
+                    float heat=1-smoothstep(0,.034+.032*fleck,edge);
+                    float soot=1-smoothstep(.042,.165,edge);
+                    color.rgb*=lerp(1,.08+.12*fleck,soot);
+                    color.rgb+=soot*half3(.018,.009,.006)*fleck;
+                    color.rgb+=heat*(.18+fleck)*lerp(half3(.48,.042,.004),half3(2.8,.82,.12),heat*heat);
                 }
                 return color;
             }
@@ -78,7 +91,7 @@ Shader "Hidden/Horora/WardSkin" {
                 v.ws=TransformObjectToWorld(a.positionOS.xyz);
                 return v;
             }
-            half4 Mask(ShadowData i):SV_Target {WardClip(i.ws);return 0;}
+            half4 Mask(ShadowData i):SV_Target {WardClip(i.ws);if(_BurnAge>0)BurnMask(TransformWorldToObject(i.ws));return 0;}
             ENDHLSL
         }
         Pass {
@@ -96,7 +109,7 @@ Shader "Hidden/Horora/WardSkin" {
                 v.cs=TransformWorldToHClip(v.ws);
                 return v;
             }
-            float DepthFrag(DepthData i):SV_Target {WardClip(i.ws);return i.cs.z;}
+            float DepthFrag(DepthData i):SV_Target {WardClip(i.ws);if(_BurnAge>0)BurnMask(TransformWorldToObject(i.ws));return i.cs.z;}
             ENDHLSL
         }
     }

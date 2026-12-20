@@ -65,7 +65,7 @@ namespace Ponyeo {
                 if(flat.magnitude>radius||Vector3.Dot(facing,flat.normalized)<.20f)return;
                 var v=view.WorldToViewportPoint(point);
                 if(v.z<=0)return;
-                float cost=new Vector2(v.x-.5f,v.y-.5f).magnitude+.065f*flat.magnitude;
+                float cost=new Vector2((v.x-.5f)*view.aspect,v.y-.5f).magnitude;
                 if(cost>=best)return;
                 best=cost;result=target;
             }

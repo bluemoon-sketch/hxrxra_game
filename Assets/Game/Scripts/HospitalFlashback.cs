@@ -27,7 +27,10 @@ namespace Ponyeo {
             }else if(exploring){
                 DrawSelectionOutline();
                 player.DrawToolbelt(style,uiBounds);
-                if(roomPrompt.HasValue)KeyPrompt(roomPrompt.Value);
+                if(roomPrompt.HasValue){
+                    DrawAimDot();
+                    KeyPrompt(roomPrompt.Value);
+                }
             }
         }
         static IEnumerator Shot(float seconds,System.Action<float> pose){

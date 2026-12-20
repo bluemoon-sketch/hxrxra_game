@@ -13,6 +13,10 @@ namespace Ponyeo {
         readonly Collider[] nearby = new Collider[96];
         MaterialPropertyBlock props;
         Material bodyMaterial;
+        Material cinders;
+        GraphicsBuffer seeds;
+        const int Flakes=1024;
+        static readonly int BurnAge=Shader.PropertyToID("_BurnAge");
         SkinnedMeshRenderer skin;
 
         void Awake() {
@@ -72,6 +76,40 @@ namespace Ponyeo {
             props.SetVectorArray(Planes, planes);
             props.SetVectorArray(Extents, extents);
             skin.SetPropertyBlock(props);
+        }
+
+        // Bake once, after the fall. The skin and the drifting fragments read
+        // the same burn field so sparks lift off the edge that just burnt away.
+        internal void Burn(float age) {
+            if(!cinders){
+                var pose=new Mesh();
+                skin.BakeMesh(pose);
+                var vertices=pose.vertices;
+                Destroy(pose);
+                var points=new Vector3[Flakes];
+                var random=new System.Random(4721);
+                for(int i=0;i<points.Length;i++)points[i]=vertices[random.Next(vertices.Length)];
+                seeds=new GraphicsBuffer(GraphicsBuffer.Target.Structured,Flakes,12);
+                seeds.SetData(points);
+                cinders=new Material(Resources.Load<Shader>("OxygenAsh"));
+                cinders.SetBuffer("_Seeds",seeds);
+                cinders.SetMatrix("_Body",transform.localToWorldMatrix);
+            }
+            bodyMaterial.SetFloat(BurnAge,age);
+            cinders.SetFloat(BurnAge,age);
+            var draw=new RenderParams(cinders) {
+                worldBounds=new Bounds(transform.position+Vector3.up,Vector3.one*6),
+                matProps=props,layer=gameObject.layer
+            };
+            Graphics.RenderPrimitives(draw,MeshTopology.Triangles,6*Flakes);
+        }
+
+        void OnDisable() {
+            if(bodyMaterial)bodyMaterial.SetFloat(BurnAge,0);
+            seeds?.Dispose();
+            seeds=null;
+            if(cinders)Destroy(cinders);
+            cinders=null;
         }
 
         void OnDestroy() {

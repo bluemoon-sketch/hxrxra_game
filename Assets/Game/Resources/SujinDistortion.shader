@@ -37,8 +37,9 @@ Shader "Hidden/Horora/SujinDistortion" {
                 half4 color=SampleScene(uv);
                 if(_Focus.w>0){
                     // Radial trails with a brief diagonal smear at peak impact.
-                    float mask=smoothstep(.05,.34,radius)*_Focus.w;
+                    float mask=smoothstep(.05,.34,radius-_ClearRadius)*_Focus.w;
                     float2 drag=float2(.018,-.043)*smoothstep(.72,1,_Focus.w);
+                    if(_ClearRadius>0)drag*=mask;
                     float2 stepUV=(radial*(mask*.38)+drag)/20;
                     float jitter=Hash(floor(uv*_ScreenParams.xy));
                     half3 sum=color.rgb;

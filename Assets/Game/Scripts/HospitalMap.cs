@@ -6,7 +6,7 @@ namespace Ponyeo {
     public sealed partial class HospitalTour {
         public GameObject mapPickup,mapSparkle;
         public bool HasMap {get;private set;}
-        bool mapOpen,nearMap;
+        bool mapOpen;
         float mapNoticeUntil;
         const string mapKey=checkpoint+".map";
         const string firstFloorMapName="명숙 병원 1F 약도";
@@ -22,13 +22,11 @@ namespace Ponyeo {
         }
 
         void RefreshMapPickup(){
-            nearMap=false;
             mapPickup.SetActive(!HasMap);
             mapSparkle.SetActive(Entered&&!HasMap);
         }
 
         public bool TryMapPickup(bool use){
-            nearMap=false;
             if(!Entered||HasMap||level!=0||BlockInput||player.Busy||!mapPickup.activeInHierarchy)return false;
             var from=player.transform.position+Vector3.up*1.25f;
             var to=mapPickup.transform.position+Vector3.up*.055f;
@@ -36,7 +34,6 @@ namespace Ponyeo {
             if(delta.sqrMagnitude>1.25f*1.25f||player.transform.position.z>to.z||
                 Vector3.Dot(player.view.transform.forward,delta.normalized)<.32f||
                 Physics.Linecast(from,to,1,QueryTriggerInteraction.Ignore))return false;
-            nearMap=!use;
             if(use)StartCoroutine(PickUpMap());
             return true;
         }

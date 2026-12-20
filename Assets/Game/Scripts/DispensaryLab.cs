@@ -50,7 +50,6 @@ namespace Ponyeo {
         LabProgress lab;
         readonly Transform[] labProps=new Transform[basin+1];
         readonly GameObject[] labGlints=new GameObject[basin+1];
-        bool nearLab;
         int labSlot;
         Texture2D labPaper;
         float labNoticeUntil;
@@ -82,7 +81,6 @@ namespace Ponyeo {
             }
         }
         void RefreshLab(){
-            nearLab=false;
             for(int i=0;i<labProps.Length;i++){
                 bool visible=i==basin||!lab.Marked(i);
                 labProps[i].gameObject.SetActive(visible);
@@ -97,32 +95,23 @@ namespace Ponyeo {
             PlayerPrefs.Save();
         }
 
-        bool TryLab(bool use){
-            if(!Entered||level!=0||!HasRustyExamKey||BlockInput||player.Busy)return false;
+        void FindLabItems(){
+            if(!Entered||level!=0||!HasRustyExamKey)return;
             var eye=player.transform.position+Vector3.up*1.45f;
-            var facing=Vector3.ProjectOnPlane(player.view.transform.forward,Vector3.up).normalized;
-            int best=-1;
-            float score=float.NegativeInfinity;
             for(int i=0;i<labProps.Length;i++){
                 if(!lab.Available(i,HasRustyExamKey))continue;
                 var target=labGlints[i].transform.position;
-                var delta=Vector3.ProjectOnPlane(target-eye,Vector3.up);
-                float alignment=Vector3.Dot(facing,delta.normalized);
-                if(delta.sqrMagnitude>1.38f*1.38f||alignment<.48f)continue;
-                float value=alignment-.35f*delta.sqrMagnitude;
-                if(value<=score||Physics.Linecast(eye,target,1,QueryTriggerInteraction.Ignore))continue;
-                best=i;score=value;
+                if(Vector3.ProjectOnPlane(target-eye,Vector3.up).sqrMagnitude>1.38f*1.38f||
+                    Physics.Linecast(eye,target,1,QueryTriggerInteraction.Ignore))continue;
+                Offer(FocusKind.Lab,labProps[i],i);
             }
-            if(best<0)return false;
-            nearLab=!use;
-            if(use){
-                labSlot=best;
-                Resume(true);
-                player.StopLocomotion();
-                if(best<firstBottle)ReadLabSheet(best);
-                else labView=best==basin?LabView.Mix:LabView.Bottle;
-            }
-            return true;
+        }
+        void OpenLabItem(int index){
+            labSlot=index;
+            Resume(true);
+            player.StopLocomotion();
+            if(index<firstBottle)ReadLabSheet(index);
+            else labView=index==basin?LabView.Mix:LabView.Bottle;
         }
 
         IEnumerator DipExamKey(){

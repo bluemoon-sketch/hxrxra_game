@@ -27,7 +27,6 @@ namespace Ponyeo {
         };
         readonly Transform[] linenCheese=new Transform[linenSpots.Length];
         int collectedLinen;
-        bool nearLinenCheese;
         float linenNoticeUntil;
 
         Material CheeseFinish(){
@@ -82,29 +81,21 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(linenCheeseKey,collectedLinen);
         }
 
-        bool TryLinenCheese(bool use){
-            if(!Entered||level!=0||BlockInput||player.Busy||EatingCheese)return false;
+        void FindLinenCheese(){
+            if(!Entered||level!=0)return;
             var p=player.transform.position;
-            if(p.z<34.5f||p.x< -8||p.x> -1.7f)return false;
+            if(p.z<34.5f||p.x< -8||p.x> -1.7f)return;
             var from=p+Vector3.up*1.18f;
-            var forward=Vector3.ProjectOnPlane(player.view.transform.forward,Vector3.up).normalized;
-            int best=-1;
-            float score=float.PositiveInfinity;
             for(int i=0;i<linenCheese.Length;i++){
                 var stash=linenCheese[i];
                 if(!stash.gameObject.activeInHierarchy)continue;
-                var delta=Vector3.ProjectOnPlane(stash.position-from,Vector3.up);
-                if(delta.sqrMagnitude>1.5f*1.5f||Vector3.Dot(forward,delta.normalized)<.55f)continue;
-                float miss=Vector3.Cross(forward,delta).sqrMagnitude+.12f*delta.sqrMagnitude;
-                if(miss>=score)continue;
+                if(Vector3.ProjectOnPlane(stash.position-from,Vector3.up).sqrMagnitude>1.5f*1.5f)continue;
                 if(Physics.Linecast(from,stash.position+Vector3.up*.075f,out var hit,1,QueryTriggerInteraction.Ignore)
                     &&hit.collider.bounds.SqrDistance(stash.position)>.01f)continue;
-                best=i;
-                score=miss;
+                Offer(FocusKind.Cheese,stash,i,new Bounds(stash.position+Vector3.up*.04f,new Vector3(.27f,.1f,.19f)));
             }
-            if(best<0)return false;
-            nearLinenCheese=!use;
-            if(!use)return true;
+        }
+        void TakeLinenCheese(int best){
             bool first=collectedLinen==0;
             collectedLinen|=1<<best;
             linenCheese[best].gameObject.SetActive(false);
@@ -113,7 +104,6 @@ namespace Ponyeo {
             if(ReadControls){SaveCheese();PlayerPrefs.Save();}
             linenNoticeUntil=Time.time+2f;
             if(first)opening.Begin(player,ArrivalDialogue.Scene.LinenCheese);
-            return true;
         }
 
         void EatCheese(){

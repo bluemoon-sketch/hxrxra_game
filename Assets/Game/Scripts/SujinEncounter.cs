@@ -99,15 +99,15 @@ namespace Ponyeo {
             name.alignment=TextAnchor.MiddleCenter;
             name.text="김수진";
         }
-        bool CheckSujin(bool use){
-            nearPawn=false;
+        bool CheckSujin(){
             if(!Entered||BlockInput)return false;
             var floor=floors[level].transform;
             var pos=floor.InverseTransformPoint(player.transform.position);
             bool inside=pos.x< -8.26f&&pos.x> -16&&pos.z>5&&pos.z<10;
             if(!inside||pawnLocation!=0){
                 if(sobs){Destroy(sobs.gameObject);sobs=null;}
-                return inside&&TryPawn(pos,use);
+                if(inside)FindPawn(pos);
+                return false;
             }
             if(!sobs){
                 var ghost=Instantiate(Resources.Load<GameObject>("WashroomSujin"),floor,false);

@@ -14,13 +14,24 @@ namespace Ponyeo {
         CameraClearFlags savedClear;
         Color savedSky;
         int savedMask;
-        AudioClip torchClick;
+        AudioClip torchOn,torchOff,figureSting;
+        Light[] spillLights;
 
         internal bool PrepareNeurology(Transform room){
             neuroDoor=doors.First(d=>d&&d.transform.IsChildOf(floors[1].transform)&&
                 Vector3.Distance(d.transform.position,new Vector3(7,0,35.5f))<.25f);
             PreparePlaces(room);
-            torchClick=Resources.Load<AudioClip>("Foley/NeuroClick");
+            torchOn=Resources.Load<AudioClip>("Foley/NeuroTorchOn");
+            torchOff=Resources.Load<AudioClip>("Foley/NeuroTorchOff");
+            shriek=Resources.Load<AudioClip>("Foley/NeuroSpiderScream");
+            sting=Resources.Load<AudioClip>("Foley/NeuroSpiderSting");
+            figureSting=Resources.Load<AudioClip>("Foley/NeuroFigureSting");
+            // These unshadowed ceiling lights reach through solid walls.
+            var ward=floors[1].transform;
+            var bounds=new Bounds(new Vector3(7.5f,1.83f,38.75f),new Vector3(6,3.66f,6.5f));
+            spillLights=ward.GetComponentsInChildren<Light>(true).Where(l=>
+                l.transform.parent==ward&&l.type==LightType.Point&&l.enabled&&l.gameObject.activeSelf&&
+                bounds.SqrDistance(l.transform.position)<l.range*l.range).ToArray();
             if(neuroSave<0)neuroPhase=NeuroPhase.Clear;
             return neuroSave!=0;
         }
@@ -30,6 +41,7 @@ namespace Ponyeo {
             if(!player||!player.view)return;
             if(insideRoom!=inNeurology){
                 inNeurology=insideRoom;
+                foreach(var pool in spillLights)if(pool)pool.enabled=!insideRoom;
                 Brightness();
             }
             if(bloodNote&&bloodNote.gameObject.activeSelf){
@@ -58,7 +70,7 @@ namespace Ponyeo {
         void CutTorch(bool lit){
             player.flashlight.enabled=player.lightOn=lit;
             NeuroLighting(true);
-            cues.PlayOneShot(torchClick,.62f);
+            cues.PlayOneShot(lit?torchOn:torchOff,.62f);
         }
 
         internal bool BeginNeuroEvent(){
@@ -92,25 +104,82 @@ namespace Ponyeo {
             opening.Begin(player,line);
             while(opening.BlocksInput)yield return null;
         }
+        internal bool LookingForFigure {get; private set;}
+
+        float figureZoom;
+        IEnumerator FindFigure(float yaw,float pitch){
+            float startYaw=player.yaw,startPitch=player.pitch;
+            float duration=Mathf.Clamp(Mathf.Abs(Mathf.DeltaAngle(startYaw,yaw))/112f,.65f,1.65f);
+            var mark=places[0].root.position+Vector3.up*1.56f;
+            var cam=player.view;
+            var beam=player.flashlight;
+            float lens=cam.fieldOfView,age=-1,power=beam.intensity;
+            try{
+                for(float t=0;age<1.14f;t+=Time.deltaTime){
+                    float u=Mathf.SmoothStep(0,1,t/duration);
+                    player.yaw=Mathf.LerpAngle(startYaw,yaw,u);
+                    player.pitch=Mathf.Lerp(startPitch,pitch,u);
+                    // Always start from the normal shoulder camera and its collision arm.
+                    cam.fieldOfView=lens;
+                    player.TurnInPlace();
+                    var ray=mark-beam.transform.position;
+                    if(age<0&&(Vector3.Angle(ray,beam.transform.forward)<beam.innerSpotAngle*.5f||t>=duration)){
+                        age=0;
+                        if(figureSting)cues.PlayOneShot(figureSting,.9f);
+                    }
+                    if(age>=0){
+                        float E(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,age));
+                        figureZoom=E(0,.115f)*(1-E(.61f,1.14f));
+                        float shock=Mathf.Exp(-10*age);
+                        float roll=shock*(6*Mathf.Sin(88*age)-2*Mathf.Cos(53*age));
+                        var eye=cam.transform.position;
+                        // Push past the privacy screen, maintaining the player's line of sight.
+                        var closeEye=mark+Vector3.Scale(-ray.normalized,new Vector3(1,.1f,1))*1.12f;
+                        eye=Vector3.Lerp(eye,closeEye,figureZoom);
+                        var aim=Quaternion.Slerp(cam.transform.rotation,Quaternion.LookRotation(mark-eye),figureZoom);
+                        float scale=(mark-eye).magnitude/ray.magnitude;
+                        beam.intensity=power*scale*scale;
+                        if(figureZoom>.29f)player.SetPlayerVisible(false);
+                        aim*=Quaternion.Euler(shock*3*Mathf.Cos(86*age),shock*2*Mathf.Sin(57*age),roll);
+                        float close=2*Mathf.Atan((.213f+.056f*E(.12f,.67f))/(mark-eye).magnitude)*Mathf.Rad2Deg;
+                        cam.fieldOfView=Mathf.Lerp(lens,close,figureZoom);
+                        FrameNeuroShot(eye,aim);
+                        yelpScale=E(0,.055f)*(1+.21f*Mathf.Sin(Mathf.PI*E(0,.21f)))*(1-E(.76f,.95f));
+                        age+=Time.deltaTime;
+                    }
+                    yield return null;
+                }
+            }finally{
+                figureZoom=yelpScale=0;
+                beam.intensity=power;
+                cam.fieldOfView=lens;
+                player.TurnInPlace();
+            }
+        }
+
         IEnumerator NeuroScare(){
             CutTorch(false);
             ApplyPlaces(false);
-            if(!yelpBubble)yelpBubble=Resources.Load<Texture2D>("HororaYelp");
-            for(float t=0;t<.84f;t+=Time.deltaTime){
-                yelpScale=Mathf.SmoothStep(0,1,t/.07f)*(1+.15f*Mathf.Sin(Mathf.PI*Mathf.Clamp01(t/.2f)))
-                    *Mathf.SmoothStep(0,1,(.84f-t)/.13f);
-                yield return null;
-            }
-            yelpScale=0;
+            var delta=places[0].root.position-player.transform.position;
+            delta.y=0;
+            float yaw=Quaternion.LookRotation(delta).eulerAngles.y-
+                Mathf.Asin(Mathf.Clamp01(.45f/delta.magnitude))*Mathf.Rad2Deg;
+            float pitch=Mathf.Atan2(.38f,delta.magnitude)*Mathf.Rad2Deg;
+            // Leave the figure outside the beam when the light first returns, including side entries.
+            LookingForFigure=true;
+            if(Mathf.Abs(Mathf.DeltaAngle(player.yaw,yaw))<75)player.yaw=yaw+90;
+            player.pitch=Mathf.Clamp(player.pitch,2,16);
+            player.transform.rotation=Quaternion.Euler(0,player.yaw,0);
+            player.PlaceCamera(1);
+            yield return new WaitForSeconds(.42f);
             yield return NeuroLine(Line.NeuroDark);
-            // Do not let a key used during the conversation turn the torch back on.
             while(!ReadControls||paused||Keyboard.current==null||!(Down(Key.F)||Down(Key.Digit1)))yield return null;
             CutTorch(true);
             yield return new WaitForSeconds(.35f);
             yield return NeuroLine(Line.NeuroUnease);
-            var figure=places[0].root;
-            yield return NeuroFocus(figure.position+new Vector3(.93f,1.46f,1.06f),figure.position+Vector3.up*1.30f,1.15f);
+            yield return FindFigure(yaw,pitch);
             yield return NeuroLine(Line.NeuroLeave);
+            LookingForFigure=false;
             yield return WalkToNeuroDoor();
             for(int i=0;i<3;i++){
                 player.Animate("Interact",.075f);
@@ -198,12 +267,99 @@ namespace Ponyeo {
         internal void NeuroTorch(bool lit){
             if(level!=1||!inNeurology)return;
             if(neuroPhase==NeuroPhase.Puzzle){
-                cues.PlayOneShot(torchClick,.48f);
+                if(neuroPick!=null)EndChoice(false);
                 if(lit)ApplyPlaces(!originalView);
                 neuroTarget=null;
             }
             NeuroLighting(true);
+            if(neuroPhase!=NeuroPhase.Puzzle)return;
+            if(lit&&!neuroSeen&&places.Count(p=>p.displaced&&p.current==p.home)>=3)
+                StartCoroutine(NeuroSpider());
+            else cues.PlayOneShot(lit?torchOn:torchOff,.48f);
         }
+
+        const string neuroSeenKey=checkpoint+".neuroSpider";
+        bool neuroSeen;
+        AudioClip shriek,sting;
+        float spiderTime;
+        static readonly Vector3 breach=new(7.5f,3.68f,38.75f);
+        Transform intruder;
+        NeuroSpiderScare ambush;
+        IEnumerator NeuroSpider(){
+            InSequence=true;
+            neuroSeen=true;
+            if(ReadControls){
+                PlayerPrefs.SetInt(neuroSeenKey,1);
+                PlayerPrefs.Save();
+            }
+            var view=player.view;
+            var lamp=player.flashlight;
+            float lens=view.fieldOfView,beam=lamp.intensity,range=lamp.range;
+            var model=Resources.Load<UpperWardRoster>("UpperWardRoster").spider;
+            intruder=Instantiate(model,neurology.transform,false).transform;
+            var audio=view.gameObject.AddGameAudio();
+            audio.spatialBlend=0;
+            // The effects bus can boost the mix by 2.5x. Keep this close-up below
+            // clipping at the top of the slider without changing other effects.
+            float effectsDb=HospitalAudio.VolumeDb(SoundBus.Effects,values[firstAudio+(int)SoundBus.Effects]);
+            float boost=Mathf.Pow(10f,effectsDb/20f);
+            float trim=1f/Mathf.Lerp(1,2,Mathf.InverseLerp(1,2.5f,boost));
+            audio.volume=trim;
+            if(torchOn)audio.PlayOneShot(torchOn,.08f);
+            try{
+                sujinFx=new SujinDistortion(view);
+                ambush=new NeuroSpiderScare(intruder,player,audio,breach);
+                if(shriek)audio.PlayOneShot(shriek,.96f);
+                if(sting)audio.PlayOneShot(sting,.84f);
+                for(spiderTime=0;spiderTime<NeuroSpiderScare.Duration;spiderTime+=Time.deltaTime){
+                    audio.volume=trim*Mathf.Lerp(1,.78f,Mathf.SmoothStep(0,1,(spiderTime-1.67f)/.065f));
+                    ambush.Tick(spiderTime);
+                    yield return null;
+                }
+                intruder.gameObject.SetActive(false);
+                player.Animate("Idle",.12f);
+                lamp.intensity=beam;
+                view.fieldOfView=lens;
+                var eye=view.transform.position;
+                var look=view.transform.rotation;
+                yield return NeuroLine(Line.NeuroSpider);
+                player.pitch=7;
+                for(float t=0;t<.61f;t+=Time.deltaTime){
+                    player.PlaceCamera(Time.deltaTime);
+                    float k=Mathf.SmoothStep(0,1,t/.61f);
+                    lamp.range=Mathf.Lerp(3.44f,range,k);
+                    FrameNeuroShot(Vector3.Lerp(eye,view.transform.position,k),Quaternion.Slerp(look,view.transform.rotation,k));
+                    yield return null;
+                }
+            }finally{
+                ReleaseSujinFx();
+                ambush?.Dispose();
+                ambush=null;
+                if(intruder)Destroy(intruder.gameObject);
+                intruder=null;
+                Destroy(audio);
+                view.fieldOfView=lens;
+                lamp.intensity=beam;
+                player.pitch=7;
+                lamp.range=range;
+                player.SetPlayerVisible(true);
+                player.ShowEquipment(true);
+                player.PlaceCamera(1);
+                InSequence=false;
+                resumeFrame=Time.frameCount;
+            }
+        }
+        void PoseNeuroSpider(){
+            if(ambush==null)return;
+            ambush.Pose(spiderTime);
+            if(spiderTime<.79f){
+                float burst=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.065f,.37f,spiderTime));
+                float echo=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.475f,.515f,spiderTime))*
+                    (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.55f,.79f,spiderTime)));
+                sujinFx?.Set(0,burst+.9f*echo,spiderTime,ambush.Focus,clearRadius:.146f);
+            }else if(sujinFx!=null)ReleaseSujinFx();
+        }
+
         IEnumerator OpenNeuroDoor(){
             neuroPhase=NeuroPhase.Opening;
             InSequence=true;

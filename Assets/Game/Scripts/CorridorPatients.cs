@@ -26,6 +26,7 @@ namespace Ponyeo {
             internal readonly Transform bed,root,hip,chest,head,neck;
             internal readonly Limb left,right,legL,legR;
             internal readonly Transform[] tube;
+            internal Quaternion gaze=Quaternion.identity;
             internal Patient(Transform bed,SkinnedMeshRenderer src,float scale){
                 this.bed=bed;
                 root=new GameObject("Bedridden "+src.name).transform;
@@ -154,6 +155,28 @@ namespace Ponyeo {
             }
         }
 
+        // Work in the reclined chest frame. The pillow limits backward tilt and
+        // the patients cannot turn through the wall or all the way behind the bed.
+        internal void WatchAisle(Vector3 target,float dt){
+            bool inAisle=target.x>-.45f&&target.x<2.45f&&target.z>33.6f&&target.z<42f;
+            void Follow(Patient patient,float speed){
+                var neck=patient.neck;
+                var to=target-neck.position;
+                float weight=inAisle?SmoothStep(1,0,InverseLerp(2.5f,4.8f,to.magnitude)):0;
+                var dir=neck.parent.InverseTransformDirection(to);
+                float yaw=Clamp(Atan2(dir.x,Max(.1f,dir.z))*Rad2Deg,-70,70);
+                float pitch=Clamp(-Atan2(dir.y,new Vector2(dir.x,dir.z).magnitude)*Rad2Deg,-38,20);
+                var goal=Quaternion.Euler(pitch,yaw,0);
+                var rest=patient.head.localRotation;
+                var turn=Quaternion.Slerp(rest,goal,weight)*Quaternion.Inverse(rest);
+                patient.gaze=Quaternion.RotateTowards(patient.gaze,turn,speed*dt);
+                neck.localRotation=Quaternion.Slerp(Quaternion.identity,patient.gaze,.38f);
+                patient.head.localRotation=Quaternion.Inverse(neck.localRotation)*patient.gaze*rest;
+            }
+            Follow(jaw,116);
+            Follow(ribs,82);
+        }
+
         internal void Reel(float t){
             float force=SmoothStep(0,1,t/.085f)*(1-SmoothStep(0,1,(t-.11f)/.42f));
             grab.head.localRotation*=Quaternion.Euler(-24*force,-51*force,14*force);
@@ -163,6 +186,7 @@ namespace Ponyeo {
 
         internal void Sample(float reach,float struggle,Vector3 wrist,float limp=0){
             float t=Time.time;
+            jaw.neck.localRotation=ribs.neck.localRotation=Quaternion.identity;
             Grab(t,Clamp01(reach),Clamp01(struggle),wrist,limp);
             float wheeze=Pow(.5f+.5f*Sin(t*2.36f),3);
             oxygen.Lie(.01f,.146f,.002f,1,-51+1.5f*wheeze,0);

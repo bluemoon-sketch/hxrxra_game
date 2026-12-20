@@ -102,6 +102,7 @@ namespace Ponyeo {
 #if UNITY_EDITOR
             reviewing=false;
 #endif
+            if(ghostMaterial)Destroy(ghostMaterial);
             if(bloodNote)Destroy(bloodNote.sprite);
             ReleaseSujinFx();
             if(titleFont)Destroy(titleFont);
@@ -151,12 +152,19 @@ namespace Ponyeo {
             EnterLevel(dest,descending);
             SaveEntry(level*2+(descending?1:0));
         }
-        void EnterLevel(int dest,bool descending,bool beforeWardDoor=false){
+        void EnterLevel(int dest,bool descending,bool beforeWardDoor=false,bool atNeurology=false){
             arrivalFrom=-1;
             ActivateLevel(dest);
             bool northLanding=descending||dest!=0;
             var entry=northLanding?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f);
-            if(beforeWardDoor){
+            if(atNeurology){
+                // Resume on the corridor side, facing into the room, clear of the puzzle trigger.
+                var face=barricades[neuroDoor].face;
+                entry=PryStand(face);
+                neuroDoor.Swing(1,-1);
+                northLanding=false;
+                if(player.Tool!=1)player.ToggleEquipment(1);
+            }else if(beforeWardDoor){
                 var door=stairDoors[dest];
                 door.Swing(0,1);
                 entry=new Vector3(door.transform.position.x,.03f,door.transform.position.z+1.1f);
@@ -217,6 +225,7 @@ namespace Ponyeo {
                 PoseCorridor();
                 if(gripped)return;
             }
+            if(intruder&&intruder.gameObject.activeSelf){PoseNeuroSpider();return;}
             if(spiderIntro!=null){spiderIntro.Pose();return;}
             if(lounge!=null){PoseLoungePlayer();return;}
             if(onTitle){PoseTitleIdle();return;}
@@ -240,12 +249,9 @@ namespace Ponyeo {
             if(parkReach>0){PoseParkPickup();return;}
             if(prying){PosePry();return;}
             if(InspectingSafe&&!paused)UpdateSelectionOutline(SafeSelection);
-            else if(nearGeneratorFuse&&!BlockInput)UpdateSelectionOutline(GeneratorSelection);
-            else if(nearPowerSwitch&&!BlockInput)UpdateSelectionOutline(aimingFuses?fusePanel:switchPlate);
-            else if(selectedMedicine&&!BlockInput)UpdateSelectionOutline(selectedMedicine);
-            else if(neuroTarget!=null&&!BlockInput)UpdateSelectionOutline(neuroTarget.mesh);
-            else if(selectedNotice&&!BlockInput)UpdateSelectionOutline(selectedNotice);
-            else if(!InspectingSafe&&selectionOutline)ReleaseSelectionOutline();
+            else if(ViewingBoard)UpdateSelectionOutline(hoveredPaper);
+            else if(!BlockInput&&neuroPick==null&&focus.mesh)UpdateFocusOutline();
+            else if(selectionOutline)ReleaseSelectionOutline();
             if(flinch>0){PoseFlinch();return;}
             if(mapReach>0){PoseMapPickup();return;}
             if(Ringing||grasp>0)PosePhone();
@@ -374,6 +380,7 @@ namespace Ponyeo {
             Restart(!clearedDemo&&PlayerPrefs.HasKey(checkpoint)?EntryMode.Load:EntryMode.NewGame);
         }
         void Update(){
+            if(level==1)UpdateUpperLights(lightsSinceEntry+=Time.deltaTime);
             var k=Keyboard.current;
 #if !HORORA_DEMO
             if(Entered&&!onTitle&&!ending&&!InFlashback&&!BlockInput){
@@ -391,7 +398,13 @@ namespace Ponyeo {
             if(oxygenSequence||gripped)return;
             float z=player.transform.position.z,x=player.transform.position.x;
             if(!InFlashback)AmbienceFrame(Time.deltaTime);
-            for(int i=0;i<rain.Length;i++)rain[i].localPosition=new Vector3(rain[i].localPosition.x,Mathf.Repeat(11-Time.time*9.8f,11)-(i%2)*11,rain[i].localPosition.z);
+            // Keep the rain around the active floor as the trees and terrain move down.
+            float rainHeight=Mathf.Repeat(11-Time.time*9.8f,11);
+            for(int i=0;i<rain.Length;i++){
+                var pos=rain[i].position;
+                pos.y=rainHeight-(i%2)*11;
+                rain[i].position=pos;
+            }
             if(k==null)return;
             if(onTitle){
 #if !HORORA_DEMO
@@ -404,6 +417,11 @@ namespace Ponyeo {
             if(openSheet.HasValue){
                 if(k.escapeKey.wasPressedThisFrame)CloseSheet();
                 else if(openSheet==RecordId.TrialReport)ScrollReadingPage(k,trialReport);
+                return;
+            }
+            if(ViewingBoard){
+                if(opening.BlocksInput)opening.Frame(ReadControls);
+                else UpdateBoard(k);
                 return;
             }
             if(labView!=LabView.None){UpdateLabView(k);return;}
@@ -429,32 +447,7 @@ namespace Ponyeo {
             CheckHallBlocks();
             CheckStorageEntry();
             CheckGeneratorEntry();
-            bool use=Down(Key.E)&&!player.Busy&&!EatingCheese;
-            canOpen=canClose=false;
-            nearReader=nearGeneratorFuse=nearPowerSwitch=nearSafe=nearGuardKey=nearBadge=nearExamKey=nearLab=nearLinenCheese=nearSheet=false;
-            selectedMedicine=null;
-            if(SelectNeuroItem(use))return;
-            if(TryClinicNotice(use))return;
-            if(CheckClinicPeek(player.transform.position))return;
-            if(CheckInjectionRoom(player.transform.position))return;
-            if(CheckWashrooms()||CheckSujin(use))return;
-            if(CheckMensMirror())return;
-            if(TryBloodChip(use||k.eKey.wasPressedThisFrame))return;
-            if(TryMapPickup(use||k.eKey.wasPressedThisFrame))return;
-            if(TryStaffBadge(use||k.eKey.wasPressedThisFrame))return;
-            if(TryGuardKey(use||k.eKey.wasPressedThisFrame))return;
-            if(TryRustyExamKey(use))return;
-            if(TryLab(use))return;
-            if(TryMedicine(use))return;
-            if(TryLinenCheese(use))return;
-            if(TrySheet(RecordId.PharmacyNote,pharmacyNote,use))return;
-            if(TrySheet(RecordId.DutyLog,dutySheet,use))return;
-            if(TryGuardSchedule(use))return;
-            if(HasParkBadge&&TrySheet(RecordId.Appeal,appealSheet,use))return;
-            if(TryElectrical(use))return;
-            if(TryClinicSafe(use||k.eKey.wasPressedThisFrame))return;
-            if(TryLocker(use))return;
-            CheckDoors(use);
+            ScanInteractions();
         }
         float quickSaveUntil;
         Texture2D quickSaveIcon;
@@ -493,7 +486,6 @@ namespace Ponyeo {
             if(!paused&&!onTitle&&!oxygenSequence)DrawBiteBlood();
             if(!ending&&!cheatsOpen&&whisper>0){DrawWhisper();return;}
             if(!ending&&!cheatsOpen&&yelpScale>0){DrawYelp();return;}
-            if(!ending&&!cheatsOpen&&neuroPick!=null){DrawNeuroChoice();return;}
             if(!ending&&!InFlashback&&!onTitle&&!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe&&!wardenKnockback)||opening&&opening.Active))return;
             if(style==null)style=new GUIStyle(GUI.skin.label){font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20),fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};
             // Keep the 1280 x 720 layout centered without stretching text on wider screens.
@@ -521,6 +513,12 @@ namespace Ponyeo {
                 DrawSafeExit();
                 return;
             }
+            if(ViewingBoard){
+                DrawSelectionOutline();
+                DrawSafeExit();
+                if(hoveredPaper)KeyPrompt(PromptAction.Inspect,uiBounds.yMax-38f);
+                return;
+            }
             if(labView!=LabView.None){DrawLabView();return;}
             if(InventoryOpen){DrawInventory();return;}
             if(mapOpen){DrawFloorMap();return;}
@@ -539,19 +537,11 @@ namespace Ponyeo {
             else if(Time.time<labNoticeUntil)GUI.Label(new Rect(390,58,500,36),"제2 진료실 열쇠 획득",style);
             else if(Time.time<chipNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{chipNotice} 획득    [{Binding(Key.I)} / Tab] 인벤토리",style);
             else if(Time.time<mapNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{firstFloorMapName} 획득    [{Binding(Key.M)}] 지도 열기",style);
-            if(neuroTarget!=null){DrawSelectionOutline();KeyPrompt(PromptAction.Move);}
-            else if(nearReader)KeyPrompt(PromptAction.UseItem);
-            else if(nearGeneratorFuse||nearPowerSwitch||selectedMedicine||selectedNotice){
-                DrawSelectionOutline();
-                KeyPrompt(nearGeneratorFuse&&CanCutFuseLock?PromptAction.Use:
-                    nearPowerSwitch&&aimingFuses?PromptAction.UseFuse:PromptAction.Inspect);
+            if(neuroPick!=null){
+                if(preview>=0)KeyPrompt(PromptAction.Place);
+                OptionText(new Rect(1000,615,240,38),"ESC   취소",InteractionLabel(17),Color.white);
             }
-            else if(nearPawn||nearLinenCheese)KeyPrompt(PromptAction.Pickup);
-            else if(nearChip||nearMap||nearSafe||nearBadge||nearGuardKey||nearExamKey||nearLab||nearSheet)KeyPrompt(PromptAction.Inspect);
-            else if(nearLocker)KeyPrompt(PromptAction.Hide);
-            else if(canOpen&&Boarded(lastDoor))KeyPrompt(PromptAction.Inspect);
-            else if(canOpen)KeyPrompt(knownLock?PromptAction.Locked:canClose?PromptAction.Close:
-                lastDoor==clinicEntrance&&clinicCross?PromptAction.Blocked:PromptAction.Open);
+            else DrawWorldFocus();
         }
     }
 }

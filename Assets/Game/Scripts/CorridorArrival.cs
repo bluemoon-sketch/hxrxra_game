@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using static UnityEngine.Mathf;
 
@@ -71,11 +72,18 @@ namespace Ponyeo {
         int restless=-1;
         float restDelay;
         readonly AudioSource[] bedVoices=new AudioSource[5];
+        readonly AudioClip[][] bedClips=new AudioClip[5][];
+        readonly List<int> quietBeds=new List<int>(5);
 
         void PrepareBedVoices(Transform[] beds){
             for(int i=0;i<bedVoices.Length;i++){
                 var s=bedVoices[i]=beds[i].gameObject.AddGameAudio();
-                s.clip=Resources.Load<AudioClip>("Grip/Bed"+i);
+                string path="Grip/Bed"+i;
+                bedClips[i]=new[]{
+                    Resources.Load<AudioClip>(path),
+                    Resources.Load<AudioClip>(path+"B"),
+                    Resources.Load<AudioClip>(path+"C")
+                };
                 s.playOnAwake=false;
                 s.spatialBlend=1;
                 s.rolloffMode=AudioRolloffMode.Linear;
@@ -84,28 +92,44 @@ namespace Ponyeo {
             }
         }
 
+        // Give every patient a turn before reshuffling. The grab can end midway through a round.
+        int NextBedVoice(int first){
+            quietBeds.RemoveAll(index=>index<first);
+            if(quietBeds.Count==0){
+                for(int i=first;i<bedVoices.Length;i++)quietBeds.Add(i);
+            }
+            int previous=quietBeds.IndexOf(restless);
+            int pick=Random.Range(0,quietBeds.Count-(previous>=0?1:0));
+            if(previous>=0&&pick>=previous)pick++;
+            int next=quietBeds[pick];
+            quietBeds.RemoveAt(pick);
+            return next;
+        }
+
         // Each bed has its own rhythm. The camera never cues a patient or a voice.
         readonly float[] bedPhases=new float[5];
         void RestlessBeds(){
             if(!showingBeds&&(!bedsSeen||BlockInput||ending||onTitle))return;
-            int first=escapedGrip?1:0;
+            corridorPatients.WatchAisle(head.position,Time.deltaTime);
+            int first=oxygenReleased?2:escapedGrip?1:0;
             for(int i=first;i<bedPhases.Length;i++){
                 bedPhases[i]+=Time.deltaTime;
                 if(bedPhases[i]>=1.22f)
-                    bedPhases[i]=-Random.Range(.6f,2.3f);
+                    bedPhases[i]=-Random.Range(.4f,1.6f);
                 corridorPatients.Convulse(i,bedPhases[i],.68f);
             }
             restDelay-=Time.deltaTime;
             if(restDelay>0)return;
-            bool skipPrevious=restless>=first;
-            int next=Random.Range(first,bedVoices.Length-(skipPrevious?1:0));
-            if(skipPrevious&&next>=restless)next++;
-            restless=next;
-            restDelay=Random.Range(3.6f,7.2f);
-            var voice=bedVoices[next];
+            restless=NextBedVoice(first);
+            restDelay=showingBeds?Random.Range(1.55f,2.05f):Random.Range(1.65f,3.35f);
+            var voice=bedVoices[restless];
+            var takes=bedClips[restless];
+            int take=Random.Range(0,takes.Length);
+            if(takes[take]==voice.clip)take=(take+Random.Range(1,takes.Length))%takes.Length;
+            voice.clip=takes[take]?takes[take]:takes[0];
             if(!voice.clip)return;
-            voice.volume=.43f;
-            voice.pitch=Random.Range(.94f,1.04f);
+            voice.volume=Random.Range(.69f,.79f);
+            voice.pitch=Random.Range(.92f,1.07f);
             voice.Play();
         }
 
@@ -131,7 +155,8 @@ namespace Ponyeo {
             var focus=origin+forward*distance;
             var floor=floors[1].transform;
             for(int i=0;i<bedPhases.Length;i++)bedPhases[i]=Random.Range(-1.5f,1.18f);
-            restDelay=Random.Range(.3f,1.5f);
+            quietBeds.Clear();
+            restDelay=Random.Range(.3f,.75f);
             const float duration=6.4f/.65f;
             try{
                 beam.enabled=true;

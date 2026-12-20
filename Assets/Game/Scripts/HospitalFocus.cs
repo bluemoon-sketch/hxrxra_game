@@ -1,0 +1,167 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Ponyeo {
+    public sealed partial class HospitalTour {
+        enum FocusKind { None, Board, Neuro, Chip, Pawn, Map, Badge, GuardKey, ExamKey, Lab, Medicine,
+            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door }
+
+        struct Focus {
+            public FocusKind kind;
+            public Transform root;
+            public MeshFilter mesh;
+            public int index;
+            public float score;
+        }
+        Focus focus;
+        Transform previousFocus;
+        bool showAim;
+
+        // Eligibility (reach, line of sight, puzzle state) stays with each object.
+        // Only camera-space distance decides between eligible targets.
+        void Offer(FocusKind kind,Transform root,int index=0,Bounds? area=null,MeshFilter mesh=null){
+            if(!root||!root.gameObject.activeInHierarchy)return;
+            if(!mesh)mesh=root.GetComponentInChildren<MeshFilter>();
+            if(!mesh)return;
+            var bounds=area??mesh.GetComponent<Renderer>().bounds;
+            var cam=player.view;
+            var ray=new Ray(cam.transform.position,cam.transform.forward);
+            var delta=bounds.center-ray.origin;
+            float depth=Vector3.Dot(delta,ray.direction);
+            if(depth<=cam.nearClipPlane)return;
+            float height=2*depth*Mathf.Tan(cam.fieldOfView*.5f*Mathf.Deg2Rad);
+            var axis=ray.GetPoint(depth);
+            float center=Vector3.Distance(axis,bounds.center)/height;
+            bool hit=bounds.IntersectRay(ray);
+            float miss=hit?0:Vector3.Distance(bounds.ClosestPoint(axis),axis)/height;
+            bool large=kind is FocusKind.Door or FocusKind.Locker;
+            float limit=large ? .21f : kind==FocusKind.Board ? .10f : .145f;
+            if(miss>limit+.06f)return;
+            showAim=true;
+            if(miss>limit)return;
+            // Reserve precedence for direct hits. Keep the last selection on near ties.
+            float score=(hit?0:1)+miss+center*(hit ? .12f : .035f);
+            if(root==previousFocus)score-=hit ? .0008f : .006f;
+            if(focus.root&&score>=focus.score)return;
+            focus=new Focus{kind=kind,root=root,index=index,mesh=mesh,score=score};
+        }
+
+        void ScanInteractions(){
+            previousFocus=focus.root;
+            focus=default;
+            showAim=false;
+            canOpen=canClose=false;
+            nearLocker=null;
+            if(CheckClinicPeek(player.transform.position)||CheckInjectionRoom(player.transform.position)||
+               CheckWashrooms()||CheckSujin()||CheckMensMirror())return;
+            if(BlockInput||player.Busy||EatingCheese)return;
+            if(SelectNeuroItem(false))Offer(FocusKind.Neuro,neuroTarget.root,mesh:neuroTarget.mesh);
+            FindClinicBoard();
+            if(TryBloodChip(false))Offer(FocusKind.Chip,floatingChip.transform);
+            if(TryMapPickup(false))Offer(FocusKind.Map,mapPickup.transform);
+            if(TryStaffBadge(false))Offer(FocusKind.Badge,deskBadge.transform);
+            FindGuardKeys();
+            if(TryRustyExamKey(false))Offer(FocusKind.ExamKey,cartKey.transform,mesh:rustyKeyModel.GetComponent<MeshFilter>());
+            FindLabItems();
+            FindMedicines();
+            FindLinenCheese();
+            FindSheet(RecordId.PharmacyNote,pharmacyNote);
+            FindSheet(RecordId.DutyLog,dutySheet);
+            if(HasParkBadge)FindSheet(RecordId.Appeal,appealSheet);
+            if(TryGuardSchedule(false))Offer(FocusKind.Schedule,roster);
+            FindElectrical();
+            if(level==0&&Entered){
+                FindVault(vault);
+                FindVault(trialVault);
+            }
+            if(TryLocker(false))Offer(FocusKind.Locker,nearLocker,mesh:nearLocker.Find("Hinge").GetComponentInChildren<MeshFilter>());
+            FindDoors(false);
+            if(BlockInput){focus=default;showAim=false;return;}
+            if(focus.kind!=FocusKind.Locker)nearLocker=null;
+            if(focus.kind==FocusKind.Door&&!canOpen)focus=default;
+            if(!focus.root||Keyboard.current==null||!Down(Key.E))return;
+            UseFocus();
+        }
+
+        void UseFocus(){
+            switch(focus.kind){
+                case FocusKind.Board: OpenBoard();break;
+                case FocusKind.Neuro: BeginChoice(neuroTarget);break;
+                case FocusKind.Chip: TryBloodChip(true);break;
+                case FocusKind.Pawn: InspectPawnPickup();break;
+                case FocusKind.Map: TryMapPickup(true);break;
+                case FocusKind.Badge: TryStaffBadge(true);break;
+                case FocusKind.GuardKey: TakeGuardKey(focus.index);break;
+                case FocusKind.ExamKey: TryRustyExamKey(true);break;
+                case FocusKind.Lab: OpenLabItem(focus.index);break;
+                case FocusKind.Medicine:
+                    Resume(true);
+                    BeginItemView(ItemView.Medicine,focus.mesh.GetComponent<MeshRenderer>());
+                    break;
+                case FocusKind.Cheese: TakeLinenCheese(focus.index);break;
+                case FocusKind.Sheet:
+                    player.StopLocomotion();
+                    openSheet=(RecordId)focus.index;
+                    Resume(true);
+                    break;
+                case FocusKind.Schedule: TryGuardSchedule(true);break;
+                case FocusKind.Reader: OpenReaderInventory();break;
+                case FocusKind.GeneratorFuse: TryGeneratorFuse(true);break;
+                case FocusKind.Switch: UsePowerSwitch();break;
+                case FocusKind.Safe: StartCoroutine(InspectVault(focus.root));break;
+                case FocusKind.Locker: StartCoroutine(Shelter(nearLocker));break;
+                case FocusKind.Door: HandleDoor(lastDoor,true);break;
+            }
+        }
+
+        PromptAction FocusPrompt()=>focus.kind switch{
+            FocusKind.Neuro=>PromptAction.Move,
+            FocusKind.Reader=>PromptAction.UseItem,
+            FocusKind.GeneratorFuse when CanCutFuseLock=>PromptAction.Use,
+            FocusKind.Switch when aimingFuses=>PromptAction.UseFuse,
+            FocusKind.Pawn or FocusKind.Cheese=>PromptAction.Pickup,
+            FocusKind.Locker=>PromptAction.Hide,
+            FocusKind.Door when !Boarded(lastDoor)=>knownLock?PromptAction.Locked:canClose?PromptAction.Close:
+                lastDoor==clinicEntrance&&clinicCross?PromptAction.Blocked:PromptAction.Open,
+            _=>PromptAction.Inspect
+        };
+
+        readonly System.Collections.Generic.List<MeshFilter> focusParts=new();
+        Transform outlinedRoot;
+        void UpdateFocusOutline(){
+            if(outlinedRoot!=focus.root){
+                outlinedRoot=focus.root;
+                focusParts.Clear();
+                if(focus.kind==FocusKind.Door){
+                    foreach(var hinge in lastDoor.hinges)
+                        focusParts.Add(hinge.GetComponentInChildren<MeshFilter>());
+                }else if(focus.kind==FocusKind.Cheese){
+                    for(int i=0;i<cheesePerLoad;i++)
+                        focusParts.Add(focus.root.GetChild(i).GetComponentInChildren<MeshFilter>());
+                }else if(focus.kind==FocusKind.Safe){
+                    focusParts.Add(focus.mesh);
+                    focusParts.Add(focus.root.Find("Hinge/Door").GetComponent<MeshFilter>());
+                }
+            }
+            UpdateSelectionOutline(focus.mesh,parts:focusParts.Count>0?focusParts:null);
+        }
+
+        void DrawWorldFocus(){
+            if(BlockInput||player.Busy||EatingCheese||!showAim)return;
+            if(focus.root){
+                DrawSelectionOutline();
+                KeyPrompt(FocusPrompt());
+            }
+            DrawAimDot();
+        }
+        void DrawAimDot(){
+            var center=uiBounds.center;
+            void Dot(float diameter,Color tint){
+                var rect=new Rect(0,0,diameter,diameter){center=center};
+                GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,tint,0,diameter*.5f);
+            }
+            Dot(6,new Color(0,0,0,.65f));
+            Dot(4,Color.white);
+        }
+    }
+}

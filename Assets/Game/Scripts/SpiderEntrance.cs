@@ -13,7 +13,7 @@ namespace Ponyeo {
         readonly Vector3 rest, chestRest;
         bool visible;
 
-        internal SpiderThroat(WardMonster monster){
+        internal SpiderThroat(Component monster){
             skin=monster.GetComponent<SkinnedMeshRenderer>();
             bodyMaterials=skin.sharedMaterials;
             shape=skin.sharedMesh.GetBlendShapeIndex("Throat");

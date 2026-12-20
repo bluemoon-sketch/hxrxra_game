@@ -8,7 +8,7 @@ namespace Ponyeo {
         const string badgeFirstKey=checkpoint+".badgeBeforeSujin";
         bool badgeBeforeSujin;
         public bool HasStaffBadge {get;private set;}
-        bool nearBadge,inspectingItem;
+        bool inspectingItem;
         ItemView rotatingItem;
         GameObject deskBadge;
         MeshFilter badgeModel;
@@ -42,7 +42,6 @@ namespace Ponyeo {
         }
         void SetStaffBadge(bool owned){
             HasStaffBadge=owned;
-            nearBadge=false;
             deskBadge.SetActive(!owned);
         }
         bool TryStaffBadge(bool use){
@@ -52,7 +51,6 @@ namespace Ponyeo {
             var delta=to-from;
             if(delta.sqrMagnitude>1.26f*1.26f||Vector3.Dot(player.view.transform.forward,delta.normalized)<.32f||
                Physics.Linecast(from,to,1,QueryTriggerInteraction.Ignore))return false;
-            nearBadge=!use;
             if(use){
                 deskBadge.SetActive(false);
                 Resume(true);

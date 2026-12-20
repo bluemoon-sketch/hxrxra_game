@@ -19,10 +19,10 @@ namespace Ponyeo {
                 if(!unit.gameObject.activeInHierarchy)continue;
                 var p=unit.InverseTransformPoint(player.transform.position);
                 if(Mathf.Abs(p.x)>.425f||p.z>-.53f||p.z< -1.53f||Mathf.Abs(p.y)>.18f)continue;
-                if(!unit.Find("Hinge")||Vector3.Dot(player.transform.forward,unit.forward)<.73f)continue;
+                // The entry animation turns the body. Judge the approach by the camera.
+                if(!unit.Find("Hinge"))continue;
                 var sight=Vector3.ProjectOnPlane(player.view.transform.forward,Vector3.up).normalized;
-                var toward=Vector3.ProjectOnPlane(unit.position-player.transform.position,Vector3.up).normalized;
-                if(Vector3.Dot(sight,toward)<.83f)continue;
+                if(Vector3.Dot(sight,unit.forward)<.55f)continue;
                 if(Physics.Linecast(player.transform.position+Vector3.up,unit.TransformPoint(0,1,-.42f),1,QueryTriggerInteraction.Ignore))continue;
                 var from=player.transform.position+Vector3.up;
                 var to=unit.TransformPoint(.21f,1,-.93f);

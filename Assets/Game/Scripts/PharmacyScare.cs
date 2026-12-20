@@ -140,6 +140,10 @@ namespace Ponyeo {
             float height=width*bubble.height/bubble.width;
             float x=Mathf.Clamp(top.x-width*.45f,0,Screen.width-width);
             float y=Mathf.Max(5,Screen.height-top.y-height);
+            if(figureZoom>0){
+                x=Mathf.Lerp(x,Screen.width*.22f-width*.5f,figureZoom);
+                y=Mathf.Lerp(Mathf.Min(y,Screen.height-height),Screen.height*.55f-height*.5f,figureZoom);
+            }
             GUI.DrawTexture(new Rect(x,y,width,height),bubble);
         }
 
@@ -347,7 +351,7 @@ namespace Ponyeo {
             shove=close;
         }
         void LateUpdate(){
-            if(Upper&&HP<=0&&!RegularPatient){CollapseUpper();return;}
+            if(HP<=0&&FatalUpper){CollapseUpper();return;}
             if(nest)TraceSpider();
             if(Upper&&RegularPatient)PlantPatientFeet();
             if(upperKind is UpperKind.Oxygen or UpperKind.Cast)DrawPatientFX();

@@ -12,6 +12,7 @@ namespace Ponyeo {
         internal int HealthDivisions=>Upper?maxHP:PatientKnockdownHits;
         float ChaseSpeed=>upperKind switch {
             UpperKind.Surgeon=>2.24f, UpperKind.Spider=>3.18f,
+            UpperKind.Oxygen when ChargingFromBed=>BreakoutSpeed,
             UpperKind.Cast=>2.05f, UpperKind.IV=>2.78f, _=>RunSpeed
         };
 
@@ -72,6 +73,7 @@ namespace Ponyeo {
         void ResetUpper(){
             body.enabled=false;
             transform.SetPositionAndRotation(home,homeFacing);
+            breakoutDistance=0;
             waypoint=moveIndex=0;
             nextRetch=0;
             retchBed=null;
@@ -85,6 +87,7 @@ namespace Ponyeo {
             if(nest)ResetSpider();
             if(upperKind==UpperKind.Oxygen)hose=new OxygenHose(transform,patientHead.Find("Hose"));
         }
+        internal bool FatalUpper=>Upper&&(!RegularPatient||upperKind==UpperKind.Oxygen&&tour&&tour.FreedOxygen(this));
         void UpperHit(int units,int damage,bool flinch){
             HP=Mathf.Max(0,HP-units);
             if(!UpperBoss){
@@ -102,14 +105,15 @@ namespace Ponyeo {
             if(strokes!=null)foreach(var stroke in strokes)stroke.Hide();
             StopPounding();
             if(HP==0){
-                if(RegularPatient){KnockDown();return;}
+                if(!FatalUpper){KnockDown();return;}
                 if(nest){StopSpider();nest.Dissolve();}
                 tour.MarkDefeated(upperKind);
+                if(upperKind==UpperKind.Oxygen)tour.DefeatOxygen();
                 ClearDoors();
                 Pursuing=attacking=false;
                 body.enabled=false;
                 collapse=0;
-                Play("HitHeavy",.04f,true);
+                Play(upperKind==UpperKind.Oxygen?"Fall":"HitHeavy",.04f,true);
                 return;
             }
             // The doctors commit to the wind-up.
@@ -122,6 +126,15 @@ namespace Ponyeo {
         }
         void CollapseUpper(){
             collapse+=Time.deltaTime;
+            if(upperKind==UpperKind.Oxygen){
+                // Let the existing full-body fall settle before taking a surface sample.
+                const float burnSeconds=5;
+                float age=collapse-clips["Fall"].length;
+                if(age<=0)return;
+                if(age>=burnSeconds)gameObject.SetActive(false);
+                else if(partitions)partitions.Burn(age/burnSeconds);
+                return;
+            }
             float fall=Mathf.SmoothStep(0,1,(collapse-.12f)/.65f);
             // Pivot the whole skeleton about the feet after the initial flinch.
             var tilt=Quaternion.Euler(-87*fall,0,0);
@@ -131,6 +144,7 @@ namespace Ponyeo {
             if(collapse>=1.4f)gameObject.SetActive(false);
         }
         void StartUpperStrike(Strike move,float distance){
+            breakoutDistance=0;
             strike=move;
             attacking=true;contact=false;attackTime=0;
             leapDistance=Mathf.Clamp(distance-.94f,0,2.65f);

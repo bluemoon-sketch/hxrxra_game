@@ -7,9 +7,7 @@ namespace Ponyeo {
         HospitalTour tour;
         Transform head;
         Renderer headRenderer;
-        AudioSource scrape,printer;
-        float soundedYaw;
-        bool heardTurn;
+        AudioSource printer;
 
         MeshFilter slip;
         Mesh paper;
@@ -22,8 +20,6 @@ namespace Ponyeo {
             var group=transform.Find("Neurophysiology");
             head=group.Find("ElectrodeCap");
             headRenderer=head.GetComponentInChildren<Renderer>();
-            soundedYaw=head.eulerAngles.y;
-            scrape=Effect(head,"StatueTurn",.7f);
             var recorder=group.Find("EEGRecorder");
             printer=Effect(recorder,"EEGPrint",.72f);
             slip=recorder.Find("EEGSlip").GetComponent<MeshFilter>();
@@ -74,11 +70,7 @@ namespace Ponyeo {
             var ray=face-beam.transform.position;
             float cone=Mathf.Cos(beam.spotAngle*.5f*Mathf.Deg2Rad);
             if(beam.isActiveAndEnabled&&ray.sqrMagnitude<=beam.range*beam.range&&
-                Vector3.Dot(beam.transform.forward,ray.normalized)>=cone){
-                heardTurn=false;
-                soundedYaw=head.eulerAngles.y;
-                return;
-            }
+                Vector3.Dot(beam.transform.forward,ray.normalized)>=cone)return;
             // The trailing electrode cable offsets the model origin behind the stand.
             var offset=new Vector3(.014f,0,.05f);
             var pivot=head.TransformPoint(offset);
@@ -89,10 +81,6 @@ namespace Ponyeo {
             var target=Quaternion.LookRotation(toward)*Quaternion.Euler(0,-13,0);
             head.rotation=Quaternion.RotateTowards(head.rotation,target,300*Time.deltaTime);
             head.position=pivot-head.rotation*offset;
-            if(!heardTurn&&Mathf.Abs(Mathf.DeltaAngle(soundedYaw,head.eulerAngles.y))>5){
-                if(!scrape.isPlaying)scrape.Play();
-                heardTurn=true;
-            }
         }
 
         bool impactPending;

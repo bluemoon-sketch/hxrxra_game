@@ -447,7 +447,7 @@ def outpatient_floor(openings):
    lamp(x,21.55)
    sign(8.5,27.7,'정형외과',-1)
    lamp(12.25,28.2)
-  elif name!='중앙수술실':lamp(x,z)
+  elif name not in ('중앙수술실','신경과'):lamp(x,z)
  join_wall_ends()
  save()
 
@@ -456,14 +456,19 @@ def pillar(x,z):
  block(x,1.325,z,.64,.083,.69,'Skirt')
  letters(str(deck+1)+'F',x,1.87,z-.314,.265,0,accent)
 
-def ortho_ceiling():
- # The collapse is centred between the two fixtures in orthopedics. Return
- # the four slab edges and the shaft instead of leaving a view of the sky.
- x,z=12.25,25.15
- def slab(a,b,c,e):
-  block((a+b)/2,3.76,(c+e)/2,b-a,.2,e-c,'Ivory',True)
- slab(-16,x-1.8,0,42);slab(x+1.8,16,0,42)
- slab(x-1.8,x+1.8,0,z-1.8);slab(x-1.8,x+1.8,z+1.8,42)
+def outpatient_ceiling():
+ # One continuous ceiling split into strips around the two missing fixtures.
+ edge=-16
+ for x,z in [(7.5,38.75),(12.25,25.15)]:
+  def slab(a,b,c,e):
+   block((a+b)/2,3.76,(c+e)/2,b-a,.2,e-c,'Ivory',True)
+  slab(edge,x-1.8,0,42)
+  slab(x-1.8,x+1.8,0,z-1.8);slab(x-1.8,x+1.8,z+1.8,42)
+  ceiling_breach(x,z)
+  edge=x+1.8
+ slab(edge,16,0,42)
+
+def ceiling_breach(x,z):
  # Hand chipped plaster lip. Each edge follows a different break line.
  lip=[(-1.52,-1.19),(-.97,-1.31),(-.92,-1.48),(-.3,-1.53),(-.19,-1.38),(.41,-1.42),(.94,-1.66),(1.4,-1.44),
       (1.36,-.94),(1.55,-.71),(1.49,-.31),(1.63,-.25),(1.39,.4),(1.50,.84),(1.18,1.35),
@@ -504,7 +509,7 @@ def roomset(floor):
  accent=['Teal','Blue','Mauve','Blood'][floor]
  start('Ward'+str(floor+1))
  bounds(0,-.16,21,32,.32,42)
- if floor==1:ortho_ceiling()
+ if floor==1:outpatient_ceiling()
  else:block(0,3.76,21,32,.2,42,'Ivory',True)
  def openings(side):
   if floor==1:return (2.8,7.5,13,37.8) if side<0 else (21.5,27.5,38.38)

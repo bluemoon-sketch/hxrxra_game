@@ -4,7 +4,6 @@ namespace Ponyeo {
     public sealed partial class HospitalTour {
         const string examKeySave=checkpoint+".rustyExamKey";
         public bool HasRustyExamKey {get;private set;}
-        bool nearExamKey;
         GameObject cartKey;
         MeshRenderer rustyKeyModel;
 
@@ -19,7 +18,6 @@ namespace Ponyeo {
 
         void SetRustyExamKey(bool owned){
             HasRustyExamKey=owned&&!lab.Complete;
-            nearExamKey=false;
             cartKey.SetActive(!HasRustyExamKey&&!lab.Complete);
             RefreshLab();
         }
@@ -33,7 +31,6 @@ namespace Ponyeo {
             // The cart collider includes the rails above the top tray.
             if(Physics.Linecast(from,to,out var hit,1,QueryTriggerInteraction.Ignore)&&
                 !hit.transform.IsChildOf(cartKey.transform.parent))return false;
-            nearExamKey=!use;
             if(use){
                 cartKey.SetActive(false);
                 Resume(true);
