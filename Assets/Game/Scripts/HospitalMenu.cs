@@ -40,7 +40,8 @@ namespace Ponyeo {
         static readonly (EntryMode mode,string title)[] secondFloorCheats={
             (EntryMode.Outpatient,"2층 외래  ·  계단 앞"),
             (EntryMode.AfterNeurologyBoards,"신경과  ·  빠루로 문 개방 직후"),
-            (EntryMode.EnterScopeTwo,"제2내시경실  ·  진입 직후")
+            (EntryMode.EnterScopeTwo,"제2내시경실  ·  진입 직후"),
+            (EntryMode.ExitScopeOne,"제1내시경실  ·  복도로 나온 직후")
         };
         const string prefix="Myeongsuk.controls.";
 #endif

@@ -49,12 +49,19 @@ namespace Ponyeo {
         bool StrongBeat(int i)=>KickBeat(i)||i==beats.Length-1;
 
         bool watcherCombo;
-        internal System.Collections.IEnumerator StrikeWatcher(){
+        internal System.Collections.IEnumerator StrikeWatcher(Vector3 target){
             int saved=Tool;
             Tool=0;
             watcherCombo=true;
             try{
-                if(BeginUltimate())while(ultimate)yield return null;
+                if(!BeginUltimate())yield break;
+                // Step through the windup and arrive just before the first punch connects.
+                var start=transform.position;
+                while(ultimate&&nextBeat==0){
+                    transform.position=Vector3.Lerp(start,target,Ease(0,fistBeats[0]-.03f,UltimateTime));
+                    yield return null;
+                }
+                while(ultimate)yield return null;
             }finally{
                 EndUltimate();
                 watcherCombo=false;

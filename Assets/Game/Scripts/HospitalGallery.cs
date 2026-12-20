@@ -10,11 +10,15 @@ namespace Ponyeo {
         float photoZoom;
         Vector2 photoPan;
 
-        void RestoreGallery(bool load){
-            if(!load||!PlayerPrefs.HasKey(symbolsKey))return;
+        void RestoreGallery(bool load,bool seedSymbols){
+            if(!seedSymbols&&(!load||!PlayerPrefs.HasKey(symbolsKey)))return;
             var photo=new Texture2D(2,2,TextureFormat.RGB24,false);
             try{
-                if(photo.LoadImage(System.Convert.FromBase64String(PlayerPrefs.GetString(symbolsKey)),true)){
+                // The F2 preset uses a clean in-game capture, independent of the previous save.
+                var jpg=seedSymbols?Resources.Load<TextAsset>("ScopeSymbols.jpg").bytes:
+                    System.Convert.FromBase64String(PlayerPrefs.GetString(symbolsKey));
+                if(photo.LoadImage(jpg,true)){
+                    if(seedSymbols&&ReadControls)PlayerPrefs.SetString(symbolsKey,System.Convert.ToBase64String(jpg));
                     symbolsPhoto=photo;
                     return;
                 }

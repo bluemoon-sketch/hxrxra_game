@@ -6,7 +6,7 @@ namespace Ponyeo {
     public sealed partial class HospitalTour {
         // The theatre and endoscopy share the administrator PIN, not their unlock state.
         const string clinicCode="924817";
-        HospitalDoor scopeOne,scopeTwo,scopeHall,readerDoor,theatreDoor,pinDoor;
+        HospitalDoor scopeOne,scopeTwo,scopeHall,scopeExit,readerDoor,theatreDoor,pinDoor;
         Transform scopePadOne,scopePadTwo,theatrePad;
         enum ScopeView { None, Reset, Pin, Granted }
         ScopeView scopeView;
@@ -15,29 +15,30 @@ namespace Ponyeo {
         float scopeErrorUntil,scopePressUntil;
         int scopePressed=-1;
 
-        bool enteredScopeTwo,approachingScopeTwo;
+        bool enteredScopeTwo,exitedScopeOne;
+        HospitalDoor approachingScope;
         const string scopeDoorsKey=checkpoint+".recoveryDoors";
 
-        void CheckScopeTwoEntry(){
-            if(enteredScopeTwo)return;
-            if(level!=1||!Entered||!scopeHall.Open){
-                approachingScopeTwo=false;
+        void CheckScopeCrossings(){
+            if(exitedScopeOne)return;
+            // Both milestones cross the threshold westward. Opening the door alone never saves.
+            var door=enteredScopeTwo?scopeExit:scopeHall;
+            var p=player.transform.position-door.transform.position;
+            if(level!=1||!Entered||!door.Open||Mathf.Abs(p.z)>door.span*.5f||Mathf.Abs(p.x)>1.6f){
+                approachingScope=null;
                 return;
             }
-            // The east entrance faces the corridor. Save only on a westbound crossing.
-            var p=player.transform.position-scopeHall.transform.position;
-            if(Mathf.Abs(p.z)>scopeHall.span*.5f||Mathf.Abs(p.x)>1.6f){
-                approachingScopeTwo=false;
-                return;
-            }
-            if(p.x>0)approachingScopeTwo=true;
-            if(!approachingScopeTwo||p.x>-.22f)return;
-            enteredScopeTwo=true;
-            SaveEntry(scopeTwoCheckpoint);
+            if(p.x>0)approachingScope=door;
+            if(approachingScope!=door||p.x>-.22f)return;
+            approachingScope=null;
+            if(door==scopeExit)exitedScopeOne=true;
+            else enteredScopeTwo=true;
+            SaveEntry(exitedScopeOne?scopeExitCheckpoint:scopeTwoCheckpoint);
         }
 
         // Keep the physical swing independent of badge permissions. The route is open on a skip.
-        HospitalDoor[] ScopeRoute()=>new[]{stairDoors[1],neuroDoor,thoracicDoor,scopeHall};
+        HospitalDoor[] ScopeRoute()=>new[]{stairDoors[1],neuroDoor,thoracicDoor,scopeHall,scopeTwo,ClinicDoor(0,18.5f),
+            ClinicDoor(-8.5f,24),ClinicDoor(-8.5f,17.9f),scopeOne,scopeExit};
         void SaveScopeDoors(){
             var route=ScopeRoute();
             int state=0;
@@ -50,7 +51,9 @@ namespace Ponyeo {
             int state=PlayerPrefs.GetInt(scopeDoorsKey);
             for(int i=0;i<route.Length;i++){
                 int swing=(state>>(2*i))&3;
-                if(skip||swing!=0||route[i]==scopeHall)route[i].Swing(1,!skip&&swing==2?-1:1);
+                bool atRespawn=route[i]==(exitedScopeOne?scopeExit:scopeHall);
+                bool opened=skip?(exitedScopeOne||i<4):swing!=0;
+                if(opened||atRespawn)route[i].Swing(1,skip?(route[i]==scopeOne?-1:1):swing==2?-1:1);
             }
         }
 

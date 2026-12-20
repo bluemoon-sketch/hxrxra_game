@@ -84,7 +84,8 @@ namespace Ponyeo {
             Generator=512, Electrical=1024, StorageLink=2048, Storage=4096, Upstairs=8192,
             OrthoNorth=1<<14, OrthoSouth=1<<15, Endoscopy2Hall=1<<16, // Bit 17 belonged to the old paired key.
             NeurologyBoards=1<<18, ThoracicBoards=1<<19, Pediatrics=1<<20,
-            DressingNorth=1<<21, ScopeOne=1<<22, ScopeTwo=1<<23, Theatre=1<<24
+            DressingNorth=1<<21, ScopeOne=1<<22, ScopeTwo=1<<23, Theatre=1<<24,
+            CT=1<<25, MedicineChain=1<<26, PediatricChain=1<<27
         }
         readonly System.Collections.Generic.Dictionary<HospitalDoor,DoorLock> clinicLocks=new();
         HospitalDoor treatmentWest,treatmentSouth,examWest,examNorth,injectionWest;
@@ -260,6 +261,10 @@ namespace Ponyeo {
             if(NeuroLocked(choice)){
                 knownLock=true;
                 if(use)doorAudio.Locked(cues,choice);
+                return;
+            }
+            if(Chained(choice)){
+                if(use)StartCoroutine(InspectChain(choice));
                 return;
             }
             if(Boarded(choice)){

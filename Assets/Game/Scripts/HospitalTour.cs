@@ -154,13 +154,14 @@ namespace Ponyeo {
             EnterLevel(dest,descending);
             SaveEntry(level*2+(descending?1:0));
         }
-        void EnterLevel(int dest,bool descending,bool beforeWardDoor=false,bool atNeurology=false,bool atScopeTwo=false){
+        void EnterLevel(int dest,bool descending,bool beforeWardDoor=false,bool atNeurology=false,bool atScopeTwo=false,bool atScopeExit=false){
             arrivalFrom=-1;
             ActivateLevel(dest);
             bool northLanding=descending||dest!=0;
             var entry=northLanding?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f);
-            if(atScopeTwo){
-                entry=scopeHall.transform.position+Vector3.left*1.06f+Vector3.up*.01f;
+            if(atScopeTwo||atScopeExit){
+                var door=atScopeExit?scopeExit:scopeHall;
+                entry=door.transform.position+Vector3.left*(atScopeExit?1.15f:1.06f)+Vector3.up*.01f;
                 if(player.Tool!=1)player.ToggleEquipment(1);
             }else if(atNeurology){
                 // Resume on the corridor side, facing into the room, clear of the puzzle trigger.
@@ -176,7 +177,7 @@ namespace Ponyeo {
             }
             player.Teleport(entry);
             if(northLanding){
-                player.yaw=atScopeTwo?270:180;
+                player.yaw=atScopeTwo||atScopeExit?270:180;
                 player.transform.rotation=Quaternion.Euler(0,player.yaw,0);
             }
             SetAtmosphere(true);Physics.SyncTransforms();
@@ -463,7 +464,7 @@ namespace Ponyeo {
             CheckRoomMarks();
             CheckStorageEntry();
             CheckGeneratorEntry();
-            CheckScopeTwoEntry();
+            CheckScopeCrossings();
             ScanInteractions();
         }
         float quickSaveUntil;

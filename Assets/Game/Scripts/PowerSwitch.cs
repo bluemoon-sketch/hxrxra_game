@@ -161,40 +161,9 @@ namespace Ponyeo {
             var cam=player.view.transform;
             var eye=cam.position;
             var focus=caseLock.position;
-            var latch=caseLock.localPosition;
-            caseTool.gameObject.SetActive(true);
-            // Slide the open blades over the right leg of the shackle, then squeeze.
-            var contact=focus+new Vector3(.064f,-.046f,-.024f);
-            var across=Quaternion.LookRotation(Vector3.forward, new Vector3(-1,.18f,0));
-            var grip=Quaternion.AngleAxis(47,Vector3.up)*across;
-            for(float t=0;t<.78f;t+=Time.deltaTime){
-                float reach=Mathf.SmoothStep(0,1,t/.54f);
-                float squeeze=Mathf.SmoothStep(0,1,(t-.58f)/.2f);
-                var pose=grip*Quaternion.Euler(0,0,18*(1-reach)-3*squeeze);
-                var tip=contact+new Vector3(.19f,-.39f,-.16f)*(1-reach);
-                caseTool.SetPositionAndRotation(tip-pose*Vector3.up*.498f,pose);
-                caseJaws.SetBlendShapeWeight(0,100*squeeze);
-                yield return null;
-            }
-            caseJaws.SetBlendShapeWeight(0,100);
-            caseBrass.sharedMesh=cutLock;
-            cues.PlayOneShot(Resources.Load<AudioClip>("Foley/CutterHitA"),.72f);
-            var toolStart=caseTool.position;
-            var twist=caseTool.rotation;
-            for(float t=0;t<.58f;t+=Time.deltaTime){
-                float pull=Mathf.SmoothStep(0,1,t/.37f);
-                caseTool.SetPositionAndRotation(toolStart+new Vector3(.21f,-.43f,-.12f)*pull,
-                    twist*Quaternion.Euler(0,0,24*pull));
-                caseLock.localPosition=latch+new Vector3(-.21f*t,.48f*t-5.1f*t*t,-.57f*t);
-                caseLock.localRotation=Quaternion.Euler(310*t,95*t,-182*t);
-                cam.position=eye+Vector3.up*(Mathf.Sin(89*t)*.012f*Mathf.Exp(-15*t));
-                yield return null;
-            }
-            caseTool.gameObject.SetActive(false);
-            caseLock.gameObject.SetActive(false);
+            yield return SnipLock(caseLock,caseBrass,caseTool,caseJaws,caseLock);
             fuseGlint.SetActive(false);
             generatorFuse.gameObject.SetActive(true);
-            cues.PlayOneShot(Resources.Load<AudioClip>("Foley/ClangB"),.46f);
             cues.PlayOneShot(Resources.Load<AudioClip>("Doors/LockerOpen"),.57f);
             for(float t=0;t<.93f;t+=Time.deltaTime){
                 float u=Mathf.SmoothStep(0,1,t/.89f);
@@ -207,6 +176,45 @@ namespace Ponyeo {
             SaveCase(CaseState.Open);
             fuseGlint.SetActive(true);
             yield return new WaitForSeconds(.39f);
+        }
+
+        IEnumerator SnipLock(Transform padlock,MeshFilter brass,Transform tool,SkinnedMeshRenderer jaws,
+                             Transform falling,DoorLock chain=DoorLock.None){
+            var cam=player.view.transform;
+            var eye=cam.position;
+            var latch=falling.localPosition;
+            tool.gameObject.SetActive(true);
+            // Slide the open blades over the right leg of the shackle, then squeeze.
+            var contact=padlock.TransformPoint(.064f,-.046f,-.024f);
+            var across=Quaternion.LookRotation(Vector3.forward, new Vector3(-1,.18f,0));
+            var grip=Quaternion.AngleAxis(47,Vector3.up)*across;
+            for(float t=0;t<.78f;t+=Time.deltaTime){
+                float reach=Mathf.SmoothStep(0,1,t/.54f);
+                float squeeze=Mathf.SmoothStep(0,1,(t-.58f)/.2f);
+                var pose=grip*Quaternion.Euler(0,0,18*(1-reach)-3*squeeze);
+                var tip=contact+new Vector3(.19f,-.39f,-.16f)*(1-reach);
+                tool.SetPositionAndRotation(tip-pose*Vector3.up*.498f,pose);
+                jaws.SetBlendShapeWeight(0,100*squeeze);
+                yield return null;
+            }
+            jaws.SetBlendShapeWeight(0,100);
+            brass.sharedMesh=cutLock;
+            if(chain!=DoorLock.None)ReleaseDoor(chain);
+            cues.PlayOneShot(Resources.Load<AudioClip>("Foley/CutterHitA"),.72f);
+            var toolStart=tool.position;
+            var twist=tool.rotation;
+            for(float t=0;t<.58f;t+=Time.deltaTime){
+                float pull=Mathf.SmoothStep(0,1,t/.37f);
+                tool.SetPositionAndRotation(toolStart+new Vector3(.21f,-.43f,-.12f)*pull,
+                    twist*Quaternion.Euler(0,0,24*pull));
+                falling.localPosition=latch+new Vector3(-.21f*t,.48f*t-5.1f*t*t,-.57f*t);
+                falling.localRotation=Quaternion.Euler(310*t,95*t,-182*t);
+                cam.position=eye+Vector3.up*(Mathf.Sin(89*t)*.012f*Mathf.Exp(-15*t));
+                yield return null;
+            }
+            tool.gameObject.SetActive(false);
+            falling.gameObject.SetActive(false);
+            cues.PlayOneShot(Resources.Load<AudioClip>("Foley/ClangB"),.46f);
         }
 
         bool TryGeneratorFuse(bool use){

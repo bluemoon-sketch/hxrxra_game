@@ -156,6 +156,7 @@ namespace Ponyeo {
             FocusKind.Neuro=>PromptAction.Move,
             FocusKind.Reader when focus.root==theatrePad||focus.root==scopePadOne&&AcceptsPin(scopeOne)=>PromptAction.Inspect,
             FocusKind.Reader=>PromptAction.UseItem,
+            FocusKind.Door when Chained(lastDoor)=>player.Tool==2?PromptAction.Use:PromptAction.Inspect,
             FocusKind.Door when NeedsClinicReader(lastDoor)=>AcceptsPin(lastDoor)?PromptAction.Inspect:PromptAction.UseItem,
             FocusKind.GeneratorFuse when CanCutFuseLock=>PromptAction.Use,
             FocusKind.Switch when aimingFuses=>PromptAction.UseFuse,
@@ -173,7 +174,8 @@ namespace Ponyeo {
                 outlinedRoot=focus.root;
                 focusParts.Clear();
                 if(focus.kind==FocusKind.Door){
-                    foreach(var hinge in lastDoor.hinges)
+                    if(Chained(lastDoor))chains[lastDoor].GetComponentsInChildren(false,focusParts);
+                    else foreach(var hinge in lastDoor.hinges)
                         focusParts.Add(hinge.GetComponentInChildren<MeshFilter>());
                 }else if(focus.kind==FocusKind.Cheese){
                     for(int i=0;i<CheesePerPickup;i++)

@@ -61,6 +61,7 @@ namespace Ponyeo {
             var corner=At(1.64f,23.14f);
             var target=At(1.50f,21.48f);
             var aim=Quaternion.LookRotation(Vector3.ProjectOnPlane(doctor.position-target,Vector3.up));
+            var challenge=target-aim*Vector3.forward*.47f;
             var start=body.position;
             var entry=new Vector3(2.40f,1.61f,24.40f);
             player.SetCrouch(false);
@@ -95,30 +96,38 @@ namespace Ponyeo {
                 }
                 flinch=yelpScale=0;
                 player.Animate("Idle",.12f);
-                yield return Lines(ArrivalDialogue.Scene.WatcherChallenge);
+                yield return Lines(ArrivalDialogue.Scene.WatcherStartled);
 
                 // Round the left door leaf before cutting in past the end of the bed.
                 player.UpdateGait(3.3f,true);
-                for(float t=0;t<1.36f;t+=Time.deltaTime){
+                for(float t=0;t<1.27f;t+=Time.deltaTime){
                     body.position=t<.54f?Vector3.Lerp(stand,threshold,t/.54f):
                         t<.82f?Vector3.Lerp(threshold,corner,(t-.54f)/.28f):
-                        Vector3.Lerp(corner,target,(t-.82f)/.54f);
+                        Vector3.Lerp(corner,challenge,(t-.82f)/.45f);
                     float bend=Ease((t-.42f)/.22f)*(1-Ease((t-.71f)/.23f));
                     body.rotation=Quaternion.Euler(0,180+56*bend,0);
                     if(t<.62f)
                         Shot(new Vector3(2.38f,1.71f,body.position.z+1.49f),
                             Vector3.Lerp(body.position+Vector3.up*1.31f,face.Center,.32f),57);
                     else
-                        Shot(new Vector3(-.38f,1.46f,22.79f-.76f*Ease((t-.62f)/.74f)),
-                            Vector3.Lerp(body.position+Vector3.up*1.14f,face.Center,.33f),56);
-                    LightFace();
+                        Shot(new Vector3(-.38f,1.46f,22.79f-.68f*Ease((t-.62f)/.65f)),
+                            Vector3.Lerp(body.position+Vector3.up*1.24f,face.Center,.40f),56);
+                    if(t<.95f)LightFace();
+                    else CloseLight(Ease((t-.95f)/.32f));
                     yield return null;
                 }
-                body.SetPositionAndRotation(target,aim);
+                // Plant both feet two paces away before the boast.
+                body.SetPositionAndRotation(challenge,aim);
                 player.yaw=aim.eulerAngles.y;
+                player.Animate("Idle",.14f);
+                CloseLight(1);
+                yield return new WaitForSeconds(.16f);
+                yield return Lines(ArrivalDialogue.Scene.WatcherChallenge);
+
+                CloseLight(0);
                 cam.fieldOfView=lens;
                 player.PlaceCamera(1);
-                yield return player.StrikeWatcher();
+                yield return player.StrikeWatcher(target);
                 player.Animate("Idle",.09f);
                 Shot(new Vector3(-.24f,1.55f,22.01f),new Vector3(1.55f,1.40f,21.11f),47);
                 CloseLight(1);
@@ -149,26 +158,34 @@ namespace Ponyeo {
                 player.PlaceCamera(1);
                 yield return internist.RushBehind();
                 var back=Quaternion.LookRotation(Vector3.ProjectOnPlane(doctor.position-exit,Vector3.up));
-                player.Flinch();
                 for(float t=0;t<.76f;t+=Time.deltaTime){
                     float turn=Ease(t/.24f);
-                    flinch=Ease(t/.09f)*(1-Ease((t-.18f)/.46f));
+                    float roll=Ease(t/.09f)*(1-Ease((t-.18f)/.46f));
                     body.rotation=Quaternion.Slerp(Quaternion.identity,back,turn);
                     float snap=Ease((t-.1f)/.16f);
                     player.yaw=186*turn;
                     player.pitch=Mathf.Lerp(3,0,turn);
                     var eye=Vector3.Lerp(new Vector3(2.82f,1.67f,22.24f),new Vector3(2.12f,1.65f,23.51f),snap);
                     var view=Quaternion.Slerp(Quaternion.Euler(3,0,0),Quaternion.LookRotation(face.Center-eye),snap);
-                    cam.transform.SetPositionAndRotation(eye,view*Quaternion.Euler(0,0,4*flinch));
+                    cam.transform.SetPositionAndRotation(eye,view*Quaternion.Euler(0,0,4*roll));
                     cam.fieldOfView=lens-14*snap+6*Ease((t-.32f)/.44f);
                     beam.transform.SetPositionAndRotation(player.torchLens.position,Quaternion.Slerp(
                         Quaternion.identity,Quaternion.LookRotation(face.Center-player.torchLens.position),turn));
+                    yield return null;
+                }
+                // Let the doctor fill the frame before cutting to Horora's reaction.
+                player.Flinch();
+                for(float t=0;t<.72f;t+=Time.deltaTime){
+                    flinch=Ease(t/.11f)*(1-Ease((t-.23f)/.45f));
+                    Shot(new Vector3(2.42f,1.49f,22.55f+.10f*flinch),exit+Vector3.up*1.43f,44,2*flinch);
+                    LightFace();
                     yield return null;
                 }
                 flinch=0;
                 player.Animate("Idle",.09f);
                 cam.fieldOfView=lens;
                 player.PlaceCamera(1);
+                yield return new WaitForSeconds(2f);
                 yield return Lines(ArrivalDialogue.Scene.WatcherBravado);
                 watcherAwake=true;
                 resumeFrame=Time.frameCount;
@@ -315,6 +332,7 @@ namespace Ponyeo {
         float openAt;
         WardPath path;
         Animation clips;
+        Vector3 chestRest;
         Transform head,chest,leftHand,rightHand,hip,neck,rightThigh,leftThigh;
         WatcherFace face;
         AudioSource steps,sting;
@@ -338,6 +356,7 @@ namespace Ponyeo {
             head=transform.Find("Hip/Chest/Neck/Head");
             chest=transform.Find("Hip/Chest");
             neck=chest.Find("Neck");
+            chestRest=chest.localPosition;
             PrintNameTag();
             leftHand=chest.Find("ArmL/ArmLMid/ArmLTip");
             rightHand=chest.Find("ArmR/ArmRMid/ArmRTip");
@@ -408,6 +427,8 @@ namespace Ponyeo {
         }
         void OnDestroy()=>face?.Dispose();
         void Pose(string clip,float phase){
+            // The clip keys chest rotation only. Clear the last passage offset.
+            chest.localPosition=chestRest;
             var state=clips[clip];
             // Sample once. Automatic legacy playback would overwrite the held bones.
             state.enabled=true;
@@ -516,6 +537,76 @@ namespace Ponyeo {
             return true;
         }
 
+        // The long neck and listening hand reach well outside the navigation capsule.
+        // Measure clearance to the finite leaf (including its free edge) or door jamb.
+        readonly Collider[] panels=new Collider[32];
+        float DoorTuck(){
+            var pivot=transform.position+Vector3.up*1.48f;
+            int count=Physics.OverlapSphereNonAlloc(pivot,1.38f,panels,1,QueryTriggerInteraction.Ignore);
+            float tuck=0;
+            for(int i=0;i<count;i++){
+                if(panels[i] is not BoxCollider box||box.size.y<1.15f)continue;
+                var panel=box.transform;
+                if(panel.name!="Collision"&&!(panel.parent&&panel.parent.TryGetComponent<HospitalDoor>(out _)))continue;
+                var toPanel=box.ClosestPoint(pivot)-pivot;
+                toPanel.y=0;
+                float distance=toPanel.magnitude;
+                if(distance<.001f)return 1;
+                var normal=transform.InverseTransformDirection(toPanel/distance);
+                float extent=Mathf.Max(.50f*normal.x+.40f*normal.z+.24f,
+                                       .65f*normal.x+.64f*normal.z+.16f);
+                if(extent<=-.02f)continue;
+                float blend=Mathf.InverseLerp(Mathf.Max(.67f,extent+.27f),.44f,distance);
+                tuck=Mathf.Max(tuck,Mathf.SmoothStep(0,1,blend)*Mathf.InverseLerp(-.02f,.17f,extent));
+            }
+            return tuck;
+        }
+
+        float tucked;
+        bool sampledWalk;
+        void FitPassage(bool gait){
+            sampledWalk=gait;
+            tucked=DoorTuck();
+            if(tucked<=0)return;
+            // Pivot above the pelvis, keeping planted feet, facial tilt and the
+            // listening grip intact. Fold the elbow across the coat.
+            var basis=transform.rotation;
+            var gaze=head.rotation;
+            var grip=rightHand.rotation;
+            var pivot=hip.position;
+            // Pull back before rolling sideways, so the base of the neck
+            // also clears a panel approaching from the opposite side.
+            var tilt=Quaternion.Euler(-18*tucked,-17*tucked,14*tucked*tucked);
+            var lean=basis*tilt*Quaternion.Inverse(basis);
+            chest.SetPositionAndRotation(pivot+lean*(chest.position-pivot),lean*chest.rotation);
+            void Aim(Transform tip,Vector3 direction){
+                var bone=tip.parent;
+                var turn=Quaternion.FromToRotation(tip.position-bone.position,direction);
+                bone.rotation=Quaternion.Slerp(Quaternion.identity,turn,tucked)*bone.rotation;
+            }
+            Aim(head,basis*new Vector3(.12f,.31f,-.026f));
+            head.rotation=Quaternion.AngleAxis(-13*tucked,transform.up)*gaze;
+            var elbow=rightHand.parent;
+            var shoulder=elbow.parent;
+            var upper=basis*new Vector3(.111f,-.313f,-.274f);
+            var lower=basis*new Vector3(-.10f,.14f,.277f);
+            // Share the twist between shoulder and elbow so the cuff stays open.
+            var bend=Quaternion.LookRotation(upper,lower)*
+                Quaternion.Inverse(Quaternion.LookRotation(elbow.position-shoulder.position,rightHand.position-elbow.position));
+            shoulder.rotation=Quaternion.Slerp(Quaternion.identity,bend,tucked*.48f)*shoulder.rotation;
+            Aim(elbow,upper);
+            Aim(rightHand,lower);
+            rightHand.rotation=basis*Quaternion.Slerp(Quaternion.identity,Quaternion.Euler(6,-18,0),tucked)*
+                Quaternion.Inverse(basis)*grip;
+        }
+
+        // A swinging leaf or player shove can reach a previously frozen pose.
+        void GuardPose(){
+            if(DoorTuck()<=tucked+.001f)return;
+            if(sampledWalk)SampleWalk(walkWeight);
+            else Stance();
+        }
+
         // Plant both shoes for the usual full-body stop.
         void Stance(){
             Pose("Walk",.08f);
@@ -535,6 +626,7 @@ namespace Ponyeo {
             rightHand.parent.localRotation*=Quaternion.Euler(bend,turn*.45f,0);
             rightHand.localRotation*=Quaternion.Euler(-bend*.4f,0,-tilt);
             leftHand.localRotation*=Quaternion.Euler(tilt,0,turn);
+            FitPassage(false);
         }
 
         // The scan was rigged mid-stride. Its right shin points forward in bind
@@ -582,6 +674,7 @@ namespace Ponyeo {
             leftHand.localRotation*=Quaternion.Euler(0,0,3*lag);
             rightHand.parent.localRotation*=Quaternion.Euler(-4*lag,0,0);
             rightHand.localRotation*=Quaternion.Euler(9*lag,0,-5*lag);
+            FitPassage(true);
         }
 
         CapsuleCollider body;
@@ -629,6 +722,7 @@ namespace Ponyeo {
             var here=transform.position;
             float allowed=PushRoom(here,dir,distance);
             transform.position=here+dir*allowed;
+            GuardPose();
             return allowed;
         }
 
@@ -705,6 +799,7 @@ namespace Ponyeo {
             if(!tour.watcherAwake)return;
             face??=new WatcherFace(transform);
             cooldown=Mathf.Max(0,cooldown-Time.deltaTime);
+            GuardPose();
             if(FreezeIfSeen(p.view))return;
             float previousSpeed=PursuitSpeed(unseen,p.runSpeed);
             unseen+=Time.deltaTime;
@@ -775,14 +870,15 @@ namespace Ponyeo {
             var start=transform.position;
             var end=new Vector3(1.32f,start.y,22.12f);
             int foot=0;
-            for(float t=0;t<.51f;t+=Time.deltaTime){
-                float u=Mathf.Clamp01(t/.5f);
+            const float footInterval=.19f;
+            for(float t=0;t<.66f;t+=Time.deltaTime){
+                float u=Mathf.Clamp01(t/(3*footInterval));
                 transform.position=Vector3.Lerp(start,end,u);
-                stride=u*2;
+                stride=u*1.5f;
                 Walk(1);
-                if(foot<4&&t>=foot*.125f){
-                    steps.pitch=1.09f-.043f*foot;
-                    steps.PlayOneShot(shoes[foot%3],.64f+.085f*foot);
+                if(foot<3&&t>=foot*footInterval){
+                    steps.pitch=.96f-.035f*foot;
+                    steps.PlayOneShot(shoes[foot],.72f+.09f*foot);
                     foot++;
                 }
                 yield return null;

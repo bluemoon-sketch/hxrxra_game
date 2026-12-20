@@ -52,10 +52,13 @@ namespace Ponyeo {
         void PrepareStairwell(){
             LightSecondFloor();
             // Keep each entrance independently discoverable on the 2F map.
-            clinicLocks.Add(ClinicDoor(-11.6f,35.5f),DoorLock.Pediatrics);
+            clinicLocks.Add(ClinicDoor(-8.5f,28.5f),DoorLock.CT);
+            ChainDoor(ClinicDoor(-5.5f,35.5f),DoorLock.MedicineChain);
+            ChainDoor(ClinicDoor(-11.6f,35.5f),DoorLock.PediatricChain|DoorLock.Pediatrics);
             clinicLocks.Add(ClinicDoor(8.5f,27.7f),DoorLock.OrthoNorth);
             clinicLocks.Add(ClinicDoor(8.5f,22.2f),DoorLock.OrthoSouth);
             scopeHall=ClinicDoor(5,27.7f);
+            scopeExit=ClinicDoor(-5,27.7f);
             clinicLocks.Add(scopeHall,DoorLock.Endoscopy2Hall);
             clinicLocks.Add(ClinicDoor(-2.5f,15),DoorLock.DressingNorth);
             PrepareScopeAccess(ClinicDoor(-2.5f,24.5f),ClinicDoor(2.5f,24.5f));
