@@ -97,7 +97,7 @@ namespace Ponyeo {
         }
         // 0..7 encode the four floors and their two entry directions.
         const int afterCallCheckpoint=8,afterEmergencyCheckpoint=9,afterExamKeyCheckpoint=10,guardKeyCheckpoint=11,pharmacyNoteCheckpoint=12,storageCheckpoint=13,generatorCheckpoint=14;
-        const int upstairsGateCheckpoint=15,knightLandingCheckpoint=16,neurologyCheckpoint=17;
+        const int upstairsGateCheckpoint=15,knightLandingCheckpoint=16,neurologyCheckpoint=17,recoveryCheckpoint=18;
         const string locationKey=checkpoint+".location",saveTimeKey=checkpoint+".savedAt";
         // Older saves only have a checkpoint. Use its arrival area and leave the time unknown.
         static string LegacySaveLocation(int id)=>id switch{
@@ -110,6 +110,7 @@ namespace Ponyeo {
             generatorCheckpoint=>"1F "+roomNames[0,12],
             upstairsGateCheckpoint=>"1F 계단",
             neurologyCheckpoint=>"2F 신경과 입구",
+            recoveryCheckpoint=>"2F 내시경 회복실",
             2 or 3 or knightLandingCheckpoint=>"2F 계단",
             >=0 and <=7=>$"{id/2+1}F "+((id&1)==0?LobbyName(id/2):"계단"),
             _=>"???"
@@ -117,7 +118,7 @@ namespace Ponyeo {
         const string patientKey=checkpoint+".patientGimmick";
         const string washroomKey=checkpoint+".washrooms";
         const string mirrorKey=checkpoint+".mirror7131";
-        enum EntryMode { NewGame, Load, AfterCall, AfterEmergency, AfterExamKey, AfterGuardKeys, AfterPharmacyNote, EnterStorage, AfterWarden, EnterGenerator, UpstairsGate, Outpatient, AfterNeurologyBoards }
+        enum EntryMode { NewGame, Load, AfterCall, AfterEmergency, AfterExamKey, AfterGuardKeys, AfterPharmacyNote, EnterStorage, AfterWarden, EnterGenerator, UpstairsGate, Outpatient, AfterNeurologyBoards, EnterRecovery }
         const string storageRouteKey=checkpoint+".storageRoute";
         enum StorageRoute { BeforePharmacy, VisitedPharmacy, EnteredStorage }
         StorageRoute storageRoute;
@@ -149,6 +150,7 @@ namespace Ponyeo {
         static EntryMode nextEntry;
         void SaveEntry(int id){
             if(!ReadControls)return;
+            if(id==recoveryCheckpoint)SaveRecoveryDoors();
             if(id==storageCheckpoint)storageRoute=StorageRoute.EnteredStorage;
             PlayerPrefs.SetInt(mapKey,HasMap?1:0);
             PlayerPrefs.SetInt(badgeKey,HasStaffBadge?1:0);
@@ -181,6 +183,7 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(wardenKey,wardenGone?1:0);
             PlayerPrefs.SetInt(neuroKey,neuroSave);
             PlayerPrefs.SetInt(neuroSeenKey,neuroSeen?1:0);
+            PlayerPrefs.SetInt(crawlerSave,(int)crawlerLoot);
             PlayerPrefs.SetInt(checkpoint+".defeatedUpper",defeatedUpper);
             foreach(var kind in patientKinds){
                 PlayerPrefs.SetFloat(checkpoint+".patientRemaining."+(int)kind,PatientRemaining(kind));
@@ -189,7 +192,7 @@ namespace Ponyeo {
             }
             PlayerPrefs.SetInt(loungeKey,LoungeSeen?1:0);
             var local=floors[level].transform.InverseTransformPoint(player.transform.position);
-            PlayerPrefs.SetString(locationKey,id is storageCheckpoint or generatorCheckpoint or neurologyCheckpoint?LegacySaveLocation(id):MapLocation(level,local));
+            PlayerPrefs.SetString(locationKey,id is storageCheckpoint or generatorCheckpoint or neurologyCheckpoint or recoveryCheckpoint?LegacySaveLocation(id):MapLocation(level,local));
             PlayerPrefs.SetString(saveTimeKey,System.DateTime.Now.ToString("yy/MM/dd HH:mm",System.Globalization.CultureInfo.InvariantCulture));
             PlayerPrefs.SetInt(checkpoint,id);PlayerPrefs.Save();
             quickSaveUntil=Time.unscaledTime+2f;
@@ -205,7 +208,8 @@ namespace Ponyeo {
             if(mode==EntryMode.NewGame)Time.timeScale=1;
             else Resume(false);
             // Only the cheat seeds progress. Loading the checkpoint keeps subsequent discoveries.
-            bool afterPry=mode==EntryMode.AfterNeurologyBoards;
+            bool recoverySkip=mode==EntryMode.EnterRecovery;
+            bool afterPry=recoverySkip||mode==EntryMode.AfterNeurologyBoards;
             bool secondFloorSkip=afterPry||mode==EntryMode.Outpatient;
             bool firstFloorComplete=secondFloorSkip||mode==EntryMode.UpstairsGate;
             bool generatorSkip=firstFloorComplete||mode==EntryMode.EnterGenerator;
@@ -219,6 +223,7 @@ namespace Ponyeo {
                 _=>0
             };
             int id=mode switch{
+                EntryMode.EnterRecovery=>recoveryCheckpoint,
                 EntryMode.AfterNeurologyBoards=>neurologyCheckpoint,
                 EntryMode.Outpatient=>knightLandingCheckpoint,
                 EntryMode.UpstairsGate=>upstairsGateCheckpoint,
@@ -261,8 +266,15 @@ namespace Ponyeo {
             if(pharmacySkip)records.Add(RecordId.PharmacyNote);
             if(firstFloorComplete)records.Add(RecordId.MedicineMemo);
             if(generatorSkip)records.Add(RecordId.TrialReport);
+            if(recoverySkip){
+                records.Add(RecordId.SurgeonNotice);
+                records.Add(RecordId.TrialRecruitment);
+                records.Add(RecordId.VisitingNotice);
+                records.Add(RecordId.MissingSuhyeon);
+                records.Add(RecordId.ParkJournal);
+            }
             storageRoute=(StorageRoute)Progress(storageRouteKey);
-            enteredGenerator=id is generatorCheckpoint or upstairsGateCheckpoint or knightLandingCheckpoint or neurologyCheckpoint;
+            enteredGenerator=id is generatorCheckpoint or upstairsGateCheckpoint or knightLandingCheckpoint or neurologyCheckpoint or recoveryCheckpoint;
             if(id==storageCheckpoint||enteredGenerator)storageRoute=StorageRoute.EnteredStorage;
             else if(storageRoute==StorageRoute.BeforePharmacy&&records.Contains(RecordId.PharmacyNote))
                 storageRoute=StorageRoute.VisitedPharmacy;
@@ -271,11 +283,19 @@ namespace Ponyeo {
             SetRustyExamKey(rusty);
             knownLocks=(DoorLock)Progress(knownLocksKey,(int)DoorLock.Reception);
             releasedDoors=(DoorLock)Progress(releasedKey);
+            crawlerLoot=(CrawlerLoot)Progress(crawlerSave);
             RestoreWarden(generatorSkip||mode==EntryMode.AfterWarden||Progress(wardenKey)==1);
             neuroSave=Progress(neuroKey);
             neuroSeen=Progress(neuroSeenKey)!=0;
             if(afterPry||neuroSave!=0)releasedDoors|=DoorLock.NeurologyBoards; // Saves from before the barricade.
             defeatedUpper=Progress(checkpoint+".defeatedUpper")&PermanentUpper;
+            if(recoverySkip){
+                neuroSave=-1;
+                neuroSeen=true;
+                defeatedUpper|=OxygenBit;
+                crawlerLoot=CrawlerLoot.Escaped|CrawlerLoot.Ring;
+                releasedDoors|=DoorLock.ThoracicBoards|DoorLock.Pediatrics|scopeLocks;
+            }
             if(neuroSave>=0)defeatedUpper&=~OxygenBit;
             if(enteredGenerator)releasedDoors|=DoorLock.Generator;
             if(firstFloorComplete)releasedDoors|=DoorLock.TreatmentWest|DoorLock.TreatmentSouth|DoorLock.Upstairs;
@@ -298,7 +318,7 @@ namespace Ponyeo {
             washroomVisit=(WashroomVisit)Progress(washroomKey,(int)WashroomVisit.MenVisited);
             RestorePawn(examSkip?pawnInBag:Progress(sujinKey));
             // Direct upstairs starts and legacy upstairs saves have already passed the landing.
-            hasKnight=id is knightLandingCheckpoint or neurologyCheckpoint||
+            hasKnight=id is knightLandingCheckpoint or neurologyCheckpoint or recoveryCheckpoint||
                 (mode==EntryMode.Load&&PlayerPrefs.GetInt(knightKey,id is >=2 and <=7?1:0)==1);
             if(hasKnight){
                 knightArt=Resources.Load<Texture2D>("KnightChip");
@@ -350,7 +370,12 @@ namespace Ponyeo {
                 return;
             }
             open=true;SealEntrance();
-            if(id==neurologyCheckpoint)EnterLevel(1,false,atNeurology:true);
+            if(id==recoveryCheckpoint){
+                enteredRecovery=true;
+                EnterLevel(1,false,atRecovery:true);
+                RestoreRecoveryDoors(recoverySkip);
+                Physics.SyncTransforms();
+            }else if(id==neurologyCheckpoint)EnterLevel(1,false,atNeurology:true);
             else if(id==knightLandingCheckpoint)EnterLevel(1,false,beforeWardDoor:true);
             else{
                 id=Mathf.Clamp(id,0,7);

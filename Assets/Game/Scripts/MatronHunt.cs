@@ -21,7 +21,7 @@ namespace Ponyeo {
         const float AlertRange=9f;
         float rushTimer,coil,rushLeft,brake,listen,restUntil;
         float MatronRunSpeed=>tour.player.runSpeed*.7f;
-        internal bool IgnoresStrike=>SpiderAbove||CastCharging||voice==WardVoice.Matron&&(WindingUp||Charging||Biting);
+        internal bool IgnoresStrike=>SpiderAbove||CastCharging||BehindBed||voice==WardVoice.Matron&&(WindingUp||Charging||Biting);
         bool Resting=>Time.time<restUntil;
         Vector3 rushDir;
         public bool Charging=>rushLeft>0&&coil<=0;

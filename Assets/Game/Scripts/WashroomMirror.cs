@@ -32,6 +32,8 @@ namespace Ponyeo {
             haunted=skin.sharedMaterials;
             face=new Material(Resources.Load<Shader>("MirrorGrin"));
             face.mainTexture=normal[1].mainTexture;
+            face.SetTexture("_FaceMap",normal[1].GetTexture("_FaceMap"));
+            face.SetTexture("_ActorLUT",normal[1].GetTexture("_ActorLUT"));
             haunted[1]=face;
         }
         internal void EndCloseUp(){

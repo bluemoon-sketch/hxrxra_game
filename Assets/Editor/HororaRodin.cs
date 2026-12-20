@@ -55,6 +55,10 @@ public static class HororaRodin {
             return result;
         }
         var face=Detail("Face");var locks=Detail("Locks");var tailor=Detail("Tailor");
+        face.SetFloat("_Portrait",1);
+        face.EnableKeyword("_PORTRAIT");
+        tailor.SetFloat("_Tailor",1);
+        tailor.EnableKeyword("_TAILOR");
         var visual=UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Model));
         try {
             visual.name="Horora_Twins";

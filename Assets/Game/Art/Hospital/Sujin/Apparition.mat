@@ -23,6 +23,14 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _ActorLUT:
+        m_Texture: {fileID: 2800000, guid: c60edde0f14586b40abaef13ab88197a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _FaceMap:
+        m_Texture: {fileID: 2800000, guid: 30348afe99509cc46ad21877fabb3259, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BaseMap:
         m_Texture: {fileID: 2800000, guid: e1686d41ac50c194ea11291b89e31b4b, type: 3}
         m_Scale: {x: 1, y: 1}

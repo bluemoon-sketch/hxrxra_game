@@ -41,7 +41,7 @@ namespace Ponyeo {
             home=transform.position;homeFacing=transform.rotation;
             if(voice==WardVoice.Matron&&!showcase&&patrol.Length==0)SetLoungePatrol();
             if(voice==WardVoice.Matron)PrepareVeil();
-            if(!showcase&&GetComponent<SkinnedMeshRenderer>())gameObject.AddComponent<WardPartitions>();
+            if(!showcase&&GetComponent<SkinnedMeshRenderer>()&&!GetComponent<WardPartitions>())gameObject.AddComponent<WardPartitions>();
             standingHeight=body.height;
             path=new WardPath(body.radius,voice==WardVoice.Warden?2.26f:body.height);
             clips.cullingType=AnimationCullingType.AlwaysAnimate;
@@ -101,6 +101,7 @@ namespace Ponyeo {
         public void Hit(int damage,Vector3 point,int hitUnits=1){
             if(damage<=0||hitUnits<=0||!CanReceiveStrike)return;
             if(TryGetComponent<WardPartitions>(out var surface))surface.FlashAt(point,damage>=38);
+            if(crawlMotion!=null){HitCrawler(hitUnits);return;}
             // A cutter takes two segments but makes one contact. Invulnerable blows never count.
             bool flinch=!RegularPatient||++patientContacts%3==0;
             if(Upper){UpperHit(hitUnits,damage,flinch);return;}
@@ -212,13 +213,14 @@ namespace Ponyeo {
         bool Clear(Vector3 target,float height){
             return !Physics.Linecast(transform.position+Vector3.up*height,target+Vector3.up*height,1,QueryTriggerInteraction.Ignore);
         }
-        bool InSight(Vector3 target,float height,bool requireFacing,bool overBed=false){
+        bool InSight(Vector3 target,float height,bool requireFacing){
             var delta=Flat(target-transform.position);
             return tour.Entered&&target.z>.35f&&delta.magnitude<(Pursuing?PursuitSight:7.6f)
                 &&(Vector3.Dot(transform.forward,delta.normalized)>.26f||!requireFacing&&(Pursuing||delta.magnitude<2.1f))
-                &&(overBed||Clear(target,height))&&(!Upper||tour.SoundPathOpen(transform.position));
+                &&Clear(target,height)&&(!Upper||tour.SoundPathOpen(transform.position));
         }
         void Update(){
+            if(crawlMotion!=null){TickCrawler();return;}
             if(inLoungeScene)return;
             if(HP<=0&&FatalUpper)return;
             float dt=Time.deltaTime;
@@ -273,6 +275,7 @@ namespace Ponyeo {
             }
             if(Biting||draining||tour&&tour.LockerHunter==this)return;
             bool matron=voice==WardVoice.Matron;
+            if(upperKind==UpperKind.IV&&tour&&!tour.BlockInput&&!tour.Hidden&&!tour.PlayerDoor&&GuardBed(dt))return;
             if(tour&&closedDoors.Count>0){
                 if(tour.PlayerDoor==closedDoors[0].door)StopPounding();
                 else if(!tour.BlockInput||tour.Sheltering||tour.PlayerDoor){
@@ -321,9 +324,7 @@ namespace Ponyeo {
             var delta=Flat(target-transform.position);
             float distance=delta.magnitude;
             float facing=Vector3.Dot(transform.forward,delta.normalized);
-            if(upperKind==UpperKind.IV&&!attacking)
-                retchBed=distance<=PursuitSight?tour.RetchAcrossBed(transform.position,target):null;
-            bool visible=InSight(target,p.Crouched?.72f:1.02f,false,retchBed);
+            bool visible=InSight(target,p.Crouched?.72f:1.02f,false);
             bool inReach=visible&&distance<=Reach&&Clear(target,.73f);
             // Sight starts a pursuit and gates contact. Losing sight never ends a pursuit.
             if(visible||Pursuing)Track(target);

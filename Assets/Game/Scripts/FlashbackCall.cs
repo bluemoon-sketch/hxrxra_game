@@ -9,6 +9,15 @@ namespace Ponyeo {
         internal bool HoldingMobile=>holdingMobile;
         SkinnedMeshRenderer mobileSkin;
         int mobileGrip=-1;
+        static readonly int GripSpace=Shader.PropertyToID("_GripSpace");
+        readonly MaterialPropertyBlock gripShading=new();
+
+        void SetGripSpace(Matrix4x4 matrix){
+            if(!mobileSkin)return;
+            mobileSkin.GetPropertyBlock(gripShading);
+            gripShading.SetMatrix(GripSpace,matrix);
+            mobileSkin.SetPropertyBlock(gripShading);
+        }
 
         void SetMobileGrip(bool held){
             holdingMobile=held;
@@ -24,6 +33,7 @@ namespace Ponyeo {
                 }
             }
             if(mobileSkin)mobileSkin.SetBlendShapeWeight(mobileGrip,held?100:0);
+            if(!held)SetGripSpace(Matrix4x4.zero);
         }
 
         void RoomCamera(Vector3 localEye,Vector3 localTarget,float lens){
@@ -134,6 +144,7 @@ namespace Ponyeo {
             SolveArm(player.leftShoulder,player.leftElbow,wrist,cell.TransformPoint(-.060f,-.095f,-.006f),
                      hold,body.TransformDirection(pole));
             player.AlignLeftWrist();
+            SetGripSpace(cell.worldToLocalMatrix);
             if(screenTouch<=0)return;
             var joints=player.gripJoints;
             for(int i=0;i<8;i++)

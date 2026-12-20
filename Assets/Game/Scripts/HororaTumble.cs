@@ -7,8 +7,8 @@ namespace Ponyeo {
     internal sealed class HororaTumble {
         readonly Transform root,hips,spine,head;
         readonly Limb leftLeg,rightLeg,leftArm,rightArm;
-        readonly bool thrown;
-        readonly HororaPlayer toolHolder;
+        readonly bool thrown,holdingTool;
+        readonly HororaPlayer hero;
 
         internal readonly struct Limb {
             readonly Transform top,joint,end;
@@ -36,7 +36,8 @@ namespace Ponyeo {
 
         public HororaTumble(HororaPlayer player,bool thrown=false,bool holdingTool=false){
             this.thrown=thrown;
-            if(holdingTool)toolHolder=player;
+            hero=player;
+            this.holdingTool=holdingTool;
             root=player.transform;
             var rig=player.visual.GetComponentsInChildren<Transform>();
             Transform Bone(string name)=>rig.First(b=>b.name==name);
@@ -62,7 +63,10 @@ namespace Ponyeo {
                 new Vector3(.1f,1,.7f),weight,true);
             float z=.24f+.19f*push-.42f*kick;
             leftArm.Reach(root,new Vector3(-.19f-.22f*kick,1.35f+.022f*fight,z),new Vector3(-1,-.6f,0),weight);
-            rightArm.Reach(root,new Vector3(.17f+.34f*kick,1.29f-.025f*fight,z+.045f),new Vector3(1,-.55f,0),weight);
+            // Lift the guard on recoil. Let the elbow travel back so the
+            // forearm stays in line with the hand instead of pointing at the side camera.
+            var guard=new Vector3(.17f+.175f*kick,1.29f+.116f*kick-.025f*fight,z+.045f+.16f*kick);
+            rightArm.Reach(root,guard,new Vector3(1,-.55f,-.85f*kick),weight);
         }
 
         // Keep the controller grounded while the Warden lifts the rig by both shoulders.
@@ -147,6 +151,24 @@ namespace Ponyeo {
             leftArm.Reach(root,new Vector3(-.159f,palms.y+.042f,palms.z+.026f),new Vector3(-.7f,-1,-.42f),hold);
             rightLeg.Reach(root,new Vector3(.14f,.086f+.39f*kick,.32f-.25f*kick),new Vector3(.19f,1,.86f),hold,true);
         }
+        // Extend the fingers for support, then let the palm roll off as the torso rises.
+        void PlantHand(float weight){
+            if(weight<=0)return;
+            var wrist=hero.rightPalm;
+            var across=hero.knuckle.position-hero.pinky.position;
+            var along=(hero.knuckle.position+hero.pinky.position)*.5f-wrist.position;
+            var basis=Quaternion.LookRotation(along,across);
+            // The arm can reach full extension before the wrist reaches the tile.
+            // Tilt the 13 cm hand down to compensate, keeping the thumb slightly raised.
+            float drop=Mathf.Clamp((wrist.position.y-root.position.y-.015f)/.13f,0,.56f);
+            var forward=root.TransformDirection(.82f,0,-.57f);
+            var target=Quaternion.LookRotation(forward*Mathf.Sqrt(1-drop*drop)-root.up*drop,Vector3.Cross(forward,root.up)+root.up*.23f);
+            wrist.rotation=Quaternion.Slerp(Quaternion.identity,target*Quaternion.Inverse(basis),weight)*wrist.rotation;
+            foreach(var joint in hero.gripJoints)
+                joint.localRotation=Quaternion.Slerp(joint.localRotation,Quaternion.identity,weight);
+            hero.tour.EaseRightWrist();
+        }
+
         public void Pose(float time,float recline=0){
             float Ease(float start,float finish)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,finish,time));
             float weight=Ease(0,.14f)*(1-Ease(2.57f,3.06f));
@@ -177,19 +199,20 @@ namespace Ponyeo {
             float slide=Ease(.14f,.5f)*(1-tuck);
             leftLeg.Reach(root,new Vector3(-.15f,.086f+.088f*impact+1.58f*lift,.1f+.21f*slide+lift),new Vector3(-.32f,.5f,1),weight,true);
             rightLeg.Reach(root,new Vector3(.15f,.086f+lift,-.08f+.17f*slide+.82f*lift),new Vector3(.43f,.5f,1),weight,true);
-            var brace=toolHolder?new Vector3(.36f,.09f,-.59f):new Vector3(.32f,.055f,-.59f);
+            var brace=holdingTool?new Vector3(.36f,.09f,-.59f):new Vector3(.30f,.038f,-.58f);
             var hand=Vector3.Lerp(new Vector3(.42f,1.4f,.19f),brace,Ease(.12f,.49f));
             hand=Vector3.Lerp(hand,new Vector3(.32f,.19f,.13f),Ease(1.46f,1.99f));
             hand=Vector3.Lerp(hand,new Vector3(.22f,.88f,.075f),rise);
             hand+=new Vector3(.65f,1.86f,.3f)*lift;
             hand=Vector3.Lerp(hand,new Vector3(.48f,.063f,-.39f),recline);
             rightArm.Reach(root,hand,new Vector3(.56f,-.32f,-1),weight);
-            if(toolHolder){
+            if(!holdingTool)PlantHand(Ease(.22f,.44f)*(1-Ease(1.55f,1.93f)));
+            else {
                 // Keep the shaft outside the knee and nearly level until the hand lifts clear.
-                var axis=toolHolder.knuckle.position-toolHolder.pinky.position;
+                var axis=hero.knuckle.position-hero.pinky.position;
                 var alongFloor=root.TransformDirection(.12f,.065f,1);
                 float hold=Ease(.16f,.43f)*(1-Ease(2.26f,2.94f));
-                var wrist=toolHolder.rightPalm;
+                var wrist=hero.rightPalm;
                 wrist.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(axis,alongFloor),hold)*wrist.rotation;
             }
             var left=seat+new Vector3(-.22f,.62f-.28f*sit+.08f*rise,.24f);

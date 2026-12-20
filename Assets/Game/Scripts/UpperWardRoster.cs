@@ -30,7 +30,7 @@ namespace Ponyeo {
                 var actor=Instantiate(model,group.transform,false);
                 actor.name=model.name;
                 actor.layer=10;
-                actor.transform.SetPositionAndRotation(World(start),Quaternion.LookRotation(World(route[0])-World(start)));
+                actor.transform.SetPositionAndRotation(World(start),route.Length==0?group.transform.rotation:Quaternion.LookRotation(World(route[0])-World(start)));
                 var body=actor.AddComponent<CharacterController>();
                 body.radius=radius;
                 body.height=height;
@@ -55,8 +55,8 @@ namespace Ponyeo {
                     new(-6.3f,27.8f),new(-6.3f,23.32f),new(-6.3f,30.8f)),
                 Spawn(cast,UpperKind.Cast,24,.34f,1.82f,
                     new(6.3f,21.2f),new(6.3f,23.3f),new(6.3f,18.6f)),
-                Spawn(iv,UpperKind.IV,12,.31f,1.86f,
-                    new(-6.1f,7.65f),new(-6.1f,2.3f),new(-6.1f,14.5f))
+                // Face the abandoned transport. An empty route guards home between encounters.
+                Spawn(iv,UpperKind.IV,12,.31f,1.86f,new(-5.79f,13.04f))
             };
             monsters[2].nest=nest;
             nest.ArmAmbush(monsters[2]);

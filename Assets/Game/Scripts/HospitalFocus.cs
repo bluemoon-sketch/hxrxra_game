@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        enum FocusKind { None, Board, Neuro, Chip, Pawn, Map, Badge, GuardKey, ExamKey, Lab, Medicine,
+        enum FocusKind { None, Board, Neuro, Chip, Pawn, Map, Badge, GuardKey, PediatricKey, CrawlerReward, ExamKey, Lab, Medicine,
             Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door }
 
         struct Focus {
@@ -16,6 +16,10 @@ namespace Ponyeo {
         Focus focus;
         Transform previousFocus;
         bool showAim;
+
+        static bool IsPickup(FocusKind kind)=>kind is FocusKind.Chip or FocusKind.Pawn or FocusKind.Map or
+            FocusKind.Badge or FocusKind.GuardKey or FocusKind.PediatricKey or FocusKind.CrawlerReward or
+            FocusKind.ExamKey or FocusKind.Lab or FocusKind.Medicine or FocusKind.Cheese or FocusKind.Sheet;
 
         // Eligibility (reach, line of sight, puzzle state) stays with each object.
         // Only camera-space distance decides between eligible targets.
@@ -33,12 +37,20 @@ namespace Ponyeo {
             var axis=ray.GetPoint(depth);
             float center=Vector3.Distance(axis,bounds.center)/height;
             bool hit=bounds.IntersectRay(ray);
-            float miss=hit?0:Vector3.Distance(bounds.ClosestPoint(axis),axis)/height;
+            var gap=hit?Vector3.zero:(bounds.ClosestPoint(axis)-axis)/height;
+            float miss=gap.magnitude;
             bool large=kind is FocusKind.Door or FocusKind.Locker;
             float limit=large ? .21f : kind==FocusKind.Board ? .10f : .145f;
-            if(miss>limit+.06f)return;
+            float aimDistance=miss;
+            if(miss>limit&&IsPickup(kind)&&bounds.min.y>head.position.y+.18f){
+                // Stretch only the upper half of the pickup area. Rank by the original miss.
+                var up=cam.transform.up;
+                float above=Vector3.Dot(gap,up);
+                if(above>0)aimDistance=(gap-up*(above*(1-limit/.30f))).magnitude;
+            }
+            if(aimDistance>limit+.06f)return;
             showAim=true;
-            if(miss>limit)return;
+            if(aimDistance>limit)return;
             // Reserve precedence for direct hits. Keep the last selection on near ties.
             float score=(hit?0:1)+miss+center*(hit ? .12f : .035f);
             if(root==previousFocus)score-=hit ? .0008f : .006f;
@@ -61,6 +73,7 @@ namespace Ponyeo {
             if(TryMapPickup(false))Offer(FocusKind.Map,mapPickup.transform);
             if(TryStaffBadge(false))Offer(FocusKind.Badge,deskBadge.transform);
             FindGuardKeys();
+            FindThoracicItems();
             if(TryRustyExamKey(false))Offer(FocusKind.ExamKey,cartKey.transform,mesh:rustyKeyModel.GetComponent<MeshFilter>());
             FindLabItems();
             FindMedicines();
@@ -70,6 +83,7 @@ namespace Ponyeo {
             if(HasParkBadge)FindSheet(RecordId.Appeal,appealSheet);
             if(TryGuardSchedule(false))Offer(FocusKind.Schedule,roster);
             FindElectrical();
+            FindScopeReaders();
             if(level==0&&Entered){
                 FindVault(vault);
                 FindVault(trialVault);
@@ -92,6 +106,16 @@ namespace Ponyeo {
                 case FocusKind.Map: TryMapPickup(true);break;
                 case FocusKind.Badge: TryStaffBadge(true);break;
                 case FocusKind.GuardKey: TakeGuardKey(focus.index);break;
+                case FocusKind.CrawlerReward:
+                    focus.root.gameObject.SetActive(false);
+                    Resume(true);
+                    BeginItemView((ItemView)focus.index);
+                    break;
+                case FocusKind.PediatricKey:
+                    pediatricKey.gameObject.SetActive(false);
+                    Resume(true);
+                    BeginItemView(ItemView.PediatricKey);
+                    break;
                 case FocusKind.ExamKey: TryRustyExamKey(true);break;
                 case FocusKind.Lab: OpenLabItem(focus.index);break;
                 case FocusKind.Medicine:
@@ -101,11 +125,16 @@ namespace Ponyeo {
                 case FocusKind.Cheese: TakeLinenCheese(focus.index);break;
                 case FocusKind.Sheet:
                     player.StopLocomotion();
+                    pageScroll=0;
                     openSheet=(RecordId)focus.index;
                     Resume(true);
                     break;
                 case FocusKind.Schedule: TryGuardSchedule(true);break;
-                case FocusKind.Reader: OpenReaderInventory();break;
+                case FocusKind.Reader:
+                    if(focus.root==scopePadOne)AccessScope(scopeOne);
+                    else if(focus.root==scopePadTwo)AccessScope(scopeTwo);
+                    else OpenReaderInventory();
+                    break;
                 case FocusKind.GeneratorFuse: TryGeneratorFuse(true);break;
                 case FocusKind.Switch: UsePowerSwitch();break;
                 case FocusKind.Safe: StartCoroutine(InspectVault(focus.root));break;
@@ -116,7 +145,9 @@ namespace Ponyeo {
 
         PromptAction FocusPrompt()=>focus.kind switch{
             FocusKind.Neuro=>PromptAction.Move,
+            FocusKind.Reader when focus.root==scopePadOne&&ScopeTagged(scopeOne)=>PromptAction.Inspect,
             FocusKind.Reader=>PromptAction.UseItem,
+            FocusKind.Door when NeedsScopeReader(lastDoor)=>ScopeTagged(lastDoor)?PromptAction.Inspect:PromptAction.UseItem,
             FocusKind.GeneratorFuse when CanCutFuseLock=>PromptAction.Use,
             FocusKind.Switch when aimingFuses=>PromptAction.UseFuse,
             FocusKind.Pawn or FocusKind.Cheese=>PromptAction.Pickup,

@@ -2,6 +2,11 @@ Shader "Horora/Character" {
     Properties {
         [MainTexture] _BaseMap("Texture", 2D) = "white" {}
         [MainColor] _BaseColor("Tint", Color) = (1,1,1,1)
+        [NoScaleOffset] _FaceMap("Face light thresholds", 2D) = "black" {}
+        [NoScaleOffset] _ActorLUT("Actor lighting", 2D) = "white" {}
+        [Toggle(_PONYEO)] _Ponyeo("Ponyeo", Float) = 0
+        [Toggle(_PORTRAIT)] _Portrait("Painted face", Float) = 0
+        [Toggle(_TAILOR)] _Tailor("Tailor atlas", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 0
         [HideInInspector] _MainTex("BaseMap", 2D) = "white" {}
         [HideInInspector] _Surface("Surface", Float) = 0
@@ -12,70 +17,137 @@ Shader "Horora/Character" {
         ZWrite On
 
         HLSLINCLUDE
+        #pragma shader_feature_local_fragment _PONYEO
         #include "Packages/com.unity.render-pipelines.universal/Shaders/UnlitInput.hlsl"
         #include "HororaFade.hlsl"
-        // Tint only the grazing side of the actual hair volumes. Signed
-        // facing is interpolated before abs so the transition follows curls.
-        half3 HairTint(float2 edge) {
-            float facing = abs(edge.x);
-            float aa = clamp(fwidth(edge.x)*.68, .05, .37);
-            float ink = 1 - smoothstep(.22-aa, .22+aa, facing);
-            float shade = 1 - smoothstep(.18, .49, facing);
-            return lerp(half3(1,1,1), half3(.52,.20,.26), edge.y*(.72*ink+.28*shade));
+        #include "../ActorToon.hlsl"
+
+        void ClipPlayer(float4 positionCS) {
+            #ifndef _PONYEO
+                ClipHorora(positionCS);
+            #endif
         }
         ENDHLSL
 
         Pass {
-            Name "Unlit"
-            Tags { "LightMode"="UniversalForward" }
+            Name "CharacterToon"
+            Tags { "LightMode"="UniversalForwardOnly" }
             HLSLPROGRAM
             #pragma target 3.0
             #pragma vertex CharacterVertex
             #pragma fragment CharacterForward
+            #pragma shader_feature_local_fragment _ _PORTRAIT _TAILOR
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/Shaders/UnlitForwardPass.hlsl"
-            Varyings CharacterVertex(Attributes input, float3 normalOS : NORMAL, half4 paint : COLOR, out float2 edge : TEXCOORD6) {
-                Varyings output = UnlitPassVertex(input);
-                float3 view = GetWorldSpaceNormalizeViewDir(TransformObjectToWorld(input.positionOS.xyz));
-                edge = float2(dot(TransformObjectToWorldNormal(normalOS),view), 1-paint.a);
-                return output;
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            struct CharacterData {
+                float4 positionCS : SV_POSITION;
+                float3 world : TEXCOORD0;
+                float3 normal : TEXCOORD1;
+                float2 uv : TEXCOORD2;
+                half paint : TEXCOORD3;
+                half fog : TEXCOORD4;
+            };
+            CharacterData CharacterVertex(float3 p:POSITION, float3 normal:NORMAL, float2 uv:TEXCOORD0, half4 paint:COLOR) {
+                CharacterData o;
+                o.world = TransformObjectToWorld(p);
+                o.positionCS = TransformWorldToHClip(o.world);
+                o.normal = TransformObjectToWorldNormal(normal);
+                o.uv = TRANSFORM_TEX(uv, _BaseMap);
+                o.paint = 1 - paint.a;
+                o.fog = ComputeFogFactor(o.positionCS.z);
+                return o;
             }
-            half4 CharacterForward(Varyings input, float2 edge : TEXCOORD6) : SV_Target {
-                ClipHorora(input.positionCS);
-                half4 color;
-                UnlitPassFragment(input, color);
-                color.rgb *= HairTint(edge);
-                return color;
+
+            half3 Costume(half3 base, float3 n, float3 view, half paint, float height, half cool) {
+                half3 key = PortraitKey();
+                half light = .5 + .5*dot(n,key);
+                // The long locks share an atlas with the uniform. Use their
+                // hue and the height above the rig to exclude the skirt.
+                #ifdef _PONYEO
+                    half hair = smoothstep(1.18,1.39,height) * (1 - smoothstep(.025,.13,base.r));
+                    half3 sheen = half3(.17,.19,.39);
+                #else
+                    half pink = smoothstep(.04,.21,base.r - base.g) * smoothstep(.01,.12,base.b - base.g);
+                    half hair = max(paint, pink * smoothstep(.54,.82,height));
+                    half3 sheen = half3(1,.57,.58);
+                #endif
+                half skin = smoothstep(.025,.19,base.r - base.b) * smoothstep(.16,.46,base.g) * (1-hair);
+                half4 shade = lerp(LightRamp(ROW_CLOTH,light,cool), LightRamp(ROW_SKIN,light,cool), skin);
+                shade = lerp(shade,LightRamp(ROW_HAIR,light,cool),hair);
+                half3 color = base * shade.rgb;
+                // A broad ribbon on hair and a smaller, subdued cloth highlight.
+                half3 h = SafeNormalize(view + key);
+                half spec = saturate(dot(n,h));
+                half ribbon = smoothstep(.938,.958,spec) * (.52 + .48*smoothstep(.978,.99,spec));
+                color += sheen * ribbon * hair * .41 * shade.a;
+                color += (.04 + .21*base) * smoothstep(.979,.994,spec) * (1-hair) * shade.a;
+                return InkContour(color, dot(n,view), .93) * CostumeGradient(height);
             }
-            ENDHLSL
-        }
-        Pass {
-            Name "GBuffer"
-            Tags { "LightMode"="UniversalGBuffer" }
-            HLSLPROGRAM
-            #pragma target 4.5
-            #pragma exclude_renderers gles3 glcore
-            #pragma vertex CharacterVertex
-            #pragma fragment CharacterGBuffer
-            #pragma multi_compile_fragment _ _RENDER_PASS_ENABLED
-            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
-            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
-            #pragma multi_compile_fragment _ SHADOWS_SHADOWMASK
-            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/Shaders/UnlitGBufferPass.hlsl"
-            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferOutputFormat.hlsl"
-            Varyings CharacterVertex(Attributes input, half4 paint : COLOR, out float2 edge : TEXCOORD6) {
-                Varyings output = UnlitPassVertex(input);
-                float3 view = GetWorldSpaceNormalizeViewDir(TransformObjectToWorld(input.positionOS.xyz));
-                edge = float2(dot(output.normalWS,view), 1-paint.a);
-                return output;
+
+            #if defined(_TAILOR)
+            float4x4 _GripSpace;
+
+            // The thumb and palm overlap in MobileGrip. Shade a single curved
+            // pad across the join, in the same millimetres as rodin_mobile_grip.
+            half3 GripSkin(half3 palm, float3 world, half cool) {
+                if (_GripSpace._m33 < .5) return palm;
+                float3 p = mul(_GripSpace,float4(world,1)).xyz*1000;
+                float t = clamp(p.y+63,0,62);
+                float center = -56 + t*t*(.0051 + .000044*t);
+                float side = (p.x-center) / lerp(11,9,smoothstep(0,45,t));
+                float grip = (1-smoothstep(1.1,1.85,abs(side))) * smoothstep(-89,-67,p.y)
+                          * (1-smoothstep(-1,9,p.y)) * smoothstep(-39,-26,p.z) * (1-smoothstep(2,10,p.z));
+                half3 tone = SAMPLE_TEXTURE2D_LOD(_BaseMap,sampler_BaseMap,float2(.809,50.0/1024),0).rgb;
+                float light = .81-.36*smoothstep(.21,1.03,abs(side+.18));
+                light -= .19*smoothstep(.50,1.21,side)*smoothstep(-74,-44,p.y);
+                light = lerp(.64,light,smoothstep(-76,-47,p.y));
+                half3 thumb = tone * LightRamp(ROW_HAND,light,cool).rgb;
+                // A short, translucent nail follows the distal joint.
+                float2 q=p.xy+float2(39.1,15.7);
+                float2 nail=float2(dot(q,float2(.76,-.65)),dot(q,float2(.65,.76)))/float2(5.1,7.1);
+                float d=length(nail*nail);
+                float front=1-smoothstep(-17.9,-14.5,p.z);
+                half3 pink=tone*lerp(half3(1,.74,.80),half3(1.07,.96,.97),smoothstep(-.84,.8,nail.y));
+                pink+=half3(.16,.16,.14)*(1-smoothstep(.05,.24,length((nail-float2(-.48,.31))*float2(1,.68))));
+                thumb=lerp(thumb,pink,front*(1-smoothstep(.84,1.06,d)));
+                return lerp(palm,thumb,grip);
             }
-            GBufferFragOutput CharacterGBuffer(Varyings input, float2 edge : TEXCOORD6) {
-                ClipHorora(input.positionCS);
-                GBufferFragOutput output = UnlitPassFragment(input);
-                output.gBuffer0.rgb *= HairTint(edge);
-                return output;
+            #endif
+
+            half4 CharacterForward(CharacterData i) : SV_Target {
+                ClipPlayer(i.positionCS);
+                float3 view = GetWorldSpaceNormalizeViewDir(i.world);
+                float3 n = normalize(i.normal);
+                n *= dot(n,view)<0 ? -1 : 1;
+                half3 base = SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).rgb;
+                half cool = 1-smoothstep(.14,.67,_BaseColor.g);
+                #ifdef _PORTRAIT
+                    #ifdef _PONYEO
+                        half2 face = (float2(i.uv.x,1-i.uv.y)*float2(994,1582)-float2(497,164))/92;
+                    #else
+                        half2 face = (float2(i.uv.x,1-i.uv.y)*float2(992,1586)-float2(495.5,214))/92;
+                    #endif
+                    half3 color = PortraitFace(base,i.world,n,view,face,cool);
+                #else
+                    half3 color = Costume(base,n,view,i.paint,i.world.y-GetObjectToWorldMatrix()._m13,cool);
+                    #if defined(_TAILOR)
+                        // Skin_L uses one palette strip for the fingers, palm and forearm.
+                        // Suppress interior ink where the grip folds the thumb into the palm.
+                        half hand = 1 - smoothstep(.002,.009,abs(i.uv.y - 50.0/1024));
+                        half facing = saturate(dot(n,view));
+                        half light = saturate(.35 + .41*facing + .20*dot(n,PortraitKey()));
+                        half3 palm = base * LightRamp(ROW_HAND,light,cool).rgb;
+                        color = lerp(color, GripSkin(palm,i.world,cool), hand);
+                    #endif
+                #endif
+                color *= PortraitExposure(_BaseColor.rgb);
+                #if defined(_SCREEN_SPACE_OCCLUSION)
+                    color *= GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.positionCS)).directAmbientOcclusion;
+                #endif
+                half fog = InitializeInputDataFog(float4(i.world,1), i.fog);
+                return half4(MixFog(color,fog),1);
             }
             ENDHLSL
         }
@@ -89,7 +161,7 @@ Shader "Horora/Character" {
             #pragma fragment CharacterDepth
             #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
             half CharacterDepth(Varyings input) : SV_Target {
-                ClipHorora(input.positionCS);
+                ClipPlayer(input.positionCS);
                 return DepthOnlyFragment(input);
             }
             ENDHLSL
@@ -109,7 +181,7 @@ Shader "Horora/Character" {
                 , out uint layers : SV_Target1
                 #endif
             ) {
-                ClipHorora(input.positionCS);
+                ClipPlayer(input.positionCS);
                 #ifdef _WRITE_RENDERING_LAYERS
                     DepthNormalsFragment(input, normal, layers);
                 #else

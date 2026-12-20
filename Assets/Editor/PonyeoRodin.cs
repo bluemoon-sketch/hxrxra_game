@@ -70,6 +70,14 @@ public static class PonyeoRodin
             mat = new Material(AssetDatabase.LoadAssetAtPath<Material>(Folder + "Horora.mat"));
             AssetDatabase.CreateAsset(mat, path + ".mat");
         }
+        mat.shader = AssetDatabase.LoadAssetAtPath<Shader>(Folder + "HororaCharacter.shader");
+        mat.SetFloat("_Ponyeo", 1);
+        mat.EnableKeyword("_PONYEO");
+        if (suffix == "Face")
+        {
+            mat.SetFloat("_Portrait", 1);
+            mat.EnableKeyword("_PORTRAIT");
+        }
         var image = AssetDatabase.LoadAssetAtPath<Texture2D>(texture.assetPath);
         mat.mainTexture = image;
         mat.SetTexture("_BaseMap", image);

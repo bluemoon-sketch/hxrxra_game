@@ -98,7 +98,7 @@ Shader "Hidden/Horora/HororaStrike" {
                 return o;
             }
 
-            // Oxygen patient only. Premultiplied ink and grit, with no emissive core.
+            // Premultiplied ink and grit. Crawler claws use a sharper bone-colored edge.
             half4 Grime(Varyings i){
                 float2 uv=i.uv;
                 float fade=smoothstep(.18,.75,i.pos.w)*smoothstep(.09,.32,rcp(i.pos.w));
@@ -109,8 +109,16 @@ Shader "Hidden/Horora/HororaStrike" {
                     float grain=.5+.27*sin(76*v+8*age)+.23*sin(143*v-11*age);
                     float fray=abs(v+.037*sin(11*age));
                     float brush=smoothstep(-.27,-.04,v)*(1-smoothstep(.05,.96,fray));
-                    alpha=brush*(.36+.62*grain)*(1-age)*i.data.x;
-                    shade=.12+.72*grain;
+                    if(_Hostile>2.5){
+                        float edge=1-smoothstep(.012,.14,fray);
+                        float ink=saturate(.83*brush+.38*edge);
+                        alpha=ink*(.72+.28*grain)*(1-age*age)*i.data.x;
+                        dust=float3(.59,.53,.42);
+                        shade=.24+.32*grain+.43*edge;
+                    }else{
+                        alpha=brush*(.36+.62*grain)*(1-age)*i.data.x;
+                        shade=.12+.72*grain;
+                    }
                 }else if(i.layer==1){
                     float r=length(uv),a=atan2(uv.y,uv.x)+_Hit.w;
                     float fringe=.51+.11*sin(7*a)+.08*sin(13*a+6*r)+.05*sin(21*a);
@@ -123,6 +131,11 @@ Shader "Hidden/Horora/HororaStrike" {
                     alpha=i.data.x*(1-smoothstep(.15,.93,dist+rough));
                     if(i.layer==2)alpha*=.34;
                     shade=i.layer==2?.28+.58*i.data.y:.17*i.data.y;
+                }
+                if(_Hostile>2.5 && i.layer>0){
+                    dirt=float3(.075,.005,.004);
+                    dust=float3(.38,.049,.023);
+                    if(i.layer==3)shade=.19+.78*i.data.y;
                 }
                 alpha*=fade;
                 return half4(lerp(dirt,dust,shade)*alpha,alpha);

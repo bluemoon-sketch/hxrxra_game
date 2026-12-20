@@ -134,6 +134,7 @@ namespace Ponyeo {
             nextMoan=Random.Range(4.2f,7.3f);
         }
         void OnDisable(){
+            if(crawlMotion!=null)UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering-=DrawCrawlerFloor;
             // Finish the unseen part of a retreat when the stairwell unloads 1F.
             if(!Upper&&!showcase&&tour&&tour.level==1&&(ReturningToPatrol||Pursuing||SearchingForPlayer)){
                 Pursuing=false;

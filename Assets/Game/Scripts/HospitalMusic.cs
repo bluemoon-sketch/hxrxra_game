@@ -35,6 +35,7 @@ namespace Ponyeo {
 
         bool WardPursuit(){
             if(level>1||level==1&&upperActors==null||!Entered||onTitle||InFlashback||ending||WardenBattle)return false;
+            if(thoracicHunter)return true;
             // Include actors activated later by the emergency room and lounge events.
             firstFloorActors??=floors[0].GetComponentsInChildren<WardMonster>(true);
             foreach(var actor in level==1?upperActors:firstFloorActors)

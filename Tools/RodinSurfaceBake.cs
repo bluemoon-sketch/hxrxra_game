@@ -383,6 +383,28 @@ public static class RodinSurfaceBake {
             Bake("Horora_Color.png",Load("Horora_Color.png"),tail,
                 tail.vertices.Select(v=>v.z>.0085f?Vector3.forward:Vector3.zero).ToArray(),TailShade);
         }
+        Shorts();
+    }
+
+    // Fit the opaque lining to the existing leg surface. It shares the hip
+    // and thigh weights even when a fall lifts the separately rigged pleats.
+    public static void Shorts(){
+        var map=Load("Horora_Color.png");
+        if(map.width!=2048 || map.height!=2048)throw new System.InvalidOperationException("Unexpected uniform atlas size");
+        // Match the UV patch in rodin_refine.fit_shorts.
+        for(int y=1542;y<1694;y++)
+        for(int x=194;x<290;x++){
+            float light=InverseLerp(214,269,x);
+            var cotton=Color.Lerp(new Color(.055f,.055f,.060f),new Color(.132f,.132f,.141f),light);
+            float height=(y-1562)*.5f;
+            float edge=1-Ramp(7,9,height);
+            float stitch=1-Ramp(.5f,1.7f,Abs(height-6));
+            cotton*=1-.095f*edge+.07f*stitch;
+            cotton.a=1;
+            map.SetPixel(x,y,cotton);
+        }
+        File.WriteAllBytes("Horora_Color.png",map.EncodeToPNG());
+        Object.DestroyImmediate(map);
     }
 
     // Preserve the original lower atlas and add the UV ramps used by rodin_refine.py.

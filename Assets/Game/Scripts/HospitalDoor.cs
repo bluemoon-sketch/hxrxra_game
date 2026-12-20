@@ -12,15 +12,17 @@ namespace Ponyeo {
         internal bool Sliding {get;set;}
         void OnEnable(){if(heldOpen)Swing(1,1);}
         internal bool SilkSealed {get;set;}
+        internal bool CrawlerSealed {get;set;}
+        internal bool Sealed=>SilkSealed||CrawlerSealed;
         public float Side{get;private set;}
         public bool Open {get;private set;}
         internal bool OpeningByMonster {get;private set;}
         internal float SwingDuration=>Sliding?1.29f:.46f;
         internal IEnumerator PushOpen(float side,float duration){
-            if(SilkSealed)yield break;
+            if(Sealed)yield break;
             OpeningByMonster=true;
             for(float t=0;t<duration;t+=Time.deltaTime){
-                if(SilkSealed){OpeningByMonster=false;yield break;}
+                if(Sealed){OpeningByMonster=false;yield break;}
                 Swing(t/duration,side);
                 yield return null;
             }
@@ -33,7 +35,7 @@ namespace Ponyeo {
             OpeningByMonster=false;
         }
         public void Swing(float t,float side){
-            if(SilkSealed&&t>=1)return;
+            if(Sealed&&t>=1)return;
             if(heldOpen){t=1;side=1;}
             Side=side;
             if(Sliding){
@@ -71,8 +73,9 @@ namespace Ponyeo {
             None=0, Emergency=1, Reception=2, TreatmentWest=4, TreatmentSouth=8,
             ExamWest=16, ExamNorth=32, Dispensary=64, DispensaryBoards=128, InjectionWest=256,
             Generator=512, Electrical=1024, StorageLink=2048, Storage=4096, Upstairs=8192,
-            OrthoNorth=1<<14, OrthoSouth=1<<15, Endoscopy2Hall=1<<16, Endoscopy2Recovery=1<<17,
-            NeurologyBoards=1<<18, ThoracicBoards=1<<19
+            OrthoNorth=1<<14, OrthoSouth=1<<15, Endoscopy2Hall=1<<16, // Bit 17 belonged to the old paired key.
+            NeurologyBoards=1<<18, ThoracicBoards=1<<19, Pediatrics=1<<20,
+            DressingNorth=1<<21, ScopeOne=1<<22, ScopeTwo=1<<23
         }
         readonly System.Collections.Generic.Dictionary<HospitalDoor,DoorLock> clinicLocks=new();
         HospitalDoor treatmentWest,treatmentSouth,examWest,examNorth,injectionWest;
@@ -215,7 +218,7 @@ namespace Ponyeo {
             if(!focus.root&&level==0&&Entered&&CheckPharmacy(pos))return;
             var view=Vector3.ProjectOnPlane(player.view.transform.forward,Vector3.up).normalized;
             foreach(var door in doors){
-                if(door.SilkSealed||SealedForWarden(door))continue;
+                if(door.Sealed||SealedForWarden(door))continue;
                 if(door.OpeningByMonster||(door==pharmacy&&!PharmacyBroken)||!door.gameObject.activeInHierarchy)continue;
                 float d=door.Distance(pos);
                 // A small release margin avoids flicker at the edge of reach.
@@ -259,6 +262,13 @@ namespace Ponyeo {
                 return;
             }
             var key=LockFor(choice)&~releasedDoors;
+            // Leaving room 2 never grants entry from recovery. An open door may always close.
+            if(choice==scopeTwo&&(choice.Open||choice.transform.InverseTransformPoint(pos).z>0))
+                key=DoorLock.None;
+            if(NeedsScopeReader(choice)){
+                if(use)AccessScope(choice);
+                return;
+            }
             // Both treatment room thresholds face inward (+X west, +Z south).
             if((key==DoorLock.TreatmentWest||key==DoorLock.TreatmentSouth)
                 &&choice.transform.InverseTransformPoint(pos).z>0){
@@ -299,7 +309,7 @@ namespace Ponyeo {
             player.ShowEquipment(true);
             InSequence=false;
         }
-        internal bool DoorLocked(HospitalDoor door)=>NeuroLocked(door)||door.SilkSealed||SealedForWarden(door)||door==pharmacy||Boarded(door)
+        internal bool DoorLocked(HospitalDoor door)=>NeuroLocked(door)||door.Sealed||SealedForWarden(door)||door==pharmacy||Boarded(door)
             ||(door==clinicEntrance&&!PharmacyBroken)
             ||(door==emergencyLink?safeState!=SafeState.DoorUnlocked:(LockFor(door)&~releasedDoors)!=DoorLock.None);
         internal bool CanMonsterOpen(HospitalDoor door)=>door&&door.isActiveAndEnabled&&!door.Open

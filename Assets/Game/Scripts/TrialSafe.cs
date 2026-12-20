@@ -32,8 +32,6 @@ namespace Ponyeo {
             memo.localScale=new Vector3(2,2,.17f);
             trialGlint=trialVault.Find(safeGlint.name).gameObject;
             generatorKeyMesh=trialVault.Find("Key").GetComponent<MeshFilter>();
-            var generatorKey=Resources.Load<GameObject>("ClinicSafe/GeneratorKey");
-            generatorKeyMesh.sharedMesh=generatorKey.GetComponentInChildren<MeshFilter>().sharedMesh;
             generatorKeyMesh.GetComponent<MeshRenderer>().sharedMaterial=VaultMaterial("GeneratorKeyBase");
             trialPaper=trialVault.Find("Note").GetComponent<MeshFilter>();
             trialReport=Resources.Load<Texture2D>("Doors/TrialReport");

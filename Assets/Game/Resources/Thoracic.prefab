@@ -1866,7 +1866,7 @@ GameObject:
   m_Component:
   - component: {fileID: 7570131863550772745}
   m_Layer: 0
-  m_Name: GuardLog
+  m_Name: RoundLog
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1880,9 +1880,9 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4480502299310651291}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0.9953962, z: 0, w: 0.09584576}
+  m_LocalRotation: {x: 0, y: -0.09584576, z: 0, w: 0.9953962}
   m_LocalPosition: {x: 14.68, y: 0.79, z: 39.398}
-  m_LocalScale: {x: 0.95, y: 0.95, z: 0.95}
+  m_LocalScale: {x: 0.8, y: 0.8, z: 0.8}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2534361170831699785}
@@ -2014,7 +2014,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5168266652864592284}
-  m_Mesh: {fileID: 7951170718318566863, guid: 7f3e2a78e77e4120a9cec64e803e4c07, type: 3}
+  m_Mesh: {fileID: 4642792207205479396, guid: 6806f8223356f3c43afff0875ebb0ac4, type: 3}
 --- !u!23 &7353504717464224571
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -2040,7 +2040,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 0823b6f63b714222a1af0ebe993b6028, type: 2}
+  - {fileID: 2100000, guid: d18a10eac843503439bf9503cc8fe9e7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

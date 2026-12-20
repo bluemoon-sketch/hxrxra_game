@@ -174,7 +174,7 @@ namespace Ponyeo {
 
         // Indices are persisted in hallKey. Keep existing bits in place.
         const float passageSouth=19.78f,passageNorth=25.11f;
-        const int staffBlock=5,northRecords=6,westScreen=7,southBed=8,orthoBlock=9,lungBlock=10;
+        const int eastLobbyBlock=0,treatmentBlock=3,staffBlock=5,northRecords=6,westScreen=7,southBed=8,orthoBlock=9,lungBlock=10;
         const int firstFloorBlockMask=(1<<northRecords)-1;
         static readonly (int floor,float x,float z,float span,bool across)[] hallBlocks={
             (0,6.35f,14.408f,3.3f,false),(0,-6.35f,15.086f,3.3f,false),(0,-6.35f,24.692f,3.3f,false),
@@ -184,18 +184,19 @@ namespace Ponyeo {
         };
         BoxCollider lungBedBarrier,southBedBarrier;
 
-        // Both seals still block navigation at full height. Only the IV patient's
-        // arcing shot can clear the rail, and only over the actual width of the bed.
-        internal Collider RetchAcrossBed(Vector3 from,Vector3 to){
-            var up=Vector3.up*1.36f;
-            if(!Physics.Linecast(from+up,to+up,out var entry,1,QueryTriggerInteraction.Ignore))return null;
-            var wall=entry.collider;
-            if(wall!=lungBedBarrier&&wall!=southBedBarrier)return null;
-            if(!Physics.Linecast(to+up,from+up,out var exit,1,QueryTriggerInteraction.Ignore)||exit.collider!=wall)return null;
-            var frame=wall.transform;
-            float center=wall==lungBedBarrier?.46f:-.51f;
-            return Mathf.Abs(frame.InverseTransformPoint(entry.point).x-center)<1.04f&&
-                   Mathf.Abs(frame.InverseTransformPoint(exit.point).x-center)<1.04f?wall:null;
+        // Test the whole barrier, including the cart end, regardless of which way
+        // Horora is facing or how wide her weapon sweep is.
+        internal BoxCollider BedBetween(Vector3 from,Vector3 to){
+            bool Crosses(BoxCollider bed){
+                if(!bed||!bed.enabled||!bed.gameObject.activeInHierarchy)return false;
+                var a=bed.transform.InverseTransformPoint(from);
+                var b=bed.transform.InverseTransformPoint(to);
+                if(a.z*b.z>=0)return false;
+                float x=Mathf.Lerp(a.x,b.x,a.z/(a.z-b.z));
+                return Mathf.Abs(x-bed.center.x)<=bed.size.x*.5f;
+            }
+            if(Crosses(lungBedBarrier))return lungBedBarrier;
+            return Crosses(southBedBarrier)?southBedBarrier:null;
         }
 
         // Local X crosses the hall, local +Z follows it. Floor 1 props already have
@@ -323,22 +324,41 @@ namespace Ponyeo {
         }
         int knownHallBlocks;
         void CheckHallBlocks(){
-            if(level>1||!Entered||BlockInput)return;
+            if(level<0||level>1||!Entered||BlockInput)return;
             var floor=floors[level].transform;
-            var pos=floor.InverseTransformPoint(player.transform.position);
-            var look=floor.InverseTransformDirection(player.view.transform.forward);
+            var cam=player.view;
+            bool Visible(Vector3 point){
+                var v=cam.WorldToViewportPoint(point);
+                if(v.z<cam.nearClipPlane||v.z>cam.farClipPlane||v.x<=0||v.x>=1||v.y<=0||v.y>=1)return false;
+                // The furniture's own box encloses the sample. A nearer door or wall hides it.
+                return !Physics.Linecast(cam.transform.position,point,out var hit,1,QueryTriggerInteraction.Ignore)||
+                    hit.collider.bounds.Contains(point);
+            }
+            int before=knownHallBlocks;
             for(int i=0;i<hallBlocks.Length;i++){
                 int bit=1<<i;
-                if(hallBlocks[i].floor!=level||(knownHallBlocks&bit)!=0)continue;
                 var block=hallBlocks[i];
-                // Stay between the two corridor walls. Allow approaches from either end.
-                bool across=block.across;
-                float distance=across?block.x-pos.x:block.z-pos.z;
-                float offset=across?block.z-pos.z:block.x-pos.x;
-                if(Mathf.Abs(offset)>block.span*.5f||Mathf.Abs(distance)>2.8f||
-                   Mathf.Sign(distance)*(across?look.x:look.z)<.45f)continue;
-                knownHallBlocks|=bit;
-                if(ReadControls){PlayerPrefs.SetInt(hallKey,knownHallBlocks);PlayerPrefs.Save();}
+                if(block.floor!=level||(knownHallBlocks&bit)!=0)continue;
+                // Probe the furniture, not the invisible ceiling-height navigation seal.
+                var center=floor.TransformPoint(block.x,0,block.z);
+                var width=(block.across?floor.forward:floor.right)*block.span;
+                bool bed=i==lungBlock||i==southBed;
+                float top=bed ? .98f : 1.62f;
+                bool Seen(float offset,float height)=>Visible(center+width*offset+floor.up*height);
+                // Some rows have a rack or cart in front of the barrier marked on the map.
+                bool FrontRow()=>i switch{
+                    eastLobbyBlock=>Visible(floor.TransformPoint(5.82f,1.62f,15.53f))||
+                                    Visible(floor.TransformPoint(7.38f,1.62f,15.53f)),
+                    treatmentBlock=>Visible(floor.TransformPoint(6.63f,1.34f,18.94f)),
+                    northRecords=>Visible(floor.TransformPoint(-1.98f,1.98f,33.02f))||Seen(.4f,1.83f),
+                    _=>false
+                };
+                if(Seen(0,bed ? .84f : 1.24f)||Seen(-.36f,.86f)||Seen(.36f,.86f)||
+                   Seen(-.22f,top)||Seen(.22f,top)||FrontRow())knownHallBlocks|=bit;
+            }
+            if(before!=knownHallBlocks&&ReadControls){
+                PlayerPrefs.SetInt(hallKey,knownHallBlocks);
+                PlayerPrefs.Save();
             }
         }
 

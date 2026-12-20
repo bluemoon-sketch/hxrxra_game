@@ -1,6 +1,8 @@
 Shader "Horora/MirrorGrin" {
     Properties {
         [MainTexture] _BaseMap("Face",2D)="white"{}
+        [NoScaleOffset] _FaceMap("Face light thresholds",2D)="black"{}
+        [NoScaleOffset] _ActorLUT("Actor lighting",2D)="white"{}
         _BaseColor("Room tint",Color)=(.1,.12,.18,1)
         _Grin("Smile",Range(0,1))=0
         _Tears("Tears",Range(0,1))=0
@@ -13,14 +15,15 @@ Shader "Horora/MirrorGrin" {
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "../Art/ActorToon.hlsl"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             CBUFFER_START(UnityPerMaterial)
             float4 _BaseColor;
             float4x4 _WorldToHead;
             float _Grin,_Tears;
             CBUFFER_END
-            struct V { float4 position:SV_POSITION; float2 uv:TEXCOORD0; };
-            V vert(float4 p:POSITION,float2 uv:TEXCOORD0){
+            struct V { float4 position:SV_POSITION; float2 uv:TEXCOORD0; float3 normal:TEXCOORD1; float3 world:TEXCOORD2; };
+            V vert(float4 p:POSITION,float3 normal:NORMAL,float2 uv:TEXCOORD0){
                 // Round the chin only on the reflected face. Fade before the neck seam and lower lip.
                 float3 world=TransformObjectToWorld(p.xyz);
                 float3 jaw=mul(_WorldToHead,float4(world,1)).xyz;
@@ -31,7 +34,10 @@ Shader "Horora/MirrorGrin" {
                 world+=_WorldToHead[1].xyz*lift;
                 // Keep the original planar face projection locked to the mouth.
                 uv.y+=lift*(973.0/1586.0);
-                V o;o.position=TransformWorldToHClip(world);o.uv=uv;return o;
+                V o;o.position=TransformWorldToHClip(world);o.uv=uv;
+                o.normal=TransformObjectToWorldNormal(normal);
+                o.world=world;
+                return o;
             }
             float disk(float2 d,float r){return 1-smoothstep(r-.6,r+.6,length(d));}
             half4 frag(V i):SV_Target{
@@ -40,7 +46,10 @@ Shader "Horora/MirrorGrin" {
                 float a=abs(p.x);
                 float s=_Grin;
                 float3 tex=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).rgb;
-                float3 color=tex*_BaseColor.rgb;
+                float3 view=GetWorldSpaceNormalizeViewDir(i.world);
+                float3 n=normalize(i.normal);
+                n*=dot(n,view)<0?-1:1;
+                float3 color=PortraitFace(tex,i.world,n,view,p/92,1)*PortraitExposure(_BaseColor.rgb);
                 float mask=1-smoothstep(.64,1.05,length((p-float2(0,26))/float2(87,81)));
                 float3 cold=tex*float3(.49,.49,.55);
                 float2 eye=float2(a-47,p.y-2);

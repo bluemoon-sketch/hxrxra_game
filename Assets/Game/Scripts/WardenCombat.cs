@@ -61,12 +61,12 @@ namespace Ponyeo {
             return true;
         }
 
-        // One radial visibility map for both the floor shader and the hit test.
-        // Static barriers cut the warning off instead of showing damage through a wall.
-        void SampleFloor(){
+        // Clearance limits damage and impact effects.
+        // The warning itself draws the full shape underneath furniture.
+        void SampleFloor(float radiusOverride=0){
             ranges??=new float[SamplesAround];
             bool arc=SweepingArm;
-            float radius=arc?SwipeReach:Radius;
+            float radius=radiusOverride>0?radiusOverride:arc?SwipeReach:Radius;
             bool lane=pattern is Pattern.Lane or Pattern.Feint;
             float reach=(lane?Mathf.Sqrt(HalfWidth*HalfWidth+LaneLength*LaneLength):radius)+.01f;
             for(int i=0;i<SamplesAround;i++){
@@ -83,7 +83,7 @@ namespace Ponyeo {
             clearance.SetPixelData(ranges,0);
             clearance.Apply(false);
             var floor=strikeOrigin;
-            floor.y=tour.floors[0].transform.position.y+.048f;
+            floor.y=tour.floors[tour.level].transform.position.y+.048f;
             warning.SetVector("_Origin",floor);
             warning.SetVector("_Forward",strikeForward);
             warning.SetVector("_Zone",new Vector4(radius,HalfWidth,LaneLength,lane?1:0));
@@ -93,11 +93,12 @@ namespace Ponyeo {
             PrepareStrikeFX(floor,lane);
         }
 
-        bool InsideWarning(Vector3 position){
+        bool InsideWarning(Vector3 position,float radiusOverride=0){
             var offset=Flat(position-strikeOrigin);
             float along=Vector3.Dot(offset,strikeForward);
             float across=Vector3.Dot(offset,Vector3.Cross(Vector3.up,strikeForward));
             if(SweepingArm?offset.sqrMagnitude>SwipeReach*SwipeReach||along<SwipeCos*offset.magnitude:
+                radiusOverride>0?offset.sqrMagnitude>radiusOverride*radiusOverride:
                 WindingSweep?offset.sqrMagnitude>Radius*Radius:
                 along<0||along>LaneLength||Mathf.Abs(across)>HalfWidth)return false;
             float angle=Mathf.Repeat(Mathf.Atan2(offset.z,offset.x)/(2*Mathf.PI),1);
@@ -396,10 +397,9 @@ namespace Ponyeo {
         Matrix4x4[] chipMatrices;
         Mesh fragment;
         Material fragmentMaterial;
-        void StartFracture(){
+        void StartFracture(float reach=1.5f){
             // Centre the split between the two fists. Shorten the reach at a wall.
             var floor=(Vector3)warning.GetVector("_Origin");
-            float reach=1.5f;
             if(Physics.Raycast(floor+Vector3.up*.12f,strikeForward,out var wall,reach,1,QueryTriggerInteraction.Ignore))
                 reach=Mathf.Max(0,wall.distance-.1f);
             warning.SetFloat("_Contact",reach);
@@ -490,8 +490,9 @@ namespace Ponyeo {
         WardMonster displayedBoss;
         void DrawBossHealth(){
             if(Event.current.type!=EventType.Repaint)return;
-            WardMonster boss=null;
-            if(level==1&&upperActors!=null){
+            WardMonster boss=thoracicHunter;
+            if(boss){if(InSequence||boss.HP==0)return;}
+            else if(level==1&&upperActors!=null){
                 foreach(var m in upperActors){
                     if(!m.UpperBoss||!m.isActiveAndEnabled||!m.Pursuing)continue;
                     var pos=player.transform.position;
@@ -500,11 +501,12 @@ namespace Ponyeo {
             }else if(WardenBattle&&electricalWarden&&electricalWarden.isActiveAndEnabled&&electricalWarden.Pursuing)
                 boss=electricalWarden;
             if(!boss)return;
-            string label=boss.upperKind switch {
+            string label=boss==thoracicHunter?"크롤러":boss.upperKind switch {
                 UpperKind.Surgeon=>"수술전문의",UpperKind.Internist=>"내과의사",UpperKind.Spider=>"거미 환자",_=>"워든"
             };
-            int divisions=boss.Upper?boss.maxHP:WardMonster.WardenEscapeHits;
-            float health=boss.Upper?(float)boss.HP/divisions:boss.WardenHealth;
+            bool segmented=boss.Upper||boss==thoracicHunter;
+            int divisions=segmented?boss.maxHP:WardMonster.WardenEscapeHits;
+            float health=segmented?(float)boss.HP/divisions:boss.WardenHealth;
             if(displayedBoss!=boss){displayedBoss=boss;trailingHealth=health;}
             trailingHealth=Mathf.MoveTowards(Mathf.Max(health,trailingHealth),health,Time.deltaTime*.075f);
             float y=uiBounds.yMin+43;

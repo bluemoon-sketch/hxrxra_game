@@ -63,6 +63,38 @@ namespace Ponyeo {
         Vector3 backDirection;
         bool backing;
         Collider retchBed;
+        float retchDistance;
+        // Check again at impact, even if the player swung before this frame's AI tick.
+        bool BehindBed=>upperKind==UpperKind.IV&&tour&&tour.player&&
+            tour.BedBetween(transform.position,tour.player.transform.position);
+
+        bool GuardBed(float dt){
+            var target=tour.player.transform.position;
+            // Keep the original firing lane until the attack and its recovery animation finish.
+            var bed=attacking?retchBed:tour.BedBetween(transform.position,target);
+            if(retchBed!=bed){
+                if(retchBed)Pursuing=false;
+                retchBed=bed;
+                path.Reset();
+            }
+            if(!bed)return false;
+            if(sweep!=Sweep.None||closedDoors.Count>0)ClearDoors();
+            cooldown-=dt;
+            if(recover>0)recover-=dt;
+            var delta=Flat(target-transform.position);
+            if(!attacking){
+                if(!tour.Entered||delta.sqrMagnitude>WardBile.Range*WardBile.Range||!tour.SoundPathOpen(transform.position)){
+                    Pursuing=false;
+                    Turn(bed.transform.forward*Mathf.Sign(Vector3.Dot(bed.transform.forward,delta)),dt);
+                    Play("Idle");
+                    return true;
+                }
+                Track(target);
+            }
+            if(recover<=0)UpperCombat(dt,true,delta);
+            return true;
+        }
+
         bool CastCharging=>upperKind==UpperKind.Cast&&attacking&&strike.clip=="AttackHammer"
             &&rushRate>0&&attackTime>=RushStart&&attackTime<RushEnd;
         int moveIndex;
@@ -155,7 +187,10 @@ namespace Ponyeo {
                 rushSkip=travel<2.08f?.6f:travel<4.65f?.3f:0;
                 rushRate=(RushEnd-RushStart-rushSkip)*CastRushSpeed/travel;
             }
-            if(move.clip=="AttackRetch")nextRetch=Time.time+6;
+            if(move.clip=="AttackRetch"){
+                nextRetch=Time.time+6;
+                retchDistance=distance;
+            }
             if(upperKind is UpperKind.Oxygen or UpperKind.Cast)BeginPatientFX();
             Play(move.clip,.075f,true);
         }
@@ -213,7 +248,7 @@ namespace Ponyeo {
                 if(!contact&&before<=strike.end&&phase>=strike.start){
                     if(strike.clip=="AttackRetch"){
                         contact=true;
-                        WardBile.Launch(this,patientHead,strike.damage,contactSound,retchBed);
+                        WardBile.Launch(this,patientHead,strike.damage,contactSound,retchBed,retchDistance);
                     }else TryUpperContact();
                 }
                 if(latch&&phase>=strike.end&&phase<.75f&&!draining){
@@ -242,7 +277,7 @@ namespace Ponyeo {
             }
             Turn(delta,dt);
             // Hold firing distance between volleys. Only close in when out of range or obstructed.
-            if(next.clip=="AttackRetch"&&Time.time<nextRetch){Play("Idle");return;}
+            if(!retchBed&&next.clip=="AttackRetch"&&Time.time<nextRetch){Play("Idle");return;}
             if(cooldown>0||Vector3.Dot(transform.forward,delta.normalized)<(range>2?.998f:.94f)){Play("Idle");return;}
             StartUpperStrike(next,distance);
             if(next.clip!="AttackRetch")moveIndex=(moveIndex+1)%Moves.Length;

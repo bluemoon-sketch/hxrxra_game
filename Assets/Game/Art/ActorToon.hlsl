@@ -1,0 +1,75 @@
+#ifndef HORORA_ACTOR_TOON_INCLUDED
+#define HORORA_ACTOR_TOON_INCLUDED
+
+// A portrait key stays above camera left even in rooms without a sun.
+half3 PortraitKey() {
+    return TransformViewToWorldDir(half3(-.55, .61, .57), true);
+}
+
+TEXTURE2D(_FaceMap); SAMPLER(sampler_FaceMap);
+TEXTURE2D(_ActorLUT); SAMPLER(sampler_ActorLUT);
+
+// The LUT's adjacent warm/cool rows blend in hardware. Level zero also
+// permits sampling from the clustered light loop with nonuniform branches.
+#define ROW_FACE 0
+#define ROW_HAIR 1
+#define ROW_CLOTH 2
+#define ROW_SKIN 3
+#define ROW_WARD 4
+#define ROW_PATIENT 5
+#define ROW_GHOST 6
+#define ROW_HAND 7
+half4 LightRamp(half row, half light, half cool) {
+    float2 uv = float2((saturate(light)*255+.5)/256, (row*2+.5+saturate(cool))/16);
+    return SAMPLE_TEXTURE2D_LOD(_ActorLUT,sampler_ActorLUT,uv,0);
+}
+
+half4 ReadPortrait(float2 face) {
+    return SAMPLE_TEXTURE2D(_FaceMap,sampler_FaceMap,face*float2(.5,-.5)+.5);
+}
+
+// RG encode the angle where each cheek leaves shadow. The B channel
+// keeps the eyes legible through the main shadow transition.
+half FaceLight(half4 map, half side, half direct) {
+    half cutoff=lerp(map.g,map.r,saturate(.5+.75*side));
+    half light=smoothstep(cutoff-.065,cutoff+.065,direct);
+    return lerp(.19+.71*light,.94,map.b*.86);
+}
+
+// Ink inside the silhouette, using mesh normals only. A normal map must
+// never draw a line around individual pores or threads.
+half3 InkContour(half3 color, float facing, half weight) {
+    float pixel = clamp(fwidth(facing), .015, .38);
+    float width = min(.31, .10 + .76 * pixel);
+    float feather = .026 + .4 * pixel;
+    float ink = 1 - smoothstep(width - feather, width + feather, abs(facing));
+    return lerp(color, color * half3(.145,.075,.18), ink * weight);
+}
+
+half3 CostumeGradient(float height) {
+    half3 lower = lerp(half3(.68,.70,.85), half3(.95,.96,1), smoothstep(.02,.97,height));
+    return lerp(lower, half3(1.06,1.01,.99), smoothstep(.97,1.58,height));
+}
+
+// Lift the cool hospital tint while keeping the bright flashback palette.
+half3 PortraitExposure(half3 tint) {
+    half night = 1 - smoothstep(.17, .68, tint.g);
+    return tint * lerp(half3(1,1,1), half3(2.32,1.91,1.59), night);
+}
+
+half3 PortraitFace(half3 base, float3 world, half3 normalWS, half3 viewWS, float2 face, half cool) {
+    // Recover the head's horizontal axis from the front projection, even
+    // when the head turns independently of the body or is seen in a mirror.
+    float2 dx=ddx(face),dy=ddy(face);
+    float3 right=ddx(world)*dy.y-ddy(world)*dx.y;
+    right*=sign(dx.x*dy.y-dx.y*dy.x)*rsqrt(max(dot(right,right),1e-20));
+    half3 key=PortraitKey();
+    half4 map=ReadPortrait(face);
+    half light=FaceLight(map,dot(key,right),.49+.18*dot(normalWS,key));
+    half3 shade=LightRamp(ROW_FACE,light,cool).rgb;
+    half3 skin=base*shade*half3(1.13,1.04,1.015);
+    skin+=base*map.b*half3(.15,.12,.14);
+    return InkContour(skin,dot(normalWS,viewWS),.64*(1-map.b));
+}
+
+#endif

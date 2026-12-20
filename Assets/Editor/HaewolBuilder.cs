@@ -89,7 +89,9 @@ public static class HaewolBuilder {
             }
             Surface(e.key,c,n is "Sea" or "Ivory" or "Loam" or "Teal"?Art+"Peeling.png":map==null?null:"Assets/Game/Art/Textures/"+map+".png",glow,n=="GlassDoor"?.31f:n=="Rain"?.285f:1);
         }
-        foreach(string n in names.Concat(new[]{"Sanatorium","Wheelchair","Monitor"}))Surface(n,Color.white,Art+n+".png");
+        var wardSkin=Resources.Load<Shader>("WardSkin");
+        foreach(string n in names)Surface(n,Color.white,Art+n+".png").shader=wardSkin;
+        foreach(string n in new[]{"Sanatorium","Wheelchair","Monitor"})Surface(n,Color.white,Art+n+".png");
         foreach(string n in new[]{"Tile","Storm","Sanatorium","ForestFloor"}){
             var path=Art+n+".png";
             var tex=(TextureImporter)AssetImporter.GetAtPath(path);

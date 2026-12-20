@@ -103,9 +103,16 @@ namespace Ponyeo {
             Put("SmallSack",-15.43f,.002f,27.92f,11,true);
             Put("GuardKeys",-11.85f,1.48f,29.868f,180);
             Put("GuardHooks",-11.85f,1.21f,29.835f,180);
+            var blank = Resources.Load<GameObject>("ExamKey/Blank");
             for (int i=0;i<guardKeys.Length;i++) {
-                var hook = Put(guardKeys[i].model,-11.85f+(i-1)*.248f,1.148f,29.82f,180);
-                hangingKeys[i] = hook.GetComponentInChildren<MeshRenderer>();
+                var hook = new GameObject(guardKeys[i].model).transform;
+                hook.SetParent(office,false);
+                hook.localPosition = new Vector3(-11.85f+(i-1)*.248f,1.222f,29.82f);
+                hook.localRotation = Quaternion.Euler(0,180,0);
+                var key = Instantiate(blank,hook,false);
+                key.layer = 11;
+                hangingKeys[i] = key.GetComponent<MeshRenderer>();
+                hangingKeys[i].sharedMaterial = Resources.Load<Material>("WardClutter/"+guardKeys[i].model);
                 var spark = PickupSparkle(hook,hook.position+Vector3.back*.025f);
                 spark.transform.localScale *= .4f;
                 var glow=spark.GetComponentInChildren<Light>(true);

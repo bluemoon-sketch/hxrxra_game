@@ -51,12 +51,16 @@ namespace Ponyeo {
             // Keep each entrance independently discoverable on the 2F map.
             HospitalDoor ClinicDoor(float x,float z)=>doors.Single(d=>d.transform.parent==floors[1].transform&&
                 (d.transform.localPosition-new Vector3(x,.026f,z)).sqrMagnitude<.0025f);
+            clinicLocks.Add(ClinicDoor(-11.6f,35.5f),DoorLock.Pediatrics);
             clinicLocks.Add(ClinicDoor(8.5f,27.7f),DoorLock.OrthoNorth);
             clinicLocks.Add(ClinicDoor(8.5f,22.2f),DoorLock.OrthoSouth);
-            clinicLocks.Add(ClinicDoor(5,27.7f),DoorLock.Endoscopy2Hall);
-            clinicLocks.Add(ClinicDoor(2.5f,24.5f),DoorLock.Endoscopy2Recovery);
+            scopeHall=ClinicDoor(5,27.7f);
+            clinicLocks.Add(scopeHall,DoorLock.Endoscopy2Hall);
+            clinicLocks.Add(ClinicDoor(-2.5f,15),DoorLock.DressingNorth);
+            PrepareScopeAccess(ClinicDoor(-2.5f,24.5f),ClinicDoor(2.5f,24.5f));
             PrepareBoards(ClinicDoor(7,35.5f),DoorLock.NeurologyBoards,true);
-            PrepareBoards(ClinicDoor(12.7f,35.5f),DoorLock.ThoracicBoards,true);
+            thoracicDoor=ClinicDoor(12.7f,35.5f);
+            PrepareBoards(thoracicDoor,DoorLock.ThoracicBoards,true);
             stairwell=Instantiate(Resources.Load<GameObject>("Stairwell"),transform,false).transform;
             for(int i=0;i<floors.Length;i++){
                 var floor=floors[i].transform;
@@ -110,6 +114,7 @@ namespace Ponyeo {
                 var window=floor.Cast<Transform>().Single(t=>t.name=="Sash"&&t.localPosition.x>15&&t.localPosition.z>35.5f);
                 window.GetComponentInChildren<MeshFilter>(true).sharedMesh=
                     Resources.Load<GameObject>("ThoracicSash").GetComponentInChildren<MeshFilter>(true).sharedMesh;
+                PrepareThoracicItems(window);
             }
             if(dest==1&&!endoscopy)
                 endoscopy=Instantiate(Resources.Load<GameObject>("Endoscopy"),floors[1].transform,false);

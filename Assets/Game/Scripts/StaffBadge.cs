@@ -15,7 +15,7 @@ namespace Ponyeo {
         Mesh inspectionMesh;
         Matrix4x4 inspectionPose;
         Material badgePrint,badgeViewer;
-        Texture2D badgeArt,rotateIcon;
+        Texture2D badgeArt,rotateIcon,ringInscription;
         RenderTexture badgeImage;
         Vector2 badgeAngles;
         bool badgeDirty;
@@ -66,10 +66,13 @@ namespace Ponyeo {
                 ?fuseMesh.GetComponent<MeshRenderer>().sharedMaterial.GetTexture("_MetallicGlossMap")
                 :Texture2D.blackTexture);
             int key=System.Array.FindIndex(guardKeys,k=>k.view==kind);
-            if(medicine||key>=0||kind is ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.Fuse or ItemView.RustyExamKey or ItemView.CleanExamKey or ItemView.Cheese){
+            if(medicine||key>=0||kind is ItemView.DiamondRing or ItemView.EndoscopyKey or ItemView.PediatricKey or ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.Fuse or ItemView.RustyExamKey or ItemView.CleanExamKey or ItemView.Cheese){
                 // Read the imported mesh even when unequipped. Ignore the player's hand pose.
                 var part=medicine?medicine:key>=0?hangingKeys[key]:kind switch{
                     ItemView.Cheese=>Resources.Load<GameObject>("Cheese/Wedge").GetComponentInChildren<MeshRenderer>(),
+                    ItemView.DiamondRing=>ringDrop.GetComponentInChildren<MeshRenderer>(true),
+                    ItemView.EndoscopyKey=>scopeDrop.GetComponentInChildren<MeshRenderer>(true),
+                    ItemView.PediatricKey=>pediatricKey.GetComponentInChildren<MeshRenderer>(true),
                     ItemView.EmergencyKey=>keyMesh.GetComponent<MeshRenderer>(),
                     ItemView.GeneratorKey=>generatorKeyMesh.GetComponent<MeshRenderer>(),
                     ItemView.Fuse=>fuseMesh.GetComponent<MeshRenderer>(),
@@ -83,8 +86,12 @@ namespace Ponyeo {
                 badgeViewer.mainTexture=kind==ItemView.Cheese?Resources.Load<Texture2D>("Cheese/Gold"):part.sharedMaterial.GetTexture("_BaseMap");
                 var pose=kind switch{
                     ItemView.Cheese=>Quaternion.Euler(0,0,-9)*Quaternion.Euler(-35,0,0)*Quaternion.Euler(0,208,0),
+                    ItemView.DiamondRing=>Quaternion.Euler(-31,-26,12),
+                    ItemView.PharmacyKey or ItemView.StorageKey or ItemView.InjectionKey or
+                    ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.EndoscopyKey or
                     ItemView.RustyExamKey or ItemView.CleanExamKey=>Quaternion.AngleAxis(180,Vector3.up)*Quaternion.AngleAxis(-24,Vector3.forward),
-                    ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.Fuse=>Quaternion.AngleAxis(-24,Vector3.forward),
+                    ItemView.Fuse=>Quaternion.AngleAxis(-24,Vector3.forward),
+                    ItemView.PediatricKey=>Quaternion.Euler(0,180,0),
                     ItemView.Medicine=>Quaternion.identity,
                     ItemView.Torch=>Quaternion.AngleAxis(130,Vector3.forward)*Quaternion.AngleAxis(-24,Vector3.right),
                     _=>Quaternion.AngleAxis(-34,Vector3.forward)*Quaternion.AngleAxis(kind==ItemView.Crowbar?18:-13,Vector3.up)
@@ -118,6 +125,16 @@ namespace Ponyeo {
             int key=System.Array.FindIndex(guardKeys,k=>k.view==rotatingItem);
             if(key>=0){
                 ReleaseDoor(guardKeys[key].door,guardKeyCheckpoint);
+                PlayItemPickup();
+            }else if(rotatingItem==ItemView.PediatricKey){
+                ReleaseDoor(DoorLock.Pediatrics);
+                PlayItemPickup();
+                BeginCrawlerEncounter();
+            }else if(rotatingItem==ItemView.EndoscopyKey){
+                ReleaseDoor(scopeLocks);
+                PlayItemPickup();
+            }else if(rotatingItem==ItemView.DiamondRing){
+                RememberLoot(CrawlerLoot.Ring);
                 PlayItemPickup();
             }else if(rotatingItem==ItemView.Fuse){
                 TakeGeneratorFuse();
@@ -172,6 +189,11 @@ namespace Ponyeo {
             var model=Matrix4x4.Rotate(turn)*inspectionPose;
             var view=Matrix4x4.TRS(Vector3.back,Quaternion.identity,new Vector3(1,1,-1));
             var projection=GL.GetGPUProjectionMatrix(Matrix4x4.Ortho(-.075f,.075f,-.075f,.075f,.01f,2),true);
+            // Rebind after an editor reload while the inspection window is open.
+            bool jewelry=rotatingItem==ItemView.DiamondRing;
+            if(jewelry&&!ringInscription)ringInscription=Resources.Load<Texture2D>("WardClutter/Inscription");
+            badgeViewer.SetFloat("_Jewelry",jewelry?1:0);
+            badgeViewer.SetTexture("_Inscription",jewelry?ringInscription:Texture2D.blackTexture);
             badgeViewer.SetMatrix("_ObjectToClip",projection*view*model);
             badgeViewer.SetMatrix("_Orientation",model);
             using var cmd=new CommandBuffer{name="Item inspection"};
@@ -202,6 +224,9 @@ namespace Ponyeo {
                 GUI.DrawTexture(uiBounds,Texture2D.whiteTexture);
                 GUI.color=Color.white;
                 GUI.DrawTexture(new Rect(336,56,608,608),badgeImage);
+                if(rotatingItem==ItemView.DiamondRing)SafeText(new Rect(370,30,540,46),ringName,26,Color.white);
+                if(rotatingItem==ItemView.EndoscopyKey)SafeText(new Rect(370,30,540,46),scopeKeyName,26,Color.white);
+                if(rotatingItem==ItemView.PediatricKey)SafeText(new Rect(370,30,540,46),pediatricKeyName,26,Color.white);
                 foreach(var key in guardKeys)
                     if(key.view==rotatingItem)SafeText(new Rect(370,30,540,46),key.label,26,Color.white);
             }

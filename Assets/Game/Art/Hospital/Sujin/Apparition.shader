@@ -4,10 +4,12 @@ Shader "Horora/Sujin Apparition" {
         [Normal] _BumpMap ("Surface", 2D) = "bump" {}
         [NoScaleOffset] _Expressions ("Closed / scream", 2D) = "white" {}
         [NoScaleOffset] _GrinMap ("Approach smile", 2D) = "white" {}
+        [NoScaleOffset] _FaceMap ("Face light thresholds",2D)="black"{}
+        [NoScaleOffset] _ActorLUT ("Actor lighting",2D)="white"{}
         _Smile ("Smile", Range(0,1)) = 0
         _Scream ("Lunge", Range(0,1)) = 0
         _Visibility ("Visibility", Range(0,1)) = 1
-        _Glow ("Cold rim", Range(0,2)) = .37
+        _Glow ("Spectral haze", Range(0,2)) = .37
         _FloorY ("Floor elevation", Float) = 0
     }
     SubShader {
@@ -20,6 +22,7 @@ Shader "Horora/Sujin Apparition" {
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            #include "../../ActorToon.hlsl"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
             TEXTURE2D(_Expressions); SAMPLER(sampler_Expressions);
@@ -311,22 +314,25 @@ Shader "Horora/Sujin Apparition" {
                 float hash=frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711056,.00583715))));
                 float w=smoothstep(.03,.30,i.height);
                 clip(_Visibility*lerp(.12,1.01,w)-hash-.0001);
-                float3 n=normalize(i.normal);
+                float3 surface=normalize(i.normal);
+                float3 n=surface;
                 float3 t=normalize(i.tangent.xyz);
                 half3 detail=UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,i.uv),.65);
                 n=normalize(n*detail.z+t*detail.x+cross(n,t)*i.tangent.w*detail.y);
                 float3 v=GetWorldSpaceNormalizeViewDir(i.world);
                 n*=dot(n,v)<0?-1:1;
                 half3 c=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).rgb;
-                float key=saturate(.55+.46*dot(n,normalize(float3(.6,.84,.52))));
-                float rim=pow(1-saturate(dot(n,v)),3.2);
+                float3 smoothN=normalize(lerp(surface, n * (dot(n,surface)<0?-1:1), .22));
+                smoothN*=dot(smoothN,v)<0?-1:1;
+                half key=.5+.5*dot(smoothN,PortraitKey());
                 float luminous=smoothstep(.84,.98,c.g);
                 float grain=1+.011*sin(dot(i.world,float3(525,1300,80)))+.008*sin(i.world.y*1133);
-                half3 tint=c*half3(.77,.94,1.06)*(.28+.84*key)*grain;
-                tint+=half3(.32,.79,.88)*rim*_Glow*(.14+sqrt(c.g))*(1-w);
+                half3 tint=c*LightRamp(ROW_GHOST,key,.92).rgb*grain;
                 tint+=half3(.28,.78,1)*luminous*.3;
-                tint+=half3(.01,.043,.056)*(1-w);
+                tint+=half3(.02,.085,.11)*_Glow*(1-w);
                 float4 bind=i.portrait;
+                float2 faceUV=float2(bind.x-9,84-bind.y)/92;
+                half4 faceLight=ReadPortrait(faceUV);
                 float pixel=max(.25,.5*length(fwidth(bind.xyz)));
                 // Separate cotton from the blue skin and the teal trim.
                 if(bind.w<.5 && bind.y>-1070 && bind.y<-67 && abs(bind.x)<353) {
@@ -357,14 +363,18 @@ Shader "Horora/Sujin Apparition" {
                     }
                     half3 tone=SkinTone(bind.xyz,pixel,head);
                     tint=ChalkSkin(tint,c,paint,veins,inset,tone);
-                    if(head && bind.z>36 && abs(bind.x-9)<94 && bind.y>-65 && bind.y<148)
+                    if(head && bind.z>36 && abs(bind.x-9)<94 && bind.y>-65 && bind.y<148) {
                         tint=Expression(tint,c,bind.xyz,i.normal,tone);
+                        half light=FaceLight(faceLight,-.55,.38+.24*key);
+                        tint*=LightRamp(ROW_FACE,light,1).rgb;
+                    }
                 }
                 float joint=bind.w-2*step(1.5,bind.w);
                 float throat=(1-smoothstep(42,70,abs(bind.x-5)))*(1-smoothstep(0,48,abs(bind.y+62)));
                 throat*=1-smoothstep(44,71,abs(bind.z+23));
                 tint*=1-.6*throat;
                 tint=lerp(tint,half3(.074,.069,.068)*(.5+.6*key),saturate(joint));
+                tint=InkContour(tint,dot(surface,v),.82)*CostumeGradient(i.height);
                 return half4(MixFog(tint,i.fog),1);
             }
             ENDHLSL

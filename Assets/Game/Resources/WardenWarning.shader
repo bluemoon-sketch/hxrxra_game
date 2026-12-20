@@ -93,12 +93,14 @@ Shader "Hidden/Horora/WardenWarning" {
                 float2 p=i.local;
                 float r=length(p);
                 float angle=frac(atan2(i.delta.y,i.delta.x)/6.2831853+1);
-                float limit=SAMPLE_TEXTURE2D_LOD(_Clearance,sampler_Clearance,float2(angle,.5),0).r;
+                // Depth hides the floor under props. Only the impact respects the clearance map.
                 float edge=lerp(_Zone.x-r,min(_Zone.y-abs(p.x),min(p.y,_Zone.z-p.y)),_Zone.w);
-                edge=min(edge,limit-r);
                 if(_SwipeCos>0)edge=min(edge,p.y-_SwipeCos*r);
                 clip(edge);
                 if(_ImpactTime>=0){
+                    float limit=SAMPLE_TEXTURE2D_LOD(_Clearance,sampler_Clearance,float2(angle,.5),0).r;
+                    edge=min(edge,limit-r);
+                    clip(edge);
                     if(_Zone.w>0)return Rush(p,edge);
                     return Fracture(p,edge);
                 }

@@ -110,6 +110,14 @@ namespace Ponyeo {
             }
         }
 
+        internal void EaseRightWrist(){
+            if(!hand)return;
+            // A zero arc preserves the grip or planted palm as the forearm rolls.
+            float angle=Quaternion.Angle(hand.localRotation,wristRest);
+            if(angle<=32)return;
+            AlignRightWrist(0,Mathf.SmoothStep(0,1,Mathf.InverseLerp(32,90,angle)),118);
+        }
+
         void AlignRightWrist(float arc,float weight,float upperRollLimit=50f){
             // Preserve the IK joint positions. Transfer axial twist up the arm so
             // opposing bone rotations cannot collapse the skin at the wrist.

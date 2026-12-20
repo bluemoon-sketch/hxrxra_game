@@ -351,6 +351,7 @@ namespace Ponyeo {
             shove=close;
         }
         void LateUpdate(){
+            if(crawlMotion!=null){PoseCrawler();return;}
             if(HP<=0&&FatalUpper){CollapseUpper();return;}
             if(nest)TraceSpider();
             if(Upper&&RegularPatient)PlantPatientFeet();

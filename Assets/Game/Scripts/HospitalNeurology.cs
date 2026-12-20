@@ -14,7 +14,7 @@ namespace Ponyeo {
         CameraClearFlags savedClear;
         Color savedSky;
         int savedMask;
-        AudioClip torchOn,torchOff,figureSting;
+        AudioClip torchOn,torchOff,figureSting,roomShift;
         Light[] spillLights;
 
         internal bool PrepareNeurology(Transform room){
@@ -26,6 +26,7 @@ namespace Ponyeo {
             shriek=Resources.Load<AudioClip>("Foley/NeuroSpiderScream");
             sting=Resources.Load<AudioClip>("Foley/NeuroSpiderSting");
             figureSting=Resources.Load<AudioClip>("Foley/NeuroFigureSting");
+            roomShift=Resources.Load<AudioClip>("Foley/NeuroRoomShift");
             // These unshadowed ceiling lights reach through solid walls.
             var ward=floors[1].transform;
             var bounds=new Bounds(new Vector3(7.5f,1.83f,38.75f),new Vector3(6,3.66f,6.5f));
@@ -159,6 +160,7 @@ namespace Ponyeo {
 
         IEnumerator NeuroScare(){
             CutTorch(false);
+            if(roomShift)cues.PlayOneShot(roomShift,.8f);
             ApplyPlaces(false);
             var delta=places[0].root.position-player.transform.position;
             delta.y=0;
@@ -171,7 +173,7 @@ namespace Ponyeo {
             player.pitch=Mathf.Clamp(player.pitch,2,16);
             player.transform.rotation=Quaternion.Euler(0,player.yaw,0);
             player.PlaceCamera(1);
-            yield return new WaitForSeconds(.42f);
+            yield return new WaitForSeconds(2f);
             yield return NeuroLine(Line.NeuroDark);
             while(!ReadControls||paused||Keyboard.current==null||!(Down(Key.F)||Down(Key.Digit1)))yield return null;
             CutTorch(true);

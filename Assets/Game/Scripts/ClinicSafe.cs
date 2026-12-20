@@ -76,6 +76,10 @@ namespace Ponyeo {
             vault.Find("Door").SetParent(safeHinge,true);
             emergencyKey=vault.Find("Key").gameObject;
             keyMesh=emergencyKey.GetComponent<MeshFilter>();
+            // Both safes use the same pin. The keyhole sits 63 mm above the model origin.
+            keyMesh.sharedMesh=Resources.Load<GameObject>("ExamKey/Blank").GetComponent<MeshFilter>().sharedMesh;
+            emergencyKey.transform.localScale*=1.45f;
+            emergencyKey.transform.localPosition=new Vector3(-.112f,.312f-.063f*1.45f,.055f);
             noteMesh=vault.Find("Note").GetComponent<MeshFilter>();
             safeGlint=PickupSparkle(vault,vault.TransformPoint(-.14f,.135f,-.222f));
             // Short, softly tapered key tone, shared by mouse and keyboard input.
@@ -266,14 +270,10 @@ namespace Ponyeo {
             safeAim.x=Mathf.Clamp(safeAim.x,-.195f,.195f);
             safeAim.y=Mathf.Clamp(safeAim.y,-.14f,.14f);
             VaultCamera(insideDepth,insideFov,safeAim);
-            // The square generator key has a broad head and a straight blade next to the fuse.
-            bool onKey=inTrialSafe?
-                new Rect(-.161f,.021f,.098f,.099f).Contains(safeAim)||
-                new Rect(-.131f,-.103f,.038f,.13f).Contains(safeAim):
-                new Rect(-.154f,.003f,.083f,.116f).Contains(safeAim)||
-                new Rect(-.185f,-.008f,.058f,.088f).Contains(safeAim)||
-                new Rect(-.128f,-.115f,.03f,.13f).Contains(safeAim)||
-                new Rect(-.12f,-.108f,.055f,.05f).Contains(safeAim);
+            // Head, blade and teeth of the shared key, clear of the adjacent fuse.
+            bool onKey=new Rect(-.161f,.032f,.098f,.086f).Contains(safeAim)||
+                new Rect(-.128f,-.106f,.032f,.146f).Contains(safeAim)||
+                new Rect(-.145f,-.094f,.034f,.044f).Contains(safeAim);
             bool keyPresent=inTrialSafe?generatorKeyMesh.gameObject.activeSelf:emergencyKey.activeSelf;
             bool notePresent=!inTrialSafe||trialPaper.gameObject.activeSelf;
             safeTarget=keyPresent&&onKey?SafeTarget.Key:
@@ -292,7 +292,14 @@ namespace Ponyeo {
             SafeTarget.Fuse=>fuseMesh,
             _=>null
         };
+        SkinnedMeshRenderer[] outlineOccluders;
         void DrawSelectionOutline(){
+            // Repaint runs after both the camera boom and the animated player have settled.
+            if(Event.current.type!=EventType.Repaint)return;
+            if(InFlashback)UpdateSelectionOutline(roomSelection,roomSelection&&roomSelection==room.Computer?room.ComputerMask:default);
+            else if(InspectingSafe)UpdateSelectionOutline(SafeSelection);
+            else if(ViewingBoard)UpdateSelectionOutline(hoveredPaper);
+            else UpdateFocusOutline();
             if(selectionOutline&&outlinedMesh)GUI.DrawTexture(uiBounds,selectionOutline);
         }
         // The safe and bedroom share one silhouette, keyed by the actual selected object.
@@ -313,7 +320,8 @@ namespace Ponyeo {
             int w=Mathf.RoundToInt(h*cam.aspect);
             if(w<1||h<1){ReleaseSelectionOutline();return;}
             if(selectionOutline&&(selectionOutline.width!=w||selectionOutline.height!=h||!selectionOutline.IsCreated()))ReleaseSelectionOutline();
-            if(!skin&&parts==null&&selectionOutline&&outlinedMesh==target&&outlinedProjection==projection)return;
+            bool maskPlayer=!ViewingBoard&&!InspectingSafe&&player.visual;
+            if(!maskPlayer&&!skin&&parts==null&&selectionOutline&&outlinedMesh==target&&outlinedProjection==projection)return;
             if(!outlineInk){
                 outlineInk=new Material(Resources.Load<Shader>("ClinicSafe/SelectionOutline"));
                 safeMaterials.Add("SelectionOutline",outlineInk);
@@ -343,6 +351,16 @@ namespace Ponyeo {
                     else cmd.DrawMesh(mesh,Matrix4x4.identity,outlineInk,i,0);
                 }
                 cmd.Blit(mask,selectionOutline,outlineInk,1);
+                if(maskPlayer){
+                    outlineOccluders??=player.visual.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                    outlineInk.SetMatrix("_WorldToClip",GL.GetGPUProjectionMatrix(cam.projectionMatrix,true)*cam.worldToCameraMatrix);
+                    cmd.SetRenderTarget(selectionOutline);
+                    foreach(var piece in outlineOccluders){
+                        if(!piece||!piece.enabled||piece.forceRenderingOff||!piece.gameObject.activeInHierarchy||!piece.sharedMesh||
+                           (cam.cullingMask&(1<<piece.gameObject.layer))==0)continue;
+                        for(int i=0;i<piece.sharedMesh.subMeshCount;i++)cmd.DrawRenderer(piece,outlineInk,i,2);
+                    }
+                }
                 Graphics.ExecuteCommandBuffer(cmd);
             }
             RenderTexture.ReleaseTemporary(mask);

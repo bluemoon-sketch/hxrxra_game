@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         // Save stable IDs in discovery order, independently of puzzle completion.
-        enum RecordId { Letter, Reagents, Study, Appeal, DutyLog, PharmacyNote, TrialReport, GuardPhoto, MedicineMemo, SurgeonNotice, TrialRecruitment, VisitingNotice, MissingSuhyeon }
+        enum RecordId { Letter, Reagents, Study, Appeal, DutyLog, PharmacyNote, TrialReport, GuardPhoto, MedicineMemo, SurgeonNotice, TrialRecruitment, VisitingNotice, MissingSuhyeon, ParkJournal }
         Transform clinicBoard;
         readonly List<(RecordId id,MeshFilter paper,GameObject glow)> clinicNotices=new();
         Texture2D surgeonNotice,surgeonProfile;
@@ -81,6 +81,7 @@ namespace Ponyeo {
             RecordId.TrialRecruitment=>"임상시험 참여자 모집",
             RecordId.VisitingNotice=>"보호자 면회 제한 안내",
             RecordId.MissingSuhyeon=>"김수현 실종 전단지",
+            RecordId.ParkJournal=>"박정호의 수기",
             RecordId.Letter=>"박정호의 편지",
             RecordId.Reagents=>labTitles[0],
             RecordId.Study=>labTitles[1],
@@ -278,7 +279,9 @@ namespace Ponyeo {
             }
             var reaction=records.Contains(id)?null:SheetReaction(id);
             RegisterRecord(id);
-            if(id is RecordId.DutyLog or RecordId.PharmacyNote){
+            if(id==RecordId.ParkJournal){
+                journalGlow.SetActive(false);
+            }else if(id is RecordId.DutyLog or RecordId.PharmacyNote){
                 var sheet=id==RecordId.DutyLog?dutySheet:pharmacyNote;
                 sheet.gameObject.SetActive(false);
                 PlayItemPickup();
@@ -297,7 +300,7 @@ namespace Ponyeo {
             if(records.Count==0)return;
             var id=records[selectedRecord];
             if(id==RecordId.Letter)recordLetterOpen=true;
-            else if(SheetArt(id)){
+            else if(id==RecordId.ParkJournal||SheetArt(id)){
                 pageScroll=0;
                 openSheet=id;
             }
@@ -380,7 +383,8 @@ namespace Ponyeo {
             else{
                 var previous=GUI.matrix;
                 GUI.matrix=previous*Matrix4x4.TRS(preview.position,Quaternion.identity,Vector3.one*(preview.width/800));
-                DrawLabPage(id==RecordId.Reagents?0:1,0);
+                if(id==RecordId.ParkJournal)DrawParkJournal(0);
+                else DrawLabPage(id==RecordId.Reagents?0:1,0);
                 GUI.matrix=previous;
             }
         }

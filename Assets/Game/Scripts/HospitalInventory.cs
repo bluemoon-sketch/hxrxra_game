@@ -10,7 +10,7 @@ namespace Ponyeo {
         const int inventoryColumns=6,itemsPerPage=inventoryColumns*4;
         enum InventoryTab { Items, Records, Keys }
         InventoryTab inventoryTab;
-        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge, PharmacyKey, StorageKey, InjectionKey, Medicine, GeneratorKey, Fuse, Knight }
+        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge, PharmacyKey, StorageKey, InjectionKey, Medicine, GeneratorKey, Fuse, Knight, PediatricKey, EndoscopyKey, DiamondRing }
         const string cheeseKey=checkpoint+".cheese";
         const int startingCheese=20,cheeseHealing=50;
         int cheeseCount=startingCheese;
@@ -50,6 +50,10 @@ namespace Ponyeo {
             foreach(var key in guardKeys)
                 if((releasedDoors&key.door)!=0)
                     inventory.Add((key.label,Resources.Load<Texture2D>("WardClutter/"+key.model+"Icon"),full,key.view));
+            if((releasedDoors&DoorLock.Pediatrics)!=0)
+                inventory.Add((pediatricKeyName,Resources.Load<Texture2D>("WardClutter/PediatricKeyIcon"),full,ItemView.PediatricKey));
+            if((releasedDoors&scopeLocks)==scopeLocks)
+                inventory.Add((scopeKeyName,Resources.Load<Texture2D>("WardClutter/EndoscopyKeyIcon"),full,ItemView.EndoscopyKey));
             if(HasRustyExamKey)
                 inventory.Add(("두껍게 녹슨 열쇠",Resources.Load<Texture2D>("ExamKey/InventoryKey"),full,ItemView.RustyExamKey));
             if(lab.Complete)
@@ -63,6 +67,8 @@ namespace Ponyeo {
         void CollectItems(Rect full){
             if(chipState!=ChipState.Missing)inventory.Add((ChipName,chipArt,ChipFace(ItemView.Chip),ItemView.Chip));
             if(pawnLocation==pawnInBag)inventory.Add((pawnName,pawnArt,ChipFace(ItemView.Pawn),ItemView.Pawn));
+            if((crawlerLoot&CrawlerLoot.Ring)!=0)
+                inventory.Add((ringName,Resources.Load<Texture2D>("WardClutter/KeepsakeIcon"),full,ItemView.DiamondRing));
             if(hasKnight)inventory.Add((knightName,knightArt,ChipFace(ItemView.Knight),ItemView.Knight));
             // The badge print atlas contains both sides. Show only the front in the grid.
             if(HasStaffBadge)inventory.Add(("피가 묻은 사원증",badgeArt,new Rect(.003f,.003f,.494f,.994f),ItemView.Badge));
@@ -179,6 +185,9 @@ namespace Ponyeo {
         void DrawInventoryInfo(){
             var item=inventory[selectedItem];
             string description=item.view switch{
+                ItemView.EndoscopyKey=>"제2 내시경실 문을 여는 열쇠야.",
+                ItemView.DiamondRing=>"금색 반지 안쪽에 뭔가 새겨져 있어.",
+                ItemView.PediatricKey=>"곰인형 키링이 달린 소아청소년과 열쇠야.",
                 ItemView.PharmacyKey=>"조제실과 약국 사이의 문에 맞는 열쇠야.",
                 ItemView.StorageKey=>"직원 통로 끝에 있는 창고 열쇠야.",
                 ItemView.InjectionKey=>"주사실 옆문을 여는 열쇠야.",

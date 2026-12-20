@@ -39,7 +39,8 @@ namespace Ponyeo {
             if(fuseCount>0&&!FusesFull)Offer(FocusKind.Switch,fusePanel.transform);
             aimingFuses=focus.root==fusePanel.transform;
         }
-        void OpenReaderInventory(){
+        void OpenReaderInventory(HospitalDoor target=null){
+            readerDoor=target;
             player.StopLocomotion();
             readerNoticeUntil=0;
             usingReader=InventoryOpen=true;
@@ -55,6 +56,10 @@ namespace Ponyeo {
         void UseReader(ItemView kind){
             if(kind!=ItemView.ParkBadge){
                 readerNoticeUntil=Time.time+2f;
+                return;
+            }
+            if(readerDoor){
+                StartCoroutine(ScanScope(readerDoor));
                 return;
             }
             if(!mainOn&&(knownLocks&DoorLock.Upstairs)==0){
@@ -81,19 +86,19 @@ namespace Ponyeo {
 #endif
         }
 
-        IEnumerator TapParkBadge(){
+        IEnumerator TapParkBadge(Vector3? terminal=null){
             var card=new GameObject("Reader badge").transform;
-            card.SetParent(readerFace.parent,false);
+            card.SetParent(terminal.HasValue?floors[1].transform:readerFace.parent,false);
             // Keep the close-up card at 70% of the reader face, leaving the indicator visible.
-            card.localScale=Vector3.one*(readerFace.localScale.x*.7f);
+            card.localScale=Vector3.one*(terminal.HasValue?1.42f:readerFace.localScale.x*.7f);
             var model=Instantiate(badgeModel.gameObject,card,false);
             model.GetComponent<MeshRenderer>().sharedMaterial=parkPrint;
             model.layer=11;
             for(float t=0;t<1.18f;t+=Time.deltaTime){
                 float u=Mathf.SmoothStep(0,1,Mathf.Min(t/.4f,(1.18f-t)/.32f));
-                card.position=readerFace.position+Vector3.Lerp(new Vector3(.19f,-.40f,-.22f),new Vector3(.022f,-.033f,-.011f),u);
+                card.position=(terminal??readerFace.position)+Vector3.Lerp(new Vector3(.19f,-.40f,-.22f),new Vector3(.022f,-.033f,-.011f),u);
                 card.rotation=Quaternion.Euler(12*(1-u),-18*(1-u),Mathf.Lerp(-25,-9,u));
-                if(mainOn&&t<.4f&&t+Time.deltaTime>=.4f)cues.PlayOneShot(padClick,.58f);
+                if((terminal.HasValue||mainOn)&&t<.4f&&t+Time.deltaTime>=.4f)cues.PlayOneShot(padClick,.58f);
                 yield return null;
             }
             Destroy(card.gameObject);

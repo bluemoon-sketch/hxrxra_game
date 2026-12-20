@@ -2,6 +2,8 @@ Shader "Hidden/Horora/WardSkin" {
     Properties {
         [MainTexture] _BaseMap("Skin",2D)="white"{}
         [MainColor] _BaseColor("Tint", Color)=(1,1,1,1)
+        [NoScaleOffset] _FaceMap("Face light thresholds",2D)="black"{}
+        [NoScaleOffset] _ActorLUT("Actor lighting",2D)="white"{}
         [Normal] _BumpMap("Normal Map", 2D)="bump"{}
         _BumpScale("Normal Strength", Float)=1
         _DetailMask("Detail Mask", 2D)="white"{}
@@ -35,18 +37,92 @@ Shader "Hidden/Horora/WardSkin" {
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _LIGHT_COOKIES
+            #pragma multi_compile_fragment _ _LIGHT_LAYERS
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
             #define _EMISSION 1
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
+            #include "../Art/ActorToon.hlsl"
             float4 _WardHit;
             float4 _DrainPulse;
+
+            half4 WardRamp(half3 n, half3 direction, half4 face, half cool) {
+                half light=.5+.5*dot(n,direction);
+                half4 ramp=LightRamp(ROW_WARD,light,cool);
+                if(face.a>.003) {
+                    half side=-TransformWorldToViewDir(direction).x;
+                    half key=FaceLight(face,side,.14+.55*light);
+                    half4 portrait=LightRamp(ROW_PATIENT,.73*key+.27*light,cool);
+                    ramp=lerp(ramp,portrait,face.a*.82);
+                }
+                return ramp;
+            }
+
+            half3 WardLight(Light lamp, InputData data, SurfaceData skin, half4 face) {
+                #ifdef _LIGHT_LAYERS
+                    if(!IsMatchingLightLayer(lamp.layerMask,GetMeshRenderingLayer()))return 0;
+                #endif
+                half attenuation=lamp.distanceAttenuation*lamp.shadowAttenuation;
+                half cool=saturate(.65+(lamp.color.b-lamp.color.r)/max(.01,lamp.color.b+lamp.color.r));
+                half4 ramp=WardRamp(data.normalWS,lamp.direction,face,cool);
+                half3 h=SafeNormalize(data.viewDirectionWS+lamp.direction);
+                half gloss=saturate(skin.smoothness);
+                half spec=smoothstep(.936+.049*gloss,.968+.028*gloss,dot(data.normalWS,h));
+                half3 shine=lerp(half3(.79,.91,1),skin.albedo,skin.metallic);
+                half3 lit=skin.albedo*ramp.rgb+shine*spec*ramp.a*(.032+.31*gloss*gloss);
+                return lit*lamp.color*attenuation;
+            }
+
+            half3 WardLighting(InputData inputData, SurfaceData skin, half4 face) {
+                half4 mask=CalculateShadowMask(inputData);
+                AmbientOcclusionFactor ao=CreateAmbientOcclusionFactor(inputData,skin);
+                Light main=GetMainLight(inputData,mask,ao);
+                MixRealtimeAndBakedGI(main,inputData.normalWS,inputData.bakedGI);
+                half3 light=WardLight(main,inputData,skin,face);
+                #if defined(_ADDITIONAL_LIGHTS)
+                    #if USE_CLUSTER_LIGHT_LOOP
+                        [loop] for(uint lightIndex=0;lightIndex<min(URP_FP_DIRECTIONAL_LIGHTS_COUNT,MAX_VISIBLE_LIGHTS);++lightIndex){
+                            CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
+                            light+=WardLight(GetAdditionalLight(lightIndex,inputData,mask,ao),inputData,skin,face);
+                        }
+                    #endif
+                    uint count=GetAdditionalLightsCount();
+                    LIGHT_LOOP_BEGIN(count)
+                        light+=WardLight(GetAdditionalLight(lightIndex,inputData,mask,ao),inputData,skin,face);
+                    LIGHT_LOOP_END
+                #elif defined(_ADDITIONAL_LIGHTS_VERTEX)
+                    light+=inputData.vertexLighting*skin.albedo;
+                #endif
+                // Local fill falls away down the corridor. Keep torch shadows and
+                // authored emission independent from the portrait light.
+                float depth=-TransformWorldToView(inputData.positionWS).z;
+                half3 fill=WardRamp(inputData.normalWS,PortraitKey(),face,1).rgb;
+                fill*=half3(.12,.145,.20)*(1-smoothstep(3,12,depth));
+                half3 ambient=(inputData.bakedGI+fill)*skin.albedo*ao.indirectAmbientOcclusion;
+                // Compress the brightest part of the flashlight cone without
+                // desaturating fabric or limiting hit and burn effects.
+                half peak=max(light.r,max(light.g,light.b));
+                return ambient+light/(1+.78*max(0,peak-.5))+skin.emission;
+            }
+
             half4 SkinFragment(Varyings i):SV_Target {
                 WardClip(i.positionWS);
                 float edge=1;
                 if(_BurnAge>0)edge=BurnMask(TransformWorldToObject(i.positionWS));
-                half4 color;
-                LitPassFragment(i, color);
+                SurfaceData skin;
+                InitializeStandardLitSurfaceData(i.uv,skin);
+                InputData data;
+                InitializeInputData(i,skin.normalTS,data);
+                float3 meshNormal=normalize(i.normalWS);
+                float facing=dot(meshNormal,data.viewDirectionWS);
+                // Keep a little surface relief without breaking up the shadow planes.
+                data.normalWS=normalize(lerp(meshNormal,data.normalWS,.28))*(facing<0?-1:1);
+                InitializeBakedGIData(i,data);
+                half4 face=SAMPLE_TEXTURE2D(_FaceMap,sampler_FaceMap,i.uv);
+                half3 lit=WardLighting(data,skin,face);
+                lit*=CostumeGradient(i.positionWS.y-GetObjectToWorldMatrix()._m13);
+                half4 color=half4(MixFog(InkContour(lit,facing,.91),data.fogCoord),1);
                 if(_DrainPulse.w>0){
                     float3 diff=i.positionWS-_DrainPulse.xyz;
                     float flow=_DrainPulse.w*(1-smoothstep(.002,.016,dot(diff,diff)));
@@ -57,8 +133,7 @@ Shader "Hidden/Horora/WardSkin" {
                     float heat=saturate(remaining*7.4);
                     float3 offset=i.positionWS-_WardHit.xyz;
                     float spot=exp2(-6.4*dot(offset,offset));
-                    float rim=1-saturate(dot(normalize(i.normalWS),GetWorldSpaceNormalizeViewDir(i.positionWS)));
-                    color.rgb+=heat*heat*(half3(.91,.047,.015)*(spot+.053*rim*rim)
+                    color.rgb+=heat*heat*(half3(.91,.047,.015)*spot
                         +half3(1,.55,.22)*spot*spot*heat);
                 }
                 if(_BurnAge>0){
@@ -72,6 +147,31 @@ Shader "Hidden/Horora/WardSkin" {
                     color.rgb+=heat*(.18+fleck)*lerp(half3(.48,.042,.004),half3(2.8,.82,.12),heat*heat);
                 }
                 return color;
+            }
+            ENDHLSL
+        }
+        Pass {
+            Tags {"LightMode"="DepthNormalsOnly"}
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex SkinNormalsVertex
+            #pragma fragment SkinNormals
+            #pragma multi_compile_local _ _NORMALMAP
+            #pragma multi_compile_local _ _DETAIL_MULX2
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitDepthNormalsPass.hlsl"
+            // Keep the SSAO prepass aligned with partitions, retreats and burn-away.
+            Varyings SkinNormalsVertex(Attributes input, out float3 world:TEXCOORD6) {
+                world=TransformObjectToWorld(input.positionOS.xyz);
+                return DepthNormalsVertex(input);
+            }
+            half4 SkinNormals(Varyings input, float3 world:TEXCOORD6):SV_Target {
+                WardClip(world);
+                if(_BurnAge>0)BurnMask(TransformWorldToObject(world));
+                half4 normal;
+                DepthNormalsFragment(input,normal);
+                return normal;
             }
             ENDHLSL
         }

@@ -171,9 +171,8 @@ public sealed partial class UpperWardRig
                 importer.SaveAndReimport();
             }
             var color=AssetDatabase.LoadAssetAtPath<Texture2D>(prefix+".png");
-            mat=new Material(Shader.Find("Universal Render Pipeline/Lit")) {name=kind.ToString()};
+            mat=new Material(Resources.Load<Shader>("WardSkin")) {name=kind.ToString()};
             mat.SetTexture("_BaseMap",color);
-            mat.SetTexture("_MainTex",color);
             mat.EnableKeyword("_NORMALMAP");
             mat.SetTexture("_BumpMap",AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath));
             mat.SetFloat("_BumpScale",.76f);

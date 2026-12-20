@@ -312,7 +312,8 @@ class Samples:
         self.w,self.h=im.size
         rgb=np.empty(self.h*self.w*4,np.float32)
         im.pixels.foreach_get(rgb)
-        self.green=rgb.reshape(self.h,self.w,4)[:,:,1]
+        self.rgb=rgb.reshape(self.h,self.w,4)[:,:,:3]
+        self.green=self.rgb[:,:,1]
     def tone(self,uv):
         x,y=uv.T
         g=self.green[(y*self.h).astype(int)%self.h,(x*self.w).astype(int)%self.w]
@@ -717,19 +718,156 @@ def line_sleeves(tailor):
             uv[mask,0]=[.78,.51,.345,.245][k-12]+.04*np.cos(j*math.tau/40)
     write(tailor,'Vertices',p*.001)
     set_uv(tailor,uv)
-    # Smooth shading through the turned edge, retaining the grip normals.
-    mesh=bpy.data.meshes.new('Cuff')
+    inside=((ids>=440)&(ids<640))|((ids>=1808)&(ids<2008))
+    smooth_loops(tailor,p,ids,inside)
+
+def smooth_loops(tailor,p,ids,inside):
+    # Replace only the normals on edited rings, preserving all custom splits.
+    mesh=bpy.data.meshes.new('Tailoring')
     mesh.from_pydata(p.tolist(),[],polys(tailor),shade_flat=False)
     mesh.update()
     layer=child(tailor,'LayerElementNormal')
     normals=child(layer,'Normals').props[0]
     ix=np.array(child(layer,'NormalsIndex').props[0])
-    inside=((ids>=440)&(ids<640))|((ids>=1808)&(ids<2008))
     verts,lookup=np.unique(ids[inside],return_inverse=True)
     ix[inside]=len(normals)//3+lookup
     write(layer,'NormalsIndex',ix)
     write(layer,'Normals',np.r_[normals,np.array([mesh.vertices[i].normal[:] for i in verts]).ravel()])
     bpy.data.meshes.remove(mesh)
+
+def fit_wrists(tailor):
+    p=coords(tailor)
+    ids=np.concatenate(polys(tailor))
+    uv=layer_uv(tailor)
+    changed=np.zeros(len(ids),bool)
+    # Radii in mm along the two axes of the forearm loft. The flashlight
+    # hand already has a fuller thumb pad. Keep the asymmetry and finger roots.
+    for base,width,depth in (
+        (640,[23.8,23.1,22.9,23.2,23.8,25,27.2],[19.8,19.1,18.9,19.2,19.7,20.4,21]),
+        (2008,[23.5,21.8,21.5,22,22.9,24.3,26.8],[19.5,18,17.5,17.7,18.1,18.6,18.6])):
+        rings=p[base:base+26*28].reshape(26,28,3)
+        angle=np.arange(28)*math.tau/28
+        for ring,w,d in zip(rings[13:20],width,depth):
+            for j,profile,r in [(0,np.cos(angle),w),(7,np.sin(angle),d)]:
+                axis=(ring[j]-ring[j+14])*.5
+                ring+=profile[:,None]*axis*(r/np.linalg.norm(axis)-1)
+        row=(ids-base)//28
+        changed|=(row>=12)&(row<=20)
+        palm=(row>=12)&(row<26)
+        fade=np.clip((row[palm]-12)/9,0,1)
+        uv[palm,0]=.8+(uv[palm,0]-.8)*(1-.45*fade)
+    # Same skin ramp on the digits as on the hand. Retain soft occlusion
+    # in the webs without painting a dark stripe down every finger.
+    digits=(ids>=2736)&(ids<5424)
+    assert np.allclose(uv[digits,1],.048828125)
+    uv[digits,0]=.8+.32*(uv[digits,0]-.74)
+    write(tailor,'Vertices',p*.001)
+    set_uv(tailor,uv)
+    smooth_loops(tailor,p,ids,changed)
+
+def refine_arms(root,tailor):
+    # Split only the long spans of the sleeve and arm lofts. Append the
+    # intermediate rings so the two hand morphs keep their control points.
+    p=coords(tailor)
+    faces=polys(tailor)
+    ids=np.concatenate(faces)
+    uv=layer_uv(tailor)
+    assert len(material_ids(tailor))==1
+    pairs=[]
+    extra=[]
+    added=[]
+    for side in (0,1368):
+        for start,n,spans in [(side,40,7),(side+640,28,14)]:
+            rings=p[start:start+(spans+2)*n].reshape(-1,n,3)
+            # Arc-length tangents keep the short cuff seam from overshooting.
+            delta=np.diff(rings,axis=0)
+            step=np.linalg.norm(delta.mean(axis=1),axis=1)[:,None,None]
+            slope=delta/step
+            tangent=np.concatenate([slope[:1],(slope[:-1]+slope[1:])*.5])
+            mid=(rings[:-2]+rings[1:-1])*.5+(tangent[:-1]-tangent[1:])*step[:-1]/8
+            a=np.arange(start,start+spans*n)
+            pairs.extend(zip(a,a+n))
+            extra.extend(mid.reshape(-1,3))
+    a,b=np.array(pairs).T
+    new=len(p)+np.arange(len(a))
+    split=dict(zip(a,new))
+    end=dict(pairs)
+    for face in faces:
+        if len(face)!=4 or face[0] not in split:continue
+        i,j,k,l=face
+        assert end[i]==l and end[j]==k
+        face[2:]=split[j],split[i]
+        added.append([split[i],split[j],k,l])
+    assert len(added)==len(a)
+    out=faces+added
+    loops=np.concatenate(out)
+    last=np.cumsum([len(f) for f in out])-1
+    encoded=loops.copy()
+    encoded[last]^=-1
+    following=np.roll(loops,-1)
+    following[last]=loops[np.r_[0,last[:-1]+1]]
+    edges=np.sort(np.column_stack([loops,following]),axis=1)
+    write(tailor,'Edges',np.unique(edges,axis=0,return_index=True)[1])
+    write(tailor,'PolygonVertexIndex',encoded)
+    write(tailor,'Vertices',np.vstack([np.array(child(tailor,'Vertices').props[0]).reshape(-1,3),
+                                      np.array(extra)*.001]))
+
+    # Each arm ring has a continuous palette UV. Leave all other UV seams
+    # and the authored hair/cloth normals alone.
+    lookup=np.zeros((len(p)+len(a),2))
+    lookup[ids]=uv
+    assert np.allclose(uv[ids<2736],lookup[ids[ids<2736]])
+    lookup[new]=(lookup[a]+lookup[b])*.5
+    uv=np.vstack([uv,lookup[np.ravel(added)]])
+    uv[loops>=len(p)]=lookup[loops[loops>=len(p)]]
+    set_uv(tailor,uv)
+    color=child(tailor,'LayerElementColor')
+    rgba=np.array(child(color,'Colors').props[0]).reshape(-1,4)
+    write(color,'Colors',np.vstack([rgba,(rgba[a]+rgba[b])*.5]))
+    normals=child(tailor,'LayerElementNormal')
+    write(normals,'NormalsIndex',np.r_[child(normals,'NormalsIndex').props[0],np.zeros(4*len(added),int)])
+    smooth_loops(tailor,coords(tailor),loops,(loops<5424)|(loops>=len(p)))
+
+    parents={c.props[1]:c.props[2] for c in child(root,'Connections').elems if c.props[0]==b'OO'}
+    total=np.zeros(len(new))
+    for bone in child(root,'Objects').elems:
+        if bone.props[2]!=b'Cluster' or parents.get(parents.get(bone.props[0]))!=tailor.props[0]:continue
+        if not any(e.id==b'Indexes' for e in bone.elems):continue
+        idx=np.array(child(bone,'Indexes').props[0])
+        weight=np.zeros(len(p))
+        weight[idx]=child(bone,'Weights').props[0]
+        w=(weight[a]+weight[b])*.5
+        total+=w
+        if np.any(w):
+            write(bone,'Indexes',np.r_[idx,new[w>0]])
+            write(bone,'Weights',np.r_[weight[idx],w[w>0]])
+    assert np.allclose(total,1)
+
+def fit_shorts(body,atlas):
+    # The source legs and pleats share a mesh. Isolate the warm leg faces
+    # in rest space, leaving all skin weights and the skirt rig untouched.
+    faces=polys(body)
+    ids=np.concatenate(faces)
+    lengths=np.array(list(map(len,faces)))
+    start=np.r_[0,np.cumsum(lengths)[:-1]]
+    uv=layer_uv(body)
+    p=coords(body)[ids]
+    x,y,z=(np.add.reduceat(p,start)/lengths[:,None]).T
+    colours=atlas.rgb[(uv[:,1]*atlas.h).astype(int)%atlas.h,(uv[:,0]*atlas.w).astype(int)%atlas.w]
+    r,_,b=colours.T
+    leg=np.logical_or.reduceat((r>b)&(r>.20),start)
+    fit=leg&(z>=705)&(z<940)&(abs(x)<188)&(abs(y)<116)&(material_ids(body)==0)
+    assert 5400<fit.sum()<6500 and np.all(lengths[fit]==3)
+    # Dedicated swatch in an empty area of Horora_Color (RodinSurfaceBake).
+    # Leave a generous gutter at every mip and preserve diffuse form shading.
+    lo=np.minimum.reduceat(uv,start)*2048
+    hi=np.maximum.reduceat(uv,start)*2048
+    assert not np.any((material_ids(body)==0)&(lo<[290,1694]).all(1)&(hi>[194,1542]).all(1))
+    mask=np.repeat(fit,lengths)
+    tone=np.clip((r[mask]-.2)/.72,0,1)
+    height=np.clip(p[mask,2]-705,0,55)
+    uv[mask]=np.stack([214.5+55*tone,1562.5+2*height],axis=1)/2048
+    set_uv(body,uv)
 
 def edge_colour(part,amount):
     # A white vertex leaves the character shader untouched. Alpha falls on
@@ -1150,6 +1288,9 @@ def finish(source,dest):
     edge_colour(body,head)
     relaxed_hand(root,tailor)
     tail_follow(root)
+    fit_wrists(tailor)
+    refine_arms(root,tailor)
+    fit_shorts(body,atlas)
     encode_bin.write(dest,serialize(root),ver)
 
 if __name__=='__main__':

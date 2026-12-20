@@ -28,7 +28,7 @@ namespace Ponyeo {
         Material liquid;
         PatientParticles particles;
 
-        internal static void Launch(WardMonster actor,Transform face,float damage,AudioClip sound,Collider bed){
+        internal static void Launch(WardMonster actor,Transform face,float damage,AudioClip sound,Collider bed,float aimDistance){
             var go=new GameObject("IV discharge");
             go.transform.SetParent(actor.transform.parent,false);
             var stream=go.AddComponent<WardBile>();
@@ -40,9 +40,9 @@ namespace Ponyeo {
             stream.direction=actor.transform.forward;
             stream.liquid=new Material(Resources.Load<Shader>("WardBile"));
             stream.particles=new PatientParticles(go.transform,stream.liquid,Sectors+Count*Spray);
-            // Aim once. Lateral movement after the wind-up does not bend the stream.
-            stream.distance=Mathf.Clamp(Vector3.Dot(stream.scene.player.transform.position-stream.origin,
-                stream.direction),bed?1f:2f,Range);
+            // The bed volley commits at wind-up. Retreating must not stretch the arc.
+            float depth=bed?aimDistance:Vector3.Dot(stream.scene.player.transform.position-stream.origin,stream.direction);
+            stream.distance=Mathf.Clamp(depth,bed?1f:2f,Range);
         }
 
         void Emit(int i){

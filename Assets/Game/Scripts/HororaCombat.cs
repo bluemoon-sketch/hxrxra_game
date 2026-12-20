@@ -342,6 +342,7 @@ namespace Ponyeo {
         }
         internal Vector3 FitToolToHand()=>FitToolToHand(Tool);
         internal Vector3 FitToolToHand(int slot){
+            if(slot!=0&&tour)tour.EaseRightWrist();
             Vector3 grip=(knuckle.position+pinky.position)*.5f;
             if(slot!=0){
                 for(int i=0;i<gripJoints.Length;i++)gripJoints[i].localRotation=closedGrip[i];

@@ -57,5 +57,22 @@ Shader "Hidden/Horora/ClinicSelection"
             }
             ENDHLSL
         }
+
+        // Erase the finished stroke and glow, without creating a rim around Horora.
+        Pass
+        {
+            ColorMask A
+            HLSLPROGRAM
+            #pragma vertex PlayerVertex
+            #pragma fragment ClearStroke
+            #include "UnityCG.cginc"
+            float4x4 _WorldToClip;
+            float4 PlayerVertex(float4 vertex : POSITION) : SV_POSITION
+            {
+                return mul(_WorldToClip, mul(unity_ObjectToWorld, vertex));
+            }
+            half4 ClearStroke() : SV_Target { return 0; }
+            ENDHLSL
+        }
     }
 }

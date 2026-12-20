@@ -1,0 +1,199 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Ponyeo {
+    public sealed partial class HospitalTour {
+        const string scopeCode="924817";
+        HospitalDoor scopeOne,scopeTwo,scopeHall,readerDoor;
+        Transform scopePadOne,scopePadTwo;
+        enum ScopeView { None, Reset, Pin, Granted }
+        ScopeView scopeView;
+        Texture2D scopeTerminal;
+        string scopeEntry="";
+        float scopeErrorUntil,scopePressUntil;
+        int scopePressed=-1;
+
+        bool enteredRecovery,approachingRecovery;
+        const string recoveryDoorsKey=checkpoint+".recoveryDoors";
+
+        void CheckRecoveryEntry(){
+            if(enteredRecovery)return;
+            if(level!=1||!Entered||!scopeTwo.Open){
+                approachingRecovery=false;
+                return;
+            }
+            var p=scopeTwo.transform.InverseTransformPoint(player.transform.position);
+            if(Mathf.Abs(p.x)>scopeTwo.span*.5f||Mathf.Abs(p.z)>1.6f){
+                approachingRecovery=false;
+                return;
+            }
+            if(p.z>0)approachingRecovery=true;
+            if(!approachingRecovery||p.z>-.22f)return;
+            enteredRecovery=true;
+            SaveEntry(recoveryCheckpoint);
+        }
+
+        // Keep the physical swing independent of badge permissions. The route is open on a skip.
+        HospitalDoor[] RecoveryRoute()=>new[]{stairDoors[1],neuroDoor,thoracicDoor,scopeHall,scopeTwo};
+        void SaveRecoveryDoors(){
+            var route=RecoveryRoute();
+            int state=0;
+            for(int i=0;i<route.Length;i++)
+                if(route[i].Open)state|=(route[i].Side>0?1:2)<<(2*i);
+            PlayerPrefs.SetInt(recoveryDoorsKey,state);
+        }
+        void RestoreRecoveryDoors(bool skip){
+            var route=RecoveryRoute();
+            int state=PlayerPrefs.GetInt(recoveryDoorsKey);
+            for(int i=0;i<route.Length;i++){
+                int swing=(state>>(2*i))&3;
+                if(skip||swing!=0)route[i].Swing(1,skip||swing==1?1:-1);
+            }
+        }
+
+        void PrepareScopeAccess(HospitalDoor first,HospitalDoor second){
+            scopeOne=first;
+            scopeTwo=second;
+            clinicLocks.Add(first,DoorLock.ScopeOne);
+            clinicLocks.Add(second,DoorLock.ScopeTwo);
+            scopePadOne=Fit(first,1.245f);
+            scopePadTwo=Fit(second,-1.245f);
+            Transform Fit(HospitalDoor door,float x){
+                for(int i=0;i<door.hinges.Length;i++){
+                    var hinge=door.hinges[i];
+                    hinge.GetChild(0).gameObject.SetActive(false);
+                    var box=hinge.GetComponent<BoxCollider>();
+                    var leaf=WardProp.Place(hinge,"ScopeDoor",new Vector3(box.center.x,0,0),180,1,false,Vector3.one);
+                    leaf.localScale=new Vector3((i==0?1:-1)*(box.size.x-.003f)/.886f,1,1);
+                }
+                return WardProp.Place(door.transform,"ScopeReader",new Vector3(x,1.12f,-.156f),180,1,false,Vector3.one);
+            }
+        }
+
+        bool NeedsScopeReader(HospitalDoor door)=>door&&!door.Open&&(door==scopeOne||door==scopeTwo)
+            &&(LockFor(door)&releasedDoors)==0&&door.transform.InverseTransformPoint(player.transform.position).z<0;
+        bool ScopeTagged(HospitalDoor door)=>door==scopeOne&&(inspectedTerminals&DoorLock.ScopeOne)!=0;
+
+        void FindScopeReaders(){
+            if(level!=1)return;
+            Check(scopeOne,scopePadOne);
+            Check(scopeTwo,scopePadTwo);
+            void Check(HospitalDoor door,Transform pad){
+                if(!NeedsScopeReader(door))return;
+                var d=pad.position-player.transform.position;
+                d.y=0;
+                if(d.sqrMagnitude<=1.85f*1.85f)Offer(FocusKind.Reader,pad);
+            }
+        }
+        void AccessScope(HospitalDoor door){
+            canOpen=false;
+            if(ScopeTagged(door))OpenScopePin();
+            else OpenReaderInventory(door);
+        }
+        IEnumerator ScanScope(HospitalDoor door){
+            var pad=door==scopeOne?scopePadOne:scopePadTwo;
+            var target=pad.position+new Vector3(0,.265f,-.052f);
+            yield return InspectCloseup(target,Vector3.back*.63f,TapParkBadge(target-Vector3.up*.18f));
+            RememberTerminal(LockFor(door));
+            if(door==scopeTwo){
+                yield return GrantScope(door);
+                yield break;
+            }
+            InSequence=true;
+            scopeView=ScopeView.Reset;
+            yield return new WaitForSeconds(2.55f);
+            scopeView=ScopeView.None;
+            opening.Begin(player,ArrivalDialogue.Scene.ScopeReset);
+            while(opening.BlocksInput)yield return null;
+            InSequence=false;
+            OpenScopePin();
+        }
+        void OpenScopePin(){
+            player.StopLocomotion();
+            scopeView=ScopeView.Pin;
+            scopeEntry="";
+            scopeErrorUntil=scopePressUntil=0;
+            scopePressed=-1;
+            Resume(true);
+        }
+        IEnumerator GrantScope(HospitalDoor door){
+            InSequence=true;
+            scopeView=ScopeView.Granted;
+            cues.PlayOneShot(padClick,.45f);
+            yield return new WaitForSeconds(.68f);
+            scopeView=ScopeView.None;
+            ReleaseDoor(LockFor(door));
+            yield return OpenDoor(door);
+        }
+        void UpdateScopePin(Keyboard k){
+            if(k.escapeKey.wasPressedThisFrame){
+                scopeView=ScopeView.None;
+                resumeFrame=Time.frameCount;
+                Resume(false);
+                return;
+            }
+            char key=ReadPadKey(k,ScopeButton);
+            if(key==' ')return;
+            scopePressed=padKeys.IndexOf(key);
+            scopePressUntil=Time.unscaledTime+.12f;
+            cues.PlayOneShot(padClick,.22f);
+            scopeErrorUntil=0;
+            if(key=='C'){scopeEntry="";return;}
+            if(key=='←'){
+                if(scopeEntry.Length>0)scopeEntry=scopeEntry[..^1];
+                return;
+            }
+            scopeEntry+=key;
+            if(scopeEntry.Length<scopeCode.Length)return;
+            if(scopeEntry!=scopeCode){
+                scopeEntry="";
+                scopeErrorUntil=Time.unscaledTime+1.25f;
+                cues.PlayOneShot(Resources.Load<AudioClip>("Doors/PowerReject"),.18f);
+                return;
+            }
+            Resume(false);
+            StartCoroutine(GrantScope(scopeOne));
+        }
+
+        // Blender's orthographic render is 480 x 800 logical pixels.
+        static Rect ScopeRect(float x,float y,float w,float h)=>new(640+(x-240)*.84f,360+(y-400)*.84f,w*.84f,h*.84f);
+        static Rect ScopeButton(int i)=>ScopeRect(108+93*(i%3),331+59*(i/3),67,49);
+        void DrawScopeTerminal(){
+            if(!scopeTerminal)scopeTerminal=Resources.Load<Texture2D>("Doors/ScopeTerminal");
+            SafeRect(uiBounds,new Color(.003f,.009f,.011f,.84f));
+            var panel=ScopeRect(0,0,480,800);
+            GUI.DrawTexture(panel,scopeTerminal);
+            var ink=new Color(.61f,1,.81f);
+            var dim=new Color(.32f,.72f,.61f);
+            var amber=new Color(1,.72f,.38f);
+            var red=new Color(1,.42f,.35f);
+            SafeRect(ScopeRect(100,101,282,181),new Color(.018f,.085f,.082f));
+            for(int y=102;y<280;y+=4)SafeRect(ScopeRect(100,y,282,1),new Color(.32f,.85f,.7f,.05f));
+            void Line(float y,string message,int size,Color color)=>SafeText(ScopeRect(99,y,284,36),message,size,color);
+            Line(111,"MSH   /   ACCESS CONTROL",12,dim);
+            SafeRect(ScopeRect(119,151,242,1),dim);
+            if(scopeView==ScopeView.Reset){
+                Line(157,"사원증 확인 완료",16,ink);
+                Line(196,"출입 권한이 초기화되었습니다.",15,amber);
+                Line(230,"관리자 비밀번호를 입력하십시오.",14,ink);
+            }else if(scopeView==ScopeView.Granted){
+                Line(171,"출입 승인",24,ink);
+                Line(224,"잠금이 해제되었습니다.",15,dim);
+            }else{
+                bool error=Time.unscaledTime<scopeErrorUntil;
+                Line(157,error?"비밀번호가 일치하지 않습니다.":"관리자 비밀번호",error?15:17,error?red:ink);
+                for(int i=0;i<scopeCode.Length;i++){
+                    float x=122+40*i;
+                    bool next=i==scopeEntry.Length;
+                    SafeRect(ScopeRect(x,206,35,49),new Color(.04f,.16f,.15f));
+                    SafeRect(ScopeRect(x,254,35,2),error?red:next?ink:dim);
+                    if(i<scopeEntry.Length)SafeText(ScopeRect(x,206,35,46),scopeEntry[i].ToString(),22,ink);
+                }
+                DrawTerminalKeys(panel,scopeTerminal,padKeys.Length,ScopeButton,scopePressed,scopePressUntil);
+                DrawSafeExit();
+            }
+        }
+    }
+}
+

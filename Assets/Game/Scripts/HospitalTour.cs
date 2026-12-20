@@ -152,12 +152,15 @@ namespace Ponyeo {
             EnterLevel(dest,descending);
             SaveEntry(level*2+(descending?1:0));
         }
-        void EnterLevel(int dest,bool descending,bool beforeWardDoor=false,bool atNeurology=false){
+        void EnterLevel(int dest,bool descending,bool beforeWardDoor=false,bool atNeurology=false,bool atRecovery=false){
             arrivalFrom=-1;
             ActivateLevel(dest);
             bool northLanding=descending||dest!=0;
             var entry=northLanding?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f);
-            if(atNeurology){
+            if(atRecovery){
+                entry=scopeTwo.transform.TransformPoint(0,.01f,-1.06f);
+                if(player.Tool!=1)player.ToggleEquipment(1);
+            }else if(atNeurology){
                 // Resume on the corridor side, facing into the room, clear of the puzzle trigger.
                 var face=barricades[neuroDoor].face;
                 entry=PryStand(face);
@@ -232,14 +235,14 @@ namespace Ponyeo {
             if(inspectingItem)RenderItemView();
             if(InFlashback){
                 if(bedroom&&bedroom.gameObject.activeSelf)PoseInRoom();
-                if(!paused&&(exploring||selectionOutline))
-                    UpdateSelectionOutline(roomSelection,roomSelection&&roomSelection==room.Computer?room.ComputerMask:default);
+                if(!roomSelection&&selectionOutline)ReleaseSelectionOutline();
                 return;
             }
             CheckLoungeToys();
             PoseHospitalInteraction();
             // The cutscene owns the rig. Fit the held item after the flinch or fall moves the wrist.
-            if(sujinActive&&player.Tool!=0)player.FitToolToHand();
+            if((sujinActive||crawlerScene)&&player.Tool!=0)player.FitToolToHand();
+            if(crawlerScene){player.DrawBedImpact();PoseWindowTaunt();}
         }
         void PoseHospitalInteraction(){
             if(holdingMobile){PoseMobile();return;}
@@ -248,10 +251,8 @@ namespace Ponyeo {
             if(tumble!=null){tumble.Pose(tumbleTime);return;}
             if(parkReach>0){PoseParkPickup();return;}
             if(prying){PosePry();return;}
-            if(InspectingSafe&&!paused)UpdateSelectionOutline(SafeSelection);
-            else if(ViewingBoard)UpdateSelectionOutline(hoveredPaper);
-            else if(!BlockInput&&neuroPick==null&&focus.mesh)UpdateFocusOutline();
-            else if(selectionOutline)ReleaseSelectionOutline();
+            if(selectionOutline&&!InspectingSafe&&!ViewingBoard&&(BlockInput||neuroPick!=null||!focus.mesh))
+                ReleaseSelectionOutline();
             if(flinch>0){PoseFlinch();return;}
             if(mapReach>0){PoseMapPickup();return;}
             if(Ringing||grasp>0)PosePhone();
@@ -412,11 +413,16 @@ namespace Ponyeo {
 #endif
                 TitleInput(k);return;
             }
+            if(scopeView!=ScopeView.None){
+                if(scopeView==ScopeView.Pin)UpdateScopePin(k);
+                return;
+            }
             if(powerPadOpen){UpdatePowerPad(k);return;}
             if(inspectingItem){UpdateItemView(k);return;}
             if(openSheet.HasValue){
                 if(k.escapeKey.wasPressedThisFrame)CloseSheet();
                 else if(openSheet==RecordId.TrialReport)ScrollReadingPage(k,trialReport);
+                else if(openSheet==RecordId.ParkJournal)ScrollReadingPage(k);
                 return;
             }
             if(ViewingBoard){
@@ -442,11 +448,13 @@ namespace Ponyeo {
             if(!InSequence&&!Hidden&&HandleInventory(k))return;
             if((!InSequence||Hidden)&&HandleMenu(k))return;
             if(InSequence)return;
+            if(!BlockInput&&ResumeCrawlerEncounter())return;
             if(!BlockInput&&Down(Key.C))EatCheese();
             if(level==0&&inside!=(z>.35f))SetAtmosphere(z>.35f);
             CheckHallBlocks();
             CheckStorageEntry();
             CheckGeneratorEntry();
+            CheckRecoveryEntry();
             ScanInteractions();
         }
         float quickSaveUntil;
@@ -486,7 +494,7 @@ namespace Ponyeo {
             if(!paused&&!onTitle&&!oxygenSequence)DrawBiteBlood();
             if(!ending&&!cheatsOpen&&whisper>0){DrawWhisper();return;}
             if(!ending&&!cheatsOpen&&yelpScale>0){DrawYelp();return;}
-            if(!ending&&!InFlashback&&!onTitle&&!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe&&!wardenKnockback)||opening&&opening.Active))return;
+            if(scopeView==ScopeView.None&&!ending&&!InFlashback&&!onTitle&&!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe&&!wardenKnockback)||opening&&opening.Active))return;
             if(style==null)style=new GUIStyle(GUI.skin.label){font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20),fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};
             // Keep the 1280 x 720 layout centered without stretching text on wider screens.
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
@@ -502,11 +510,13 @@ namespace Ponyeo {
                 if(page==0&&!cheatsOpen)DrawTitle();else Menu();
                 return;
             }
+            if(scopeView!=ScopeView.None){DrawScopeTerminal();return;}
             if(powerPadOpen){DrawPowerPad();return;}
             if(inspectingItem){DrawItemView();return;}
             if(openSheet.HasValue){
                 SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
                 if(openSheet==RecordId.TrialReport)DrawReadingPage(trialReport);
+                else if(openSheet==RecordId.ParkJournal)DrawReadingPage();
                 else if(openSheet==RecordId.SurgeonNotice)DrawSurgeonNotice();
                 else if(openSheet==RecordId.GuardPhoto)GUI.DrawTexture(new Rect(160,44,960,640),rosterArt,ScaleMode.ScaleToFit);
                 else GUI.DrawTexture(new Rect(350,12,580,696),SheetArt(openSheet.Value),ScaleMode.ScaleToFit);
