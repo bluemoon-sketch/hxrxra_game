@@ -315,8 +315,9 @@ namespace Ponyeo {
                 return;
             }
             var cam=player.view;
+            // A skinned mesh can be rendered relative to its moving root bone.
             var projection=GL.GetGPUProjectionMatrix(cam.projectionMatrix,true)*
-                cam.worldToCameraMatrix*target.transform.localToWorldMatrix;
+                cam.worldToCameraMatrix*(skin&&skin.rootBone?skin.rootBone:target.transform).localToWorldMatrix;
             // Bound the cost on high-resolution displays. Reuse the silhouette while the view is still.
             int h=Mathf.Min(1080,Screen.height);
             int w=Mathf.RoundToInt(h*cam.aspect);
@@ -437,6 +438,12 @@ namespace Ponyeo {
             }
             DrawEscapeKey(key);
             SafeText(new Rect(key.xMax+4,panel.y,84,54),label,23,Color.white);
+            if(scopeView==ScopeView.Pin&&InventoryOpen&&GUI.Button(panel,GUIContent.none,GUIStyle.none)){
+                if(openSheet.HasValue)CloseSheet();
+                else if(labView==LabView.Sheet)CloseLabView();
+                else if(recordLetterOpen)recordLetterOpen=false;
+                else CloseInventory();
+            }
             return panel;
         }
         void DrawLetter(){

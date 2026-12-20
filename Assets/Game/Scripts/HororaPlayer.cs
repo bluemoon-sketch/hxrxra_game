@@ -459,7 +459,7 @@ namespace Ponyeo {
             PlayerSteps();
 #if !HORORA_DEMO
             if(ultimate){
-                if(!view||tour.InSequence||tour.opening&&tour.opening.Active||hp<=0)EndUltimate();
+                if(!view||(tour.InSequence&&!watcherCombo)||tour.opening&&tour.opening.Active||hp<=0)EndUltimate();
                 else {PoseUltimate();return;}
             }
 #endif

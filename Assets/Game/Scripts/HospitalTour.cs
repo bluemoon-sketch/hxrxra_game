@@ -103,6 +103,7 @@ namespace Ponyeo {
 #if UNITY_EDITOR
             reviewing=false;
 #endif
+            if(symbolsPhoto)Destroy(symbolsPhoto);
             if(ghostMaterial)Destroy(ghostMaterial);
             if(bloodNote)Destroy(bloodNote.sprite);
             ReleaseSujinFx();
@@ -249,6 +250,7 @@ namespace Ponyeo {
             if(crawlerScene){player.DrawBedImpact();PoseWindowTaunt();}
         }
         void PoseHospitalInteraction(){
+            if(pushPose!=null){pushPose.PushDoctor(pushTime,pushReach);return;}
             if(holdingMobile){PoseMobile();return;}
             if(throwingWarden){PoseWardenThrow();return;}
             if(pawnReach>0||pawnBend>0){PosePawnPickup();return;}
@@ -417,7 +419,7 @@ namespace Ponyeo {
 #endif
                 TitleInput(k);return;
             }
-            if(scopeView!=ScopeView.None){
+            if(scopeView!=ScopeView.None&&!InventoryOpen){
                 if(scopeView==ScopeView.Pin)UpdateScopePin(k);
                 return;
             }
@@ -426,10 +428,11 @@ namespace Ponyeo {
             if(openSheet.HasValue){
                 if(k.escapeKey.wasPressedThisFrame)CloseSheet();
                 else if(openSheet==RecordId.TrialReport)ScrollReadingPage(k,trialReport);
-                else if(openSheet==RecordId.ParkJournal)ScrollReadingPage(k);
+                else if(openSheet is RecordId.ParkJournal or RecordId.RoomOrder)ScrollReadingPage(k);
                 return;
             }
             if(labView!=LabView.None){UpdateLabView(k);return;}
+            if(scopeView==ScopeView.Pin){HandleInventory(k);return;}
             if(BrowsingLoot&&ReadControls&&!opening.BlocksInput&&HandleInventory(k))return;
             if(ViewingBoard){
                 if(opening.BlocksInput)opening.Frame(ReadControls);
@@ -457,6 +460,7 @@ namespace Ponyeo {
             if(!BlockInput&&Down(Key.C))EatCheese();
             if(level==0&&inside!=(z>.35f))SetAtmosphere(z>.35f);
             CheckHallBlocks();
+            CheckRoomMarks();
             CheckStorageEntry();
             CheckGeneratorEntry();
             CheckScopeTwoEntry();
@@ -491,6 +495,7 @@ namespace Ponyeo {
             }
         }
         void OnGUI(){
+            if(printingPhoto){DrawPrint();return;}
             if(gripped&&!ending){
                 DrawGripBubble();
                 if(showGripGauge)GripGauge.Draw((float)gripClicks/gripTaps,gripPull);
@@ -515,13 +520,13 @@ namespace Ponyeo {
                 if(page==0&&!cheatsOpen)DrawTitle();else Menu();
                 return;
             }
-            if(scopeView!=ScopeView.None){DrawScopeTerminal();return;}
+            if(scopeView!=ScopeView.None&&!InventoryOpen){DrawScopeTerminal();return;}
             if(powerPadOpen){DrawPowerPad();return;}
             if(inspectingItem){DrawItemView();return;}
             if(openSheet.HasValue){
                 SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
                 if(openSheet==RecordId.TrialReport)DrawReadingPage(trialReport);
-                else if(openSheet==RecordId.ParkJournal)DrawReadingPage();
+                else if(openSheet is RecordId.ParkJournal or RecordId.RoomOrder)DrawReadingPage();
                 else if(openSheet==RecordId.SurgeonNotice)DrawSurgeonNotice();
                 else if(openSheet==RecordId.GuardPhoto)GUI.DrawTexture(new Rect(160,44,960,640),rosterArt,ScaleMode.ScaleToFit);
                 else GUI.DrawTexture(new Rect(350,12,580,696),SheetArt(openSheet.Value),ScaleMode.ScaleToFit);

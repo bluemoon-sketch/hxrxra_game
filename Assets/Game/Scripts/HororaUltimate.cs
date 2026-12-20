@@ -48,8 +48,23 @@ namespace Ponyeo {
         bool KickBeat(int i)=>Tool==0&&i is 2 or 6;
         bool StrongBeat(int i)=>KickBeat(i)||i==beats.Length-1;
 
+        bool watcherCombo;
+        internal System.Collections.IEnumerator StrikeWatcher(){
+            int saved=Tool;
+            Tool=0;
+            watcherCombo=true;
+            try{
+                if(BeginUltimate())while(ultimate)yield return null;
+            }finally{
+                EndUltimate();
+                watcherCombo=false;
+                Tool=saved;
+            }
+        }
+
         bool BeginUltimate(){
-            if(Busy||TurningBack||Crouched||tour.EatingCheese||!motor.isGrounded||hp<=0||!animationPlayer)return false;
+            if(hp<=0||!animationPlayer)return false;
+            if(!watcherCombo&&(Busy||TurningBack||Crouched||tour.EatingCheese||!motor.isGrounded))return false;
             if(!Bar)StopLocomotion();
             ResetCombo();
             travelYaw=lensBlend=0;
@@ -215,7 +230,7 @@ namespace Ponyeo {
                 strideSpine.rotation=upper;
             }
             var grip=FitToolToHand();
-            if(!chargingCutter&&!tour.BlockInput){
+            if(!chargingCutter&&(!tour.BlockInput||watcherCombo)){
                 // Cross every marker once even when a frame skips a contact.
                 while(nextBeat<beats.Length){
                     strikes.Swing(tour.cues,beats[nextBeat]-t);
@@ -223,6 +238,13 @@ namespace Ponyeo {
                     int i=nextBeat++;
                     heavy=StrongBeat(i);
                     bool finish=nextBeat==beats.Length;
+                    // The frozen doctor sounds like stone. No damage, aggro or breakable props.
+                    if(watcherCombo){
+                        strikes.Impact(tour.cues,false);
+                        StrikeBurst(KickBeat(i)?ankle.position+visual.forward*.105f:grip,-transform.forward,false);
+                        if(!finish)strikes.Begin(0,StrongBeat(nextBeat));
+                        continue;
+                    }
                     Impacts++;
                     var center=transform.position+Vector3.up*(Bar?1.03f:1.14f);
                     if(UsingCutters){
@@ -263,6 +285,11 @@ namespace Ponyeo {
                 side=1.32f+.46f*Mathf.Sin(1.95f*t);
                 height=.26f+.31f*Mathf.Cos(1.72f*t);
                 back=1.48f+.48f*pull;
+                if(watcherCombo){
+                    // Keep the doctor's silhouette clear of the spinning kick.
+                    side=2.08f+.20f*Mathf.Sin(t*2);
+                    back=.58f+.3f*pull;
+                }
             }else if(Tool==1){
                 float swing=Ease(3.31f,end,t);
                 side=1.08f+.5f*Ease(1,3,t)+.69f*swing;

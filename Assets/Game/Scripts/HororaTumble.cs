@@ -47,6 +47,35 @@ namespace Ponyeo {
             leftLeg=Leg("L");rightLeg=Leg("R");leftArm=Arm("L");rightArm=Arm("R");
         }
 
+        // Brace on both feet, then drive the open right palm forward at chest height.
+        internal void PushDoctor(float time,float distance){
+            float E(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,time));
+            float ready=E(0,.13f)*(1-E(.35f,.61f));
+            float thrust=E(.10f,.20f)*(1-E(.28f,.54f));
+            float brace=ready-thrust;
+            var l=leftLeg.FootPosition(root);
+            var r=rightLeg.FootPosition(root);
+            float reach=Mathf.InverseLerp(.76f,1.20f,distance);
+            hips.position+=root.TransformDirection(0,-.064f*brace-(.025f+.036f*reach)*thrust,
+                -.055f*brace+(.062f+.20f*reach)*thrust);
+            spine.rotation=Quaternion.AngleAxis((15+15*reach)*thrust-6*brace,root.right)*
+                Quaternion.AngleAxis(18*brace-22*thrust,root.up)*spine.rotation;
+            head.rotation=Quaternion.AngleAxis(-12*thrust,root.right)*head.rotation;
+            leftLeg.Reach(root,l,new Vector3(-.3f,0,1),ready,true);
+            rightLeg.Reach(root,r,new Vector3(.3f,0,1),ready,true);
+
+            var wrist=hero.rightPalm;
+            var palm=new Vector3(.21f-.14f*thrust,1.14f+.15f*thrust,Mathf.Lerp(.18f,distance-.15f,thrust));
+            rightArm.Reach(root,palm,new Vector3(.82f,-1,-.42f),ready);
+            var axis=(hero.knuckle.position+hero.pinky.position)*.5f-wrist.position;
+            var normal=Vector3.Cross(axis,hero.knuckle.position-hero.pinky.position);
+            var turn=Quaternion.LookRotation(root.forward,root.up)*Quaternion.Inverse(Quaternion.LookRotation(normal,axis));
+            wrist.rotation=Quaternion.Slerp(Quaternion.identity,turn,ready)*wrist.rotation;
+            foreach(var joint in hero.gripJoints)
+                joint.localRotation=Quaternion.Slerp(joint.localRotation,Quaternion.identity,ready);
+            hero.tour.EaseRightWrist();
+        }
+
         // Pull the body back against the attack, brace both arms, chamber and kick.
         internal void RepelSpider(float t,float press,float push,float kick,float gaze){
             float E(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));

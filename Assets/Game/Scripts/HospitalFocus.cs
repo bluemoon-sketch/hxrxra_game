@@ -4,12 +4,12 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         enum FocusKind { None, Board, Neuro, Chip, Pawn, Map, Badge, GuardKey, PediatricKey, CrawlerReward, ExamKey, Lab, Medicine,
-            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door }
+            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push }
 
         struct Focus {
             public FocusKind kind;
             public Transform root;
-            public MeshFilter mesh;
+            public Component mesh; // MeshFilter for props, SkinnedMeshRenderer for the doctor.
             public int index;
             public float score;
         }
@@ -74,10 +74,11 @@ namespace Ponyeo {
             if(TryStaffBadge(false))Offer(FocusKind.Badge,deskBadge.transform);
             FindGuardKeys();
             FindThoracicItems();
+            FindOrderNote();
             if(TryRustyExamKey(false))Offer(FocusKind.ExamKey,cartKey.transform,mesh:rustyKeyModel.GetComponent<MeshFilter>());
             FindLabItems();
             FindMedicines();
-            FindLinenCheese();
+            FindCheese();
             FindSheet(RecordId.PharmacyNote,pharmacyNote);
             FindSheet(RecordId.DutyLog,dutySheet);
             if(HasParkBadge)FindSheet(RecordId.Appeal,appealSheet);
@@ -91,6 +92,11 @@ namespace Ponyeo {
             if(TryLocker(false))Offer(FocusKind.Locker,nearLocker,mesh:nearLocker.Find("Hinge").GetComponentInChildren<MeshFilter>());
             FindDoors(false);
             if(BlockInput){focus=default;showAim=false;return;}
+            if(level==1&&watcherAwake&&internist&&internist.CanPush()){
+                focus=new Focus{kind=FocusKind.Push,root=internist.transform,mesh=internist.GetComponent<SkinnedMeshRenderer>()};
+                showAim=true;
+                canOpen=canClose=false;
+            }
             if(focus.kind!=FocusKind.Locker)nearLocker=null;
             if(focus.kind==FocusKind.Door&&!canOpen)focus=default;
             if(!focus.root||Keyboard.current==null||!Down(Key.E))return;
@@ -99,6 +105,7 @@ namespace Ponyeo {
 
         void UseFocus(){
             switch(focus.kind){
+                case FocusKind.Push: StartCoroutine(PushWatcher());break;
                 case FocusKind.Board: OpenBoard();break;
                 case FocusKind.Neuro: BeginChoice(neuroTarget);break;
                 case FocusKind.Chip: TryBloodChip(true);break;
@@ -122,7 +129,7 @@ namespace Ponyeo {
                     Resume(true);
                     BeginItemView(ItemView.Medicine,focus.mesh.GetComponent<MeshRenderer>());
                     break;
-                case FocusKind.Cheese: TakeLinenCheese(focus.index);break;
+                case FocusKind.Cheese: TakeCheese();break;
                 case FocusKind.Sheet:
                     player.StopLocomotion();
                     pageScroll=0;
@@ -145,6 +152,7 @@ namespace Ponyeo {
         }
 
         PromptAction FocusPrompt()=>focus.kind switch{
+            FocusKind.Push=>PromptAction.Push,
             FocusKind.Neuro=>PromptAction.Move,
             FocusKind.Reader when focus.root==theatrePad||focus.root==scopePadOne&&AcceptsPin(scopeOne)=>PromptAction.Inspect,
             FocusKind.Reader=>PromptAction.UseItem,
@@ -168,10 +176,10 @@ namespace Ponyeo {
                     foreach(var hinge in lastDoor.hinges)
                         focusParts.Add(hinge.GetComponentInChildren<MeshFilter>());
                 }else if(focus.kind==FocusKind.Cheese){
-                    for(int i=0;i<cheesePerLoad;i++)
+                    for(int i=0;i<CheesePerPickup;i++)
                         focusParts.Add(focus.root.GetChild(i).GetComponentInChildren<MeshFilter>());
-                }else if(focus.kind==FocusKind.Safe){
-                    focusParts.Add(focus.mesh);
+                }else if(focus.kind==FocusKind.Safe&&focus.mesh is MeshFilter safe){
+                    focusParts.Add(safe);
                     focusParts.Add(focus.root.Find("Hinge/Door").GetComponent<MeshFilter>());
                 }
             }

@@ -6,6 +6,7 @@ namespace Ponyeo {
         float mobileLift,screenTouch,handVibration;
         Vector3 touchPoint;
         bool holdingMobile;
+        Vector3? mobileSubject;
         internal bool HoldingMobile=>holdingMobile;
         SkinnedMeshRenderer mobileSkin;
         int mobileGrip=-1;
@@ -129,7 +130,7 @@ namespace Ponyeo {
             center+=new Vector3(handVibration*.002f*Mathf.Sin(92*Time.time),sway,0);
             cell.SetPositionAndRotation(body.TransformPoint(center),body.rotation*Quaternion.Euler(63-40*mobileLift,3,5));
             if(!InFlashback)
-                cell.rotation=Quaternion.Slerp(cell.rotation,Quaternion.LookRotation(roster.position-cell.position),mobileLift);
+                cell.rotation=Quaternion.Slerp(cell.rotation,Quaternion.LookRotation((mobileSubject??roster.position)-cell.position),mobileLift);
             // Angle the head slightly toward the handset in the left hand.
             head.rotation=Quaternion.AngleAxis(-2.8f*mobileLift,body.up)
                          *Quaternion.AngleAxis(13*mobileLift,body.right)*head.rotation;

@@ -27,7 +27,7 @@ namespace Ponyeo {
         WardPath path;
         Vector3 lastSeen;
         const int PatientKnockdownHits=6;
-        internal const float PatientRespawnSeconds=30f;
+        internal static float PatientRespawnSeconds(UpperKind kind)=>kind==UpperKind.None?60f:30f;
         bool RegularPatient=>!showcase&&(Upper?upperKind is UpperKind.Oxygen or UpperKind.Cast or UpperKind.IV
             :voice==WardVoice.WardPatient);
         int patientContacts;
@@ -37,7 +37,7 @@ namespace Ponyeo {
         float recover,cooldown,idle,preview,attackTime,downTime;
         void Awake(){
             body=GetComponent<CharacterController>();clips=GetComponent<Animation>();
-            if(RegularPatient)stunSeconds=PatientRespawnSeconds;
+            if(RegularPatient)stunSeconds=PatientRespawnSeconds(upperKind);
             home=transform.position;homeFacing=transform.rotation;
             if(voice==WardVoice.Matron&&!showcase&&patrol.Length==0)SetLoungePatrol();
             if(voice==WardVoice.Matron)PrepareVeil();
@@ -81,7 +81,7 @@ namespace Ponyeo {
                 }
                 else{
                     Play("Fall",0,true);
-                    clips[Motion].time=Mathf.Min(clips[Motion].length,PatientRespawnSeconds-remaining);
+                    clips[Motion].time=Mathf.Min(clips[Motion].length,PatientRespawnSeconds(upperKind)-remaining);
                 }
             }
         }
@@ -170,7 +170,7 @@ namespace Ponyeo {
         bool PlayerOverlapsPatient()=>tour&&tour.player&&Flat(tour.player.transform.position-transform.position).magnitude<body.radius+.3f;
         void Recover(float dt){
             if(RegularPatient&&tour&&Motion=="Fall"){
-                // Include the get-up clip in the thirty seconds from the last hit.
+                // Count the get-up animation toward the recovery time from the last hit.
                 if(tour.PatientRemaining(upperKind)>clips["GetUp"].length)return;
             }else if((downTime-=dt)>0)return;
             if(Motion=="Fall"){

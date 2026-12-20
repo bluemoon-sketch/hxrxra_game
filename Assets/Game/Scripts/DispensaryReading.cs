@@ -194,6 +194,7 @@ namespace Ponyeo {
             pageScroll=DrawPageScroll(new Rect(1050,36,30,windowHeight),pageScroll,height);
             GUI.BeginGroup(new Rect(240,36,800,windowHeight));
             if(sheet)GUI.DrawTexture(new Rect(0,-pageScroll,800,height),sheet);
+            else if(openSheet==RecordId.RoomOrder)DrawOrderNote(pageScroll);
             else if(openSheet==RecordId.ParkJournal)DrawParkJournal(pageScroll);
             else DrawLabPage(labSlot,pageScroll);
             GUI.EndGroup();

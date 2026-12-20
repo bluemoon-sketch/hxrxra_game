@@ -117,6 +117,22 @@ Shader "Hidden/Horora/WatcherDetail"
                 half skin=saturate(i.skin.w);
                 half fromMap=saturate(i.skin.z);
                 paint.rgb=lerp(paint.rgb,source,fromMap);
+                // The chestpiece carries disc coordinates in the spare skin channel.
+                if(i.skin.z < -.5)
+                {
+                    float r=length(i.skin.xy);
+                    float aa=clamp(fwidth(r),.006,.09);
+                    float front=smoothstep(-.88,-.75,i.skin.w);
+                    float ring=1-smoothstep(.79-aa,.79+aa,r);
+                    float seam=1-smoothstep(.012,.012+aa,abs(r-.726));
+                    float wear=Mottle(i.skin.xy*52);
+                    half3 steel=half3(.32,.342,.346)*(.87+.13*wear);
+                    half3 membrane=half3(.092,.105,.113)*(.96+.13*wear);
+                    half3 rubber=half3(.019,.017,.017);
+                    float gasket=smoothstep(.912-aa,.912+aa,r);
+                    paint.rgb=lerp(lerp(steel,membrane+seam*.105,ring*front),rubber,gasket);
+                    paint.a=lerp(lerp(.86,.23,ring*front),.08,gasket);
+                }
                 float height=0;
                 if(skin>.001)
                 {

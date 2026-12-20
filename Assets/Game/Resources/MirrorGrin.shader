@@ -39,37 +39,52 @@ Shader "Horora/MirrorGrin" {
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #define _PORTRAIT 1
-            #include "../Art/Rodin/HororaSurface.hlsl"
-            struct V { float4 position:SV_POSITION; float2 uv:TEXCOORD0; float2 edge:TEXCOORD1; float3 world:TEXCOORD2; half3 paint:TEXCOORD3; half fog:TEXCOORD4; };
-            V vert(float4 p:POSITION,float3 normal:NORMAL,float2 uv:TEXCOORD0,half4 paint:COLOR){
+            #include "../Art/ActorToon.hlsl"
+            struct V { float4 position:SV_POSITION; float2 uv:TEXCOORD0; float3 normal:TEXCOORD1; float3 world:TEXCOORD2; half fog:TEXCOORD3; };
+            V vert(float4 p:POSITION,float3 normal:NORMAL,float2 uv:TEXCOORD0){
                 float lift;
                 float3 world=MirrorWorld(p.xyz,lift);
                 // Keep the original planar face projection locked to the mouth.
                 uv.y+=lift*(973.0/1586.0);
                 V o;o.position=TransformWorldToHClip(world);o.uv=uv;
                 o.world=world;
-                o.edge=float2(dot(TransformObjectToWorldNormal(normal),GetWorldSpaceNormalizeViewDir(world)),1-paint.a);
-                o.paint=half3(paint.rg,1-paint.b);
+                o.normal=TransformObjectToWorldNormal(normal);
                 o.fog=ComputeFogFactor(o.position.z);
                 return o;
             }
             float disk(float2 d,float r){return 1-smoothstep(r-.6,r+.6,length(d));}
+            // The mirror replaces the whole face slot. Match HororaCharacter's
+            // _PORTRAIT lighting on its separate fringe island during the swap.
+            half3 MirrorFringe(half3 tex, float3 n, float3 view, float height, half cool, float atlasV){
+                half3 key=PortraitKey();
+                half4 shade=LightRamp(ROW_HAIR,.5+.5*dot(n,key),cool);
+                shade.rgb=lerp(shade.rgb,LightRamp(ROW_HAIR,.78,cool).rgb,.64);
+                half spec=saturate(dot(n,SafeNormalize(view+key)));
+                half ribbon=smoothstep(.938,.958,spec)*(.52+.48*smoothstep(.978,.99,spec));
+                half3 color=tex*shade.rgb+half3(1,.57,.58)*ribbon*.41*(shade.a*.38);
+                return InkContour(color,dot(n,view),.93*smoothstep(.904,.94,atlasV))*CostumeGradient(height);
+            }
             half4 frag(V i):SV_Target{
                 // The Twins_Body face patch is projected in the front design's pixel space.
-                float2 p=PortraitPixels(i.uv);
+                float2 p=float2(i.uv.x,1-i.uv.y)*float2(992,1586)-float2(495.5,214);
                 float a=abs(p.x);
                 float s=_Grin;
                 float3 tex=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).rgb;
                 half cool=1-smoothstep(.14,.67,_BaseColor.g);
-                half3 lit=tex*PortraitHairTint(i.edge);
-                float3 color=ApplyCrown(lit,tex,i.paint,cool)*PortraitExposure(_BaseColor.rgb);
+                float3 view=GetWorldSpaceNormalizeViewDir(i.world);
+                float3 n=normalize(i.normal);
+                n*=dot(n,view)<0?-1:1;
+                bool fringe=i.uv.x<.33 && i.uv.y>.78;
+                half3 lit=PortraitFace(tex,i.world,n,view,p/92,cool);
+                if(fringe) lit=MirrorFringe(tex,n,view,i.world.y-GetObjectToWorldMatrix()._m13,cool,i.uv.y);
+                float3 color=lit*PortraitExposure(_BaseColor.rgb);
                 #if defined(_SCREEN_SPACE_OCCLUSION)
                     half ao=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.position)).directAmbientOcclusion;
                     color*=ao;
                 #endif
                 half fog=InitializeInputDataFog(float4(i.world,1),i.fog);
                 color=MixFog(color,fog);
-                if (IsFringe(i.uv)) return half4(color,1);
+                if (fringe) return half4(color,1);
                 float mask=1-smoothstep(.64,1.05,length((p-float2(0,26))/float2(87,81)));
                 float3 cold=color*float3(.94,.92,.99);
                 float2 eye=float2(a-47,p.y-2);

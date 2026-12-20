@@ -136,8 +136,29 @@ namespace Ponyeo {
             ReleaseDoor(LockFor(door));
             yield return OpenDoor(door);
         }
+        InventoryTab tabBeforePin;
+        void BrowsePin(InventoryTab tab){
+            tabBeforePin=inventoryTab;
+            inventoryTab=tab;
+            CollectInventory();
+            InventoryOpen=true;
+        }
+
         void UpdateScopePin(Keyboard k){
-            PressClinicKey(k.escapeKey.wasPressedThisFrame?'\u001b':ReadPadKey(k,ScopeButton));
+            if(k.escapeKey.wasPressedThisFrame){PressClinicKey('\u001b');return;}
+            char key=ReadPadKey(k,ScopeButton);
+            if(key!=' '){PressClinicKey(key);return;}
+            if(k.gKey.wasPressedThisFrame)BrowsePin(InventoryTab.Gallery);
+            else if(k.rKey.wasPressedThisFrame||InventoryPressed(k))BrowsePin(InventoryTab.Records);
+        }
+
+        void DrawPinShortcut(Rect rect,string key,string label,InventoryTab tab){
+            bool hover=rect.Contains(Event.current.mousePosition);
+            var fill=hover?new Color(.06f,.21f,.20f):new Color(.018f,.024f,.03f,.88f);
+            GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,fill,0,8);
+            DrawKeycap(new Rect(rect.x+10,rect.y+9,36,36),key);
+            SafeText(new Rect(rect.x+46,rect.y,110,54),label,23,hover?new Color(.61f,1,.81f):Color.white);
+            if(GUI.Button(rect,GUIContent.none,GUIStyle.none))BrowsePin(tab);
         }
         void PressClinicKey(char key){
             if(key=='\u001b'){
@@ -205,7 +226,11 @@ namespace Ponyeo {
                     if(i<scopeEntry.Length)SafeText(ScopeRect(x,206,35,46),scopeEntry[i].ToString(),22,ink);
                 }
                 DrawTerminalKeys(panel,scopeTerminal,padKeys.Length,ScopeButton,scopePressed,scopePressUntil);
-                DrawSafeExit();
+                var shortcut=DrawSafeExit();
+                shortcut.y+=68;
+                DrawPinShortcut(shortcut,"R","기록",InventoryTab.Records);
+                shortcut.y+=62;
+                DrawPinShortcut(shortcut,"G","갤러리",InventoryTab.Gallery);
             }
         }
     }

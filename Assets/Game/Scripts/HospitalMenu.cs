@@ -150,13 +150,16 @@ namespace Ponyeo {
         [NonSerialized] GUIStyle title,caption,menuText,hospitalName;
         [NonSerialized] Texture2D hospitalMark;
         static readonly Color rose=new(1,.671f,.657f);
-        void DrawHospitalHeader(){
+        void DrawHospitalBackdrop(){
             // The original artwork includes its own cross and rule. Keep them outside
             // the crop so the header follows the menu grid at every aspect ratio.
             float ratio=uiBounds.width*pauseArt.height/(uiBounds.height*pauseArt.width);
             float h=Mathf.Min(.84f,1/ratio),w=h*ratio;
             GUI.DrawTextureWithTexCoords(uiBounds,pauseArt,new Rect((1-w)*.5f,0,w,h));
+        }
 
+        void DrawHospitalHeader(){
+            DrawHospitalBackdrop();
             hospitalName??=new GUIStyle(caption){
                 font=Resources.Load<Font>("Pretendard-Medium"),fontSize=20,fontStyle=FontStyle.Bold,
                 padding=new RectOffset(),wordWrap=false

@@ -6,6 +6,9 @@ namespace Ponyeo {
         const string watcherKey=checkpoint+".watcher";
         internal bool watcherAwake;
         bool watcherStrike;
+        WatcherDoctor internist;
+        HororaTumble pushPose;
+        float pushTime,pushReach;
 
         internal void PlaceWatcher(GameObject model,Transform parent){
             var actor=Instantiate(model,parent,false);
@@ -13,9 +16,213 @@ namespace Ponyeo {
             actor.layer=10;
             actor.transform.SetLocalPositionAndRotation(new Vector3(1.47f,.015f,20.4f),Quaternion.Euler(0,-12,0));
             actor.AddComponent<WardPartitions>();
-            var south=System.Array.Find(doors,d=>d.transform.parent==floors[1].transform&&
-                (d.transform.localPosition-new Vector3(0,.026f,18.5f)).sqrMagnitude<.0025f);
-            actor.AddComponent<WatcherDoctor>().Bind(this,south,scopeTwo,scopeHall);
+            HospitalDoor DoorAt(float x,float z)=>System.Array.Find(doors,d=>d&&d.transform.parent==floors[1].transform&&
+                (d.transform.localPosition-new Vector3(x,.026f,z)).sqrMagnitude<.0025f);
+            internist=actor.AddComponent<WatcherDoctor>();
+            internist.Bind(this,DoorAt(0,18.5f),scopeTwo,scopeHall,
+                neuroDoor,thoracicDoor,DoorAt(-8.5f,24),DoorAt(-8.5f,17.9f));
+        }
+
+#if !HORORA_DEMO
+        // First opening from room 2. OpenDoor owns the input lock through the last line.
+        IEnumerator MeetWatcher(){
+            var body=player.transform;
+            var cam=player.view;
+            var beam=player.flashlight;
+            float lens=cam.fieldOfView;
+            float cone=beam.spotAngle,core=beam.innerSpotAngle,power=beam.intensity,reach=beam.range;
+            // At arm's length, soften the hotspot without washing out the room behind him.
+            void CloseLight(float weight){
+                internist.torchSpread=weight;
+                beam.spotAngle=Mathf.Lerp(cone,156,weight);
+                beam.innerSpotAngle=Mathf.Lerp(core,110,weight);
+                beam.intensity=Mathf.Lerp(power,2.1f,weight);
+                beam.range=Mathf.Lerp(reach,2.25f,weight);
+            }
+            var doctor=internist.transform;
+            var face=internist.Portrait;
+            float floor=body.position.y;
+            Vector3 At(float x,float z)=>new Vector3(x,floor,z);
+            float Ease(float t)=>Mathf.SmoothStep(0,1,t);
+            void Shot(Vector3 eye,Vector3 point,float fov,float roll=0){
+                cam.fieldOfView=fov;
+                cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(point-eye)*Quaternion.AngleAxis(roll,Vector3.forward));
+            }
+            void LightFace(){
+                var source=player.torchLens.position;
+                beam.transform.SetPositionAndRotation(source,Quaternion.LookRotation(face.Center-source));
+            }
+            IEnumerator Lines(ArrivalDialogue.Scene scene){
+                opening.Begin(player,scene);
+                while(opening.BlocksInput)yield return null;
+            }
+            var stand=At(2.50f,25.28f);
+            var threshold=At(2.5f,23.46f);
+            var corner=At(1.64f,23.14f);
+            var target=At(1.50f,21.48f);
+            var aim=Quaternion.LookRotation(Vector3.ProjectOnPlane(doctor.position-target,Vector3.up));
+            var start=body.position;
+            var entry=new Vector3(2.40f,1.61f,24.40f);
+            player.SetCrouch(false);
+            player.Animate("Idle",.06f);
+            player.SetPlayerVisible(true);
+            beam.enabled=true;
+            sujinYelp=Resources.Load<Texture2D>("HororaArarak");
+            try{
+                cues.PlayOneShot(Resources.Load<AudioClip>("Foley/NeuroFigureSting"),.57f);
+                for(float t=0;t<.95f;t+=Time.deltaTime){
+                    float focus=Ease(t/.31f);
+                    float kick=Mathf.Exp(-12*Mathf.Max(0,t-.27f))*focus;
+                    // Zoom through the open leaves, then settle on the tilted face.
+                    var close=face.Center+face.Forward*(.64f-.1f*Ease(t/.94f));
+                    var eye=Vector3.Lerp(entry,close,focus);
+                    var rotation=Quaternion.LookRotation(face.Center-eye);
+                    cam.transform.SetPositionAndRotation(eye,rotation*Quaternion.Euler(kick*Mathf.Sin(t*82),0,-3*focus+2*kick));
+                    cam.fieldOfView=Mathf.Lerp(lens,40,focus)-3*kick;
+                    if(t>.16f)body.position=Vector3.Lerp(start,stand,Ease((t-.16f)/.65f));
+                    LightFace();
+                    yield return null;
+                }
+                body.position=stand;
+                player.yaw=180;player.pitch=3;
+                player.Flinch();
+                for(float t=0;t<1.02f;t+=Time.deltaTime){
+                    flinch=Ease(t/.12f)*(1-Ease((t-.27f)/.47f));
+                    yelpScale=Ease(t/.09f)*(1+.15f*(1-Ease((t-.09f)/.14f)))*(1-Ease((t-.83f)/.18f));
+                    Shot(new Vector3(2.99f,1.48f,23.67f+.18f*flinch),stand+Vector3.up*1.45f,47,3*flinch);
+                    LightFace();
+                    yield return null;
+                }
+                flinch=yelpScale=0;
+                player.Animate("Idle",.12f);
+                yield return Lines(ArrivalDialogue.Scene.WatcherChallenge);
+
+                // Round the left door leaf before cutting in past the end of the bed.
+                player.UpdateGait(3.3f,true);
+                for(float t=0;t<1.36f;t+=Time.deltaTime){
+                    body.position=t<.54f?Vector3.Lerp(stand,threshold,t/.54f):
+                        t<.82f?Vector3.Lerp(threshold,corner,(t-.54f)/.28f):
+                        Vector3.Lerp(corner,target,(t-.82f)/.54f);
+                    float bend=Ease((t-.42f)/.22f)*(1-Ease((t-.71f)/.23f));
+                    body.rotation=Quaternion.Euler(0,180+56*bend,0);
+                    if(t<.62f)
+                        Shot(new Vector3(2.38f,1.71f,body.position.z+1.49f),
+                            Vector3.Lerp(body.position+Vector3.up*1.31f,face.Center,.32f),57);
+                    else
+                        Shot(new Vector3(-.38f,1.46f,22.79f-.76f*Ease((t-.62f)/.74f)),
+                            Vector3.Lerp(body.position+Vector3.up*1.14f,face.Center,.33f),56);
+                    LightFace();
+                    yield return null;
+                }
+                body.SetPositionAndRotation(target,aim);
+                player.yaw=aim.eulerAngles.y;
+                cam.fieldOfView=lens;
+                player.PlaceCamera(1);
+                yield return player.StrikeWatcher();
+                player.Animate("Idle",.09f);
+                Shot(new Vector3(-.24f,1.55f,22.01f),new Vector3(1.55f,1.40f,21.11f),47);
+                CloseLight(1);
+                yield return Lines(ArrivalDialogue.Scene.WatcherStone);
+
+                // Turn into the doorway. Keep the doctor behind the lens during the rush.
+                var away=Quaternion.LookRotation(corner-target);
+                var exit=At(2.53f,23.92f);
+                player.UpdateGait(1.6f,false);
+                for(float t=0;t<1.95f;t+=Time.deltaTime){
+                    float turn=Ease(t/.42f);
+                    body.position=t<1.35f?Vector3.Lerp(target,corner,(t-.32f)/1.03f):
+                        Vector3.Lerp(corner,exit,(t-1.35f)/.60f);
+                    body.rotation=Quaternion.Slerp(aim,away,turn)*Quaternion.Euler(0,
+                        42*Ease((t-1.22f)/.24f)*(1-Ease((t-1.73f)/.22f)),0);
+                    player.yaw=body.eulerAngles.y;
+                    if(t<.92f)
+                        Shot(new Vector3(-.24f,1.55f,22.01f+.75f*t),new Vector3(1.55f,1.40f,21.11f+1.12f*t),47+8*turn);
+                    else
+                        Shot(new Vector3(2.31f,1.68f,body.position.z-1.56f),new Vector3(2.51f,1.32f,24.8f),54);
+                    if(internist.torchSpread>0)CloseLight(1-turn);
+                    beam.transform.SetPositionAndRotation(player.torchLens.position,body.rotation);
+                    yield return null;
+                }
+                body.SetPositionAndRotation(exit,Quaternion.identity);
+                player.Animate("Idle",.09f);
+                player.yaw=0;
+                player.PlaceCamera(1);
+                yield return internist.RushBehind();
+                var back=Quaternion.LookRotation(Vector3.ProjectOnPlane(doctor.position-exit,Vector3.up));
+                player.Flinch();
+                for(float t=0;t<.76f;t+=Time.deltaTime){
+                    float turn=Ease(t/.24f);
+                    flinch=Ease(t/.09f)*(1-Ease((t-.18f)/.46f));
+                    body.rotation=Quaternion.Slerp(Quaternion.identity,back,turn);
+                    float snap=Ease((t-.1f)/.16f);
+                    player.yaw=186*turn;
+                    player.pitch=Mathf.Lerp(3,0,turn);
+                    var eye=Vector3.Lerp(new Vector3(2.82f,1.67f,22.24f),new Vector3(2.12f,1.65f,23.51f),snap);
+                    var view=Quaternion.Slerp(Quaternion.Euler(3,0,0),Quaternion.LookRotation(face.Center-eye),snap);
+                    cam.transform.SetPositionAndRotation(eye,view*Quaternion.Euler(0,0,4*flinch));
+                    cam.fieldOfView=lens-14*snap+6*Ease((t-.32f)/.44f);
+                    beam.transform.SetPositionAndRotation(player.torchLens.position,Quaternion.Slerp(
+                        Quaternion.identity,Quaternion.LookRotation(face.Center-player.torchLens.position),turn));
+                    yield return null;
+                }
+                flinch=0;
+                player.Animate("Idle",.09f);
+                cam.fieldOfView=lens;
+                player.PlaceCamera(1);
+                yield return Lines(ArrivalDialogue.Scene.WatcherBravado);
+                watcherAwake=true;
+                resumeFrame=Time.frameCount;
+            }finally{
+                flinch=yelpScale=0;
+                sujinYelp=null;
+                CloseLight(0);
+                cam.fieldOfView=lens;
+                beam.enabled=player.lightOn;
+                player.PlaceCamera(1);
+            }
+        }
+#endif
+
+        IEnumerator PushWatcher(){
+            var body=player.transform;
+            var delta=Vector3.ProjectOnPlane(internist.transform.position-body.position,Vector3.up);
+            var dir=delta.normalized;
+            var start=body.rotation;
+            var facing=Quaternion.LookRotation(dir);
+            pushReach=delta.magnitude;
+            pushPose=new HororaTumble(player);
+            InSequence=true;
+            player.SetCrouch(false);
+            player.Animate("Idle",.07f);
+            player.ShowEquipment(false);
+            const float distance=1.5f;
+            float moved=0;
+            bool contact=false,blocked=false;
+            try{
+                for(pushTime=0;pushTime<.62f;pushTime+=Time.deltaTime){
+                    body.rotation=Quaternion.Slerp(start,facing,Mathf.SmoothStep(0,1,pushTime/.16f));
+                    if(pushTime>=.22f){
+                        if(!contact){
+                            contact=true;
+                            cues.PlayOneShot(Resources.Load<AudioClip>("Foley/PunchHitA"),.38f);
+                        }
+                        if(!blocked&&moved<distance){
+                            float u=Mathf.Clamp01((pushTime-.22f)/.31f);
+                            float requested=distance*(1-(1-u)*(1-u))-moved;
+                            float step=internist.PushStep(dir,requested);
+                            moved+=step;
+                            blocked=step<requested;
+                        }
+                    }
+                    player.PlaceCamera(Time.deltaTime);
+                    yield return null;
+                }
+            }finally{
+                pushPose=null;
+                player.ShowEquipment(true);
+                InSequence=false;
+                resumeFrame=Time.frameCount;
+            }
         }
 
         internal void WatcherCaught(WatcherDoctor watcher){
@@ -131,8 +338,10 @@ namespace Ponyeo {
             head=transform.Find("Hip/Chest/Neck/Head");
             chest=transform.Find("Hip/Chest");
             neck=chest.Find("Neck");
+            PrintNameTag();
             leftHand=chest.Find("ArmL/ArmLMid/ArmLTip");
             rightHand=chest.Find("ArmR/ArmRMid/ArmRTip");
+            BindContacts();
             clips.playAutomatically=false;
             clips.Stop();
             clips.cullingType=AnimationCullingType.AlwaysAnimate;
@@ -148,10 +357,51 @@ namespace Ponyeo {
             sting.volume=.50f;
             sting.clip=Resources.Load<AudioClip>("Foley/WatcherAttack");
         }
+        // Only the upright body navigates the ward. These contacts follow the
+        // sampled pose on the monster layer, without widening doorway sweeps.
+        void BindContacts(){
+            void Segment(Transform bone,Vector3 start,Vector3 end,float radius){
+                var part=new GameObject("Contact - "+bone.name){layer=gameObject.layer};
+                part.transform.SetParent(bone,false);
+                part.transform.SetLocalPositionAndRotation((start+end)*.5f,
+                    Quaternion.FromToRotation(Vector3.up,end-start));
+                var capsule=part.AddComponent<CapsuleCollider>();
+                capsule.radius=radius;
+                capsule.height=(end-start).magnitude+2*radius;
+            }
+            var elbow=rightHand.parent;
+            Segment(elbow.parent,Vector3.zero,elbow.localPosition,.105f);
+            Segment(elbow,Vector3.zero,rightHand.localPosition,.093f);
+            // The chestpiece and the hanging return tube sit ahead of the wrist.
+            Segment(rightHand,new Vector3(.035f,.07f,.058f),new Vector3(-.1f,-.18f,.075f),.12f);
+            Segment(chest,new Vector3(.26f,.065f,.414f),new Vector3(.37f,-.31f,.533f),.092f);
+            Segment(neck,Vector3.zero,head.localPosition,.11f);
+            Segment(head,Vector3.zero,new Vector3(.102f,-.025f,.09f),.158f);
+        }
+        void PrintNameTag(){
+            // The blank tag is sculpted into the coat, just below the two pens.
+            var tag=new GameObject("Internist name",typeof(RectTransform),typeof(Canvas));
+            var panel=(RectTransform)tag.transform;
+            panel.SetParent(chest,false);
+            tag.GetComponent<Canvas>().renderMode=RenderMode.WorldSpace;
+            panel.localPosition=new Vector3(-.08065f,.10798f,.25203f);
+            panel.localRotation=Quaternion.LookRotation(new Vector3(.188f,.43f,-1),new Vector3(.16f,1,.46f));
+            panel.localScale=Vector3.one*.0003f;
+            panel.sizeDelta=new Vector2(390,160);
+            var ink=tag.AddComponent<UnityEngine.UI.Text>();
+            ink.font=Resources.Load<Font>("Pretendard-Medium");
+            ink.fontSize=116;
+            ink.fontStyle=FontStyle.Bold;
+            ink.alignment=TextAnchor.MiddleCenter;
+            ink.color=new Color32(8,10,11,255);
+            ink.raycastTarget=false;
+            ink.text="서형철";
+        }
+
         void OnEnable(){
             if(!clips)return;
             path.Reset();
-            flinch=unseen=0;
+            unseen=0;
             waitingDoor=null;
             walking=false;
             Stance();
@@ -168,17 +418,32 @@ namespace Ponyeo {
             state.enabled=false;
         }
 
-        // The three thresholds connect consecutive zones. Exclude the other
-        // examination rooms, stairs, and the corridors behind the barricades.
-        const int Outside=-1;
+        // Each zone except West has one entrance, stored at gates[zone-1].
+        // West -- Recovery -- Scope -- East, with two rooms off each hall.
+        const int Outside=-1,West=0,Recovery=1,Scope=2,East=3,
+            Neurology=4,Thoracic=5,Ultrasound=6,Fluoroscopy=7;
+
+        static int Hall(int room)=>room==Neurology||room==Thoracic?East:West;
+
+        static int NextZone(int from,int to){
+            if(from>East)return Hall(from);
+            if(to>East){
+                if(from==Hall(to))return to;
+                to=Hall(to);
+            }
+            return from+(from<to?1:-1);
+        }
+
         internal static int Zone(Vector3 p){
             float x=p.x,z=p.z;
-            if(x>=-5&&x<=5&&z>=18.5f&&z<24.5f)return 1;
-            if(x>=0&&x<=5&&z>=24.5f&&z<31.8f)return 2;
+            if(x>=4.5f&&x<=16&&z>=35.5f&&z<=42)return x<10.5f?Neurology:Thoracic;
+            if(x>=-16&&x< -8.5f&&z>=16.5f&&z<26)return z<22?Fluoroscopy:Ultrasound;
+            if(x>=-5&&x<=5&&z>=18.5f&&z<24.5f)return Recovery;
+            if(x>=0&&x<=5&&z>=24.5f&&z<31.8f)return Scope;
             if((x>=5&&x<=8.5f&&z>=25.1f&&z<31.8f)||
-               (x>=4.5f&&x<=16&&z>=31.8f&&z<35.5f))return 3;
+               (x>=4.5f&&x<=16&&z>=31.8f&&z<35.5f))return East;
             if((x>=-8.5f&&x< -5&&z>=16.5f&&z<25.45f)||
-               (x>=-8&&x<=1.95f&&z>=15&&z<18.5f))return 0;
+               (x>=-8&&x<=1.95f&&z>=15&&z<18.5f))return West;
             return Outside;
         }
 
@@ -192,21 +457,19 @@ namespace Ponyeo {
             // The shoulder camera can see behind Horora's back. Her own gaze cannot.
             var forward=Vector3.ProjectOnPlane(cam.transform.forward,Vector3.up);
             if(Vector3.Dot(root-tour.player.transform.position,forward)<-.12f)return false;
-            return Seen(head.position)||Seen(neck.position)||Seen(chest.position)||
-                Seen((neck.position+head.position)*.5f)||
-                Seen(leftHand.parent.parent.position)||Seen(rightHand.parent.parent.position)||
-                Seen(leftHand.parent.position)||Seen(rightHand.parent.position)||
-                Seen(leftHand.position)||Seen(rightHand.position)||
-                Seen(root+Vector3.up*.89f)||Seen(root+Vector3.up*.36f)||
-                Seen(leftThigh.GetChild(0).position)||Seen(rightThigh.GetChild(0).position)||
-                Seen(leftThigh.GetChild(0).GetChild(0).position)||Seen(rightThigh.GetChild(0).GetChild(0).position);
+            // Keep the lateral samples inside the torso, clear of swinging limbs.
+            var sternum=(chest.position+neck.position)*.5f;
+            return Seen(head.position)||(face!=null&&Seen(face.Center))||
+                Seen(neck.position)||Seen(sternum)||Seen(chest.position)||
+                Seen(Vector3.Lerp(sternum,leftHand.parent.parent.position,.65f))||
+                Seen(Vector3.Lerp(sternum,rightHand.parent.parent.position,.65f));
         }
 
         bool FreezeIfSeen(Camera cam){
             if(!Visible(cam))return false;
             bool wasWalking=walking;
             Hold();
-            // At a door edge, changing stance can hide the only exposed limb.
+            // At a door edge, changing stance can hide the last visible part of the torso.
             // Freeze the exact pose that was seen so the pose can't restart pursuit.
             if(wasWalking&&!Visible(cam))SampleWalk(walkWeight);
             return true;
@@ -227,22 +490,20 @@ namespace Ponyeo {
             if(steps.isPlaying)steps.Stop();
         }
 
-        // The internist is solid and can be displaced, but has no health pool.
-        const float Radius=.32f, DoorDelay=.5f, Ramp=1f, PushTime=.11f, Recover=.24f;
-        const float PushDistance=.042f, CycleLength=1.52f;
-        Vector3 recoil;
-        float flinch,walkWeight;
+        const float Radius=.32f, DoorDelay=.5f, Ramp=1f;
+        const float RunMultiplier=2f, CycleLength=1.52f;
+        float walkWeight;
         int stance;
         bool walking;
         CharacterController playerBody;
 
         static float PursuitSpeed(float elapsed,float runningSpeed)=>
-            1.2f*runningSpeed*Mathf.Clamp01(elapsed/Ramp);
+            RunMultiplier*runningSpeed*Mathf.Clamp01(elapsed/Ramp);
 
         // Time only the uninterrupted wait at this closed door, not its swing.
         bool ReadyToOpen(HospitalDoor door,float now){
             if(door.Open||door.OpeningByMonster||door.Sealed||!door.isActiveAndEnabled||
-                (door!=gates[1]&&!tour.CanMonsterOpen(door))){
+                (door!=gates[Scope-1]&&!tour.CanMonsterOpen(door))){
                 waitingDoor=null;
                 return false;
             }
@@ -326,10 +587,54 @@ namespace Ponyeo {
         CapsuleCollider body;
         readonly Collider[] contacts=new Collider[12];
 
+        internal bool CanPush(){
+            if(!isActiveAndEnabled||attacking||tour.player.TurningBack||tour.player.hp<=0)return false;
+            var p=tour.player;
+            var start=p.transform.position;
+            var delta=transform.position-start;
+            delta.y=0;
+            if(delta.sqrMagnitude>1.20f*1.20f||delta.sqrMagnitude<.001f||Zone(start)==Outside)return false;
+            var dir=delta.normalized;
+            if(Vector3.Dot(dir,Quaternion.Euler(0,p.yaw,0)*Vector3.forward)<.78f||!Visible(p.view))return false;
+            // Reject reaching through low carts as well as closed doors.
+            var center=start+delta*.5f+Vector3.up*.78f;
+            var extents=new Vector3(.14f,.70f,delta.magnitude*.5f);
+            return !Physics.CheckBox(center,extents,Quaternion.LookRotation(dir),1,QueryTriggerInteraction.Ignore)
+                &&PushRoom(transform.position,dir,.04f)>.02f;
+        }
+
+        readonly RaycastHit[] pushHits=new RaycastHit[16];
+        float PushRoom(Vector3 here,Vector3 dir,float requested){
+            const float margin=.045f;
+            float room=Clearance(here,dir,requested,margin);
+            if(room<=0)return 0;
+            // The doctor's own arm, head and stethoscope are on the patient layer too.
+            var half=Vector3.up*(body.height*.5f-body.radius);
+            var bottom=here+body.center-half;
+            var top=here+body.center+half;
+            int count=Physics.OverlapCapsuleNonAlloc(bottom,top,Radius,contacts,1<<10,QueryTriggerInteraction.Ignore);
+            if(count==contacts.Length)return 0;
+            for(int i=0;i<count;i++)
+                if(!contacts[i].transform.IsChildOf(transform))return 0;
+            count=Physics.CapsuleCastNonAlloc(bottom,top,Radius,dir,pushHits,room+margin,1<<10,QueryTriggerInteraction.Ignore);
+            if(count==pushHits.Length)return 0;
+            for(int i=0;i<count;i++)
+                if(!pushHits[i].collider.transform.IsChildOf(transform))
+                    room=Mathf.Clamp(pushHits[i].distance-margin,0,room);
+            return room;
+        }
+
+        internal float PushStep(Vector3 dir,float distance){
+            if(distance<=0)return 0;
+            var here=transform.position;
+            float allowed=PushRoom(here,dir,distance);
+            transform.position=here+dir*allowed;
+            return allowed;
+        }
+
         // Check the whole step even when WardPath returns a cached waypoint.
         // CapsuleCast alone misses obstacles already touching the start capsule.
-        float Clearance(Vector3 origin,Vector3 dir,float max){
-            const float margin=.015f;
+        float Clearance(Vector3 origin,Vector3 dir,float max,float margin=.015f){
             var half=Vector3.up*(body.height*.5f-body.radius);
             var bottom=origin+body.center-half;
             var top=origin+body.center+half;
@@ -376,48 +681,27 @@ namespace Ponyeo {
             return away*Clearance(here,away,Mathf.Min(requested,correction.magnitude));
         }
 
-        public void Hit(int damage,Vector3 point,int hitUnits=1){
-            if(!tour||attacking||tour.InSequence||!isActiveAndEnabled)return;
-            var here=transform.position;
-            var away=Vector3.ProjectOnPlane(here-tour.player.transform.position,Vector3.up).normalized;
-            if(away.sqrMagnitude<.01f)away=-transform.forward;
-            Hold();
-            // A blocked hit still plays the flinch, without a lateral detour.
-            recoil=away*Clearance(here,away,PushDistance);
-            flinch=Recover;
-            cooldown=Mathf.Max(cooldown,Recover+.5f);
-        }
+        // Register weapon contact without changing the doctor's pose, motion or timers.
+        public void Hit(int damage,Vector3 point,int hitUnits=1){}
 
-        void RecoilStep(float dt){
-            float t=Recover-flinch;
-            float Ease(float time)=>1-Mathf.Pow(1-Mathf.Clamp01(time/PushTime),3);
-            float step=(Ease(t+dt)-Ease(t))*recoil.magnitude;
-            if(step>0){
-                var dir=recoil.normalized;
-                transform.position+=dir*Clearance(transform.position,dir,step);
-            }
-            flinch=Mathf.Max(0,flinch-dt);
-            Stance();
-            float amount=Mathf.Sin(Mathf.PI*Mathf.Sqrt(1-flinch/Recover));
-            chest.localRotation*=Quaternion.Euler(-13*amount,4*amount,6*amount);
-            neck.localRotation*=Quaternion.Euler(-7*amount,-5*amount,12*amount);
-            rightHand.localRotation*=Quaternion.Euler(-14*amount,0,11*amount);
-        }
-
+        internal float torchSpread;
         void LateUpdate(){
-            if(attacking||!tour)return;
+            if(attacking||rushing||!tour)return;
             var p=tour.player;
-            var pos=p.transform.position;
-            if(tour.level==1&&!tour.InSequence&&Time.deltaTime>0&&flinch>0){
-                cooldown=Mathf.Max(0,cooldown-Time.deltaTime);
-                RecoilStep(Time.deltaTime);
-                return;
+            // SupportTorch has now posed the arm. Aim the actual barrel, then read its glass.
+            if(torchSpread>0){
+                var forward=p.transform.forward;
+                var direction=Vector3.Slerp(forward,forward+Vector3.up*.21f,torchSpread).normalized;
+                var barrel=p.torchAim.position-p.torchLens.position;
+                p.leftPalm.rotation=Quaternion.FromToRotation(barrel,direction)*p.leftPalm.rotation;
+                p.flashlight.transform.SetPositionAndRotation(p.torchLens.position,Quaternion.LookRotation(direction));
             }
+            var pos=p.transform.position;
             int to=Zone(pos);
             if(tour.level!=1||!tour.Entered||tour.BlockInput||tour.Hidden||Time.deltaTime<=0||p.hp<=0||to==Outside){
                 Hold();return;
             }
-            if(to==1)tour.watcherAwake=true;
+            if(to==Recovery)tour.watcherAwake=true;
             if(!tour.watcherAwake)return;
             face??=new WatcherFace(transform);
             cooldown=Mathf.Max(0,cooldown-Time.deltaTime);
@@ -427,26 +711,31 @@ namespace Ponyeo {
             var here=transform.position;
             pos.y=here.y;
             float distance=Vector3.Distance(here,pos);
-            if(cooldown<=0&&distance<1.17f&&distance>.001f&&!p.Dodging&&
-               !Physics.Linecast(here+Vector3.up*1.32f,pos+Vector3.up*1.18f,1,QueryTriggerInteraction.Ignore)){
+            const float reach=1.17f;
+            float speed=PursuitSpeed(unseen,p.runSpeed);
+            float travel=(speed+previousSpeed)*.5f*Time.deltaTime;
+            bool clear=distance<=reach+travel&&
+                !Physics.Linecast(here+Vector3.up*1.32f,pos+Vector3.up*1.18f,1,QueryTriggerInteraction.Ignore);
+            if(clear&&cooldown<=0&&distance<reach&&distance>.001f&&!p.Dodging){
                 Hold();
                 attacking=true;
                 sting.Play();
                 tour.WatcherCaught(this);
                 return;
             }
-            float separation=Radius+playerBody.radius+playerBody.skinWidth+.065f;
+            // Transform-driven pursuit must also stop short when a dodge or the
+            // attack cooldown prevents a lunge. Keep the old clearance through walls.
+            float separation=clear?reach-.045f:Radius+playerBody.radius+playerBody.skinWidth+.065f;
             int from=Zone(here);
             if(distance<=separation||from==Outside){waitingDoor=null;return;}
-            // Route to the nearest closed door on this chain. Never unlock a
-            // player's reader, or use an unlocked room as a shortcut.
-            for(int i=from;i!=to;){
-                int step=i<to?1:-1;
-                var door=gates[Mathf.Min(i,i+step)];
-                i+=step;
+            // The first closed door may be across the hall from the current room.
+            // Approach from the preceding zone, even if both rooms share a wall.
+            for(int i=from;i!=to;i=NextZone(i,to)){
+                var door=gates[Mathf.Max(i,NextZone(i,to))-1];
+                if(!door){Hold();return;}
                 if(door.Open)continue;
                 var frame=door.transform;
-                float side=Mathf.Sign(frame.InverseTransformPoint(here).z);
+                float side=Zone(frame.position+frame.forward*.71f)==i?1:-1;
                 pos=frame.position+frame.forward*(side*.71f);
                 pos.y=here.y;
                 if((here-pos).sqrMagnitude<.62f*.62f){
@@ -462,8 +751,6 @@ namespace Ponyeo {
             next.y=here.y;
             var delta=next-here;
             if(delta.sqrMagnitude<.0001f)return;
-            float speed=PursuitSpeed(unseen,p.runSpeed);
-            float travel=(speed+previousSpeed)*.5f*Time.deltaTime;
             var dir=delta.normalized;
             float requested=Mathf.Min(Mathf.Min(travel,distance-separation),delta.magnitude);
             var offset=ChaseStep(here,dir,requested);
@@ -473,13 +760,40 @@ namespace Ponyeo {
             if(dest==next)path.Reset();
             float before=stride;
             stride=Mathf.Repeat(stride+offset.magnitude/CycleLength,1);
-            Walk(Mathf.Clamp01(speed/(p.runSpeed*1.2f)));
+            Walk(Mathf.Clamp01(speed/(p.runSpeed*RunMultiplier)));
             if((before<.5f)!=(stride<.5f)||before==0){
                 shoe=(shoe+1+Random.Range(0,2))%3;
                 steps.pitch=Random.Range(.94f,1.05f);
                 if(shoes[shoe])steps.PlayOneShot(shoes[shoe],.52f);
             }
         }
+        internal WatcherFace Portrait=>face??=new WatcherFace(transform);
+
+        bool rushing;
+        internal IEnumerator RushBehind(){
+            rushing=true;
+            var start=transform.position;
+            var end=new Vector3(1.32f,start.y,22.12f);
+            int foot=0;
+            for(float t=0;t<.51f;t+=Time.deltaTime){
+                float u=Mathf.Clamp01(t/.5f);
+                transform.position=Vector3.Lerp(start,end,u);
+                stride=u*2;
+                Walk(1);
+                if(foot<4&&t>=foot*.125f){
+                    steps.pitch=1.09f-.043f*foot;
+                    steps.PlayOneShot(shoes[foot%3],.64f+.085f*foot);
+                    foot++;
+                }
+                yield return null;
+            }
+            transform.SetPositionAndRotation(end,Quaternion.Euler(0,-6,0));
+            StopWalking();
+            path.Reset();
+            steps.pitch=1;
+            rushing=false;
+        }
+
         internal WatcherFace Lunge(float t){
             Pose("AttackNeck",Mathf.Lerp(.24f,.72f,Mathf.Clamp01(t/.97f)));
             face.Sample(t);

@@ -140,12 +140,10 @@ namespace Ponyeo {
             rosterSparkle.SetActive(false);
             // Keep the notice above the dialogue bar and to the right of the portrait.
             var focus=roster.position+new Vector3(.32f,-.36f,0);
-            yield return InspectCloseup(focus,Vector3.forward*1.88f,PhotographSchedule());
-            openSheet=RecordId.GuardPhoto;
-            Resume(true);
+            yield return InspectCloseup(focus,Vector3.forward*1.88f,PhotographSchedule(player.view.fieldOfView));
         }
 
-        IEnumerator PhotographSchedule(){
+        IEnumerator PhotographSchedule(float lens){
             opening.Begin(player,ArrivalDialogue.Scene.GuardSchedule);
             player.SetPlayerVisible(false);
             while(opening.BlocksInput)yield return null;
@@ -184,12 +182,9 @@ namespace Ponyeo {
                 touchPoint=mobile.transform.InverseTransformPoint(mobile.ShutterPoint);
                 yield return Shot(.34f,u=>screenTouch=Mathf.SmoothStep(0,1,u));
                 RegisterRecord(RecordId.GuardPhoto);
-                cues.PlayOneShot(padClick,.32f);
-                mobile.ScreenOff();
-                lamp.intensity=16;
-                yield return new WaitForSeconds(.08f);
-                lamp.intensity=2.3f;
-                yield return Shot(.30f,u=>screenTouch=1-Mathf.SmoothStep(0,1,u));
+                // Return from the staged pose while the flash covers the camera cut.
+                body.SetPositionAndRotation(start,facing);
+                yield return FinishPhotograph(rosterArt,lens);
             }finally{
                 screenTouch=mobileLift=0;
                 SetMobileGrip(false);

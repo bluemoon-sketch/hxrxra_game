@@ -150,6 +150,7 @@ namespace Ponyeo {
         static EntryMode nextEntry;
         void SaveEntry(int id){
             if(!ReadControls)return;
+            if(!symbolsPhoto)PlayerPrefs.DeleteKey(symbolsKey);
             if(id==scopeTwoCheckpoint)SaveScopeDoors();
             if(id==storageCheckpoint)storageRoute=StorageRoute.EnteredStorage;
             PlayerPrefs.SetInt(mapKey,HasMap?1:0);
@@ -167,6 +168,7 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(releasedKey,(int)releasedDoors);
             PlayerPrefs.SetInt(inspectedTerminalsKey,(int)inspectedTerminals);
             PlayerPrefs.SetInt(hallKey,knownHallBlocks);
+            PlayerPrefs.SetInt(roomMarksKey,knownRoomMarks);
             PlayerPrefs.SetInt(washroomKey,(int)washroomVisit);
             PlayerPrefs.SetInt(sujinKey,pawnLocation);
             PlayerPrefs.SetInt(badgeFirstKey,badgeBeforeSujin?1:0);
@@ -239,12 +241,12 @@ namespace Ponyeo {
             if(firstFloorComplete)
                 RestoreCheese(startingCheese+linenSpots.Length*cheesePerLoad,(1<<linenSpots.Length)-1);
             else
-                RestoreCheese(mode==EntryMode.Load?PlayerPrefs.GetInt(cheeseKey,startingCheese):startingCheese,Progress(linenCheeseKey));
+                RestoreCheese(mode==EntryMode.Load?PlayerPrefs.GetInt(cheeseKey,startingCheese):startingCheese,Progress(linenCheeseKey),Progress(ultrasoundCheeseKey));
             // The reception checkpoint predates the escape, even in saves with a stale flag.
             if(mode==EntryMode.Load)
                 foreach(var kind in patientKinds){
                     patientWakeAt[(int)kind]=Time.time+Mathf.Clamp(PlayerPrefs.GetFloat(
-                        checkpoint+".patientRemaining."+(int)kind,0),0,WardMonster.PatientRespawnSeconds);
+                        checkpoint+".patientRemaining."+(int)kind,0),0,WardMonster.PatientRespawnSeconds(kind));
                     var spot=PlayerPrefs.GetString(checkpoint+".patientSpot."+(int)kind,"");
                     if(spot.Length>0)patientSpots[(int)kind]=JsonUtility.FromJson<Vector4>(spot);
                 }
@@ -255,6 +257,7 @@ namespace Ponyeo {
             bool rusty=Progress(examKeySave)==1;
             lab=examSkip?LabProgress.KeyRestored:LabProgress.Restore(Progress(labSave),rusty);
             RestoreRecords(mode==EntryMode.Load);
+            RestoreGallery(mode==EntryMode.Load);
             if(mode==EntryMode.AfterEmergency||examSkip)records.Add(RecordId.Letter);
             if(examSkip){
                 records.Add(RecordId.Reagents);
@@ -317,6 +320,7 @@ namespace Ponyeo {
             clinicCross=Progress(clinicCrossKey)==1;
             // Only the three original obstructions are known at the emergency skip.
             knownHallBlocks=firstFloorComplete?firstFloorBlockMask:Progress(hallKey,0b111);
+            knownRoomMarks=Progress(roomMarksKey);
             washroomVisit=(WashroomVisit)Progress(washroomKey,(int)WashroomVisit.MenVisited);
             RestorePawn(examSkip?pawnInBag:Progress(sujinKey));
             // Direct upstairs starts and legacy upstairs saves have already passed the landing.

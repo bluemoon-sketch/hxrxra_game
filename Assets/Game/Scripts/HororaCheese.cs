@@ -28,6 +28,21 @@ namespace Ponyeo {
         readonly Transform[] linenCheese=new Transform[linenSpots.Length];
         int collectedLinen;
 
+        const string ultrasoundCheeseKey=cheeseKey+".ultrasound";
+        const int ultrasoundPerLoad=7;
+        // Save bit order: visitor chair, linen hamper, foot of the exam table.
+        static readonly Vector3[] ultrasoundSpots={
+            new(-10.13f,.425f,25.40f),new(-11.92f,.834f,22.69f),new(-13.79f,.701f,24.63f)
+        };
+        // Contact heights relative to each bundle, following the seat and fabric folds.
+        static readonly float[][] wedgeOffsets={
+            new[]{0f,.006f,.020f,.023f,.019f,.007f,-.003f},
+            new[]{0f,.036f,.004f,-.006f,-.007f,.004f,-.013f},
+            new[]{0f,.006f,.003f,.004f,.005f,.009f,0f}
+        };
+        readonly Transform[] ultrasoundCheese=new Transform[ultrasoundSpots.Length];
+        int collectedUltrasound;
+
         Material CheeseFinish(){
             if(!cheeseMaterial){
                 cheeseMaterial=new Material(Shader.Find("Universal Render Pipeline/Lit"));
@@ -43,63 +58,99 @@ namespace Ponyeo {
 
         void PrepareLinenCheese(){
             var room=floors[0].transform.Find("Linen room");
-            var source=Resources.Load<GameObject>("Cheese/Wedge").GetComponentInChildren<MeshRenderer>();
-            var bounds=source.GetComponent<MeshFilter>().sharedMesh.bounds;
-            float scale=.109f/Mathf.Max(bounds.size.x,bounds.size.y,bounds.size.z);
             for(int i=0;i<linenSpots.Length;i++){
-                var stash=linenCheese[i]=new GameObject("Linen cheese "+i).transform;
-                stash.SetParent(room,false);
-                stash.localPosition=linenSpots[i];
-                stash.localRotation=Quaternion.Euler(0,i==8?90:i is 6 or 7?-90:0,0);
-                for(int j=0;j<cheesePerLoad;j++){
-                    var piece=Instantiate(source,stash,false);
-                    piece.gameObject.layer=11;
-                    piece.sharedMaterial=CheeseFinish();
-                    var tr=piece.transform;
-                    tr.localRotation=Quaternion.Euler(0,j*28-23,0)*source.transform.localRotation;
-                    tr.localScale=Vector3.one*scale;
-                    tr.localPosition=new Vector3((j-1)*.088f,0,j==1?-.046f:0);
-                    tr.position+=Vector3.up*(stash.position.y-piece.bounds.min.y);
-                }
-                var glint=stash.position+Vector3.up*.042f;
-                if(i>=5)glint-=stash.forward*.16f;
-                var sparkle=PickupSparkle(stash,glint);
-                sparkle.transform.localScale*=.42f;
+                float yaw=i==8?90:i is 6 or 7?-90:0;
+                linenCheese[i]=PlaceCheese(room,"Linen cheese "+i,linenSpots[i],yaw,shelf:i>=5);
             }
         }
 
-        void RestoreCheese(int count,int collected){
-            cheeseCount=Mathf.Clamp(count,0,startingCheese+linenSpots.Length*cheesePerLoad);
+        void PrepareUltrasoundCheese(){
+            for(int i=0;i<ultrasoundSpots.Length;i++){
+                var stash=PlaceCheese(ultrasound.transform,"Ultrasound cheese "+i,ultrasoundSpots[i],i*37,wedgeOffsets[i]);
+                ultrasoundCheese[i]=stash;
+                stash.gameObject.SetActive((collectedUltrasound&(1<<i))==0);
+            }
+        }
+
+        Transform PlaceCheese(Transform room,string name,Vector3 position,float yaw,float[] offsets=null,bool shelf=false){
+            var source=Resources.Load<GameObject>("Cheese/Wedge").GetComponentInChildren<MeshRenderer>();
+            var bounds=source.GetComponent<MeshFilter>().sharedMesh.bounds;
+            bool bundle=offsets!=null;
+            int count=bundle?ultrasoundPerLoad:cheesePerLoad;
+            float scale=(bundle ? .084f : .109f)/Mathf.Max(bounds.size.x,bounds.size.y,bounds.size.z);
+            var stash=new GameObject(name).transform;
+            stash.SetParent(room,false);
+            stash.localPosition=position;
+            stash.localRotation=Quaternion.Euler(0,yaw,0);
+            for(int j=0;j<count;j++){
+                var piece=Instantiate(source,stash,false);
+                piece.gameObject.layer=11;
+                piece.sharedMaterial=CheeseFinish();
+                var tr=piece.transform;
+                if(bundle){
+                    // One central wedge, with six around it.
+                    var turn=Quaternion.Euler(0,j*60,0);
+                    tr.localRotation=turn*source.transform.localRotation;
+                    tr.localPosition=j==0?Vector3.zero:turn*Vector3.forward*.097f;
+                }else{
+                    tr.localRotation=Quaternion.Euler(0,j*28-23,0)*source.transform.localRotation;
+                    tr.localPosition=new Vector3((j-1)*.088f,0,j==1?-.046f:0);
+                }
+                tr.localScale=Vector3.one*scale;
+                float surface=stash.position.y+(bundle?offsets[j]:0f);
+                tr.position+=Vector3.up*(surface-piece.bounds.min.y);
+            }
+            var glint=stash.position+Vector3.up*.042f;
+            if(shelf)glint-=stash.forward*.16f;
+            var sparkle=PickupSparkle(stash,glint);
+            sparkle.transform.localScale*=.42f;
+            return stash;
+        }
+
+        void RestoreCheese(int count,int collected,int ultrasoundMask=0){
+            cheeseCount=Mathf.Clamp(count,0,startingCheese+linenSpots.Length*cheesePerLoad+ultrasoundSpots.Length*ultrasoundPerLoad);
             collectedLinen=collected&((1<<linenSpots.Length)-1);
+            collectedUltrasound=ultrasoundMask&((1<<ultrasoundSpots.Length)-1);
             for(int i=0;i<linenCheese.Length;i++)
                 linenCheese[i].gameObject.SetActive((collectedLinen&(1<<i))==0);
+            for(int i=0;i<ultrasoundCheese.Length;i++)
+                if(ultrasoundCheese[i])ultrasoundCheese[i].gameObject.SetActive((collectedUltrasound&(1<<i))==0);
         }
 
         void SaveCheese(){
             PlayerPrefs.SetInt(cheeseKey,cheeseCount);
             PlayerPrefs.SetInt(linenCheeseKey,collectedLinen);
+            PlayerPrefs.SetInt(ultrasoundCheeseKey,collectedUltrasound);
         }
 
-        void FindLinenCheese(){
-            if(!Entered||level!=0)return;
+        void FindCheese(){
+            if(!Entered||level>1)return;
             var p=player.transform.position;
-            if(p.z<34.5f||p.x< -8||p.x> -1.7f)return;
+            if(level==0){
+                if(p.z<34.5f||p.x< -8||p.x> -1.7f)return;
+            }else if(p.x< -16||p.x> -8.5f||p.z<22||p.z>26)return;
             var from=p+Vector3.up*1.18f;
-            for(int i=0;i<linenCheese.Length;i++){
-                var stash=linenCheese[i];
-                if(!stash.gameObject.activeInHierarchy)continue;
+            var loads=level==1?ultrasoundCheese:linenCheese;
+            var size=level==1?new Vector3(.28f,.1f,.28f):new Vector3(.27f,.1f,.19f);
+            for(int i=0;i<loads.Length;i++){
+                var stash=loads[i];
+                if(!stash||!stash.gameObject.activeInHierarchy)continue;
                 if(Vector3.ProjectOnPlane(stash.position-from,Vector3.up).sqrMagnitude>1.5f*1.5f)continue;
                 if(Physics.Linecast(from,stash.position+Vector3.up*.075f,out var hit,1,QueryTriggerInteraction.Ignore)
                     &&hit.collider.bounds.SqrDistance(stash.position)>.01f)continue;
-                Offer(FocusKind.Cheese,stash,i,new Bounds(stash.position+Vector3.up*.04f,new Vector3(.27f,.1f,.19f)));
+                Offer(FocusKind.Cheese,stash,i,new Bounds(stash.position+Vector3.up*.04f,size));
             }
         }
-        void TakeLinenCheese(int best){
-            bool first=collectedLinen==0;
-            collectedLinen|=1<<best;
-            linenCheese[best].gameObject.SetActive(false);
-            cheeseCount+=cheesePerLoad;
-            PlayItemPickup($"치즈 {cheesePerLoad}개");
+        int CheesePerPickup=>level==1?ultrasoundPerLoad:cheesePerLoad;
+        void TakeCheese(){
+            if(!focus.root||!focus.root.gameObject.activeInHierarchy)return;
+            bool first=level==0&&collectedLinen==0;
+            if(level==1)collectedUltrasound|=1<<focus.index;
+            else collectedLinen|=1<<focus.index;
+            focus.root.gameObject.SetActive(false);
+            int amount=CheesePerPickup;
+            cheeseCount+=amount;
+            PlayItemPickup($"치즈 {amount}개");
             if(ReadControls){SaveCheese();PlayerPrefs.Save();}
             if(first)opening.Begin(player,ArrivalDialogue.Scene.LinenCheese);
         }

@@ -34,6 +34,15 @@ namespace Ponyeo {
             Swing(1,Side);
             OpeningByMonster=false;
         }
+        internal void MountMark(Transform mark){
+            // The quad faces local -Z. Keep it on the right leaf as seen from inside.
+            float side=Mathf.Sign(transform.InverseTransformPoint(mark.position).z);
+            mark.SetParent(hinges[side>0?0:1],false);
+            mark.SetLocalPositionAndRotation(new Vector3(side*span*.22f,1.18f,side*.031f),
+                Quaternion.Euler(0,side>0?180:0,0));
+            mark.localScale*=.73f;
+        }
+
         public void Swing(float t,float side){
             if(Sealed&&t>=1)return;
             if(heldOpen){t=1;side=1;}
@@ -150,9 +159,10 @@ namespace Ponyeo {
             return GUI.Button(button,GUIContent.none,GUIStyle.none);
         }
         // Interaction prompts take only the action. Never reveal the target before inspection.
-        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pet, Broadcast, Pose, UseItem, UseFuse, Use, Move, Place }
+        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pet, Broadcast, Pose, UseItem, UseFuse, Use, Move, Place, Push }
         void KeyPrompt(PromptAction action,float centerY=546f){
             string label=action switch{
+                PromptAction.Push=>"밀기",
                 PromptAction.Move=>"이동한다",
                 PromptAction.Place=>"배치한다",
                 PromptAction.Inspect=>"조사",
@@ -358,6 +368,10 @@ namespace Ponyeo {
             if(!closing&&door==storageLink&&z>0&&StageWarden())
                 yield return WardenThrow(electricalWarden,WardenThrowKind.Entry);
             if(firstVisit)yield return LoungeEncounter();
+#if !HORORA_DEMO
+            if(!closing&&door==scopeTwo&&side>0&&!watcherAwake&&internist)
+                yield return MeetWatcher();
+#endif
             // Only a completed player close can put a door on the pursuit route.
             if(closing&&CanMonsterOpen(door)){
                 foreach(var actor in floors[level].GetComponentsInChildren<WardMonster>())

@@ -360,6 +360,41 @@ namespace Ponyeo {
             }
         }
 
+        const string roomMarksKey=checkpoint+".roomMarks";
+        int knownRoomMarks;
+        readonly System.Collections.Generic.List<(int bit,Transform mark,Texture art,Vector2 label,Vector2 offset)> roomMarks=new();
+
+        void MountRoomMark(HospitalDoor door,GameObject room,int glyph,Vector2 label,Vector2 offset){
+            var mark=room.transform.Find("Blood"+glyph);
+            door.MountMark(mark);
+            // Persist by glyph, independent of visit order or the order in the note.
+            roomMarks.Add((1<<glyph,mark,mark.GetComponent<Renderer>().sharedMaterial.mainTexture,label,offset));
+        }
+
+        void CheckRoomMarks(){
+            if(level!=1||!Entered||BlockInput||(!symbolsPhoto&&!records.Contains(RecordId.RoomOrder)))return;
+            var cam=player.view;
+            var eye=cam.transform.position;
+            int before=knownRoomMarks;
+            foreach(var entry in roomMarks){
+                var mark=entry.mark;
+                if((knownRoomMarks&entry.bit)!=0||!mark.gameObject.activeInHierarchy)continue;
+                // The inscription is on the moving leaf's -Z face. Reject edge-on views.
+                var ray=mark.position-eye;
+                if(Vector3.Dot(ray.normalized,mark.forward)<.22f)continue;
+                var v=cam.WorldToViewportPoint(mark.position);
+                if(v.z<cam.nearClipPlane||v.z>cam.farClipPlane||v.x<=0||v.x>=1||v.y<=0||v.y>=1)continue;
+                // The leaf's own collider extends slightly past the painted surface.
+                if(Physics.Linecast(eye,mark.position,out var hit,1,QueryTriggerInteraction.Ignore)&&
+                   hit.transform!=mark.parent)continue;
+                knownRoomMarks|=entry.bit;
+            }
+            if(before!=knownRoomMarks&&ReadControls){
+                PlayerPrefs.SetInt(roomMarksKey,knownRoomMarks);
+                PlayerPrefs.Save();
+            }
+        }
+
         // Shared wall bounds for floors 1, 3 and 4, in floor-local X/Z metres.
         static readonly Rect[] mapRooms={
             Rect.MinMaxRect(-4.7f,8.95f,4.7f,15.75f),
@@ -414,7 +449,7 @@ namespace Ponyeo {
 
         void DrawMapNotes(Vector2 start,float scale,Vector2 here){
             if(level>1)return;
-            void Stamp(Texture2D mark,Vector2 center,float width,float height){
+            void Stamp(Texture mark,Vector2 center,float width,float height){
                 var p=start+center*scale;
                 GUI.DrawTexture(new Rect(p.x-width*scale*.5f,p.y-height*scale*.5f,width*scale,height*scale),mark);
             }
@@ -436,6 +471,14 @@ namespace Ponyeo {
                 Stamp(mark,center,52,54);
             }
             if(level==1){
+                foreach(var entry in roomMarks){
+                    if((knownRoomMarks&entry.bit)==0)continue;
+                    var center=entry.label+entry.offset;
+                    if((center-here).sqrMagnitude<48*48)center=entry.label-entry.offset;
+                    // The short ultrasound room only has space beside its label.
+                    float size=entry.offset.x==0?50:41;
+                    Stamp(entry.art,center,size,size*1.04f);
+                }
                 foreach(var entry in clinicLocks)
                     if((knownLocks&entry.Value)!=0)DoorMark(entry.Key,MapInk.Padlock);
                 return;

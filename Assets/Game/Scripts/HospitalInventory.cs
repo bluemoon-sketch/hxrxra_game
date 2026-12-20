@@ -8,7 +8,7 @@ namespace Ponyeo {
         Texture2D inventorySlots;
         RenderTexture pawnIcon;
         const int inventoryColumns=6,itemsPerPage=inventoryColumns*4;
-        enum InventoryTab { Items, Records, Keys }
+        enum InventoryTab { Items, Records, Keys, Gallery }
         InventoryTab inventoryTab;
         enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge, PharmacyKey, StorageKey, InjectionKey, Medicine, GeneratorKey, Fuse, Knight, PediatricKey, EndoscopyKey, DiamondRing }
         const string cheeseKey=checkpoint+".cheese";
@@ -86,8 +86,9 @@ namespace Ponyeo {
             var full=new Rect(0,0,1,1);
             if(usingReader||inventoryTab==InventoryTab.Keys)CollectKeys(full);
             if(usingReader||inventoryTab==InventoryTab.Items)CollectItems(full);
-            selectedItem=0;
-            inventoryMapOpen=false;
+            selectedItem=selectedRecord=0;
+            recordScroll=0;
+            photoOpen=inventoryMapOpen=false;
             inventoryPointer=Vector2.negativeInfinity;
         }
 
@@ -148,9 +149,11 @@ namespace Ponyeo {
         }
 
         void CloseInventory(){
-            usingReader=InventoryOpen=inventoryMapOpen=recordLetterOpen=false;
+            usingReader=InventoryOpen=inventoryMapOpen=recordLetterOpen=photoOpen=false;
             inventory.Clear();
-            Resume(ViewingBoard);
+            // The PIN screen still owns the pause, cursor and partially entered digits.
+            if(scopeView==ScopeView.Pin)inventoryTab=tabBeforePin;
+            else Resume(ViewingBoard);
             resumeFrame=Time.frameCount;
         }
         bool BrowsingLoot=>ViewingBoard||safeView==SafeView.Contents;
@@ -166,6 +169,7 @@ namespace Ponyeo {
             }
             if(Time.frameCount==resumeFrame)return true;
             bool back=k.escapeKey.wasPressedThisFrame;
+            if(photoOpen&&back){photoOpen=false;return true;}
             if(recordLetterOpen){
                 if(back||k.eKey.wasPressedThisFrame||Down(Key.E)){
                     recordLetterOpen=false;
@@ -183,6 +187,11 @@ namespace Ponyeo {
             }
             if(inventoryMapOpen)return true;
             if(!usingReader){
+                if(inventoryTab==InventoryTab.Gallery){HandleGallery(k);return true;}
+                if(inventoryTab==InventoryTab.Keys&&k.rightArrowKey.wasPressedThisFrame&&selectedItem>=inventory.Count-1){
+                    SelectInventoryTab(InventoryTab.Gallery);
+                    return true;
+                }
                 if(inventoryTab==InventoryTab.Records){HandleRecords(k);return true;}
                 if((inventoryTab==InventoryTab.Items&&k.rightArrowKey.wasPressedThisFrame&&selectedItem>=inventory.Count-1)||
                    (inventoryTab==InventoryTab.Keys&&k.leftArrowKey.wasPressedThisFrame&&selectedItem==0)){
@@ -273,12 +282,14 @@ namespace Ponyeo {
         }
 
         void DrawInventory(){
+            if(photoOpen&&!usingReader){DrawPhoto();return;}
             if(inventoryMapOpen){DrawFloorMap();return;}
             if(recordLetterOpen){DrawLetter();return;}
             DrawMenuBackground(usingReader?"아이템 사용":"");
             DrawSafeExit();
             if(!usingReader){
                 DrawInventoryTabs();
+                if(inventoryTab==InventoryTab.Gallery){DrawGallery();return;}
                 if(inventoryTab==InventoryTab.Records){DrawRecords();return;}
                 if(inventory.Count==0){
                     SafeText(new Rect(86,182,570,recordHeight),inventoryTab==InventoryTab.Keys?"열쇠 없음":"물품 없음",21,new Color(.69f,.76f,.81f));

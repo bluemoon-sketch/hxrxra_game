@@ -37,7 +37,7 @@ namespace Ponyeo {
         internal void StartPatientRecovery(UpperKind kind,Transform actor){
             var p=actor.position;
             patientSpots[(int)kind]=new Vector4(p.x,p.y,p.z,actor.eulerAngles.y);
-            patientWakeAt[(int)kind]=Time.time+WardMonster.PatientRespawnSeconds;
+            patientWakeAt[(int)kind]=Time.time+WardMonster.PatientRespawnSeconds(kind);
         }
         internal void RestorePatientSpot(UpperKind kind,Transform actor){
             if(patientSpots[(int)kind] is Vector4 spot)
@@ -46,11 +46,12 @@ namespace Ponyeo {
         internal void FinishPatientRecovery(UpperKind kind)=>patientSpots[(int)kind]=null;
         internal float PatientRemaining(UpperKind kind)=>Mathf.Max(0,patientWakeAt[(int)kind]-Time.time);
 
+        HospitalDoor ClinicDoor(float x,float z)=>doors.Single(d=>d.transform.parent==floors[1].transform&&
+            (d.transform.localPosition-new Vector3(x,.026f,z)).sqrMagnitude<.0025f);
+
         void PrepareStairwell(){
             LightSecondFloor();
             // Keep each entrance independently discoverable on the 2F map.
-            HospitalDoor ClinicDoor(float x,float z)=>doors.Single(d=>d.transform.parent==floors[1].transform&&
-                (d.transform.localPosition-new Vector3(x,.026f,z)).sqrMagnitude<.0025f);
             clinicLocks.Add(ClinicDoor(-11.6f,35.5f),DoorLock.Pediatrics);
             clinicLocks.Add(ClinicDoor(8.5f,27.7f),DoorLock.OrthoNorth);
             clinicLocks.Add(ClinicDoor(8.5f,22.2f),DoorLock.OrthoSouth);
@@ -101,8 +102,10 @@ namespace Ponyeo {
                 operatingTheatre=Instantiate(Resources.Load<GameObject>("OperatingTheatre"),floors[1].transform,false);
             if(dest==1&&!ctRoom)
                 ctRoom=Instantiate(Resources.Load<GameObject>("CTRoom"),floors[1].transform,false);
-            if(dest==1&&!ultrasound)
+            if(dest==1&&!ultrasound){
                 ultrasound=Instantiate(Resources.Load<GameObject>("Ultrasound"),floors[1].transform,false);
+                PrepareUltrasoundCheese();
+            }
             if(dest==1&&!pediatrics)
                 pediatrics=Instantiate(Resources.Load<GameObject>("Pediatrics"),floors[1].transform,false);
             if(dest==1&&!internalMedicine)
@@ -125,6 +128,13 @@ namespace Ponyeo {
             if(dest==1&&!fluoroscopy){
                 fluoroscopy=Instantiate(Resources.Load<GameObject>("Fluoroscopy"),floors[1].transform,false);
                 fluoroscopy.transform.Find("Luminol").gameObject.AddComponent<LuminolReveal>().Bind(this);
+                // Label centres and free space around them on the 1127 x 1396 plan.
+                MountRoomMark(ClinicDoor(0,18.5f),endoscopy,9,new(564,687),new(0,-42));
+                MountRoomMark(scopeHall,endoscopy,2,new(630,511),new(0,-62));
+                MountRoomMark(ClinicDoor(7,35.5f),neurology,4,new(763,229),new(0,-46));
+                MountRoomMark(thoracicDoor,thoracic,8,new(914,229),new(0,-46));
+                MountRoomMark(ClinicDoor(-8.5f,24),ultrasound,1,new(238,622),new(-74,0));
+                MountRoomMark(ClinicDoor(-8.5f,17.9f),fluoroscopy,7,new(238,748),new(0,-38));
             }
             if(dest==1&&!pulmonary)
                 pulmonary=Instantiate(Resources.Load<GameObject>("Pulmonary"),floors[1].transform,false);

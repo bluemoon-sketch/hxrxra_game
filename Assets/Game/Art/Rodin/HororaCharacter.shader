@@ -48,6 +48,7 @@ Shader "Horora/Character" {
                 float2 uv : TEXCOORD2;
                 half paint : TEXCOORD3;
                 half fog : TEXCOORD4;
+                half3 detail : TEXCOORD5;
             };
             CharacterData CharacterVertex(float3 p:POSITION, float3 normal:NORMAL, float2 uv:TEXCOORD0, half4 paint:COLOR) {
                 CharacterData o;
@@ -56,6 +57,7 @@ Shader "Horora/Character" {
                 o.normal = TransformObjectToWorldNormal(normal);
                 o.uv = TRANSFORM_TEX(uv, _BaseMap);
                 o.paint = 1 - paint.a;
+                o.detail = paint.rgb;
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
@@ -149,6 +151,36 @@ Shader "Horora/Character" {
             }
             #endif
 
+            // RGB is white outside the crown and sports shorts. Alpha remains the hair mask.
+            half3 FinishDetails(half3 color, half3 data, float3 n, half cool, float height) {
+                half3 field = 1 - data;
+                half light = .5 + .5 * dot(n, PortraitKey());
+                #if !defined(_PORTRAIT) && !defined(_TAILOR)
+                // Continuous bind-space distance across triangles and across UV seams.
+                float hem = 112 * field.r - 32;
+                float aa = clamp(.5 * fwidth(hem), .45, 5);
+                float tape = abs(data.g - .5) * 216;
+                float edge = clamp(.5 * fwidth(tape), .45, 4);
+                if (field.r > 0) {
+                    half stripe = (1 - smoothstep(3.7-edge,3.7+edge,tape)) * field.b;
+                    half3 navy = half3(.011,.014,.039);
+                    half3 cloth = lerp(navy, half3(.62,.65,.75), stripe);
+                    half seam = 1 - smoothstep(.25, .8+aa, abs(hem-7));
+                    cloth *= .81 + .19*smoothstep(0,4,hem) - .21*seam + .10*(1-smoothstep(0,2,abs(hem-5)));
+                    cloth *= LightRamp(ROW_CLOTH,light,cool).rgb * CostumeGradient(height);
+                    return lerp(color, cloth, smoothstep(-aa,aa,hem));
+                }
+                #endif
+                // One hair ramp across scalp, bangs and temple locks.
+                if (field.b > 0) {
+                    half t = saturate((field.g / max(.001h,field.b) - .23h) / .52h);
+                    half3 rose = lerp(half3(.75,.269,.361),half3(.987,.581,.637),t);
+                    half3 shade = LightRamp(ROW_HAIR, .56+.26*light, cool).rgb;
+                    color = lerp(color, SRGBToLinear(rose) * shade * CostumeGradient(height),.93h*field.b);
+                }
+                return color;
+            }
+
             half4 CharacterForward(CharacterData i) : SV_Target {
                 ClipPlayer(i.positionCS);
                 float3 view = GetWorldSpaceNormalizeViewDir(i.world);
@@ -180,6 +212,9 @@ Shader "Horora/Character" {
                         half3 palm = base * LightRamp(ROW_HAND,light,cool).rgb;
                         color = lerp(color, GripSkin(palm,i.world,cool), hand);
                     #endif
+                #endif
+                #ifndef _PONYEO
+                color = FinishDetails(color,i.detail,n,cool,i.world.y-GetObjectToWorldMatrix()._m13);
                 #endif
                 color *= PortraitExposure(_BaseColor.rgb);
                 #if defined(_SCREEN_SPACE_OCCLUSION)
