@@ -75,6 +75,7 @@ public static class SujinStudy {
             AssetDatabase.CreateAsset(mat,Folder+"Apparition.mat");
         }
         mat.shader=shader;
+        ActorShadingBake.Bind(mat,"Sujin");
         mat.mainTexture=AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"SujinColor.png");
         if(!mat.mainTexture)throw new System.Exception("Missing Rodin base texture.");
         var normal=AssetImporter.GetAtPath(Folder+"SujinNormal.png") as TextureImporter;

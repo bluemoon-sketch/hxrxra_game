@@ -292,12 +292,17 @@ namespace Ponyeo {
             SafeTarget.Fuse=>fuseMesh,
             _=>null
         };
-        SkinnedMeshRenderer[] outlineOccluders;
+        [System.NonSerialized] SkinnedMeshRenderer[] outlineOccluders;
+        // Use the finished player pose from the gameplay camera, never the dressing mirror pass.
+        void RenderRoomOutline(ScriptableRenderContext context,Camera camera){
+            if(!InFlashback||!exploring||paused||room==null||!roomSelection||camera!=player.view)return;
+            UpdateSelectionOutline(roomSelection,roomSelection==room.Computer?room.ComputerMask:default);
+        }
         void DrawSelectionOutline(){
-            // Repaint runs after both the camera boom and the animated player have settled.
             if(Event.current.type!=EventType.Repaint)return;
-            if(InFlashback)UpdateSelectionOutline(roomSelection,roomSelection&&roomSelection==room.Computer?room.ComputerMask:default);
-            else if(InspectingSafe)UpdateSelectionOutline(SafeSelection);
+            if(InFlashback){
+                if(!roomSelection||outlinedMesh!=roomSelection)return;
+            }else if(InspectingSafe)UpdateSelectionOutline(SafeSelection);
             else if(ViewingBoard)UpdateSelectionOutline(hoveredPaper);
             else UpdateFocusOutline();
             if(selectionOutline&&outlinedMesh)GUI.DrawTexture(uiBounds,selectionOutline);
@@ -352,7 +357,8 @@ namespace Ponyeo {
                 }
                 cmd.Blit(mask,selectionOutline,outlineInk,1);
                 if(maskPlayer){
-                    outlineOccluders??=player.visual.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                    if(outlineOccluders==null||outlineOccluders.Length==0||!outlineOccluders[0])
+                        outlineOccluders=player.visual.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                     outlineInk.SetMatrix("_WorldToClip",GL.GetGPUProjectionMatrix(cam.projectionMatrix,true)*cam.worldToCameraMatrix);
                     cmd.SetRenderTarget(selectionOutline);
                     foreach(var piece in outlineOccluders){

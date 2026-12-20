@@ -1,4 +1,5 @@
 using UnityEngine;
+using DarkRoom=Ponyeo.HospitalTour.DarkRoom;
 
 namespace Ponyeo {
     // Read the final beam direction after the player camera has moved.
@@ -54,7 +55,8 @@ namespace Ponyeo {
             if(!player||!player.view||player.hp<=0)return;
             var p=player.transform.position;
             bool inside=p.x>4.5f&&p.x<10.5f&&p.z>35.5f&&p.z<42f;
-            tour.NeuroLighting(inside);
+            bool inFluoroscopy=p.x> -16f&&p.x< -8.5f&&p.z>16.5f&&p.z<22f;
+            tour.RoomLighting(inside?DarkRoom.Neurology:inFluoroscopy?DarkRoom.Fluoroscopy:DarkRoom.None);
             if(!inside||Time.timeScale==0)return;
             Watch(player.flashlight,p);
             if(!tour.BlockInput&&!player.Busy&&new Vector2(p.x-7.45f,p.z-38.75f).sqrMagnitude<1.15f*1.15f
@@ -62,7 +64,7 @@ namespace Ponyeo {
         }
 
         void OnDisable(){
-            if(tour)tour.NeuroLighting(false);
+            if(tour)tour.RoomLighting(DarkRoom.None);
         }
 
         void Watch(Light beam,Vector3 p){

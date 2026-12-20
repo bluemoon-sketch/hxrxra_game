@@ -7,7 +7,8 @@ namespace Ponyeo {
         internal const float Range=6.8f;
         const int Count=48, Spray=32, Sectors=32;
         const float StainRadius=1.48f, DryTime=1.45f;
-        const float Duration=.9f,Interval=Duration/Count,Speed=8.3f,Gravity=9.8f,Radius=.117f;
+        internal const float Duration=.9f;
+        const float Interval=Duration/Count,Speed=8.3f,Gravity=9.8f,Radius=.117f;
         struct Glob {
             public Vector3 position,velocity;
             public float age,splash,flight;
@@ -40,20 +41,19 @@ namespace Ponyeo {
             stream.direction=actor.transform.forward;
             stream.liquid=new Material(Resources.Load<Shader>("WardBile"));
             stream.particles=new PatientParticles(go.transform,stream.liquid,Sectors+Count*Spray);
-            // The bed volley commits at wind-up. Retreating must not stretch the arc.
+            // Only the bearing tracks. Retreating must not stretch the arc over the bed.
             float depth=bed?aimDistance:Vector3.Dot(stream.scene.player.transform.position-stream.origin,stream.direction);
             stream.distance=Mathf.Clamp(depth,bed?1f:2f,Range);
         }
 
-        void Emit(int i){
+        void Emit(int i,Vector3 aim){
             var pos=head.TransformPoint(0,.077f,.125f);
-            float flight=Mathf.Max(.1f,(distance-Vector3.Dot(pos-origin,direction))/Speed);
-            // Compensate for the animated mouth moving sideways without tracking the player.
+            float flight=Mathf.Max(.1f,(distance-Vector3.Dot(pos-origin,aim))/Speed);
             // Give the stream enough hang time to crest above the 1.11 m rail.
             if(bed)flight=Mathf.Max(flight,.54f);
-            var target=origin+direction*distance+Vector3.up*(bed?1.12f:.235f);
+            var target=origin+aim*distance+Vector3.up*(bed?1.12f:.235f);
             var vel=(target-pos)/flight+Vector3.up*(Gravity*flight*.5f+.083f*Mathf.Sin(i*.73f))
-                +Vector3.Cross(Vector3.up,direction)*(.105f*Mathf.Sin(i*.43f));
+                +Vector3.Cross(Vector3.up,aim)*(.105f*Mathf.Sin(i*.43f));
             blobs[i]=new Glob{position=pos,velocity=vel,flight=flight};
         }
 
@@ -119,7 +119,17 @@ namespace Ponyeo {
                 (Physics.Linecast(origin+Vector3.up,head.position,out var obstruction,1,QueryTriggerInteraction.Ignore)
                  &&obstruction.collider!=bed)))finished=true;
             int previous=emitted;
-            while(!finished&&emitted<Count&&time>=emitted*Interval)Emit(emitted++);
+            if(!finished&&emitted<Count){
+                // Sample the turn at each release, including multiple drops in a single frame.
+                // Drops already in flight keep their own velocity.
+                var facing=owner.transform.forward;
+                while(emitted<Count&&time>=emitted*Interval){
+                    float u=Mathf.InverseLerp(time-dt,time,emitted*Interval);
+                    Emit(emitted,Vector3.Slerp(direction,facing,u));
+                    emitted++;
+                }
+                direction=facing;
+            }
             int visible=0;
             for(int i=0;i<emitted;i++){
                 ref var d=ref blobs[i];

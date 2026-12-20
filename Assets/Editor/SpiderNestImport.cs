@@ -58,6 +58,7 @@ public static class SpiderNestImport {
             }
             var shader=baby?Resources.Load<Shader>("WardSkin"):Shader.Find("Universal Render Pipeline/Lit");
             var mat=new Material(shader){name=name};
+            if(baby)ActorShadingBake.Bind(mat,"Spiderling");
             mat.SetTexture("_BaseMap",AssetDatabase.LoadAssetAtPath<Texture2D>(path+".png"));
             mat.SetTexture("_BumpMap",AssetDatabase.LoadAssetAtPath<Texture2D>(path+"_N.png"));
             mat.EnableKeyword("_NORMALMAP");

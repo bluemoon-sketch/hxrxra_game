@@ -396,7 +396,9 @@ def outpatient_floor(openings):
  for side in (-1,1):
   for z in openings(side):
    prop('Sash',side*15.79,1.198,z,90*side)
-   block(side*15.808,1.939,z,.011,1.369,2.621,'Window')
+   # Preserve only the transom where the thoracic casements were removed.
+   sill=2.428 if side==1 and z==38.38 else 1.2545
+   block(side*15.808,(sill+2.6235)/2,z,.011,2.6235-sill,2.621,'Window')
  for z in (0,5):wc(z,z==0)
  # Painted routes and ceiling services follow the two circulation aisles.
  for x,lo in [(-6.25,1.1),(6.75,16.75)]:
@@ -447,7 +449,7 @@ def outpatient_floor(openings):
    lamp(x,21.55)
    sign(8.5,27.7,'정형외과',-1)
    lamp(12.25,28.2)
-  elif name not in ('중앙수술실','신경과'):lamp(x,z)
+  elif name not in ('중앙수술실','신경과','특수촬영실'):lamp(x,z)
  join_wall_ends()
  save()
 
@@ -457,9 +459,9 @@ def pillar(x,z):
  letters(str(deck+1)+'F',x,1.87,z-.314,.265,0,accent)
 
 def outpatient_ceiling():
- # One continuous ceiling split into strips around the two missing fixtures.
+ # Walk west to east, leaving space for each broken ceiling bay.
  edge=-16
- for x,z in [(7.5,38.75),(12.25,25.15)]:
+ for x,z in [(-12.25,19.25),(7.5,38.75),(12.25,25.15)]:
   def slab(a,b,c,e):
    block((a+b)/2,3.76,(c+e)/2,b-a,.2,e-c,'Ivory',True)
   slab(edge,x-1.8,0,42)

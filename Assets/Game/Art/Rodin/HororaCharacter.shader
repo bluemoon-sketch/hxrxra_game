@@ -60,7 +60,7 @@ Shader "Horora/Character" {
                 return o;
             }
 
-            half3 Costume(half3 base, float3 n, float3 view, half paint, float height, half cool) {
+            half3 Costume(half3 base, float3 n, float3 view, half paint, float height, half cool, float atlasV) {
                 half3 key = PortraitKey();
                 half light = .5 + .5*dot(n,key);
                 // The long locks share an atlas with the uniform. Use their
@@ -76,6 +76,27 @@ Shader "Horora/Character" {
                 half skin = smoothstep(.025,.19,base.r - base.b) * smoothstep(.16,.46,base.g) * (1-hair);
                 half4 shade = lerp(LightRamp(ROW_CLOTH,light,cool), LightRamp(ROW_SKIN,light,cool), skin);
                 shade = lerp(shade,LightRamp(ROW_HAIR,light,cool),hair);
+                half ink = .93;
+                #if defined(_PORTRAIT) && !defined(_PONYEO)
+                    // Paint already carries the highlight and taper. Soften the
+                    // terminator as the tips roll under toward the forehead.
+                    shade.rgb = lerp(shade.rgb,LightRamp(ROW_HAIR,.78,cool).rgb,.64);
+                    shade.a *= .38;
+                    // Let the painted contour take over at the thin rolled ends.
+                    ink *= smoothstep(.904,.94,atlasV);
+                #elif defined(_TAILOR)
+                    // temple_locks stores bind height in rows (mm - 680).
+                    // Flyaways share the hair vertex mask but use palette row 550.
+                    float row = atlasV * 1024;
+                    half temple = step(616,row) * saturate(paint * 3);
+                    ink *= lerp(1, .48 * smoothstep(752,895,row), temple);
+                    half3 lit = LightRamp(ROW_HAIR,.78,cool).rgb;
+                    half3 dark = LightRamp(ROW_HAIR,.28,cool).rgb;
+                    half3 lockShade = lerp(dark,lit,.39+.61*smoothstep(.32,.63,light));
+                    lockShade *= lerp(half3(.86,.75,.80),1,smoothstep(.02,.36,dot(n,view)));
+                    shade.rgb = lerp(shade.rgb,lockShade,temple);
+                    shade.a *= 1-.45*temple;
+                #endif
                 half3 color = base * shade.rgb;
                 // A broad ribbon on hair and a smaller, subdued cloth highlight.
                 half3 h = SafeNormalize(view + key);
@@ -83,7 +104,7 @@ Shader "Horora/Character" {
                 half ribbon = smoothstep(.938,.958,spec) * (.52 + .48*smoothstep(.978,.99,spec));
                 color += sheen * ribbon * hair * .41 * shade.a;
                 color += (.04 + .21*base) * smoothstep(.979,.994,spec) * (1-hair) * shade.a;
-                return InkContour(color, dot(n,view), .93) * CostumeGradient(height);
+                return InkContour(color, dot(n,view), ink) * CostumeGradient(height);
             }
 
             #if defined(_TAILOR)
@@ -100,18 +121,30 @@ Shader "Horora/Character" {
                 float grip = (1-smoothstep(1.1,1.85,abs(side))) * smoothstep(-89,-67,p.y)
                           * (1-smoothstep(-1,9,p.y)) * smoothstep(-39,-26,p.z) * (1-smoothstep(2,10,p.z));
                 half3 tone = SAMPLE_TEXTURE2D_LOD(_BaseMap,sampler_BaseMap,float2(.809,50.0/1024),0).rgb;
-                float light = .81-.36*smoothstep(.21,1.03,abs(side+.18));
-                light -= .19*smoothstep(.50,1.21,side)*smoothstep(-74,-44,p.y);
-                light = lerp(.64,light,smoothstep(-76,-47,p.y));
+                // Share the back-of-hand gradient across the four knuckles.
+                // Fade back to the individual finger normals past the webs.
+                float across = dot(p.xy,float2(.74,-.67));
+                float joint = dot(p.xy,float2(.67,.74))+48+.25*across;
+                half web = (1-smoothstep(9,26,abs(joint))) * smoothstep(5,13,p.z)
+                         * (1-smoothstep(31,41,abs(across-10)));
+                half backLight = .57+.26*smoothstep(9,26,p.z)-.06*smoothstep(12,30,abs(across-10));
+                palm=lerp(palm,tone*LightRamp(ROW_HAND,backLight,cool).rgb,web);
+                float light = .89-.54*smoothstep(.19,1.08,abs(side+.19));
+                light -= .24*smoothstep(.44,1.15,side)*smoothstep(-82,-45,p.y);
+                light = lerp(.63,light,smoothstep(-81,-54,p.y));
                 half3 thumb = tone * LightRamp(ROW_HAND,light,cool).rgb;
+                float fold = (side-.89+.00072*(p.y+53)*(p.y+53));
+                half crease = exp2(-36*fold*fold-.007*(p.y+51)*(p.y+51));
+                thumb *= 1-crease*half3(.17,.27,.23);
                 // A short, translucent nail follows the distal joint.
-                float2 q=p.xy+float2(39.1,15.7);
+                float2 q=p.xy+float2(37.8,14.18);
                 float2 nail=float2(dot(q,float2(.76,-.65)),dot(q,float2(.65,.76)))/float2(5.1,7.1);
                 float d=length(nail*nail);
                 float front=1-smoothstep(-17.9,-14.5,p.z);
-                half3 pink=tone*lerp(half3(1,.74,.80),half3(1.07,.96,.97),smoothstep(-.84,.8,nail.y));
+                half3 pink=tone*lerp(half3(.96,.67,.75),half3(1.09,.96,.97),smoothstep(-.84,.8,nail.y));
+                pink+=half3(.09,.11,.12)*smoothstep(.56,.77,nail.y);
                 pink+=half3(.16,.16,.14)*(1-smoothstep(.05,.24,length((nail-float2(-.48,.31))*float2(1,.68))));
-                thumb=lerp(thumb,pink,front*(1-smoothstep(.84,1.06,d)));
+                thumb=lerp(thumb,pink,front*(1-smoothstep(.89,1.03,d)));
                 return lerp(palm,thumb,grip);
             }
             #endif
@@ -125,13 +158,19 @@ Shader "Horora/Character" {
                 half cool = 1-smoothstep(.14,.67,_BaseColor.g);
                 #ifdef _PORTRAIT
                     #ifdef _PONYEO
-                        half2 face = (float2(i.uv.x,1-i.uv.y)*float2(994,1582)-float2(497,164))/92;
+                        float2 face = (float2(i.uv.x,1-i.uv.y)*float2(994,1582)-float2(497,164))/92;
                     #else
-                        half2 face = (float2(i.uv.x,1-i.uv.y)*float2(992,1586)-float2(495.5,214))/92;
+                        float2 face = (float2(i.uv.x,1-i.uv.y)*float2(992,1586)-float2(495.5,214))/92;
                     #endif
                     half3 color = PortraitFace(base,i.world,n,view,face,cool);
+                    #ifndef _PONYEO
+                        // The fringe shares the face atlas, but its separate UV island
+                        // must use the same light ramp as the locks at the temples.
+                        if (i.uv.x < .33 && i.uv.y > .78)
+                            color = Costume(base,n,view,1,i.world.y-GetObjectToWorldMatrix()._m13,cool,i.uv.y);
+                    #endif
                 #else
-                    half3 color = Costume(base,n,view,i.paint,i.world.y-GetObjectToWorldMatrix()._m13,cool);
+                    half3 color = Costume(base,n,view,i.paint,i.world.y-GetObjectToWorldMatrix()._m13,cool,i.uv.y);
                     #if defined(_TAILOR)
                         // Skin_L uses one palette strip for the fingers, palm and forearm.
                         // Suppress interior ink where the grip folds the thumb into the palm.

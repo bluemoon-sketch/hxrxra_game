@@ -10,10 +10,11 @@ namespace Ponyeo {
         SkinnedMeshRenderer mobileSkin;
         int mobileGrip=-1;
         static readonly int GripSpace=Shader.PropertyToID("_GripSpace");
-        readonly MaterialPropertyBlock gripShading=new();
+        MaterialPropertyBlock gripShading;
 
         void SetGripSpace(Matrix4x4 matrix){
             if(!mobileSkin)return;
+            gripShading??=new MaterialPropertyBlock();
             mobileSkin.GetPropertyBlock(gripShading);
             gripShading.SetMatrix(GripSpace,matrix);
             mobileSkin.SetPropertyBlock(gripShading);

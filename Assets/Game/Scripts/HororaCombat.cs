@@ -43,35 +43,37 @@ namespace Ponyeo {
         Vector3 recoil;
 
         public void WardImpact(Vector3 source,AudioClip impact){
-            if(!tour||tour.BlockInput||Time.time<staggerUntil)return;
+            if(Dodging||!tour||tour.BlockInput||Time.time<staggerUntil)return;
             WardDamage(impact);
             WardRecoil(source);
         }
         internal void WardDamage(AudioClip impact,float damage=15f,float volume=.65f){
+            if(Dodging)return;
             hp=Mathf.Max(0,hp-damage);
             if(hp<.001f)hp=0;
             if(impact)tour.cues.PlayOneShot(impact,volume);
         }
         internal bool BileContact(float damage,AudioClip impact){
-            if(tour.BlockInput||tour.Hidden||hp<=0||Time.time<staggerUntil)return false;
+            if(Dodging||tour.BlockInput||tour.Hidden||hp<=0||Time.time<staggerUntil)return false;
             // Do not force recoil or lock movement while the player is trying to sidestep.
             WardDamage(impact,damage);
             if(impact)shakeUntil=Time.time+.13f;
             return true;
         }
         internal void WardRecoil(Vector3 source,float duration=.38f){
-            if(ultimate&&hp>0)return;
+            if(Dodging||(ultimate&&hp>0))return;
             ResetCombo();
             hitPending=false;attackUntil=0;
             recoil=Vector3.ProjectOnPlane(transform.position-source,Vector3.up).normalized;
             staggerUntil=Time.time+duration;
             shakeUntil=Time.time+.21f;
-            if(!Jumping)Timed("Hit",duration,.035f);
+            Timed("Hit",duration,.035f);
         }
         bool Bar=>Tool!=0;
         bool UsingCutters=>Tool==2;
         bool Kicking=>!Bar&&Combo==2;
-        const float cutterDurationScale=1.5f;
+        const float cutterDurationScale=3f;
+        const float crowbarRangeScale=1.15f;
         const int cutterDamageScale=2;
         float ChainDelay=>Bar?.125f*(UsingCutters?cutterDurationScale:1f):.145f;
         static readonly string[] arcs={"ArcIn","ArcOut","ArcDown"};
@@ -110,6 +112,7 @@ namespace Ponyeo {
             }
         }
         void ResetCombo(){
+            stepDuration=0;
 #if !HORORA_DEMO
             EndUltimate();
 #endif
@@ -121,7 +124,7 @@ namespace Ponyeo {
             ShowEquipment(true);
         }
         void QueueStrike(){
-            if(tour.BlockInput||tour.EatingCheese||Crouched||TurningBack||Jumping||Time.time<landingUntil)return;
+            if(tour.BlockInput||tour.EatingCheese||Crouched||TurningBack||Stepping)return;
             if(Combo>0){
                 if(Combo<(Tool==1?3:2)&&Time.time>=started+.075f&&Time.time<attackUntil)buffered=true;
                 return;
@@ -335,7 +338,7 @@ namespace Ponyeo {
                 var converge=Quaternion.FromToRotation(point,target);
                 joint.rotation=Quaternion.Slerp(converge,Quaternion.FromToRotation(barrel,direction),turn)*joint.rotation;
             }
-            bool aiming=!Busy||Jumping;
+            bool aiming=!Busy||Stepping;
             if(aiming)AimJoint(leftElbow);
             // After moving the grip, recover convergence on the same camera point.
             if(ClearTorchFromHair()&&aiming&&turn<1)AimJoint(leftPalm);
@@ -445,8 +448,8 @@ namespace Ponyeo {
                 var origin=transform.position+Vector3.up*(Bar?1.01f:1.11f);
                 int hitUnits=UsingCutters?cutterDamageScale:1;
                 int damage=Bar?(Combo==3?55:32):Kicking?38:20;
-                float radius=UsingCutters?.68f:Bar?.54f:.26f;
-                float reach=UsingCutters?1.72f:Bar?1.62f:Kicking?1.18f:.88f;
+                float radius=UsingCutters?.68f:Bar?.54f*crowbarRangeScale:.26f;
+                float reach=UsingCutters?1.72f:Bar?1.62f*crowbarRangeScale:Kicking?1.18f:.88f;
                 ResolveSwing(origin,radius,reach,damage*hitUnits,hitUnits);
             }
             DrawStrikeBursts();

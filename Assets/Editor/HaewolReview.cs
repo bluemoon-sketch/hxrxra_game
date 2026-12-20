@@ -152,15 +152,27 @@ public static class HaewolReview {
         Check("Map lifted by hand, view restored",lifted&&paper.position==desk&&p.view.fieldOfView==wide&&!t.BlockInput);
         Check("Collect map exactly once",t.HasMap&&!t.mapPickup.activeSelf&&
             !t.mapSparkle.activeInHierarchy&&!t.TryMapPickup(true));
-        p.Teleport(new Vector3(.50f,.013f,2.23f));
-        yield return new WaitForSeconds(.1f);
-        foreach(bool step in new[]{false,true}){
+        foreach(var axes in new[]{Vector2.left,Vector2.right,Vector2.zero,Vector2.up,Vector2.down}){
+            p.Teleport(new Vector3(.50f,.013f,2.23f));
+            yield return new WaitForSeconds(.1f);
             Vector3 start=p.transform.position;float top=start.y;
-            p.Jump(step?Vector3.forward:Vector3.zero,false);
-            float end=Time.time+1.22f;
+            p.StartStep(axes);
+            float health=p.hp;
+            p.WardImpact(start+Vector3.forward,null);
+            bool evade=axes!=Vector2.up;
+            Check("Step damage "+axes,p.Dodging==evade&&p.hp==(evade?health:health-15));
+            p.hp=health;
+            if(!evade){
+                p.Teleport(start);
+                yield return new WaitForSeconds(.1f);
+                p.StartStep(axes);
+            }
+            Check("Dodge pose "+axes,p.animationPlayer.IsPlaying("Dodge"));
+            float end=Time.time+.66f;
             while(Time.time<end){top=Mathf.Max(top,p.transform.position.y);yield return null;}
             var delta=p.transform.position-start;
-            Check((step?"Moving":"Vertical")+" jump "+delta+" height "+(top-start.y),top-start.y>.36f&&motor.isGrounded&&(step?delta.z>.65f:Mathf.Abs(delta.z)<.03f));
+            var dir=axes==Vector2.zero?Vector3.back:new Vector3(axes.x,0,axes.y);
+            Check("Ground step "+axes+" "+delta,top-start.y<.15f&&motor.isGrounded&&!p.Busy&&Vector3.Dot(dir,delta)>.65f);
         }
         var clinic=t.doors.Single(d=>d.gameObject.activeInHierarchy&&
             Vector3.Distance(d.transform.position,new Vector3(-8,.026f,12.65f))<.05f);

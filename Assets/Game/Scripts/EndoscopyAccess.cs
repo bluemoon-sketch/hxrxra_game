@@ -4,9 +4,10 @@ using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const string scopeCode="924817";
-        HospitalDoor scopeOne,scopeTwo,scopeHall,readerDoor;
-        Transform scopePadOne,scopePadTwo;
+        // The theatre and endoscopy share the administrator PIN, not their unlock state.
+        const string clinicCode="924817";
+        HospitalDoor scopeOne,scopeTwo,scopeHall,readerDoor,theatreDoor,pinDoor;
+        Transform scopePadOne,scopePadTwo,theatrePad;
         enum ScopeView { None, Reset, Pin, Granted }
         ScopeView scopeView;
         Texture2D scopeTerminal;
@@ -71,24 +72,31 @@ namespace Ponyeo {
             }
         }
 
-        bool NeedsScopeReader(HospitalDoor door)=>door&&!door.Open&&(door==scopeOne||door==scopeTwo)
-            &&(LockFor(door)&releasedDoors)==0&&door.transform.InverseTransformPoint(player.transform.position).z<0;
-        bool ScopeTagged(HospitalDoor door)=>door==scopeOne&&(inspectedTerminals&DoorLock.ScopeOne)!=0;
+        bool NeedsClinicReader(HospitalDoor door){
+            if(!door||door.Open||(door!=theatreDoor&&door!=scopeOne&&door!=scopeTwo))return false;
+            if((LockFor(door)&releasedDoors)!=0)return false;
+            float side=door.transform.InverseTransformPoint(player.transform.position).z;
+            return door==theatreDoor?side>0:side<0;
+        }
+        bool AcceptsPin(HospitalDoor door)=>door==theatreDoor||
+            (door==scopeOne&&(inspectedTerminals&DoorLock.ScopeOne)!=0);
 
-        void FindScopeReaders(){
+        void FindClinicReaders(){
             if(level!=1)return;
             Check(scopeOne,scopePadOne);
             Check(scopeTwo,scopePadTwo);
+            Check(theatreDoor,theatrePad);
             void Check(HospitalDoor door,Transform pad){
-                if(!NeedsScopeReader(door))return;
+                if(!NeedsClinicReader(door))return;
                 var d=pad.position-player.transform.position;
                 d.y=0;
                 if(d.sqrMagnitude<=1.85f*1.85f)Offer(FocusKind.Reader,pad);
             }
         }
-        void AccessScope(HospitalDoor door){
+        void AccessClinicReader(HospitalDoor door){
             canOpen=false;
-            if(ScopeTagged(door))OpenScopePin();
+            if(door==theatreDoor)RememberLock(DoorLock.Theatre);
+            if(AcceptsPin(door))OpenScopePin(door);
             else OpenReaderInventory(door);
         }
         IEnumerator ScanScope(HospitalDoor door){
@@ -107,9 +115,10 @@ namespace Ponyeo {
             opening.Begin(player,ArrivalDialogue.Scene.ScopeReset);
             while(opening.BlocksInput)yield return null;
             InSequence=false;
-            OpenScopePin();
+            OpenScopePin(door);
         }
-        void OpenScopePin(){
+        void OpenScopePin(HospitalDoor door){
+            pinDoor=door;
             player.StopLocomotion();
             scopeView=ScopeView.Pin;
             scopeEntry="";
@@ -127,13 +136,16 @@ namespace Ponyeo {
             yield return OpenDoor(door);
         }
         void UpdateScopePin(Keyboard k){
-            if(k.escapeKey.wasPressedThisFrame){
+            PressClinicKey(k.escapeKey.wasPressedThisFrame?'\u001b':ReadPadKey(k,ScopeButton));
+        }
+        void PressClinicKey(char key){
+            if(key=='\u001b'){
+                pinDoor=null;
                 scopeView=ScopeView.None;
                 resumeFrame=Time.frameCount;
                 Resume(false);
                 return;
             }
-            char key=ReadPadKey(k,ScopeButton);
             if(key==' ')return;
             scopePressed=padKeys.IndexOf(key);
             scopePressUntil=Time.unscaledTime+.12f;
@@ -145,15 +157,16 @@ namespace Ponyeo {
                 return;
             }
             scopeEntry+=key;
-            if(scopeEntry.Length<scopeCode.Length)return;
-            if(scopeEntry!=scopeCode){
+            if(scopeEntry.Length<clinicCode.Length)return;
+            if(scopeEntry!=clinicCode){
                 scopeEntry="";
                 scopeErrorUntil=Time.unscaledTime+1.25f;
                 cues.PlayOneShot(Resources.Load<AudioClip>("Doors/PowerReject"),.18f);
                 return;
             }
             Resume(false);
-            StartCoroutine(GrantScope(scopeOne));
+            StartCoroutine(GrantScope(pinDoor));
+            pinDoor=null;
         }
 
         // Blender's orthographic render is 480 x 800 logical pixels.
@@ -183,7 +196,7 @@ namespace Ponyeo {
             }else{
                 bool error=Time.unscaledTime<scopeErrorUntil;
                 Line(157,error?"비밀번호가 일치하지 않습니다.":"관리자 비밀번호",error?15:17,error?red:ink);
-                for(int i=0;i<scopeCode.Length;i++){
+                for(int i=0;i<clinicCode.Length;i++){
                     float x=122+40*i;
                     bool next=i==scopeEntry.Length;
                     SafeRect(ScopeRect(x,206,35,49),new Color(.04f,.16f,.15f));

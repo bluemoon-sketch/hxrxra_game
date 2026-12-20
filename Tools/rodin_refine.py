@@ -252,14 +252,14 @@ def temple_locks(trim):
         lock(trim,s,[(104,18,1455,5,3,62),(113,11,1412,9,7,65),
             (105,13,1379,6,5,68),(90,22,1351,.16,.13,56)],1)
         # The broad side sweep starts at the part, not halfway down the bang.
-        lock(trim,s,[(4,67,1617,1,2,12),(40,82,1614,16,11,22),
-            (73,96,1597,21,14,32),(96,96,1552,22,15,41),
-            (110,87,1510,22,16,50),(116,70,1464,21,15,60),
-            (113,57,1436,19,14,66),(106,58,1411,16,13,70),
-            (95,67,1397,12,10,74),(82,74,1390,6,5,72),
-            (68,84,1387,.17,.13,70)])
-        lock(trim,s,[(5,55,1613,1,1,15),(44,64,1617,20,13,24),
-            (84,67,1601,28,15,42),(111,68,1565,29,14,56),
+        lock(trim,s,[(4,63,1611,1,2,12),(39,81,1614,15,11,22),
+            (71,95,1595,21,13,32),(97,98,1557,22,14,41),
+            (114,88,1512,22,15,50),(119,75,1469,21,15,59),
+            (116,68,1438,19,14,65),(108,67,1417,15,12,70),
+            (97,70,1403,10,8,73),(84,77,1395,5,4,72),
+            (71,84,1393,.17,.13,70)])
+        lock(trim,s,[(5,55,1613,1,1,15),(44,64,1619,21,14,24),
+            (84,67,1603,29,15,42),(111,68,1565,29,14,56),
             (126,60,1522,25,14,68),(130,46,1474,23,12,76),
             (126,38,1441,21,11,78),(117,37,1421,17,10,78),
             (108,44,1407,10,8,74),(92,59,1396,.17,.12,72)],1)
@@ -269,10 +269,10 @@ def temple_locks(trim):
             (126,29,1532,20,13,73),(130,23,1499,15,10,78),
             (127,20,1470,6,5,81),(119,19,1450,.18,.12,83)],1)
         # Short inner curl and the fine flyaway on the far side of the ear.
-        lock(trim,s,[(35,93,1609,4,3,24),(70,111,1578,14,9,31),(88,112,1540,16,11,39),
-            (98,101,1502,15,11,47),(106,82,1465,14,12,52),
-            (106,67,1434,11,9,58),(98,69,1415,7,6,60),
-            (82,81,1402,.17,.13,61)],2)
+        lock(trim,s,[(35,91,1606,4,3,24),(67,110,1578,14,9,31),(87,113,1542,16,11,39),
+            (102,103,1504,15,11,47),(109,89,1469,13,11,52),
+            (106,80,1439,10,8,58),(96,79,1418,6,5,60),
+            (81,85,1407,.17,.13,61)],2)
         lock(trim,s,[(86,50,1583,4,4,51),(116,44,1549,13,9,72),
             (128,32,1517,14,10,77),(132,20,1480,11,8,80),
             (128,18,1450,7,6,84),(116,29,1426,.18,.14,82)],1)
@@ -718,8 +718,6 @@ def line_sleeves(tailor):
             uv[mask,0]=[.78,.51,.345,.245][k-12]+.04*np.cos(j*math.tau/40)
     write(tailor,'Vertices',p*.001)
     set_uv(tailor,uv)
-    inside=((ids>=440)&(ids<640))|((ids>=1808)&(ids<2008))
-    smooth_loops(tailor,p,ids,inside)
 
 def smooth_loops(tailor,p,ids,inside):
     # Replace only the normals on edited rings, preserving all custom splits.
@@ -727,19 +725,22 @@ def smooth_loops(tailor,p,ids,inside):
     mesh.from_pydata(p.tolist(),[],polys(tailor),shade_flat=False)
     mesh.update()
     layer=child(tailor,'LayerElementNormal')
-    normals=child(layer,'Normals').props[0]
-    ix=np.array(child(layer,'NormalsIndex').props[0])
+    normals=np.array(child(layer,'Normals').props[0]).reshape(-1,3)
+    original=np.array(child(layer,'NormalsIndex').props[0])
+    ix=np.empty(len(ids),np.int32)
+    unchanged=np.flatnonzero(~inside)
+    keep,remap=np.unique(original[unchanged],return_inverse=True)
+    ix[unchanged]=remap
     verts,lookup=np.unique(ids[inside],return_inverse=True)
-    ix[inside]=len(normals)//3+lookup
+    ix[inside]=len(keep)+lookup
     write(layer,'NormalsIndex',ix)
-    write(layer,'Normals',np.r_[normals,np.array([mesh.vertices[i].normal[:] for i in verts]).ravel()])
+    write(layer,'Normals',np.vstack([normals[keep],[mesh.vertices[i].normal[:] for i in verts]]))
     bpy.data.meshes.remove(mesh)
 
 def fit_wrists(tailor):
     p=coords(tailor)
     ids=np.concatenate(polys(tailor))
     uv=layer_uv(tailor)
-    changed=np.zeros(len(ids),bool)
     # Radii in mm along the two axes of the forearm loft. The flashlight
     # hand already has a fuller thumb pad. Keep the asymmetry and finger roots.
     for base,width,depth in (
@@ -752,7 +753,6 @@ def fit_wrists(tailor):
                 axis=(ring[j]-ring[j+14])*.5
                 ring+=profile[:,None]*axis*(r/np.linalg.norm(axis)-1)
         row=(ids-base)//28
-        changed|=(row>=12)&(row<=20)
         palm=(row>=12)&(row<26)
         fade=np.clip((row[palm]-12)/9,0,1)
         uv[palm,0]=.8+(uv[palm,0]-.8)*(1-.45*fade)
@@ -763,7 +763,6 @@ def fit_wrists(tailor):
     uv[digits,0]=.8+.32*(uv[digits,0]-.74)
     write(tailor,'Vertices',p*.001)
     set_uv(tailor,uv)
-    smooth_loops(tailor,p,ids,changed)
 
 def refine_arms(root,tailor):
     # Split only the long spans of the sleeve and arm lofts. Append the
@@ -777,6 +776,13 @@ def refine_arms(root,tailor):
     extra=[]
     added=[]
     for side in (0,1368):
+        # Fair the abrupt change of section at the elbow before subdivision.
+        # Keep the joint centre, wrist and the shapes of both grips fixed.
+        arm=p[side+640:side+1368].reshape(26,28,3)
+        section=arm-arm.mean(axis=1,keepdims=True)
+        for _ in range(2):
+            section[3:11]+=.30*(section[2:10]+section[4:12]-2*section[3:11])
+        arm[3:11]=arm[3:11].mean(axis=1,keepdims=True)+section[3:11]
         for start,n,spans in [(side,40,7),(side+640,28,14)]:
             rings=p[start:start+(spans+2)*n].reshape(-1,n,3)
             # Arc-length tangents keep the short cuff seam from overshooting.
@@ -809,8 +815,10 @@ def refine_arms(root,tailor):
     edges=np.sort(np.column_stack([loops,following]),axis=1)
     write(tailor,'Edges',np.unique(edges,axis=0,return_index=True)[1])
     write(tailor,'PolygonVertexIndex',encoded)
-    write(tailor,'Vertices',np.vstack([np.array(child(tailor,'Vertices').props[0]).reshape(-1,3),
-                                      np.array(extra)*.001]))
+    raw=np.array(child(tailor,'Vertices').props[0]).reshape(-1,3)
+    changed=np.any(p!=raw*1000,axis=1)
+    raw[changed]=p[changed]*.001
+    write(tailor,'Vertices',np.vstack([raw,np.array(extra)*.001]))
 
     # Each arm ring has a continuous palette UV. Leave all other UV seams
     # and the authored hair/cloth normals alone.
@@ -824,8 +832,6 @@ def refine_arms(root,tailor):
     color=child(tailor,'LayerElementColor')
     rgba=np.array(child(color,'Colors').props[0]).reshape(-1,4)
     write(color,'Colors',np.vstack([rgba,(rgba[a]+rgba[b])*.5]))
-    normals=child(tailor,'LayerElementNormal')
-    write(normals,'NormalsIndex',np.r_[child(normals,'NormalsIndex').props[0],np.zeros(4*len(added),int)])
     smooth_loops(tailor,coords(tailor),loops,(loops<5424)|(loops>=len(p)))
 
     parents={c.props[1]:c.props[2] for c in child(root,'Connections').elems if c.props[0]==b'OO'}
@@ -1008,6 +1014,38 @@ def finish_tips(root,part,side):
         write(q,'Indexes',ids)
         write(q,'Weights',weights[ids])
     return cap_start
+
+def blend_mobile_knuckles(root,tailor):
+    # Work in the phone frame used by rodin_mobile_grip. Only the back of
+    # the hand changes. Keep the thumb, screen, finger pads and wrist fixed.
+    key=next(o for o in child(root,'Objects').elems if o.id==b'Geometry'
+             and o.props[2]==b'Shape' and o.props[1].startswith(b'MobileGrip\0'))
+    ids=np.array(child(key,'Indexes').props[0])
+    groups=np.split(np.arange(len(ids)),np.flatnonzero(np.diff(ids)!=1)+1)
+    assert [len(g) for g in groups]==[224,294,294,294,294,238]
+    u=Vector((.65,0,-.76)).normalized()
+    v=Vector((0,-1,0))
+    along=Vector((.53,.72,.45)).normalized()
+    across=Vector((.72,-.53,0)).normalized()
+    frame=np.array([u,v,v.cross(u)]).T@np.array([along,across,along.cross(across)])
+    delta=coords(key)
+    phone=(coords(tailor)[ids]+delta-[381,-10,874])@frame+[-60,-95,-6]
+    shift=np.zeros_like(phone)
+    # Bring the metacarpals up to meet the fingers. Sink the protruding
+    # proximal caps gently into that surface, fading out before the first bend.
+    palm=groups[0].reshape(8,28)
+    angle=np.arange(28)*math.tau/28
+    arch=np.maximum(0,np.sin(angle))**.65
+    arch*=1-.49*np.cos(angle)
+    shift[palm,2]=np.array([0,0,0,.55,1.1,2.1,3.4,3.1])[:,None]*arch
+    for finger,depth in zip(groups[1:5],[3.6,2.6,2.3,2.2]):
+        rows=finger.reshape(21,14)
+        fade=np.array([1,.98,.86,.63,.35,.13,.035])[:,None]
+        shift[rows[:7],2]=-depth*fade*np.clip((phone[rows[:7],2]-9)/6,0,1)
+    changed=np.any(shift!=0,axis=1)
+    raw=np.array(child(key,'Vertices').props[0]).reshape(-1,3)
+    raw[changed]+=shift[changed]@frame.T*.001
+    write(key,'Vertices',raw)
 
 def relaxed_hand(root,tailor):
     # These five digits are skinned to Hand.L as a rigid grip. Reuse the
@@ -1289,6 +1327,7 @@ def finish(source,dest):
     relaxed_hand(root,tailor)
     tail_follow(root)
     fit_wrists(tailor)
+    blend_mobile_knuckles(root,tailor)
     refine_arms(root,tailor)
     fit_shorts(body,atlas)
     encode_bin.write(dest,serialize(root),ver)

@@ -91,7 +91,7 @@ Shader "Horora/Sujin Apparition" {
             }
 
             // Rest coordinates in millimetres keep both portraits registered through the neck turn.
-            half3 Expression(half3 lit, half3 base, float3 bind, float3 normal, half3 tone) {
+            half3 Expression(half3 lit, half3 base, float3 bind, float3 normal, half3 tone, half3 faceShade) {
                 float2 p=bind.xy-float2(9,0);
                 float face=smoothstep(36,94,bind.z)*(1-smoothstep(60,94,abs(p.x)));
                 face*=smoothstep(-63,-42,p.y)*(1-smoothstep(115,148,p.y));
@@ -128,7 +128,7 @@ Shader "Horora/Sujin Apparition" {
                 float eyes=1-smoothstep(12,27,length(float2(abs(p.x)-45,p.y-84)));
                 float mouth=(1-smoothstep(23,42,abs(p.y)))*(1-smoothstep(29,55,abs(p.x)));
                 skin*=lerp(tone,half3(1,1,1),max(eyes,.54*mouth));
-                return lerp(lit,skin,face);
+                return lerp(lit,skin*faceShade,face);
             }
 
             // A tapered vessel with a soft fringe under the skin. Integrate thin
@@ -364,9 +364,8 @@ Shader "Horora/Sujin Apparition" {
                     half3 tone=SkinTone(bind.xyz,pixel,head);
                     tint=ChalkSkin(tint,c,paint,veins,inset,tone);
                     if(head && bind.z>36 && abs(bind.x-9)<94 && bind.y>-65 && bind.y<148) {
-                        tint=Expression(tint,c,bind.xyz,i.normal,tone);
                         half light=FaceLight(faceLight,-.55,.38+.24*key);
-                        tint*=LightRamp(ROW_FACE,light,1).rgb;
+                        tint=Expression(tint,c,bind.xyz,i.normal,tone,LightRamp(ROW_FACE,light,1).rgb);
                     }
                 }
                 float joint=bind.w-2*step(1.5,bind.w);

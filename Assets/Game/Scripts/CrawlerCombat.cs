@@ -149,7 +149,7 @@ namespace Ponyeo {
                     body.Move(transform.forward*(.87f*dt));
                     while(clawHits<20&&t>=.25f+.5f*clawHits){
                         clawHits++;
-                        if(ClawReach(Flat(player.transform.position-transform.position),1.64f,.22f)){
+                        if(!player.Dodging&&ClawReach(Flat(player.transform.position-transform.position),1.64f,.22f)){
                             player.WardDamage(contactSound,5,.37f);
                             splatterPoint=player.transform.position+Vector3.up*.53f-transform.forward*.17f;
                             splatterAt=Time.time;
@@ -203,7 +203,7 @@ namespace Ponyeo {
                     if(t<.22f)Turn(delta,dt);
                     if(t>.24f&&t<.45f)body.Move(transform.forward*(3.2f*dt));
                     if(t>=.39f){
-                        if(ClawReach(Flat(player.transform.position-transform.position),1.33f,.33f)&&!tour.EatingCheese){
+                        if(!player.Dodging&&ClawReach(Flat(player.transform.position-transform.position),1.33f,.33f)&&!tour.EatingCheese){
                             CrawlState(Crawl.Hold,"Hold");
                             tour.StartCoroutine(tour.CrawlerGrab(this,contactSound));
                         }else CrawlState(Crawl.Recover,"Idle");

@@ -68,7 +68,7 @@ namespace Ponyeo {
             if(exposure)exposure.postExposure.Override((inside?-.86f:0)+adjustment*(adjustment>0?.65f:1.5f));
             var dim=inside?new Color(.069f,.089f,.115f):new Color(.018f,.023f,.037f);
             if(lockerPivot)dim=Color.Lerp(dim,new Color(.139f,.173f,.226f),shelterFill);
-            RenderSettings.ambientLight=Color.Lerp(dim,new Color(.16f,.193f,.24f),adjustment)*(inNeurology?.004f:1f);
+            RenderSettings.ambientLight=Color.Lerp(dim,new Color(.16f,.193f,.24f),adjustment)*(InDarkRoom?.004f:1f);
         }
         void SetOption(int i,int value){
             if(i==2&&VSync)return;

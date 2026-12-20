@@ -256,7 +256,7 @@ namespace Ponyeo {
             }
             var from=lastLoungeStep;
             lastLoungeStep=here;
-            bool grounded=!player.Jumping&&Abs(here.y)<.12f;
+            bool grounded=!player.Stepping&&Abs(here.y)<.12f;
             if(!grounded||(from-here).sqrMagnitude>1f)from=here;
             if(!grounded)lastLoungeStep=Vector3.zero;
             foreach(var toy in loungeToys)

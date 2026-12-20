@@ -39,6 +39,7 @@ public static class HororaRodin {
             AssetDatabase.CreateAsset(mat,Folder+"Horora.mat");
         }
         mat.shader=characterShader;
+        ActorShadingBake.Bind(mat);
         var color=AssetDatabase.LoadAssetAtPath<Texture2D>(tex.assetPath);
         mat.mainTexture=color;mat.SetTexture("_BaseMap",color);mat.SetTexture("_MainTex",color);
         EditorUtility.SetDirty(mat);
@@ -50,6 +51,7 @@ public static class HororaRodin {
             var result=AssetDatabase.LoadAssetAtPath<Material>(path+".mat");
             if(!result){result=new Material(mat);AssetDatabase.CreateAsset(result,path+".mat");}
             result.shader=characterShader;
+            ActorShadingBake.Bind(result,name=="Face"?"Horora":null);
             var image=AssetDatabase.LoadAssetAtPath<Texture2D>(ti.assetPath);
             result.mainTexture=image;result.SetTexture("_BaseMap",image);result.SetTexture("_MainTex",image);EditorUtility.SetDirty(result);
             return result;

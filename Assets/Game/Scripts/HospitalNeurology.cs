@@ -10,12 +10,20 @@ namespace Ponyeo {
         NeuroPhase neuroPhase;
         HospitalDoor neuroDoor;
         SpriteRenderer bloodNote;
-        bool inNeurology,neuroBlackout,originalView;
+        bool roomBlackout,originalView;
         CameraClearFlags savedClear;
         Color savedSky;
         int savedMask;
         AudioClip torchOn,torchOff,figureSting,roomShift;
-        Light[] spillLights;
+        internal enum DarkRoom { None, Neurology, Fluoroscopy }
+        DarkRoom darkRoom;
+        Light[] neuroSpill,fluoroSpill;
+        bool InDarkRoom=>darkRoom!=DarkRoom.None;
+        Light[] SpillLights=>darkRoom switch{
+            DarkRoom.Neurology=>neuroSpill,
+            DarkRoom.Fluoroscopy=>fluoroSpill,
+            _=>System.Array.Empty<Light>()
+        };
 
         internal bool PrepareNeurology(Transform room){
             neuroDoor=doors.First(d=>d&&d.transform.IsChildOf(floors[1].transform)&&
@@ -29,20 +37,23 @@ namespace Ponyeo {
             roomShift=Resources.Load<AudioClip>("Foley/NeuroRoomShift");
             // These unshadowed ceiling lights reach through solid walls.
             var ward=floors[1].transform;
-            var bounds=new Bounds(new Vector3(7.5f,1.83f,38.75f),new Vector3(6,3.66f,6.5f));
-            spillLights=ward.GetComponentsInChildren<Light>(true).Where(l=>
+            var lights=ward.GetComponentsInChildren<Light>(true);
+            Light[] Spill(Bounds bounds)=>lights.Where(l=>
                 l.transform.parent==ward&&l.type==LightType.Point&&l.enabled&&l.gameObject.activeSelf&&
                 bounds.SqrDistance(l.transform.position)<l.range*l.range).ToArray();
+            neuroSpill=Spill(new Bounds(new Vector3(7.5f,1.83f,38.75f),new Vector3(6,3.66f,6.5f)));
+            fluoroSpill=Spill(new Bounds(new Vector3(-12.25f,1.83f,19.25f),new Vector3(7.5f,3.66f,5.5f)));
             if(neuroSave<0)neuroPhase=NeuroPhase.Clear;
             return neuroSave!=0;
         }
         bool NeuroLocked(HospitalDoor door)=>door==neuroDoor&&neuroPhase is NeuroPhase.Printing or NeuroPhase.Intro or NeuroPhase.Puzzle or NeuroPhase.Opening;
 
-        internal void NeuroLighting(bool insideRoom){
+        internal void RoomLighting(DarkRoom next){
             if(!player||!player.view)return;
-            if(insideRoom!=inNeurology){
-                inNeurology=insideRoom;
-                foreach(var pool in spillLights)if(pool)pool.enabled=!insideRoom;
+            if(next!=darkRoom){
+                foreach(var pool in SpillLights)if(pool)pool.enabled=true;
+                darkRoom=next;
+                foreach(var pool in SpillLights)if(pool)pool.enabled=false;
                 Brightness();
             }
             if(bloodNote&&bloodNote.gameObject.activeSelf){
@@ -51,10 +62,10 @@ namespace Ponyeo {
                 float lit=Mathf.InverseLerp(.86f,.975f,Vector3.Dot(dir,lamp.forward));
                 bloodNote.color=Color.Lerp(new Color(.055f,.055f,.055f),Color.white,lit);
             }
-            bool dark=inNeurology&&!player.lightOn;
-            if(dark==neuroBlackout)return;
+            bool dark=InDarkRoom&&!player.lightOn;
+            if(dark==roomBlackout)return;
             var cam=player.view;
-            neuroBlackout=dark;
+            roomBlackout=dark;
             if(dark){
                 savedMask=cam.cullingMask;
                 savedClear=cam.clearFlags;
@@ -70,12 +81,12 @@ namespace Ponyeo {
         }
         void CutTorch(bool lit){
             player.flashlight.enabled=player.lightOn=lit;
-            NeuroLighting(true);
+            RoomLighting(DarkRoom.Neurology);
             cues.PlayOneShot(lit?torchOn:torchOff,.62f);
         }
 
         internal bool BeginNeuroEvent(){
-            if(neuroPhase!=NeuroPhase.Waiting||neuroDoor.OpeningByMonster||player.Jumping||EatingCheese)return false;
+            if(neuroPhase!=NeuroPhase.Waiting||neuroDoor.OpeningByMonster||player.Stepping||EatingCheese)return false;
             if(neuroSave>0){
                 neuroDoor.Swing(0,1);
                 EnterNeuroPuzzle();
@@ -267,13 +278,17 @@ namespace Ponyeo {
             SaveNeuroLayout();
         }
         internal void NeuroTorch(bool lit){
-            if(level!=1||!inNeurology)return;
+            if(level!=1||!InDarkRoom)return;
+            if(darkRoom==DarkRoom.Fluoroscopy){
+                RoomLighting(darkRoom);
+                return;
+            }
             if(neuroPhase==NeuroPhase.Puzzle){
                 if(neuroPick!=null)EndChoice(false);
                 if(lit)ApplyPlaces(!originalView);
                 neuroTarget=null;
             }
-            NeuroLighting(true);
+            RoomLighting(DarkRoom.Neurology);
             if(neuroPhase!=NeuroPhase.Puzzle)return;
             if(lit&&!neuroSeen&&places.Count(p=>p.displaced&&p.current==p.home)>=3)
                 StartCoroutine(NeuroSpider());

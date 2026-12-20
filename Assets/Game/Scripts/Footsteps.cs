@@ -72,7 +72,7 @@ namespace Ponyeo {
     public partial class HororaPlayer {
         Footsteps footfalls=new();
         void PlayerSteps(){
-            if(tour.InBedroom||!footfalls.Contact(transform.position,animationPlayer,Jumping?null:locomotion))return;
+            if(tour.InBedroom||!footfalls.Contact(transform.position,animationPlayer,Stepping?null:locomotion))return;
             bool sneak=locomotion=="Sneak",run=locomotion=="Run";
             float gain=run ? .32f*.70f : (sneak ? .075f : .22f)*.30f;
             footfalls.Play(tour.InFlashback?gain*.64f:gain,sneak?.92f:run?1.04f:1);

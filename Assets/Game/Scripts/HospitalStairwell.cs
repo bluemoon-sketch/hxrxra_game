@@ -58,6 +58,10 @@ namespace Ponyeo {
             clinicLocks.Add(scopeHall,DoorLock.Endoscopy2Hall);
             clinicLocks.Add(ClinicDoor(-2.5f,15),DoorLock.DressingNorth);
             PrepareScopeAccess(ClinicDoor(-2.5f,24.5f),ClinicDoor(2.5f,24.5f));
+            theatreDoor=ClinicDoor(10.5f,15);
+            clinicLocks.Add(theatreDoor,DoorLock.Theatre);
+            theatrePad=WardProp.Place(theatreDoor.transform,"PowerPad",
+                new Vector3(-theatreDoor.span*.5f-.36f,1.22f,.13f),0,1,false,Vector3.one);
             PrepareBoards(ClinicDoor(7,35.5f),DoorLock.NeurologyBoards,true);
             thoracicDoor=ClinicDoor(12.7f,35.5f);
             PrepareBoards(thoracicDoor,DoorLock.ThoracicBoards,true);

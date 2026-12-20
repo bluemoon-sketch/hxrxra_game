@@ -95,7 +95,7 @@ namespace Ponyeo {
             bedVoices[1].Stop();
         }
         bool CheckOxygenEscape(){
-            if(oxygenReleased||!oxygenHunter||neuroPhase!=NeuroPhase.Clear||!neuroDoor.Open||player.Jumping)return false;
+            if(oxygenReleased||!oxygenHunter||neuroPhase!=NeuroPhase.Clear||!neuroDoor.Open||player.Stepping)return false;
             var p=player.transform.position;
             if(Abs(p.x-7)>1.45f||p.z>35.43f||p.z<32.2f)return false;
             StartCoroutine(BreakOxygenTies());

@@ -70,7 +70,7 @@ namespace Ponyeo {
 
         bool GuardBed(float dt){
             var target=tour.player.transform.position;
-            // Keep the original firing lane until the attack and its recovery animation finish.
+            // Keep the original bed for collision checks throughout the attack.
             var bed=attacking?retchBed:tour.BedBetween(transform.position,target);
             if(retchBed!=bed){
                 if(retchBed)Pursuing=false;
@@ -237,6 +237,12 @@ namespace Ponyeo {
                 float previous=attackTime;
                 float before=previous/length;
                 attackTime+=dt;
+                if(strike.clip=="AttackRetch"&&previous<length*strike.start+WardBile.Duration&&delta.sqrMagnitude>.001f){
+                    // Follow sideways movement with a short lag. A sudden dodge can outrun the turn.
+                    var facing=transform.rotation;
+                    var aim=Quaternion.Slerp(facing,Quaternion.LookRotation(delta),1-Mathf.Exp(-10*dt));
+                    transform.rotation=Quaternion.RotateTowards(facing,aim,90*dt);
+                }
                 if(strike.clip=="AttackHammer")RushWithCast(previous);
                 float phase=attackTime/length;
                 bool latch=strike.clip=="AttackLatch";
@@ -244,7 +250,7 @@ namespace Ponyeo {
                     float Jump(float u)=>Mathf.SmoothStep(0,leapDistance,latch?(u-.2f)/.23f:(u-.25f)/.34f);
                     body.Move(transform.forward*(Jump(phase)-Jump(before)));
                 }
-                // Sweeping across the window also catches a skipped frame. Never home in after wind-up.
+                // Sweeping across the contact window also catches a skipped frame.
                 if(!contact&&before<=strike.end&&phase>=strike.start){
                     if(strike.clip=="AttackRetch"){
                         contact=true;
@@ -307,11 +313,11 @@ namespace Ponyeo {
         WardMonster captor;
         Vector3 grabStart;
         float grabbedAt;
-        internal bool CanBeDrained=>!captor&&!Jumping&&!ultimate&&Time.time>=staggerUntil;
+        internal bool CanBeDrained=>!captor&&!Dodging&&!ultimate&&Time.time>=staggerUntil;
         internal bool UpperImpact(WardMonster attacker,AudioClip sound,float damage,bool grab){
-            if(Time.time<staggerUntil||tour.BlockInput||tour.Hidden||hp<=0)return false;
+            if(Dodging||Time.time<staggerUntil||tour.BlockInput||tour.Hidden||hp<=0)return false;
             WardDamage(sound,damage);
-            grab=grab&&hp>0&&!ultimate&&!Jumping;
+            grab=grab&&hp>0&&!ultimate;
             WardRecoil(attacker.transform.position,grab?1.1f:damage>=20?.55f:.38f);
             if(!grab)return true;
             captor=attacker;
@@ -322,7 +328,7 @@ namespace Ponyeo {
         const float ShoveDuration=.48f;
         float shoveTime;
         internal bool IVShove(Vector3 source,AudioClip sound,float damage){
-            if(Time.time<staggerUntil||tour.BlockInput||tour.Hidden||hp<=0)return false;
+            if(Dodging||Time.time<staggerUntil||tour.BlockInput||tour.Hidden||hp<=0)return false;
             WardDamage(sound,damage);
             if(!ultimate){
                 WardRecoil(source,ShoveDuration);

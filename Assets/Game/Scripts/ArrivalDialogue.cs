@@ -266,6 +266,7 @@ namespace Ponyeo {
         Font font;
         RectTransform basePanel;
         [SerializeField] Text dialogue,prompt;
+        RawImage advanceKey;
         [SerializeField] RawImage portrait;
         Material sheetMaterial;
         [SerializeField] CanvasGroup group;
@@ -505,7 +506,20 @@ namespace Ponyeo {
             portrait.texture=expression?expression:sheet;
             portrait.uvRect=expression?new Rect(0,0,1,1):new Rect(cell%2*.5f+.002f,cell<2?.506f:.006f,.496f,.492f);
             dialogue.text=text;
-            prompt.text=Timed?"":"E";
+            if(!advanceKey){
+                // Reuse the baked caption's right edge and the interaction HUD's E key.
+                prompt.text="";
+                advanceKey=new GameObject("Advance key",typeof(RectTransform),typeof(RawImage)).GetComponent<RawImage>();
+                advanceKey.raycastTarget=false;
+                advanceKey.texture=hero.tour.hidePrompt;
+                advanceKey.uvRect=HospitalTour.InteractionKeyUV;
+                var rect=advanceKey.rectTransform;
+                rect.SetParent(prompt.rectTransform,false);
+                rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(1,.5f);
+                rect.sizeDelta=new Vector2(38,38);
+                rect.anchoredPosition=Vector2.down;
+            }
+            advanceKey.enabled=!Timed;
         }
         public void Next(){
             if(!Active)return;

@@ -116,7 +116,7 @@ namespace Ponyeo {
                 neuroTarget=item;
             }
             if(neuroTarget==null)return false;
-            if(use&&!player.Jumping)BeginChoice(neuroTarget);
+            if(use&&!player.Stepping)BeginChoice(neuroTarget);
             return true;
         }
         void BeginChoice(Place item){
@@ -190,7 +190,7 @@ namespace Ponyeo {
                     foreach(var r in ghosts[i].GetComponentsInChildren<Renderer>(true))r.SetPropertyBlock(ghostTint);
                 }
             }
-            if(preview>=0&&Down(Key.E)&&!player.Busy&&!player.Jumping)EndChoice(true);
+            if(preview>=0&&Down(Key.E)&&!player.Busy)EndChoice(true);
         }
     }
 }

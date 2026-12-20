@@ -83,7 +83,7 @@ namespace Ponyeo {
             if(HasParkBadge)FindSheet(RecordId.Appeal,appealSheet);
             if(TryGuardSchedule(false))Offer(FocusKind.Schedule,roster);
             FindElectrical();
-            FindScopeReaders();
+            FindClinicReaders();
             if(level==0&&Entered){
                 FindVault(vault);
                 FindVault(trialVault);
@@ -131,8 +131,9 @@ namespace Ponyeo {
                     break;
                 case FocusKind.Schedule: TryGuardSchedule(true);break;
                 case FocusKind.Reader:
-                    if(focus.root==scopePadOne)AccessScope(scopeOne);
-                    else if(focus.root==scopePadTwo)AccessScope(scopeTwo);
+                    if(focus.root==scopePadOne)AccessClinicReader(scopeOne);
+                    else if(focus.root==scopePadTwo)AccessClinicReader(scopeTwo);
+                    else if(focus.root==theatrePad)AccessClinicReader(theatreDoor);
                     else OpenReaderInventory();
                     break;
                 case FocusKind.GeneratorFuse: TryGeneratorFuse(true);break;
@@ -145,9 +146,9 @@ namespace Ponyeo {
 
         PromptAction FocusPrompt()=>focus.kind switch{
             FocusKind.Neuro=>PromptAction.Move,
-            FocusKind.Reader when focus.root==scopePadOne&&ScopeTagged(scopeOne)=>PromptAction.Inspect,
+            FocusKind.Reader when focus.root==theatrePad||focus.root==scopePadOne&&AcceptsPin(scopeOne)=>PromptAction.Inspect,
             FocusKind.Reader=>PromptAction.UseItem,
-            FocusKind.Door when NeedsScopeReader(lastDoor)=>ScopeTagged(lastDoor)?PromptAction.Inspect:PromptAction.UseItem,
+            FocusKind.Door when NeedsClinicReader(lastDoor)=>AcceptsPin(lastDoor)?PromptAction.Inspect:PromptAction.UseItem,
             FocusKind.GeneratorFuse when CanCutFuseLock=>PromptAction.Use,
             FocusKind.Switch when aimingFuses=>PromptAction.UseFuse,
             FocusKind.Pawn or FocusKind.Cheese=>PromptAction.Pickup,

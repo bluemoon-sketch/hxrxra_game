@@ -75,7 +75,7 @@ namespace Ponyeo {
             Generator=512, Electrical=1024, StorageLink=2048, Storage=4096, Upstairs=8192,
             OrthoNorth=1<<14, OrthoSouth=1<<15, Endoscopy2Hall=1<<16, // Bit 17 belonged to the old paired key.
             NeurologyBoards=1<<18, ThoracicBoards=1<<19, Pediatrics=1<<20,
-            DressingNorth=1<<21, ScopeOne=1<<22, ScopeTwo=1<<23
+            DressingNorth=1<<21, ScopeOne=1<<22, ScopeTwo=1<<23, Theatre=1<<24
         }
         readonly System.Collections.Generic.Dictionary<HospitalDoor,DoorLock> clinicLocks=new();
         HospitalDoor treatmentWest,treatmentSouth,examWest,examNorth,injectionWest;
@@ -99,6 +99,11 @@ namespace Ponyeo {
             if(door==storageDoor)return DoorLock.Storage;
             if(door==storageLink)return DoorLock.StorageLink;
             return DoorLock.None;
+        }
+        void RememberLock(DoorLock key){
+            if((knownLocks&key)!=0)return;
+            knownLocks|=key;
+            if(ReadControls){PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);PlayerPrefs.Save();}
         }
         void ReleaseDoor(DoorLock key,int? saveAt=null){
             releasedDoors|=key;
@@ -125,10 +130,11 @@ namespace Ponyeo {
             float height=Mathf.Max(40,Mathf.Ceil(size.y)+4);
             return new Rect(left+40+gap-4,center.y-height*.5f,width+8,height);
         }
+        internal static readonly Rect InteractionKeyUV=new Rect(.303f,.243f,.158f,.457f);
         void DrawInteractionKey(Rect rect,bool useBinding){
             string key=useBinding?Binding(Key.E):"E";
             if(key=="E"){
-                GUI.DrawTextureWithTexCoords(rect,hidePrompt,new Rect(.303f,.243f,.158f,.457f));
+                GUI.DrawTextureWithTexCoords(rect,hidePrompt,InteractionKeyUV);
                 return;
             }
             GUI.DrawTexture(rect,actionPlate);
@@ -265,8 +271,8 @@ namespace Ponyeo {
             // Leaving room 2 never grants entry from recovery. An open door may always close.
             if(choice==scopeTwo&&(choice.Open||choice.transform.InverseTransformPoint(pos).z>0))
                 key=DoorLock.None;
-            if(NeedsScopeReader(choice)){
-                if(use)AccessScope(choice);
+            if(NeedsClinicReader(choice)){
+                if(use)AccessClinicReader(choice);
                 return;
             }
             // Both treatment room thresholds face inward (+X west, +Z south).
@@ -282,10 +288,7 @@ namespace Ponyeo {
             if(key!=DoorLock.None){
                 knownLock=(knownLocks&key)!=0;
                 if(!use)return;
-                if(!knownLock){
-                    knownLocks|=key;
-                    if(ReadControls){PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);PlayerPrefs.Save();}
-                }
+                RememberLock(key);
                 if(key==DoorLock.StorageLink && choice.transform.InverseTransformPoint(pos).z>0){
                     OpenPowerPad();
                     return;

@@ -113,7 +113,7 @@ namespace Ponyeo {
                 if(pattern==Pattern.Grab){
                     if(before<FirstSwipe-.14f&&attackTime>=FirstSwipe-.14f)
                         tour.cues.PlayOneShot(Resources.Load<AudioClip>("Foley/HeavyAirB"),.8f);
-                    if(before<FirstSwipe&&attackTime>=FirstSwipe&&InsideWarning(tour.player.transform.position)){
+                    if(before<FirstSwipe&&attackTime>=FirstSwipe&&!tour.player.Dodging&&InsideWarning(tour.player.transform.position)){
                         tour.StartCoroutine(tour.WardenThrow(this,WardenThrowKind.Grab));
                     }else if(attackTime>=.9f)CatchBreath();
                     return;
@@ -155,7 +155,7 @@ namespace Ponyeo {
                 if(left>0)body.Move(strikeForward*left-Vector3.up*(dt*2));
             }
             if(attackTime+.00001f<end)return;
-            bool hit=InsideWarning(tour.player.transform.position);
+            bool hit=!tour.player.Dodging&&InsideWarning(tour.player.transform.position);
             var direction=WindingSweep?Flat(tour.player.transform.position-strikeOrigin).normalized:strikeForward;
             if(WindingSweep)StartFracture();
             else lastChargeWasFeint=feint;
@@ -471,9 +471,7 @@ namespace Ponyeo {
 
     public partial class HororaPlayer {
         internal void PrepareWardenHit(){
-            Jumping=loadingJump=false;
             gravity=-2;
-            landingUntil=0;
             StopLocomotion();
             PrepareForBite();
         }

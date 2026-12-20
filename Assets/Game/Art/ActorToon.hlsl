@@ -65,8 +65,19 @@ half3 PortraitFace(half3 base, float3 world, half3 normalWS, half3 viewWS, float
     right*=sign(dx.x*dy.y-dx.y*dy.x)*rsqrt(max(dot(right,right),1e-20));
     half3 key=PortraitKey();
     half4 map=ReadPortrait(face);
-    half light=FaceLight(map,dot(key,right),.49+.18*dot(normalWS,key));
-    half3 shade=LightRamp(ROW_FACE,light,cool).rgb;
+    #if defined(_PORTRAIT) && !defined(_PONYEO)
+        // Horora's forehead and cheeks already have painted blush and shadow.
+        // Interpolate the two colours directly so the LUT doesn't turn the
+        // soft edge of the face map into two abrupt bands.
+        half cutoff=lerp(map.g,map.r,saturate(.5+.75*dot(key,right)));
+        half direct=.53+.14*dot(normalWS,key);
+        half shadow=1-smoothstep(cutoff-.17,cutoff+.17,direct);
+        shadow *= (1-.94*map.b)*lerp(.52,.64,cool);
+        half3 shade=lerp(LightRamp(ROW_FACE,.94,cool).rgb,LightRamp(ROW_FACE,.19,cool).rgb,shadow);
+    #else
+        half light=FaceLight(map,dot(key,right),.49+.18*dot(normalWS,key));
+        half3 shade=LightRamp(ROW_FACE,light,cool).rgb;
+    #endif
     half3 skin=base*shade*half3(1.13,1.04,1.015);
     skin+=base*map.b*half3(.15,.12,.14);
     return InkContour(skin,dot(normalWS,viewWS),.64*(1-map.b));

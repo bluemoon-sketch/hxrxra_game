@@ -73,6 +73,7 @@ public static class PonyeoRodin
         mat.shader = AssetDatabase.LoadAssetAtPath<Shader>(Folder + "HororaCharacter.shader");
         mat.SetFloat("_Ponyeo", 1);
         mat.EnableKeyword("_PONYEO");
+        ActorShadingBake.Bind(mat,suffix=="Face"?"Ponyeo":null);
         if (suffix == "Face")
         {
             mat.SetFloat("_Portrait", 1);

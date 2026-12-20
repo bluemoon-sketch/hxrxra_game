@@ -221,8 +221,9 @@ public static class RodinSurfaceBake {
     // grazing angles or break the curved seam across UV islands.
     static Color UnderCollar(Vector3 p,Color original){
         float a=Abs(p.x),z=p.z;
-        float rear=Ramp(1315,1306,z)*Ramp(38,47,a);
-        float area=Ramp(1219,1236,z)*Ramp(1345,1329,z)*Ramp(61,50,a)*Ramp(10,5,p.y-10*rear);
+        float aroundNeck=Ramp(1280,1306,z)*Ramp(55,40,a);
+        float area=Ramp(1219,1236,z)*Ramp(1353,1340,z)*Ramp(61,50,a)
+            *Ramp(30,19,p.y-42*aroundNeck);
         if(area<=0)return original;
         float line=1271-5*Ramp(0,37,a);
         float clavicle=1276+8*Ramp(0,21,a);
@@ -233,8 +234,9 @@ public static class RodinSurfaceBake {
         chest=Color.Lerp(chest,neck,Ramp(clavicle-1.7f,clavicle+2.6f,z));
         var tone=Color.Lerp(cotton,chest,Ramp(line-1,line+1,z));
         tone=Color.Lerp(tone,new Color(.79f,.51f,.47f),.54f*Exp(-Pow((z-line)/1.08f,2)));
-        float coverage=Max(Ramp(1320,1291,z),Max(Ramp(.91f,.72f,original.r),Ramp(22,39,a)));
-        return Color.Lerp(original,tone,area*coverage);
+        // All exposed skin inside the V shares the same gradient, including
+        // the pale remnants of the shirt along the sides of the neck.
+        return Color.Lerp(original,tone,area);
     }
 
     public static void Hair(){
@@ -270,7 +272,7 @@ public static class RodinSurfaceBake {
             var v=p[j]*100000;
             float h=v.z-1400,side=Abs(v.x);
             if((v.z>1020 && v.z<1280 && (-v.y>28 || side>93) && side<140) ||
-               (v.z>1210 && v.z<1348 && side<69 && v.y<38)){
+               (v.z>1210 && v.z<1356 && side<69 && v.y<74)){
                 data[j]=Vector3.forward;
                 continue;
             }
@@ -309,7 +311,7 @@ public static class RodinSurfaceBake {
         Bake("Horora_Color.png",source,mesh,data,
             (pos,d,c)=>{
                 float z=pos.z;
-                if(z>1219 && z<1345)c=UnderCollar(pos,c);
+                if(z>1219 && z<1353)c=UnderCollar(pos,c);
                 if(z<1285){
                     float depth=-pos.y,side=Abs(pos.x);
                     // The loops and tails stand proud of the blouse. Separate them
@@ -433,7 +435,7 @@ public static class RodinSurfaceBake {
             float t=Ramp(1390,1625,z);
             float edge=Abs(s);
             float value=.78f-.075f*u-.077f*t-.051f*Ramp(1447,1394,z);
-            value-=.176f*Ramp(.36f,.9f,edge)+.22f*Ramp(.76f,.99f,edge);
+            value-=.15f*Ramp(.42f,.91f,edge)+.20f*Ramp(.81f,.99f,edge);
             value-=.074f*Ramp(.19f,.68f,s)*Ramp(1558,1455,z);
             value+=layer==2?.028f:layer==1?-.041f:0;
             // Stagger the tips of the shine and let the narrow reflections
@@ -445,9 +447,9 @@ public static class RodinSurfaceBake {
             float gleam=Ramp(half+3,half-2,Abs(z-band)-6*streak)*Ramp(.88f,.56f,edge);
             value+=.21f*gleam+.061f*streak*Ramp(1420,1520,z);
             float ridge=.36f-.13f*Cos(t*3+layer);
-            value-=.14f*Exp(-Pow((s-ridge)/.043f,2))*Ramp(1405,1440,z)*Ramp(1590,1543,z);
-            value-=.12f*Ramp(.43f,.76f,s)*Ramp(1610,1560,z);
-            value-=.18f*Exp(-Pow((s-.70f)/.048f,2))*Ramp(1400,1460,z);
+            value-=.075f*Exp(-Pow((s-ridge)/.062f,2))*Ramp(1405,1440,z)*Ramp(1590,1543,z);
+            value-=.085f*Ramp(.43f,.76f,s)*Ramp(1610,1560,z);
+            value-=.115f*Exp(-Pow((s-.70f)/.055f,2))*Ramp(1400,1460,z);
             value+=.04f*Exp(-Pow((s-ridge+.08f)/.065f,2));
             // Ease the rolled edges of the high temple locks into the crown.
             // Keep the original shading across the front shine and the tips.

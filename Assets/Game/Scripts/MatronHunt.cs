@@ -127,7 +127,7 @@ namespace Ponyeo {
             var delta=p.transform.position-transform.position;
             // The two controller skins can stop a patrol before the bare radii overlap.
             float reach=body.radius+body.skinWidth+p.ContactRadius+.01f;
-            return !p.Jumping&&Mathf.Abs(delta.y)<.45f&&Flat(delta).sqrMagnitude<=reach*reach&&Clear(p.transform.position,.84f);
+            return !p.Dodging&&Mathf.Abs(delta.y)<.45f&&Flat(delta).sqrMagnitude<=reach*reach&&Clear(p.transform.position,.84f);
         }
         void CatchPlayer(){
             CancelRush();

@@ -1,3 +1,5 @@
+
+            UnityEngine.Rendering.RenderPipelineManager.endCameraRendering+=RenderRoomOutline;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using System.Collections;

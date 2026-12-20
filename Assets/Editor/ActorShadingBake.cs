@@ -8,6 +8,12 @@ public static class ActorShadingBake {
     const string Folder = "Assets/Game/Art/ActorShading/";
     const int Size = 512;
 
+    public static void Bind(Material material,string face=null) {
+        material.SetTexture("_ActorLUT",AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"ActorLightLUT.png"));
+        if(face!=null)
+            material.SetTexture("_FaceMap",AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+face+"FaceMap.png"));
+    }
+
     [MenuItem("Horora/Character/Bake face maps and light ramps")]
     public static void Bake() {
         Directory.CreateDirectory(Folder);
@@ -120,6 +126,8 @@ public static class ActorShadingBake {
                 if(sample.a*255>pixels[index].a)pixels[index]=sample;
             }
         }
+        if(!System.Array.Exists(pixels,p=>p.a>0))
+            throw new System.InvalidOperationException("No face coverage for "+path+". Check the bind pose and UVs.");
         // Extrude one texel across UV seams, keeping disjoint islands separate.
         var padded=(Color32[])pixels.Clone();
         for(int i=Size;i<pixels.Length-Size;i++) {

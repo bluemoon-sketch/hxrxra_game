@@ -172,6 +172,7 @@ public sealed partial class UpperWardRig
             }
             var color=AssetDatabase.LoadAssetAtPath<Texture2D>(prefix+".png");
             mat=new Material(Resources.Load<Shader>("WardSkin")) {name=kind.ToString()};
+            ActorShadingBake.Bind(mat,kind.ToString());
             mat.SetTexture("_BaseMap",color);
             mat.EnableKeyword("_NORMALMAP");
             mat.SetTexture("_BumpMap",AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath));
