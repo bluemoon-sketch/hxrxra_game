@@ -819,6 +819,7 @@ namespace Ponyeo {
             }
             if(to==Recovery)tour.watcherAwake=true;
             if(!tour.watcherAwake)return;
+            if(tour.WaitAtFilmDoor){Hold();return;}
             face??=new WatcherFace(transform);
             cooldown=Mathf.Max(0,cooldown-Time.deltaTime);
             GuardPose();
@@ -884,6 +885,16 @@ namespace Ponyeo {
                 steps.pitch=Random.Range(.94f,1.05f);
                 if(shoes[shoe])steps.PlayOneShot(shoes[shoe],.52f);
             }
+        }
+        internal void ApproachBrace(Vector3 point,float phase){
+            transform.position=point;
+            stride=phase*.52f;
+            SampleWalk(.65f);
+        }
+        internal void StageAtDoor(Vector3 point){
+            Hold();
+            transform.SetPositionAndRotation(point,Quaternion.LookRotation(Vector3.left));
+            Stance();
         }
         internal WatcherFace Portrait=>face??=new WatcherFace(transform);
 

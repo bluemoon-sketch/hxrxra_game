@@ -114,6 +114,7 @@ namespace Ponyeo {
             if(biteInk)Destroy(biteInk);
             if(boardTimber)Destroy(boardTimber);
             if(litFluorescent)Destroy(litFluorescent);
+            filmDebris?.Release();
             wreck?.Release();
             storageWreck?.Release();
             patientActor?.Release();
@@ -251,6 +252,7 @@ namespace Ponyeo {
             if(crawlerScene){player.DrawBedImpact();PoseWindowTaunt();}
         }
         void PoseHospitalInteraction(){
+            if(braceReach>0){BraceHand();return;}
             if(pushPose!=null){pushPose.PushDoctor(pushTime,pushReach);return;}
             if(holdingMobile){PoseMobile();return;}
             if(throwingWarden){PoseWardenThrow();return;}
@@ -394,6 +396,7 @@ namespace Ponyeo {
             if(Entered&&!onTitle&&!ending&&!InFlashback&&!BlockInput){
                 UpdateStairs();
                 if(!InSequence)CheckGrip();
+                if(level==1&&!InSequence)CheckFilmRoom();
             }
 #endif
             if(guidePage!=0){UpdateSurvivalGuide(k);return;}

@@ -265,6 +265,7 @@ namespace Ponyeo {
         };
         Transform orderNote;
         internal void PrepareOrderNote(Transform room){
+            PrepareFilmRoom(room);
             orderNote=room.Find("Film review/LabPapers");
             orderNote.gameObject.SetActive(!records.Contains(RecordId.RoomOrder));
             var glow=PickupSparkle(orderNote,orderNote.position,true);

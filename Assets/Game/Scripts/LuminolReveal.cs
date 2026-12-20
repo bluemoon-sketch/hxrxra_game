@@ -57,7 +57,7 @@ namespace Ponyeo {
 
     public sealed partial class HospitalTour {
         Vector3? stalledAt;
-        internal bool CanPhotograph=>!symbolsPhoto&&darkRoom==DarkRoom.Fluoroscopy&&Entered&&!BlockInput&&
+        internal bool CanPhotograph=>!FilmFight&&!symbolsPhoto&&darkRoom==DarkRoom.Fluoroscopy&&Entered&&!BlockInput&&
             !Hidden&&!player.Busy&&!EatingCheese&&player.hp>0&&Time.deltaTime>0&&
             (!stalledAt.HasValue||(player.transform.position-stalledAt.Value).sqrMagnitude>.09f);
         internal void NoticeSymbols(Vector3 target)=>StartCoroutine(PhotographSymbols(target));

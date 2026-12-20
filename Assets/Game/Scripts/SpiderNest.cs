@@ -23,7 +23,7 @@ namespace Ponyeo {
         readonly Vector3[] rest=new Vector3[6];
         readonly Light[] glow=new Light[6];
         GameObject eggModel;
-        sealed class Hatchling {
+        internal sealed class Hatchling {
             internal Transform root;
             internal Transform[] bones;
             internal float stride;

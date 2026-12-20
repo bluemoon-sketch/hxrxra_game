@@ -188,6 +188,7 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(neuroSeenKey,neuroSeen?1:0);
             PlayerPrefs.SetInt(crawlerSave,(int)crawlerLoot);
             PlayerPrefs.SetInt(tubeSave,burstTubes);
+            PlayerPrefs.SetInt(filmKey,(int)filmProgress);
             PlayerPrefs.SetInt(watcherKey,watcherAwake&&id!=scopeTwoCheckpoint?1:0);
             PlayerPrefs.SetInt(checkpoint+".defeatedUpper",defeatedUpper);
             foreach(var kind in patientKinds){
@@ -265,6 +266,7 @@ namespace Ponyeo {
             bool rusty=Progress(examKeySave)==1;
             lab=examSkip?LabProgress.KeyRestored:LabProgress.Restore(Progress(labSave),rusty);
             RestoreRecords(mode==EntryMode.Load);
+            filmProgress=exitSkip?FilmStage.Broken:(FilmStage)Progress(filmKey);
             RestoreGallery(mode==EntryMode.Load,exitSkip);
             if(mode==EntryMode.AfterEmergency||examSkip)records.Add(RecordId.Letter);
             if(examSkip){

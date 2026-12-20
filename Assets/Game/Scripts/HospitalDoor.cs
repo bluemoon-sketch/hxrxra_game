@@ -13,7 +13,8 @@ namespace Ponyeo {
         void OnEnable(){if(heldOpen)Swing(1,1);}
         internal bool SilkSealed {get;set;}
         internal bool CrawlerSealed {get;set;}
-        internal bool Sealed=>SilkSealed||CrawlerSealed;
+        internal bool Braced {get;set;}
+        internal bool Sealed=>SilkSealed||CrawlerSealed||Braced;
         public float Side{get;private set;}
         public bool Open {get;private set;}
         internal bool OpeningByMonster {get;private set;}

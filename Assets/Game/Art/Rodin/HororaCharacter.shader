@@ -2,7 +2,6 @@ Shader "Horora/Character" {
     Properties {
         [MainTexture] _BaseMap("Texture", 2D) = "white" {}
         [MainColor] _BaseColor("Tint", Color) = (1,1,1,1)
-        [NoScaleOffset] _FringeMap("Bangs", 2D) = "white" {}
         [NoScaleOffset] _FaceMap("Face light thresholds", 2D) = "black" {}
         [NoScaleOffset] _ActorLUT("Actor lighting", 2D) = "white" {}
         [Toggle(_PONYEO)] _Ponyeo("Ponyeo", Float) = 0
@@ -41,9 +40,6 @@ Shader "Horora/Character" {
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-
-            TEXTURE2D(_FringeMap);
-            SAMPLER(sampler_FringeMap);
 
             struct CharacterData {
                 float4 positionCS : SV_POSITION;
@@ -231,15 +227,9 @@ Shader "Horora/Character" {
                     #endif
                     half3 color = PortraitFace(base,i.world,n,view,face,cool);
                     #ifndef _PONYEO
-                        // The new locks use the second UV tile. Keep the original
-                        // face atlas for expressions and older character meshes.
-                        if (i.uv.x > 1) {
-                            half3 strand = SAMPLE_TEXTURE2D(_FringeMap,sampler_FringeMap,i.uv - float2(1,0)).rgb;
-                            color = Costume(strand,n,view,1,i.world.y-GetObjectToWorldMatrix()._m13,cool,0);
-                        }
                         // The fringe shares the face atlas, but its separate UV island
                         // must use the same light ramp as the locks at the temples.
-                        else if (i.uv.x < .33 && i.uv.y > .78)
+                        if (i.uv.x < .33 && i.uv.y > .78)
                             color = Costume(base,n,view,1,i.world.y-GetObjectToWorldMatrix()._m13,cool,i.uv.y);
                     #endif
                 #else
