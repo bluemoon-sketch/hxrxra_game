@@ -30,7 +30,7 @@ namespace Ponyeo {
             source.rolloffMode=AudioRolloffMode.Linear;
             source.minDistance=1.5f;
             source.maxDistance=8;
-            source.volume=.62f;
+            source.volume=.38f;
         }
 
         internal void Toggle(){
@@ -54,13 +54,9 @@ namespace Ponyeo {
                 source.UnPause();
                 paused=false;
             }
-            if(!source.isPlaying){
-                playing=false;
-                return;
-            }
-
             // Follow the audio clock. Let the last notes ring as the spring winds down.
-            float t=source.time;
+            playing=source.isPlaying;
+            float t=playing?source.time:melody.length;
             const float slowDown=1.6f;
             float tail=Mathf.Max(0,t-(melody.length-slowDown));
             float degrees=54f*(t-tail*tail/(2*slowDown));

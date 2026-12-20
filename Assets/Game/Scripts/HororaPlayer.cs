@@ -430,7 +430,7 @@ namespace Ponyeo {
             bool reset=cameraDistance<0||dt>=.5f;
             float side=CameraClearance(target,aim*Vector3.right,radius);
             float room=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.22f,.85f,side));
-            float desired=Mathf.Lerp(.45f*room,.477f,focus);
+            float desired=Mathf.Lerp(.20f*room,.477f,focus);
             shoulder=reset?desired:Mathf.MoveTowards(shoulder,desired,1.5f*dt);
             float shake=shakeUntil>Time.time?Mathf.Sin(Time.time*115)*(shakeUntil-Time.time)*.21f:0;
             var delta=aim*new Vector3(shoulder,.15f+shake,-boom);
