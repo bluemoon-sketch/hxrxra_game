@@ -89,7 +89,10 @@ namespace Ponyeo {
         }
         internal void ToggleEquipment(int slot){
             if(slot==0){
-                if(TorchEquipped)flashlight.enabled=lightOn=!lightOn;
+                if(TorchEquipped){
+                    flashlight.enabled=lightOn=!lightOn;
+                    if(tour)tour.NeuroTorch(lightOn);
+                }
                 return;
             }
             Tool=slot==Tool?0:slot;

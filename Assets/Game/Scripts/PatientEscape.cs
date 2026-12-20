@@ -50,9 +50,11 @@ namespace Ponyeo {
             if(p.z<=0)return;
             float w=225*Min(Screen.height/720f,Screen.width/1280f)*Lerp(.94f,1,whisper);
             float h=w*patientWhisper.height/patientWhisper.width;
+            // The tip is 89% across the artwork and points down and right toward Horora.
+            var tint=GUI.color;
             GUI.color=new Color(1,1,1,whisper);
-            GUI.DrawTexture(new Rect(Clamp(p.x-w*.47f,6,Screen.width-w-6),Max(6,Screen.height-p.y-h-24*w/225),w,h),patientWhisper);
-            GUI.color=Color.white;
+            GUI.DrawTexture(new Rect(Clamp(p.x-w*.98f,6,Screen.width-w-6),Max(6,Screen.height-p.y-h-12*w/225),w,h),patientWhisper);
+            GUI.color=tint;
         }
 
         IEnumerator PatientEscape(){

@@ -18,7 +18,16 @@ namespace Ponyeo {
         };
         static readonly int[] faces={Curious,Smile,Smile,Serious,Serious};
         public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys, LinenCheese, MatronEscape, InspectFuseLock, CutFuseLock, BothFuses,
-            DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup }
+            DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint }
+        static readonly (string speaker,string text,int face)[] missingSuhyeon={
+            (Hero,"실종자라니... 역시 이 병원, 뭔가 있어.",Serious),
+            (Hero,"포녀가 걱정 돼. 제발 무사해 줘...",Worried)
+        };
+        static readonly (string speaker,string text,int face)[] trialRecruitment={
+            (Hero,"임상시험 사례비를 480만원이나?",Curious),
+            (Hero,"너무 수상하잖아.",Serious),
+            (Hero,"아까 불법 임상시험 글을 읽어서 그런가?",Worried)
+        };
         static readonly (string speaker,string text,int face)[] stairCollapse={
             (Hero,"막혔네... 한 번에 보내주는 꼴을 못봤어.",Serious),
             (Hero,"일단 2층부터 돌아봐야할까나?",Curious),
@@ -81,7 +90,7 @@ namespace Ponyeo {
         };
         public Scene Current {get;private set;}
         internal bool TimedByLounge=>Current is Scene.Matron or Scene.MatronEscape;
-        bool Timed=>TimedByLounge||Current is Scene.SpiderPush or Scene.SpiderChallenge;
+        bool Timed=>TimedByLounge||Current is Scene.SpiderPush or Scene.SpiderChallenge or Scene.PryBoards;
         const string Hero="호로라";
         // The first four expressions share a sheet. Additional portraits use a full texture.
         // Keep the same face across a thought. Change it when Horora's reaction shifts.
@@ -243,7 +252,8 @@ namespace Ponyeo {
             "후헤헤 모찌 뱃짤 만지고 싶어",
             "모찌야 야옹 해봐"
         };
-        int lastLockedLine=-1,lastMochiLine=-1;
+        static readonly string[] pryLines={"빠루로 빠루게!","하아압!","쏴앗!"};
+        int lastLockedLine=-1,lastMochiLine=-1,lastPryLine=-1;
         static int PickLine(int count,int previous){
             int pick=Random.Range(0,count-(previous>=0?1:0));
             return previous>=0&&pick>=previous?pick+1:pick;
@@ -287,6 +297,7 @@ namespace Ponyeo {
         public void Begin(HororaPlayer player,Scene scene=Scene.Entrance){
             player.StopLocomotion();
             Current=scene;
+            if(scene==Scene.PryBoards)lastPryLine=PickLine(pryLines.Length,lastPryLine);
             if(scene==Scene.LockedDoor)lastLockedLine=PickLine(lockedDoor.Length,lastLockedLine);
             if(scene==Scene.PetMochi)lastMochiLine=PickLine(mochiLines.Length,lastMochiLine);
             hero=player;began=Time.unscaledTime;
@@ -348,6 +359,10 @@ namespace Ponyeo {
             Scene.StairCollapse=>stairCollapse.Length,
             Scene.KnightPickup=>1,
             Scene.DutyLog=>dutyLog.Length,
+            Scene.TrialRecruitment=>trialRecruitment.Length,
+            Scene.MissingSuhyeon=>missingSuhyeon.Length,
+            Scene.NeuroDark or Scene.NeuroHint=>2,
+            Scene.NeuroUnease or Scene.NeuroLeave or Scene.NeuroLocked=>1,
             Scene.PharmacyShapes=>pharmacyShapes.Length,
             Scene.PharmacyAfterBadge=>pharmacyAfterBadge.Length,
             Scene.PharmacyAfterKeypad=>pharmacyAfterKeypad.Length,
@@ -404,6 +419,14 @@ namespace Ponyeo {
                 Scene.StairCollapse=>stairCollapse[Line],
                 Scene.KnightPickup=>(Hero,"이건 대체 어디 쓰는걸까...",Curious),
                 Scene.DutyLog=>dutyLog[Line],
+                Scene.TrialRecruitment=>trialRecruitment[Line],
+                Scene.MissingSuhyeon=>missingSuhyeon[Line],
+                Scene.NeuroDark=>Line==0?(Hero,"손전등이 왜 꺼진거람?",Worried):(Hero,"일단 손전등을 다시 켜자.",Serious),
+                Scene.NeuroUnease=>(Hero,"음... 뭔가 위화감이 느껴지는데...",Curious),
+                Scene.NeuroLeave=>(Hero,"으으 불길해, 여기서 나가야겠어.",Worried),
+                Scene.NeuroLocked=>(Hero,"역시 이럴 줄 알았어. 내가 뭘 하면 될까?",Serious),
+                Scene.NeuroHint=>Line==0?(Hero,"이 물건들, 원래 위치 기억나...? 일단 나는 기억 안 나.",Worried)
+                    :(Hero,"손전등을 껐다 켜볼까?",Curious),
                 Scene.PharmacyShapes=>pharmacyShapes[Line],
                 Scene.PharmacyAfterBadge=>pharmacyAfterBadge[Line],
                 Scene.PharmacyAfterKeypad=>pharmacyAfterKeypad[Line],
@@ -445,7 +468,7 @@ namespace Ponyeo {
                 Scene.LabNotes=>labNotes[Line],
                 Scene.LabRetry=>labRetry[Line],
                 Scene.InspectBoards=>(Hero,"드디어 빠루의 위대함을 보여줄 때야.",Laugh),
-                Scene.PryBoards=>(Hero,"빠루로 빠루게!!",Smile),
+                Scene.PryBoards=>(Hero,pryLines[lastPryLine],lastPryLine==0?Smile:Angry),
                 Scene.MensRoomFirst=>mensRoomFirst[Line],
                 Scene.MensRoomAfterWomens=>(Hero,"으, 냄새... 남자들이란",Contempt),
                 Scene.BrokenHandle=>(Hero,"손잡이가 완전히 망가졌나봐, 열리지 않아",Serious),

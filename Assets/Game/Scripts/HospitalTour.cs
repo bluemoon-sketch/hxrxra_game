@@ -102,6 +102,7 @@ namespace Ponyeo {
 #if UNITY_EDITOR
             reviewing=false;
 #endif
+            if(bloodNote)Destroy(bloodNote.sprite);
             ReleaseSujinFx();
             if(titleFont)Destroy(titleFont);
             if(pulseInk)Destroy(pulseInk);
@@ -150,11 +151,17 @@ namespace Ponyeo {
             EnterLevel(dest,descending);
             SaveEntry(level*2+(descending?1:0));
         }
-        void EnterLevel(int dest,bool descending){
+        void EnterLevel(int dest,bool descending,bool beforeWardDoor=false){
             arrivalFrom=-1;
             ActivateLevel(dest);
             bool northLanding=descending||dest!=0;
-            player.Teleport(northLanding?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f));
+            var entry=northLanding?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f);
+            if(beforeWardDoor){
+                var door=stairDoors[dest];
+                door.Swing(0,1);
+                entry=new Vector3(door.transform.position.x,.03f,door.transform.position.z+1.1f);
+            }
+            player.Teleport(entry);
             if(northLanding){player.yaw=180;player.transform.rotation=Quaternion.Euler(0,180,0);}
             SetAtmosphere(true);Physics.SyncTransforms();
         }
@@ -236,6 +243,8 @@ namespace Ponyeo {
             else if(nearGeneratorFuse&&!BlockInput)UpdateSelectionOutline(GeneratorSelection);
             else if(nearPowerSwitch&&!BlockInput)UpdateSelectionOutline(aimingFuses?fusePanel:switchPlate);
             else if(selectedMedicine&&!BlockInput)UpdateSelectionOutline(selectedMedicine);
+            else if(neuroTarget!=null&&!BlockInput)UpdateSelectionOutline(neuroTarget.mesh);
+            else if(selectedNotice&&!BlockInput)UpdateSelectionOutline(selectedNotice);
             else if(!InspectingSafe&&selectionOutline)ReleaseSelectionOutline();
             if(flinch>0){PoseFlinch();return;}
             if(mapReach>0){PoseMapPickup();return;}
@@ -411,6 +420,7 @@ namespace Ponyeo {
             }
             if(opening&&opening.BlocksInput){opening.Frame(ReadControls);return;}
             if(!ReadControls)return;
+            if(neuroPick!=null){NeuroChoiceInput(k);return;}
             if(!InSequence&&!Hidden&&HandleInventory(k))return;
             if((!InSequence||Hidden)&&HandleMenu(k))return;
             if(InSequence)return;
@@ -423,6 +433,8 @@ namespace Ponyeo {
             canOpen=canClose=false;
             nearReader=nearGeneratorFuse=nearPowerSwitch=nearSafe=nearGuardKey=nearBadge=nearExamKey=nearLab=nearLinenCheese=nearSheet=false;
             selectedMedicine=null;
+            if(SelectNeuroItem(use))return;
+            if(TryClinicNotice(use))return;
             if(CheckClinicPeek(player.transform.position))return;
             if(CheckInjectionRoom(player.transform.position))return;
             if(CheckWashrooms()||CheckSujin(use))return;
@@ -474,12 +486,14 @@ namespace Ponyeo {
         }
         void OnGUI(){
             if(gripped&&!ending){
+                DrawGripBubble();
                 if(showGripGauge)GripGauge.Draw((float)gripClicks/gripTaps,gripPull);
                 return;
             }
             if(!paused&&!onTitle&&!oxygenSequence)DrawBiteBlood();
             if(!ending&&!cheatsOpen&&whisper>0){DrawWhisper();return;}
             if(!ending&&!cheatsOpen&&yelpScale>0){DrawYelp();return;}
+            if(!ending&&!cheatsOpen&&neuroPick!=null){DrawNeuroChoice();return;}
             if(!ending&&!InFlashback&&!onTitle&&!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe&&!wardenKnockback)||opening&&opening.Active))return;
             if(style==null)style=new GUIStyle(GUI.skin.label){font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20),fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};
             // Keep the 1280 x 720 layout centered without stretching text on wider screens.
@@ -501,6 +515,7 @@ namespace Ponyeo {
             if(openSheet.HasValue){
                 SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
                 if(openSheet==RecordId.TrialReport)DrawReadingPage(trialReport);
+                else if(openSheet==RecordId.SurgeonNotice)DrawSurgeonNotice();
                 else if(openSheet==RecordId.GuardPhoto)GUI.DrawTexture(new Rect(160,44,960,640),rosterArt,ScaleMode.ScaleToFit);
                 else GUI.DrawTexture(new Rect(350,12,580,696),SheetArt(openSheet.Value),ScaleMode.ScaleToFit);
                 DrawSafeExit();
@@ -524,8 +539,9 @@ namespace Ponyeo {
             else if(Time.time<labNoticeUntil)GUI.Label(new Rect(390,58,500,36),"제2 진료실 열쇠 획득",style);
             else if(Time.time<chipNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{chipNotice} 획득    [{Binding(Key.I)} / Tab] 인벤토리",style);
             else if(Time.time<mapNoticeUntil)GUI.Label(new Rect(390,58,500,36),$"{firstFloorMapName} 획득    [{Binding(Key.M)}] 지도 열기",style);
-            if(nearReader)KeyPrompt(PromptAction.UseItem);
-            else if(nearGeneratorFuse||nearPowerSwitch||selectedMedicine){
+            if(neuroTarget!=null){DrawSelectionOutline();KeyPrompt(PromptAction.Move);}
+            else if(nearReader)KeyPrompt(PromptAction.UseItem);
+            else if(nearGeneratorFuse||nearPowerSwitch||selectedMedicine||selectedNotice){
                 DrawSelectionOutline();
                 KeyPrompt(nearGeneratorFuse&&CanCutFuseLock?PromptAction.Use:
                     nearPowerSwitch&&aimingFuses?PromptAction.UseFuse:PromptAction.Inspect);
@@ -533,7 +549,7 @@ namespace Ponyeo {
             else if(nearPawn||nearLinenCheese)KeyPrompt(PromptAction.Pickup);
             else if(nearChip||nearMap||nearSafe||nearBadge||nearGuardKey||nearExamKey||nearLab||nearSheet)KeyPrompt(PromptAction.Inspect);
             else if(nearLocker)KeyPrompt(PromptAction.Hide);
-            else if(canOpen&&Boarded(lastDoor))KeyPrompt(CanPry?PromptAction.Pry:PromptAction.Inspect);
+            else if(canOpen&&Boarded(lastDoor))KeyPrompt(PromptAction.Inspect);
             else if(canOpen)KeyPrompt(knownLock?PromptAction.Locked:canClose?PromptAction.Close:
                 lastDoor==clinicEntrance&&clinicCross?PromptAction.Blocked:PromptAction.Open);
         }

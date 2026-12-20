@@ -32,20 +32,23 @@ namespace Ponyeo {
             GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,tint,0,radius);
         }
 
+        // Rotate in gauge space before the screen translation and resolution scale.
+        static Matrix4x4 Turn(float degrees)=>Matrix4x4.Rotate(Quaternion.AngleAxis(degrees,Vector3.forward));
+
         static void DrawMouse(float press){
             // A repeating cue before the first click, then immediate feedback on each press.
             float cue=.5f+.5f*Mathf.Sin(Time.unscaledTime*17);
             float pulse=Mathf.Max(press,.36f*cue);
             var hot=Color.Lerp(rose,ivory,pulse);
-            var anchor=new Vector2(-10,-13);
             var matrix=GUI.matrix;
+            var button=matrix*Matrix4x4.Translate(new Vector3(-10,-13,0));
             for(int i=0;i<3;i++){
-                GUIUtility.RotateAroundPivot(-72+36*i,anchor);
-                float y=anchor.y-18-4*pulse;
-                Box(anchor.x-2.5f,y-1,5,10,ink,2);
-                Box(anchor.x-1.5f,y,3,8,hot,1.5f);
-                GUI.matrix=matrix;
+                GUI.matrix=button*Turn(-72+36*i);
+                float y=-18-4*pulse;
+                Box(-2.5f,y-1,5,10,ink,2);
+                Box(-1.5f,y,3,8,hot,1.5f);
             }
+            GUI.matrix=matrix;
             float top=-22+3*press;
             Box(-21,top-2,42,57,ink,20);
             Box(-18,top,36,52,ivory,17);
@@ -69,7 +72,7 @@ namespace Ponyeo {
             var matrix=GUI.matrix;
             for(int i=0;i<segments;i++){
                 if(i<broken){
-                    GUIUtility.RotateAroundPivot(36*i+18,Vector2.zero);
+                    GUI.matrix=matrix*Turn(36*i+18);
                     Box(-1,-49,2,4,new Color(.59f,.43f,.46f,.48f*fade));
                     GUI.matrix=matrix;
                     continue;
@@ -79,7 +82,7 @@ namespace Ponyeo {
                 if(split)tint=Color.Lerp(rose,ivory,.65f*press);
                 for(int j=0;j<4;j++){
                     float offset=split ? (j<2 ? -1 : 1) : 0;
-                    GUIUtility.RotateAroundPivot(36*i+9+6*j+offset*3,Vector2.zero);
+                    GUI.matrix=matrix*Turn(36*i+9+6*j+offset*3);
                     Box(-3.5f,-50+offset*(1+press),7,6,tint,1);
                     GUI.matrix=matrix;
                 }
@@ -90,13 +93,13 @@ namespace Ponyeo {
             for(int j=0;j<5;j++){
                 float angle=36*broken-18+(j-2)*(5+5*travel);
                 float r=47+travel*(j%2==0 ? 10 : 17);
-                GUIUtility.RotateAroundPivot(angle,Vector2.zero);
+                GUI.matrix=matrix*Turn(angle);
                 Box(-2.5f,-r-2,5,2+3*press,new Color(.93f,.24f,.28f,press),1);
                 GUI.matrix=matrix;
             }
             if(freed){
                 for(int i=0;i<segments;i++){
-                    GUIUtility.RotateAroundPivot(36*i+18+travel*9,Vector2.zero);
+                    GUI.matrix=matrix*Turn(36*i+18+travel*9);
                     Box(-1,-51-11*travel,2,5*press,new Color(.79f,.16f,.23f,press));
                     GUI.matrix=matrix;
                 }

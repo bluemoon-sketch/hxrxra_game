@@ -70,14 +70,18 @@ namespace Ponyeo {
         [System.Flags] enum DoorLock {
             None=0, Emergency=1, Reception=2, TreatmentWest=4, TreatmentSouth=8,
             ExamWest=16, ExamNorth=32, Dispensary=64, DispensaryBoards=128, InjectionWest=256,
-            Generator=512, Electrical=1024, StorageLink=2048, Storage=4096, Upstairs=8192
+            Generator=512, Electrical=1024, StorageLink=2048, Storage=4096, Upstairs=8192,
+            OrthoNorth=1<<14, OrthoSouth=1<<15, Endoscopy2Hall=1<<16, Endoscopy2Recovery=1<<17,
+            NeurologyBoards=1<<18, ThoracicBoards=1<<19
         }
+        readonly System.Collections.Generic.Dictionary<HospitalDoor,DoorLock> clinicLocks=new();
         HospitalDoor treatmentWest,treatmentSouth,examWest,examNorth,injectionWest;
         HospitalDoor generatorDoor,electricalDoor,storageLink,storageDoor;
         internal HospitalDoor PlayerDoor {get;private set;}
         const string releasedKey=checkpoint+".releasedDoors";
         DoorLock knownLocks,releasedDoors;
         DoorLock LockFor(HospitalDoor door){
+            if(clinicLocks.TryGetValue(door,out var clinicLock))return clinicLock;
             if(door.stair>0 && door.transform.parent==floors[0].transform)return DoorLock.Upstairs;
             if(door==emergencyLink)return DoorLock.Emergency;
             if(door==receptionExit)return DoorLock.Reception;
@@ -137,14 +141,14 @@ namespace Ponyeo {
             return GUI.Button(button,GUIContent.none,GUIStyle.none);
         }
         // Interaction prompts take only the action. Never reveal the target before inspection.
-        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pry, Pet, Broadcast, Pose, UseItem, UseFuse, Use }
+        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pet, Broadcast, Pose, UseItem, UseFuse, Use, Move }
         void KeyPrompt(PromptAction action){
             string label=action switch{
+                PromptAction.Move=>"이동한다",
                 PromptAction.Inspect=>"조사",
                 PromptAction.UseItem=>"아이템 사용",
                 PromptAction.UseFuse=>"퓨즈 사용",
                 PromptAction.Use=>"사용",
-                PromptAction.Pry=>"빠루 사용",
                 PromptAction.Pickup=>"줍기",
                 PromptAction.Pet=>"쓰다듬기",
                 PromptAction.Broadcast=>"방송하기",
@@ -224,8 +228,13 @@ namespace Ponyeo {
             if(!choice||player.Busy)return;
             lastDoor=choice;
             canOpen=true;
+            if(NeuroLocked(choice)){
+                knownLock=true;
+                if(use)doorAudio.Locked(cues,choice);
+                return;
+            }
             if(Boarded(choice)){
-                if(use)StartCoroutine(DispensaryInteraction(CanPry));
+                if(use)StartCoroutine(PryBoards(choice));
                 return;
             }
             if(choice==clinicEntrance&&!PharmacyBroken){
@@ -280,7 +289,7 @@ namespace Ponyeo {
             player.ShowEquipment(true);
             InSequence=false;
         }
-        internal bool DoorLocked(HospitalDoor door)=>door.SilkSealed||SealedForWarden(door)||door==pharmacy||Boarded(door)
+        internal bool DoorLocked(HospitalDoor door)=>NeuroLocked(door)||door.SilkSealed||SealedForWarden(door)||door==pharmacy||Boarded(door)
             ||(door==clinicEntrance&&!PharmacyBroken)
             ||(door==emergencyLink?safeState!=SafeState.DoorUnlocked:(LockFor(door)&~releasedDoors)!=DoorLock.None);
         internal bool CanMonsterOpen(HospitalDoor door)=>door&&door.isActiveAndEnabled&&!door.Open

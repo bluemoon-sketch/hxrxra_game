@@ -5,7 +5,13 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         // Save stable IDs in discovery order, independently of puzzle completion.
-        enum RecordId { Letter, Reagents, Study, Appeal, DutyLog, PharmacyNote, TrialReport, GuardPhoto, MedicineMemo }
+        enum RecordId { Letter, Reagents, Study, Appeal, DutyLog, PharmacyNote, TrialReport, GuardPhoto, MedicineMemo, SurgeonNotice, TrialRecruitment, VisitingNotice, MissingSuhyeon }
+        Transform clinicBoard;
+        readonly List<(RecordId id,MeshFilter paper,GameObject glow)> clinicNotices=new();
+        MeshFilter selectedNotice;
+        Texture2D surgeonNotice,surgeonProfile;
+        Texture2D trialRecruitment,visitingNotice,missingSuhyeon;
+        Texture2D SurgeonProfile=>surgeonProfile??=Resources.Load<Texture2D>("WardClutter/KangProfile");
         Transform pharmacyNote;
         Texture2D pharmacyNoteArt;
         RecordId? openSheet;
@@ -14,7 +20,7 @@ namespace Ponyeo {
         const string inspectedTerminalsKey=checkpoint+".inspectedTerminals";
         DoorLock inspectedTerminals;
         readonly List<RecordId> records=new();
-        bool recordsTab,recordLetterOpen;
+        bool recordLetterOpen;
         int selectedRecord;
         float recordScroll;
         const int visibleRecords=7;
@@ -36,6 +42,8 @@ namespace Ponyeo {
             bool tagged=(inspectedTerminals&DoorLock.Upstairs)!=0;
             return id switch{
                 RecordId.DutyLog=>ArrivalDialogue.Scene.DutyLog,
+                RecordId.TrialRecruitment=>ArrivalDialogue.Scene.TrialRecruitment,
+                RecordId.MissingSuhyeon=>ArrivalDialogue.Scene.MissingSuhyeon,
                 RecordId.PharmacyNote when (inspectedTerminals&DoorLock.StorageLink)!=0=>ArrivalDialogue.Scene.PharmacyAfterKeypad,
                 RecordId.PharmacyNote=>tagged?ArrivalDialogue.Scene.PharmacyAfterBadge:ArrivalDialogue.Scene.PharmacyShapes,
                 _=>null
@@ -45,6 +53,8 @@ namespace Ponyeo {
         void RegisterRecord(RecordId id){
             if(records.Contains(id))return;
             records.Add(id);
+            foreach(var notice in clinicNotices)
+                if(notice.id==id)notice.glow.SetActive(false);
             if(!ReadControls)return;
             if(id==RecordId.PharmacyNote){
                 SaveEntry(pharmacyNoteCheckpoint);
@@ -71,6 +81,9 @@ namespace Ponyeo {
         }
 
         static string RecordName(RecordId id)=>id switch{
+            RecordId.TrialRecruitment=>"임상시험 참여자 모집",
+            RecordId.VisitingNotice=>"보호자 면회 제한 안내",
+            RecordId.MissingSuhyeon=>"김수현 실종 전단지",
             RecordId.Letter=>"박정호의 편지",
             RecordId.Reagents=>labTitles[0],
             RecordId.Study=>labTitles[1],
@@ -80,6 +93,7 @@ namespace Ponyeo {
             RecordId.MedicineMemo=>"약 이름이 적힌 쪽지",
             RecordId.PharmacyNote=>"약국 쪽지",
             RecordId.TrialReport=>"무단 임상시험 신고서",
+            RecordId.SurgeonNotice=>"강현석 과장 부임 안내",
             _=>throw new System.ArgumentOutOfRangeException(nameof(id))
         };
 
@@ -112,7 +126,74 @@ namespace Ponyeo {
             PickupSparkle(pharmacyNote,pharmacyNote.position);
         }
 
+        void PrepareClinicBoard(){
+            clinicBoard=hallWaiting.transform.Find("Neurology and chest clinic/WardNotices");
+            if(!clinicBoard)return;
+            // WardNotices pivots at its bottom rail. Local +X points left from the aisle.
+            void Post(RecordId id,float x,float y,float width,float tilt,Texture2D art=null){
+                art??=SheetArt(id);
+                var sheet=PlaceSheet(clinicBoard,art.name,art,0);
+                sheet.localPosition=new Vector3(x,y,.044f);
+                sheet.localRotation=Quaternion.Euler(0,180,tilt);
+                sheet.localScale=new Vector3(width/.084f,width*art.height/art.width/.126f,.17f);
+                var paper=sheet.GetComponentInChildren<MeshFilter>();
+                var glow=PickupSparkle(clinicBoard,sheet.position+clinicBoard.forward*.024f,!records.Contains(id));
+                // Dim both parts of the pickup effect without editing its shared material.
+                const float strength=.3f;
+                var sparkle=glow.GetComponent<MeshRenderer>();
+                var tint=new MaterialPropertyBlock();
+                tint.SetVector("_Color",(Vector4)sparkle.sharedMaterial.GetColor("_Color")*strength);
+                sparkle.SetPropertyBlock(tint);
+                var light=glow.GetComponentInChildren<Light>(true);
+                light.intensity*=strength;
+                light.transform.position=glow.transform.position+clinicBoard.forward*.1f;
+                clinicNotices.Add((id,paper,glow));
+            }
+            Post(RecordId.SurgeonNotice,.423f,.39f,.278f,1.4f);
+            Post(RecordId.SurgeonNotice,.125f,.39f,.278f,-1,SurgeonProfile);
+            Post(RecordId.TrialRecruitment,-.177f,.531f,.212f,-1.5f);
+            Post(RecordId.VisitingNotice,-.438f,.525f,.21f,2);
+            Post(RecordId.MissingSuhyeon,-.295f,.20f,.219f,-4);
+        }
+
+        bool TryClinicNotice(bool use){
+            selectedNotice=null;
+            if(level!=1||!clinicBoard||!Entered||BlockInput||player.Busy)return false;
+            var delta=clinicBoard.position-player.transform.position;
+            if(delta.z<=0||Mathf.Abs(delta.x)>1.3f||delta.x*delta.x+delta.z*delta.z>1.95f*1.95f)return false;
+            // Compare the crosshair to the sheets, not to the offset third-person character.
+            var cam=player.view.transform;
+            float best=.65f;
+            RecordId selected=default;
+            foreach(var (id,paper,_) in clinicNotices){
+                var ray=paper.transform.parent.position-cam.position;
+                if(Vector3.Dot(ray,cam.forward)<=0)continue;
+                float miss=Vector3.Cross(ray,cam.forward).sqrMagnitude;
+                if(miss>=best)continue;
+                best=miss;
+                selected=id;
+                selectedNotice=paper;
+            }
+            if(!selectedNotice)return false;
+            if(use){
+                selectedNotice=null;
+                player.StopLocomotion();
+                openSheet=selected;
+                Resume(true);
+            }
+            return true;
+        }
+
+        void DrawSurgeonNotice(){
+            GUI.DrawTexture(new Rect(128,22,478,676),SheetArt(RecordId.SurgeonNotice),ScaleMode.ScaleToFit);
+            GUI.DrawTexture(new Rect(618,22,478,676),SurgeonProfile,ScaleMode.ScaleToFit);
+        }
+
         Texture2D SheetArt(RecordId id)=>id switch{
+            RecordId.SurgeonNotice=>surgeonNotice??=Resources.Load<Texture2D>("WardClutter/KangNotice"),
+            RecordId.TrialRecruitment=>trialRecruitment??=Resources.Load<Texture2D>("WardClutter/TrialRecruitment"),
+            RecordId.VisitingNotice=>visitingNotice??=Resources.Load<Texture2D>("WardClutter/VisitingNotice"),
+            RecordId.MissingSuhyeon=>missingSuhyeon??=Resources.Load<Texture2D>("WardClutter/MissingSuhyeon"),
             RecordId.DutyLog=>dutyArt,
             RecordId.GuardPhoto=>rosterArt,
             RecordId.MedicineMemo=>medicineMemo,
@@ -149,7 +230,7 @@ namespace Ponyeo {
                 var sheet=id==RecordId.DutyLog?dutySheet:pharmacyNote;
                 sheet.gameObject.SetActive(false);
                 PlayItemPickup();
-            }else{
+            }else if(id==RecordId.Appeal){
                 appealSheet.gameObject.SetActive(false);
                 appealGlow.SetActive(false);
             }
@@ -169,7 +250,8 @@ namespace Ponyeo {
         }
 
         void HandleRecords(Keyboard k){
-            if(k.leftArrowKey.wasPressedThisFrame){recordsTab=false;return;}
+            if(k.leftArrowKey.wasPressedThisFrame){SelectInventoryTab(InventoryTab.Items);return;}
+            if(k.rightArrowKey.wasPressedThisFrame){SelectInventoryTab(InventoryTab.Keys);return;}
             if(records.Count==0)return;
             int index=selectedRecord;
             if(k.upArrowKey.wasPressedThisFrame)index--;
@@ -186,17 +268,20 @@ namespace Ponyeo {
         }
 
         void DrawInventoryTabs(){
-            void Tab(float x,float width,string label,bool forRecords){
+            void Tab(InventoryTab tab,string label){
+                const float width=86;
+                float x=86+(int)tab*122;
                 var rect=new Rect(x,103,width,58);
-                bool active=recordsTab==forRecords;
+                bool active=inventoryTab==tab;
                 GUI.color=active?Color.white:rect.Contains(Event.current.mousePosition)?rose:new Color(.59f,.66f,.69f);
                 GUI.Label(rect,label,title);
                 GUI.color=Color.white;
                 if(active)SafeRect(new Rect(x+3,162,width-6,3),rose);
-                if(GUI.Button(rect,GUIContent.none,GUIStyle.none))recordsTab=forRecords;
+                if(GUI.Button(rect,GUIContent.none,GUIStyle.none))SelectInventoryTab(tab);
             }
-            Tab(86,162,"인벤토리",false);
-            Tab(281,86,"기록",true);
+            Tab(InventoryTab.Items,"물품");
+            Tab(InventoryTab.Records,"기록");
+            Tab(InventoryTab.Keys,"열쇠");
         }
 
         void DrawRecords(){

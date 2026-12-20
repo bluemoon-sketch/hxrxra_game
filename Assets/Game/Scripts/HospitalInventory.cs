@@ -8,6 +8,8 @@ namespace Ponyeo {
         Texture2D inventorySlots;
         RenderTexture pawnIcon;
         const int inventoryColumns=6,itemsPerPage=inventoryColumns*4;
+        enum InventoryTab { Items, Records, Keys }
+        InventoryTab inventoryTab;
         enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge, PharmacyKey, StorageKey, InjectionKey, Medicine, GeneratorKey, Fuse, Knight }
         const string cheeseKey=checkpoint+".cheese";
         const int startingCheese=20,cheeseHealing=50;
@@ -28,9 +30,23 @@ namespace Ponyeo {
             if(cues&&ItemPickupClip)cues.PlayOneShot(ItemPickupClip,itemPickupGain);
         }
 
+        void SelectInventoryTab(InventoryTab tab){
+            if(inventoryTab==tab)return;
+            inventoryTab=tab;
+            CollectInventory();
+        }
+
         void CollectInventory(){
             inventory.Clear();
             var full=new Rect(0,0,1,1);
+            if(usingReader||inventoryTab==InventoryTab.Keys)CollectKeys(full);
+            if(usingReader||inventoryTab==InventoryTab.Items)CollectItems(full);
+            selectedItem=0;
+            inventoryMapOpen=false;
+            inventoryPointer=Vector2.negativeInfinity;
+        }
+
+        void CollectKeys(Rect full){
             foreach(var key in guardKeys)
                 if((releasedDoors&key.door)!=0)
                     inventory.Add((key.label,Resources.Load<Texture2D>("WardClutter/"+key.model+"Icon"),full,key.view));
@@ -38,29 +54,29 @@ namespace Ponyeo {
                 inventory.Add(("두껍게 녹슨 열쇠",Resources.Load<Texture2D>("ExamKey/InventoryKey"),full,ItemView.RustyExamKey));
             if(lab.Complete)
                 inventory.Add(("제2 진료실 열쇠",Resources.Load<Texture2D>("ExamKey/InventoryClean"),full,ItemView.CleanExamKey));
+            if(safeState>=SafeState.CarryingKey)
+                inventory.Add(("응급실 열쇠",Resources.Load<Texture2D>("ClinicSafe/InventoryKey"),full,ItemView.EmergencyKey));
+            if((releasedDoors&DoorLock.Generator)!=0)
+                inventory.Add(("비상발전기실 열쇠",Resources.Load<Texture2D>("ClinicSafe/GeneratorKeyIcon"),full,ItemView.GeneratorKey));
+        }
+
+        void CollectItems(Rect full){
             if(chipState!=ChipState.Missing)inventory.Add((ChipName,chipArt,ChipFace(ItemView.Chip),ItemView.Chip));
             if(pawnLocation==pawnInBag)inventory.Add((pawnName,pawnArt,ChipFace(ItemView.Pawn),ItemView.Pawn));
             if(hasKnight)inventory.Add((knightName,knightArt,ChipFace(ItemView.Knight),ItemView.Knight));
             // The badge print atlas contains both sides. Show only the front in the grid.
             if(HasStaffBadge)inventory.Add(("피가 묻은 사원증",badgeArt,new Rect(.003f,.003f,.494f,.994f),ItemView.Badge));
             if(HasParkBadge)inventory.Add(("박정호의 사원증",parkArt,new Rect(.003f,.003f,.494f,.994f),ItemView.ParkBadge));
-            if((releasedDoors&DoorLock.Generator)!=0)
-                inventory.Add(("비상발전기실 열쇠",Resources.Load<Texture2D>("ClinicSafe/InventoryKey"),full,ItemView.GeneratorKey));
             if(fuseCount>0)inventory.Add(("퓨즈",Resources.Load<Texture2D>("Doors/FuseIcon"),full,ItemView.Fuse));
             if(HasMap){
                 if(!floorPlan)floorPlan=Resources.Load<Texture2D>("HospitalPlan");
                 inventory.Add((firstFloorMapName,floorPlan,full,ItemView.Map));
             }
-            if(safeState>=SafeState.CarryingKey)
-                inventory.Add(("응급실 열쇠",Resources.Load<Texture2D>("ClinicSafe/InventoryKey"),full,ItemView.EmergencyKey));
             var belt=player.toolbelt;
             if(HasSlot(0))inventory.Add(("손전등",belt,new Rect(0,0,1f/3,1),ItemView.Torch));
             if(HasSlot(1))inventory.Add(("깨살 1호",belt,new Rect(1f/3,0,1f/3,1),ItemView.Crowbar));
             if(HasSlot(2))inventory.Add(("깨살 3호",belt,new Rect(2f/3,0,1f/3,1),ItemView.Cutters));
             if(cheeseCount>0)inventory.Add(("치즈",CheeseIcon,full,ItemView.Cheese));
-            selectedItem=0;
-            inventoryMapOpen=false;
-            inventoryPointer=Vector2.negativeInfinity;
         }
 
         void OpenItem(int index){
@@ -114,12 +130,15 @@ namespace Ponyeo {
                 return true;
             }
             if(inventoryMapOpen)return true;
-            if(!usingReader&&recordsTab){HandleRecords(k);return true;}
-            if(inventory.Count==0)return true;
-            if(!usingReader&&k.rightArrowKey.wasPressedThisFrame&&selectedItem==inventory.Count-1){
-                recordsTab=true;
-                return true;
+            if(!usingReader){
+                if(inventoryTab==InventoryTab.Records){HandleRecords(k);return true;}
+                if((inventoryTab==InventoryTab.Items&&k.rightArrowKey.wasPressedThisFrame&&selectedItem>=inventory.Count-1)||
+                   (inventoryTab==InventoryTab.Keys&&k.leftArrowKey.wasPressedThisFrame&&selectedItem==0)){
+                    SelectInventoryTab(InventoryTab.Records);
+                    return true;
+                }
             }
+            if(inventory.Count==0)return true;
             if(k.leftArrowKey.wasPressedThisFrame)selectedItem=Mathf.Max(0,selectedItem-1);
             if(k.rightArrowKey.wasPressedThisFrame)selectedItem=Mathf.Min(inventory.Count-1,selectedItem+1);
             if(k.upArrowKey.wasPressedThisFrame&&selectedItem>=inventoryColumns)selectedItem-=inventoryColumns;
@@ -205,7 +224,11 @@ namespace Ponyeo {
             DrawSafeExit();
             if(!usingReader){
                 DrawInventoryTabs();
-                if(recordsTab){DrawRecords();return;}
+                if(inventoryTab==InventoryTab.Records){DrawRecords();return;}
+                if(inventory.Count==0){
+                    SafeText(new Rect(86,182,570,recordHeight),inventoryTab==InventoryTab.Keys?"열쇠 없음":"물품 없음",21,new Color(.69f,.76f,.81f));
+                    return;
+                }
             }
             if(!inventorySlots)inventorySlots=Resources.Load<Texture2D>("InventorySlots");
             var e=Event.current;

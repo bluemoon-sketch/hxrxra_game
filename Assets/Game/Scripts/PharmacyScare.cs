@@ -54,7 +54,8 @@ namespace Ponyeo {
                 (d.transform.localPosition-new Vector3(x,.026f,z)).sqrMagnitude<.0025f);
             pharmacy=Door(8,3.3f);
             dispensaryLink=Door(13.86f,7.5f);
-            PrepareDispensaryBoards(Door(10.2f,15));
+            dispensaryEntrance=Door(10.2f,15);
+            PrepareBoards(dispensaryEntrance,DoorLock.DispensaryBoards,false);
             clinicEntrance=Door(-8,12.65f);
             emergencyLink=Door(-10.2f,17);
             PrepareSecondStall(floor);

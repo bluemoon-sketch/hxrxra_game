@@ -1,0 +1,50 @@
+// Object-space finish for the Rodin key, before mounting it inside Vault.fbx.
+float stroke(point p, point a, point b, float wa, float wb)
+{
+    vector axis=b-a;
+    float t=clamp(dot(p-a,axis)/dot(axis,axis),0.0,1.0);
+    return distance(p,a+axis*t)-mix(wa,wb,t);
+}
+
+shader GeneratorFinish(color Blade=0, output color Finish=0, output float Metal=0,
+                       output float Rough=0, output float Relief=0)
+{
+    point p=transform("object",P);
+    float x=p[0], y=p[1], z=p[2];
+    float grain=noise("noise",p*300)-0.5;
+    float scuff=noise("noise",p*16)-0.5;
+    float brushed=noise("noise",point(x*5,y*30,z*470))-0.5;
+    float patina=0.5 + 0.11*grain + 0.28*scuff + 0.14*brushed
+                  + 0.12*sin(10*x+6*z) + 0.05*sin(19*x+18*z);
+    float rim=max(max(abs(x)-0.38,abs(z-0.566)-0.348),
+                  0.102-distance(point(x,z,0),point(0,0.778,0)));
+    patina*=1-0.53*smoothstep(0.0,0.031,rim+0.01*scuff);
+    float head=smoothstep(0.158,0.191,z);
+    Finish=mix(Blade,patina*color(0.90,0.95,1.0),head);
+    Metal=0.62;
+    Rough=0.39+0.10*scuff;
+    Relief=0.12*brushed;
+    if(y<0 && z>0.18){
+        // A torn strip of old masking tape, just below the hanging hole.
+        float u=x+0.150*(z-0.456);
+        float v=z-0.456-0.150*x;
+        float tear=0.024*noise("snoise",v*58,x*4)+0.008*noise("snoise",v*191,x*3);
+        float edge=max(abs(u)-0.315+tear+v*0.04,abs(v)-0.189+0.002*grain);
+        float tape=1-smoothstep(-0.0015,0.0015,edge);
+        Finish*=1-0.48*(1-smoothstep(0.0,0.012,edge));
+        float wrinkle=noise("noise",point(u*49,v*4,3))-0.5;
+        color paper=color(0.95,0.77,0.45)*(0.90+0.16*grain+0.16*scuff+0.13*wrinkle);
+        paper*=1-0.19*smoothstep(-0.014,0.0,edge);
+        // Three overlapping felt-tip strokes with a tapered finish.
+        point tip=point(u+0.004*scuff,v+0.003*grain,0);
+        point a=point(0.041,0.137,0), b=point(-0.082,-0.018,0);
+        point c=point(0.073,0.020,0), d=point(-0.045,-0.146,0);
+        float ink=min(stroke(tip,a,b,0.033,0.019),min(stroke(tip,b,c,0.018,0.023),
+                  stroke(tip,c,d,0.027,0.003)));
+        paper=mix(color(0.012,0.010,0.014)*(1.0+grain),paper,smoothstep(-0.002,0.002,ink));
+        Finish=mix(Finish,paper,tape);
+        Metal*=1-tape;
+        Rough=mix(Rough,0.78,tape);
+        Relief+=tape*(0.8+0.08*wrinkle+0.05*grain);
+    }
+}

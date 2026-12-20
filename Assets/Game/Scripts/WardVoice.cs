@@ -134,6 +134,11 @@ namespace Ponyeo {
             nextMoan=Random.Range(4.2f,7.3f);
         }
         void OnDisable(){
+            // Finish the unseen part of a retreat when the stairwell unloads 1F.
+            if(!Upper&&!showcase&&tour&&tour.level==1&&(ReturningToPatrol||Pursuing||SearchingForPlayer)){
+                Pursuing=false;
+                transform.position=patrolOrigin;
+            }
             if(nest)StopSpider();
             ReleasePatientFX();
             footfalls.Stop();

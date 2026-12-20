@@ -117,14 +117,22 @@ namespace Ponyeo {
             var beam=player.flashlight;
             float fov=view.fieldOfView,brightness=beam.intensity;
             bool lit=beam.enabled;
-            // The 2F shortcut can enter here before the first gameplay camera update.
-            player.PlaceCamera(1);
+            // Finish this frame's normal camera movement without resetting the shoulder or boom.
+            player.PlaceCamera(Time.deltaTime);
             var origin=cam.position;
             var rotation=cam.rotation;
+            float initialFade=player.CameraFade;
+            var torchOrigin=player.torchLens?player.torchLens.position:player.transform.TransformPoint(-.23f,1.35f,.4f);
+            // Gameplay projects from the camera. Converge on its lit surface as the source
+            // moves to the hand, keeping the target safely in front of both origins.
+            var forward=cam.forward;
+            float distance=Physics.Raycast(origin,forward,out var hit,beam.range,1,QueryTriggerInteraction.Ignore)
+                ?Max(hit.distance,Vector3.Dot(torchOrigin-origin,forward)+.6f):6f;
+            var focus=origin+forward*distance;
             var floor=floors[1].transform;
             for(int i=0;i<bedPhases.Length;i++)bedPhases[i]=Random.Range(-1.5f,1.18f);
             restDelay=Random.Range(.3f,1.5f);
-            const float duration=6.4f;
+            const float duration=6.4f/.65f;
             try{
                 beam.enabled=true;
                 for(float t=0;t<duration;t+=Time.deltaTime){
@@ -140,9 +148,18 @@ namespace Ponyeo {
                     var sweep=Quaternion.Euler(pitch,yaw,0);
                     cam.SetPositionAndRotation(Vector3.Lerp(origin,lens,blend),Quaternion.Slerp(rotation,sweep,blend));
                     view.fieldOfView=Lerp(fov,57,blend);
-                    player.FadeForBedSweep(Phase(u,0,.1f)*(1-Phase(u,.90f,1)));
-                    beam.transform.SetPositionAndRotation(cam.position,cam.rotation);
-                    beam.intensity=brightness*Lerp(lit?1:0,.56f,blend);
+                    float handoff=Phase(u,0,.1f)*(1-Phase(u,.90f,1));
+                    player.FadeForBedSweep(Lerp(initialFade,1,handoff));
+                    // Both endpoints stay fixed as the camera travels along the beds.
+                    var source=Vector3.Lerp(origin,torchOrigin,handoff);
+                    var toFocus=focus-source;
+                    var ray=sweep*Vector3.forward;
+                    var aim=lens+ray*((lens.y-floor.position.y-1f)/-ray.y);
+                    var toBed=aim-source;
+                    beam.transform.SetPositionAndRotation(source,
+                        Quaternion.Slerp(Quaternion.LookRotation(toFocus),Quaternion.LookRotation(toBed),blend));
+                    float focusPower=lit?toFocus.sqrMagnitude/(distance*distance):0;
+                    beam.intensity=brightness*Lerp(focusPower,Clamp(toBed.sqrMagnitude*.095f,.56f,2.5f),blend);
                     yield return null;
                 }
                 bedsSeen=true;
@@ -152,7 +169,7 @@ namespace Ponyeo {
                 view.fieldOfView=fov;
                 beam.enabled=lit;beam.intensity=brightness;
                 player.SetPlayerVisible(true);
-                if(!ending&&player.hp>0)player.PlaceCamera(1);
+                if(!ending&&player.hp>0)player.PlaceCamera(0);
                 resumeFrame=Time.frameCount;
                 InSequence=false;
             }

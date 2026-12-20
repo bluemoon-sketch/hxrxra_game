@@ -412,7 +412,6 @@ namespace Ponyeo {
                 Stamp(MapInk.Hatching,point,block.span*1120f/42,36);
                 GUI.matrix=saved;
             }
-            if(level!=0)return;
             void DoorMark(HospitalDoor door,Texture2D mark){
                 var location=door.transform.localPosition;
                 var center=PlanPoint(location.x,location.z);
@@ -420,6 +419,11 @@ namespace Ponyeo {
                 var delta=center-here;
                 if(delta.sqrMagnitude<36*36)center=here+delta.normalized*36;
                 Stamp(mark,center,52,54);
+            }
+            if(level==1){
+                foreach(var entry in clinicLocks)
+                    if((knownLocks&entry.Value)!=0)DoorMark(entry.Key,MapInk.Padlock);
+                return;
             }
             for(int i=0;i<mapRooms.Length;i++){
                 if(!RoomCleared(i))continue;

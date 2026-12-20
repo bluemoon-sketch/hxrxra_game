@@ -242,6 +242,21 @@ namespace Ponyeo {
                 return;
             }
             DoorClearance();
+            if(tour&&tour.BeyondFirstFloor&&!Biting&&!draining){
+                if(Pursuing||SearchingForPlayer||closedDoors.Count>0){
+                    if(pattern!=Pattern.None)StopPattern();
+                    StopPounding();
+                    closedDoors.Clear();
+                    pushTime=recover=0;
+                    BeginSweep(Sweep.Return);
+                }
+                // Keep walking the return route without reacquiring through the open gate.
+                if(tour.BlockInput){Play("Idle");return;}
+                if(sweep!=Sweep.None)SweepRoom(dt);
+                else if(!Resting)FollowRoute(dt);
+                else Play("Idle");
+                return;
+            }
             // Knockback locks Horora's controls, but the Warden is already catching his breath.
             if(pattern==Pattern.Exhausted){
                 attackTime+=dt;

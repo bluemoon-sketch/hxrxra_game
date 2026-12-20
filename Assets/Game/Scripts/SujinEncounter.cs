@@ -135,6 +135,8 @@ namespace Ponyeo {
         float pawnReach,pawnBend,pawnLift;
         Vector3 pawnRest;
         Transform liftedChip;
+        Quaternion? knightRestRotation;
+        static readonly float[] knightCurl={.33f,.15f, .35f,.12f, .56f,.57f, .69f,.82f, .72f,.55f};
         void ReachForChip(float t,GameObject glow,float bend){
             pawnReach=Phase(t,.54f,1.31f);
             pawnBend=bend*Phase(t,.44f,1.25f)*(1-Phase(t,1.52f,2.35f));
@@ -144,6 +146,10 @@ namespace Ponyeo {
         void PosePawnPickup(){
             var body=player.transform;
             tumble.BendForChip(pawnBend,pawnReach);
+            if(knightRestRotation.HasValue){
+                PoseKnightGrip(knightRestRotation.Value);
+                return;
+            }
             var grip=Vector3.Lerp(pawnRest,body.TransformPoint(.12f,1.17f,.36f),pawnLift);
             var tilt=body.rotation*Quaternion.Euler(43-81*pawnLift,0,0);
             var palm=Quaternion.LookRotation(tilt*Vector3.forward,tilt*Vector3.left);
@@ -162,6 +168,37 @@ namespace Ponyeo {
                 var held=Vector3.Lerp(pawnRest,hand.position-offset,Phase(pawnLift,0,.12f));
                 liftedChip.SetPositionAndRotation(held,body.rotation*Quaternion.Euler(-90-61*pawnLift,0,0));
             }
+        }
+
+        void PoseKnightGrip(Quaternion rest){
+            var body=player.transform;
+            // Fit the 6 mm disc between the thumb pad and the index and middle fingers.
+            // Palm space points along the fingers, with up towards the index finger.
+            var center=new Vector3(-.0316f,.034f,.0917f);
+            var gripFrame=Quaternion.LookRotation(new Vector3(1,.035f,.47f),Vector3.up);
+            var start=Quaternion.LookRotation(-(rest*Vector3.forward),body.up)
+                     *Quaternion.Euler(0,0,31)*Quaternion.Inverse(gripFrame);
+            var finish=body.rotation*Quaternion.LookRotation(new Vector3(-.19f,.26f,.95f),new Vector3(.18f,.95f,-.17f));
+            var palm=Quaternion.Slerp(start,finish,pawnLift);
+            var basis=Quaternion.LookRotation((index.position+little.position)*.5f-hand.position,index.position-little.position);
+            var target=Vector3.Lerp(pawnRest,body.TransformPoint(.12f,1.17f,.36f),pawnLift);
+            float arc=Mathf.Sin(Mathf.PI*pawnReach);
+            var pole=Vector3.ProjectOnPlane(elbow.position-arm.position,hand.position-arm.position).normalized;
+            var bend=Vector3.Lerp(new Vector3(1,.28f,-.15f),new Vector3(.75f,-.55f,-.65f),pawnLift);
+            PoseRightArm(Vector3.Lerp(hand.position,target-palm*center,pawnReach)+body.up*(.1f*arc),
+                Quaternion.Slerp(hand.rotation,palm*Quaternion.Inverse(basis)*hand.rotation,pawnReach),
+                Vector3.Slerp(pole,body.TransformDirection(bend),Phase(pawnReach,0,.8f)));
+            AlignRightWrist(arc,pawnReach);
+            float close=Phase(pawnReach,.72f,1);
+            for(int i=0;i<knightCurl.Length;i++){
+                var finger=player.gripJoints[i];
+                float curl=knightCurl[i]*(i<4||i>=8?Mathf.Lerp(.48f,1,close):1);
+                var pose=Quaternion.Slerp(Quaternion.identity,player.closedGrip[i],curl);
+                finger.localRotation=Quaternion.Slerp(finger.localRotation,pose,pawnReach);
+            }
+            // Keep the original print orientation at contact and carry it with the palm.
+            if(pawnLift>0)liftedChip.SetPositionAndRotation(hand.position+palm*center,palm*Quaternion.Inverse(start)*rest);
+            else liftedChip.position=pawnRest;
         }
 
         IEnumerator SujinEncounter(){

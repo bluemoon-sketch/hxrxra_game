@@ -1,21 +1,26 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         HospitalDoor dispensaryEntrance;
-        readonly Transform[] planks=new Transform[2];
+        readonly Dictionary<HospitalDoor,(DoorLock key,Transform face,Transform[] planks)> barricades=new();
         bool prying;
         Vector3 pryHook;
         Quaternion pryAngle;
         float pryReach,pryPull;
         AudioSource prySound;
 
-        bool Boarded(HospitalDoor door)=>door==dispensaryEntrance&&(releasedDoors&DoorLock.DispensaryBoards)==0;
-        bool CanPry=>player.Tool==1&&dispensaryEntrance.transform.InverseTransformPoint(player.transform.position).z>0;
+        bool Boarded(HospitalDoor door)=>door&&barricades.TryGetValue(door,out var boards)&&(releasedDoors&boards.key)==0;
 
-        void PrepareDispensaryBoards(HospitalDoor door){
-            dispensaryEntrance=door;
+        void PrepareBoards(HospitalDoor door,DoorLock key,bool reverse){
+            // Keep the planks, grip and camera in the same aisle-facing frame.
+            var face=new GameObject("Pry side").transform;
+            face.SetParent(door.transform,false);
+            if(reverse)face.localRotation=Quaternion.Euler(0,180,0);
+            var planks=new Transform[2];
+            barricades.Add(door,(key,face,planks));
             var metal=new MaterialPropertyBlock();
             metal.SetColor("_BaseColor",new Color(.23f,.16f,.13f));
             metal.SetTexture("_BaseMap",Texture2D.whiteTexture);
@@ -23,7 +28,7 @@ namespace Ponyeo {
             metal.SetFloat("_Metallic",.46f);
             for(int i=0;i<planks.Length;i++){
                 var prefab=Resources.Load<GameObject>(i==0?"Dispensary/PlankA":"Dispensary/PlankB");
-                planks[i]=Instantiate(prefab,door.transform,false).transform;
+                planks[i]=Instantiate(prefab,face,false).transform;
                 var wood=planks[i].GetComponentInChildren<MeshRenderer>();
                 for(int side=-1;side<=1;side+=2){
                     var nail=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -42,16 +47,19 @@ namespace Ponyeo {
         }
 
         // The closed leaves supply collision. The boards remain as walkable debris after removal.
-        void RestoreDispensaryBoards(){
-            dispensaryEntrance.Swing(0,1);
-            for(int i=0;i<planks.Length;i++)PlacePlank(i,0,Boarded(dispensaryEntrance)?0:1,0);
+        void RestoreBoards(){
+            foreach(var pair in barricades){
+                pair.Key.Swing(0,1);
+                var planks=pair.Value.planks;
+                float fall=Boarded(pair.Key)?0:1;
+                for(int i=0;i<planks.Length;i++)PlacePlank(planks[i],i,0,fall,0);
+            }
         }
 
-        void PlacePlank(int i,float pull,float fall,float bounce){
+        static void PlacePlank(Transform board,int i,float pull,float fall,float bounce){
             bool upper=i==0;
             float height=upper?1.47f:.94f;
             float slant=upper?6:-5;
-            var board=planks[i];
             // Swing about the far nail until it breaks, then roll flat under gravity.
             var twist=Quaternion.Euler(0,4*pull,0);
             var pinned=new Vector3(0,height,.152f)+Vector3.right-twist*Vector3.right;
@@ -81,15 +89,16 @@ namespace Ponyeo {
             player.FitToolToHand();
         }
 
-        IEnumerator DispensaryInteraction(bool useBar){
+        IEnumerator PryBoards(HospitalDoor target){
+            var (key,door,planks)=barricades[target];
+            if(door.InverseTransformPoint(player.transform.position).z<=0){
+                yield return TryHandle(ArrivalDialogue.Scene.InspectBoards);
+                yield break;
+            }
             InSequence=true;
             canOpen=false;
             player.UpdateGait(0,false);
-            opening.Begin(player,useBar?ArrivalDialogue.Scene.PryBoards:ArrivalDialogue.Scene.InspectBoards);
-            while(opening.BlocksInput)yield return null;
-            if(!useBar){InSequence=false;yield break;}
-
-            var door=dispensaryEntrance.transform;
+            if(player.Tool!=1)player.ToggleEquipment(1);
             var view=player.view;
             var cam=view.transform;
             var body=player.transform;
@@ -121,7 +130,8 @@ namespace Ponyeo {
             player.Animate("Idle",.08f);
             player.yaw=facing.eulerAngles.y;
             player.pitch=6;
-            for(int i=0;i<2;i++){
+            opening.Begin(player,ArrivalDialogue.Scene.PryBoards);
+            for(int i=0;i<planks.Length;i++){
                 const float snap=.94f;
                 float fallTime=i==0?.55f:.44f;
                 float hit=snap+fallTime;
@@ -133,7 +143,7 @@ namespace Ponyeo {
                     float release=Ease(snap,.16f);
                     float fall=Mathf.Clamp01((t-snap)/fallTime);
                     float bounce=Mathf.Max(0,1-Mathf.Abs(t-hit-.085f)/.085f);
-                    PlacePlank(i,load,fall,.043f*bounce*(2-bounce));
+                    PlacePlank(planks[i],i,load,fall,.043f*bounce*(2-bounce));
                     pryReach=set*(1-Ease(snap+.12f,.46f));
                     pryPull=load*(1-Ease(snap+.12f,.27f));
                     // Pull back from the lower lip only after the board snaps free.
@@ -157,15 +167,16 @@ namespace Ponyeo {
                     lamp.intensity=Mathf.Lerp(beam,beam*.54f,push);
                     yield return null;
                 }
+                if(i==0&&opening.Current==ArrivalDialogue.Scene.PryBoards)opening.Next();
             }
             prying=false;
             pryReach=pryPull=0;
-            ReleaseDoor(DoorLock.DispensaryBoards);
+            ReleaseDoor(key);
             Destroy(prySound);prySound=null;
             view.fieldOfView=wide;
             lamp.intensity=beam;
             player.PlaceCamera(1);
-            yield return OpenDoor(dispensaryEntrance);
+            yield return OpenDoor(target);
         }
     }
 }

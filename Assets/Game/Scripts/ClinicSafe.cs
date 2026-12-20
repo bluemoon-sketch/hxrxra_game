@@ -35,7 +35,7 @@ namespace Ponyeo {
             if(safeMaterials.TryGetValue(slot,out var existing))return existing;
             var mat=new Material(Shader.Find("Universal Render Pipeline/Lit")){name=slot};
             var (color,metal,sheen)=slot switch{
-                "EmergencyKey"=>(Color.white,.18f,.42f),
+                "EmergencyKey" or "GeneratorKeyBase"=>(Color.white,.18f,.42f),
                 "Steel"=>(new Color(.77f,.8f,.79f),.62f,.48f),
                 "Inner"=>(new Color(.23f,.31f,.30f),.18f,.32f),
                 "Trim"=>(new Color(.33f,.4f,.38f),.25f,.47f),
@@ -46,7 +46,7 @@ namespace Ponyeo {
             mat.SetColor("_BaseColor",color);
             mat.SetFloat("_Metallic",metal);
             mat.SetFloat("_Smoothness",sheen);
-            if(slot is "Enamel" or "EmergencyKey")mat.SetTexture("_BaseMap",Resources.Load<Texture2D>("ClinicSafe/"+slot));
+            if(slot is "Enamel" or "EmergencyKey" or "GeneratorKeyBase")mat.SetTexture("_BaseMap",Resources.Load<Texture2D>("ClinicSafe/"+slot));
             if(slot=="Letter")mat.SetTexture("_BaseMap",letter);
             safeMaterials.Add(slot,mat);
             return mat;
@@ -275,8 +275,11 @@ namespace Ponyeo {
             safeAim.x=Mathf.Clamp(safeAim.x,-.195f,.195f);
             safeAim.y=Mathf.Clamp(safeAim.y,-.14f,.14f);
             VaultCamera(insideDepth,insideFov,safeAim);
-            // Keep the hanging ring easy to aim at, without selecting the empty space under the tag.
-            bool onKey=new Rect(-.154f,.003f,.083f,.116f).Contains(safeAim)||
+            // The square generator key has a broad head and a straight blade next to the fuse.
+            bool onKey=inTrialSafe?
+                new Rect(-.161f,.021f,.098f,.099f).Contains(safeAim)||
+                new Rect(-.131f,-.103f,.038f,.13f).Contains(safeAim):
+                new Rect(-.154f,.003f,.083f,.116f).Contains(safeAim)||
                 new Rect(-.185f,-.008f,.058f,.088f).Contains(safeAim)||
                 new Rect(-.128f,-.115f,.03f,.13f).Contains(safeAim)||
                 new Rect(-.12f,-.108f,.055f,.05f).Contains(safeAim);

@@ -9,6 +9,8 @@ namespace Ponyeo {
         readonly HospitalDoor[] stairDoors=new HospitalDoor[4];
         readonly GameObject[] stairSeals=new GameObject[4];
         int arrivalFrom=-1;
+        float stairRetreatAt=float.PositiveInfinity;
+        internal bool BeyondFirstFloor=>level==0&&Time.time>=stairRetreatAt;
         GameObject operatingTheatre;
         GameObject ctRoom;
         GameObject ultrasound;
@@ -44,6 +46,15 @@ namespace Ponyeo {
         internal float PatientRemaining(UpperKind kind)=>Mathf.Max(0,patientWakeAt[(int)kind]-Time.time);
 
         void PrepareStairwell(){
+            // Keep each entrance independently discoverable on the 2F map.
+            HospitalDoor ClinicDoor(float x,float z)=>doors.Single(d=>d.transform.parent==floors[1].transform&&
+                (d.transform.localPosition-new Vector3(x,.026f,z)).sqrMagnitude<.0025f);
+            clinicLocks.Add(ClinicDoor(8.5f,27.7f),DoorLock.OrthoNorth);
+            clinicLocks.Add(ClinicDoor(8.5f,22.2f),DoorLock.OrthoSouth);
+            clinicLocks.Add(ClinicDoor(5,27.7f),DoorLock.Endoscopy2Hall);
+            clinicLocks.Add(ClinicDoor(2.5f,24.5f),DoorLock.Endoscopy2Recovery);
+            PrepareBoards(ClinicDoor(7,35.5f),DoorLock.NeurologyBoards,true);
+            PrepareBoards(ClinicDoor(12.7f,35.5f),DoorLock.ThoracicBoards,true);
             stairwell=Instantiate(Resources.Load<GameObject>("Stairwell"),transform,false).transform;
             for(int i=0;i<floors.Length;i++){
                 var floor=floors[i].transform;
@@ -86,8 +97,10 @@ namespace Ponyeo {
                 pediatrics=Instantiate(Resources.Load<GameObject>("Pediatrics"),floors[1].transform,false);
             if(dest==1&&!internalMedicine)
                 internalMedicine=Instantiate(Resources.Load<GameObject>("InternalMedicine"),floors[1].transform,false);
-            if(dest==1&&!neurology)
+            if(dest==1&&!neurology){
                 neurology=Instantiate(Resources.Load<GameObject>("Neurology"),floors[1].transform,false);
+                neurology.AddComponent<NeurologyRoom>().Bind(this);
+            }
             if(dest==1&&!thoracic)
                 thoracic=Instantiate(Resources.Load<GameObject>("Thoracic"),floors[1].transform,false);
             if(dest==1&&!endoscopy)
@@ -98,8 +111,10 @@ namespace Ponyeo {
                 pulmonary=Instantiate(Resources.Load<GameObject>("Pulmonary"),floors[1].transform,false);
             if(dest==1&&!southSuite)
                 southSuite=Instantiate(Resources.Load<GameObject>("SouthSuite"),floors[1].transform,false);
-            if(dest==1&&!hallWaiting)
+            if(dest==1&&!hallWaiting){
                 hallWaiting=Instantiate(Resources.Load<GameObject>("HallWaiting"),floors[1].transform,false);
+                PrepareClinicBoard();
+            }
             if(dest==1&&upperActors==null){
                 upperActors=Resources.Load<UpperWardRoster>("UpperWardRoster").Place(this);
                 PrepareCorridor();
@@ -114,6 +129,7 @@ namespace Ponyeo {
             if(level==1&&dest!=1&&upperActors!=null)
                 foreach(var actor in upperActors)
                     if(actor.nest)actor.gameObject.SetActive(false);
+            stairRetreatAt=float.PositiveInfinity;
             level=dest;
             // The floors share world coordinates, including the injection-room window.
             Shader.SetGlobalFloat(fracture,dest==0&&HasParkBadge?1:0);
@@ -134,7 +150,9 @@ namespace Ponyeo {
         void TakeKnight(){
             if(hasKnight)return;
             hasKnight=true;
-            if(ReadControls){PlayerPrefs.SetInt(knightKey,1);PlayerPrefs.Save();}
+            // This arrival is already saved. Crossing the ward door must not replace it.
+            arrivalFrom=-1;
+            SaveEntry(knightLandingCheckpoint);
             PlayItemPickup();
             chipNotice=knightName;
             chipNoticeUntil=Time.time+2.2f;
@@ -210,8 +228,9 @@ namespace Ponyeo {
                 }
                 player.ShowEquipment(false);
                 player.Animate("Walk",.1f);
-                pawnRest=drop;
                 liftedChip=chip.transform;
+                knightRestRotation=liftedChip.rotation;
+                var surface=liftedChip.forward;
                 for(float t=0;t<2.54f;t+=Time.deltaTime){
                     float step=Phase(t,0,.62f);
                     body.SetPositionAndRotation(Vector3.Lerp(stand,pickup,step),Quaternion.Slerp(Quaternion.identity,facing,step));
@@ -219,13 +238,16 @@ namespace Ponyeo {
                         player.Animate("Idle",.14f);
                         tumble=new HororaTumble(player,holdingTool:false);
                     }
-                    ReachForChip(t,knightGlow,.58f);
+                    // Ease the rim clear of the sloping slab as the fingers close.
+                    pawnRest=drop+surface*(.028f*Phase(t,1.23f,1.42f));
+                    ReachForChip(t,knightGlow,.68f);
                     var aim=Vector3.Lerp(body.position+Vector3.up*.97f,drop+Vector3.up*.17f,pawnBend);
                     Shot(new Vector3(.72f,1.58f,45.84f),aim+Vector3.up*(pawnLift*.22f),56-9*pawnBend,brightness*.23f);
                     yield return null;
                 }
             }finally{
                 pawnReach=pawnBend=pawnLift=0;
+                knightRestRotation=null;
                 liftedChip=null;
                 tumble=null;
                 Destroy(chip);
@@ -249,6 +271,11 @@ namespace Ponyeo {
         // of both doors. Keep the controller velocity, pose and camera orbit.
         void UpdateStairs(){
             var p=player.transform.position;
+            if(level==0){
+                // Start on crossing, not on scanning the badge. Doubling back cancels the grace period.
+                if(p.z<=stairGate.transform.position.z)stairRetreatAt=float.PositiveInfinity;
+                else if(stairGate.Open&&float.IsPositiveInfinity(stairRetreatAt))stairRetreatAt=Time.time+2f;
+            }
             if(arrivalFrom>=0&&p.z<42&&Mathf.Abs(p.y)<.5f){
                 if(arrivalFrom!=level)SaveEntry(level*2+1);
                 arrivalFrom=-1;

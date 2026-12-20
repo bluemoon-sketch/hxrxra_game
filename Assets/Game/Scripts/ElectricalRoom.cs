@@ -39,8 +39,8 @@ namespace Ponyeo {
                 if(use){
                     player.StopLocomotion();
                     readerNoticeUntil=0;
-                    CollectInventory();
                     usingReader=InventoryOpen=true;
+                    CollectInventory();
                     Resume(true);
                 }
                 return true;
