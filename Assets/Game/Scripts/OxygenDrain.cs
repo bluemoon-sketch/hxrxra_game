@@ -138,7 +138,7 @@ namespace Ponyeo {
             fill.color=new Color(.69f,.78f,.9f);
             fill.range=3.5f;
             fill.intensity=3.6f;
-            if(!biteInk)biteInk=new Material(Resources.Load<Shader>("MatronBlood"));
+            EnsureBiteInk();
             var prompt=new DrainPrompt(player.view,biteInk,hidePrompt,Binding(Key.A),Binding(Key.D));
             hunter.BeginDrain(sign);
             float t=0,nextBeat=PierceTime;

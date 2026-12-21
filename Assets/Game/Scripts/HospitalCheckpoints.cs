@@ -120,7 +120,7 @@ namespace Ponyeo {
             progress.checkpoint=id;
             session.MarkChanged();
             FlushProgress();
-            if(!session.Pending)quickSaveUntil=Time.unscaledTime+2f;
+            if(!session.Pending)hud.ShowQuickSave();
         }
 
         void Restart(EntryMode mode){

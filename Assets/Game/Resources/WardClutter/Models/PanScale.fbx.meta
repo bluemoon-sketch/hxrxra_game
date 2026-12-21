@@ -3,7 +3,12 @@ guid: 9e55552febb3303438808b34018559d1
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WardDials
+    second: {fileID: 2100000, guid: e05ace4d13b4481d858995b71ea6e156, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

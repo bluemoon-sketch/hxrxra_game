@@ -51,9 +51,12 @@ namespace Ponyeo {
         AudioClip entrance;
         public const float ReturnLine=-20.35f;
         public void TurnNotice(){opening.Begin(player,ArrivalDialogue.Scene.TurnBack);}
-        [System.NonSerialized] GUIStyle style;
-        Font uiFont;
-        Rect uiBounds;
+        readonly HospitalSceneAssets sceneAssets=new();
+        readonly HospitalHud hud=new();
+        readonly HospitalPulse health=new();
+        internal void ShowPatientHealth(WardMonster patient)=>health.ShowPatientHealth(patient);
+        GUIStyle style=>hud.Style;
+        Rect uiBounds=>hud.Bounds;
         public AudioClip wind,swish,blow;
         DoorAudio doorAudio;
         void OnEnable(){
@@ -62,7 +65,8 @@ namespace Ponyeo {
             doorAudio??=new DoorAudio();
         }
         void Start(){
-            LoadOptions();LoadKeys();StartAmbience();
+            settings=new HospitalSettings(values,Brightness);
+            settings.Load();LoadKeys();StartAmbience();
             player.pitch=-7;SetAtmosphere(false);
             var rig=player.visual.GetComponentsInChildren<Transform>();
             Transform Bone(string n)=>rig.First(x=>x.name==n+".R");
@@ -105,18 +109,7 @@ namespace Ponyeo {
 #if UNITY_EDITOR
             reviewing=false;
 #endif
-            if(symbolsPhoto)Destroy(symbolsPhoto);
-            if(ghostMaterial)Destroy(ghostMaterial);
-            if(bloodNote)Destroy(bloodNote.sprite);
             ReleaseSujinFx();
-            if(titleFont)Destroy(titleFont);
-            if(uiFont)Destroy(uiFont);
-            if(pulseInk)Destroy(pulseInk);
-            if(lowHealthInk)Destroy(lowHealthInk);
-            if(cheeseMaterial)Destroy(cheeseMaterial);
-            if(biteInk)Destroy(biteInk);
-            if(boardTimber)Destroy(boardTimber);
-            if(litFluorescent)Destroy(litFluorescent);
             filmDebris?.Release();
             wreck?.Release();
             storageWreck?.Release();
@@ -125,16 +118,9 @@ namespace Ponyeo {
             ReleaseStaffBadge();
             ReleaseInjectionRoom();
             ReleaseTray();
-            if(trayLight)Destroy(trayLight);
-            if(chipPrint)Destroy(chipPrint);
-            if(pawnPrint)Destroy(pawnPrint);
-            if(knightPrint)Destroy(knightPrint);
-            if(pawnIcon)Destroy(pawnIcon);
-            if(acquisitionFade)Destroy(acquisitionFade);
-            if(chipMesh)Destroy(chipMesh);
-            if(padClick)Destroy(padClick);
-            foreach(var material in safeMaterials.Values)Destroy(material);
-            ReleaseOptions();
+            hud.Release();
+            sceneAssets.Release();
+            settings?.Release();
             if(paused)Time.timeScale=1;
             Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
         }
@@ -203,7 +189,7 @@ namespace Ponyeo {
         void LateUpdate(){
             FlushProgress(force:false);
             UpdateChaseMusic();
-            TrackPulseHealth();
+            health.Track(player.hp);
             if(level==1&&corridorPatients!=null){
                 PoseCorridor();
                 if(gripped)return;
@@ -406,12 +392,7 @@ namespace Ponyeo {
             }
             if(powerPadOpen){UpdatePowerPad(k);return;}
             if(inspectingItem){UpdateItemView(k);return;}
-            if(openSheet.HasValue){
-                if(k.escapeKey.wasPressedThisFrame)CloseSheet();
-                else if(openSheet==RecordId.TrialReport)ScrollReadingPage(k,trialReport);
-                else if(openSheet is RecordId.ParkJournal or RecordId.RoomOrder)ScrollReadingPage(k);
-                return;
-            }
+            if(openSheet.HasValue){UpdateOpenSheet(k);return;}
             if(labView!=LabView.None){UpdateLabView(k);return;}
             if(scopeView==ScopeView.Pin){HandleInventory(k);return;}
             if(BrowsingLoot&&ReadControls&&!opening.BlocksInput&&HandleInventory(k))return;
@@ -446,107 +427,60 @@ namespace Ponyeo {
             CheckScopeCrossings();
             ScanInteractions();
         }
-        float quickSaveUntil;
-        Texture2D quickSaveIcon;
-        [System.NonSerialized] GUIStyle quickSaveLabel;
-        void DrawQuickSave(){
-            float remaining=quickSaveUntil-Time.unscaledTime;
-            if(remaining<=0||Event.current.type!=EventType.Repaint)return;
-            if(!quickSaveIcon)quickSaveIcon=Resources.Load<Texture2D>("HororaQuickSave");
-            quickSaveLabel??=new GUIStyle(style){
-                font=Resources.Load<Font>("Pretendard-Medium"),fontSize=18,
-                alignment=TextAnchor.MiddleLeft,padding=new RectOffset(),wordWrap=false
-            };
-            const string message="퀵 세이브중...";
-            float alpha=Mathf.Clamp01(remaining/.3f);
-            float right=uiBounds.xMax-24,y=uiBounds.yMin+42;
-            var label=new Rect(right-135,y-18,108,36);
-            GUI.color=new Color(1,1,1,alpha);
-            GUI.DrawTexture(new Rect(label.x-56,y-20,46,40),quickSaveIcon,ScaleMode.ScaleToFit);
-            OptionText(new Rect(label.x+1,label.y+1,label.width,label.height),message,quickSaveLabel,new Color(0,0,0,.9f*alpha));
-            OptionText(label,message,quickSaveLabel,new Color(1,1,1,alpha));
-            // Clockwise dotted trail, independent of the character icon.
-            for(int i=0;i<10;i++){
-                float angle=(Time.unscaledTime*1.2f-i*.1f)*2*Mathf.PI;
-                float size=4-i*.18f;
-                var dot=new Rect(right-10+8*Mathf.Cos(angle)-size/2,y+8*Mathf.Sin(angle)-size/2,size,size);
-                var tint=new Color(1,.58f,.67f,alpha*(1-i*.09f));
-                GUI.DrawTexture(dot,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,tint,0,size/2);
-            }
-        }
         void OnGUI(){
-            if(sketch!=null){DrawFloorMap();return;}
-            if(printingPhoto){DrawPrint();return;}
+            if(DrawSceneOverlay())return;
+            if(!hud.Begin())return;
+            if(DrawCurrentScreen())return;
+            DrawGameplayHud();
+        }
+
+        // Cutscene effects are drawn in screen coordinates before the scaled UI.
+        bool DrawSceneOverlay(){
+            if(sketch!=null){DrawFloorMap();return true;}
+            if(printingPhoto){DrawPrint();return true;}
             if(gripped&&!ending){
                 DrawGripBubble();
                 if(showGripGauge)GripGauge.Draw((float)gripClicks/gripTaps,gripPull);
-                return;
+                return true;
             }
             if(!paused&&!onTitle&&!oxygenSequence)DrawBiteBlood();
-            if(!ending&&!cheatsOpen&&whisper>0){DrawWhisper();return;}
-            if(!ending&&!cheatsOpen&&yelpScale>0){DrawYelp();return;}
-            if(InSequence&&WaitAtFilmDoor&&Time.unscaledTime<quickSaveUntil&&!paused){
-                float saveScale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
-                if(saveScale>0){
-                    var prior=GUI.matrix;
-                    GUI.matrix=Matrix4x4.Scale(new Vector3(saveScale,saveScale,1));
-                    uiBounds=new Rect(0,0,Screen.width/saveScale,Screen.height/saveScale);
-                    DrawQuickSave();
-                    GUI.matrix=prior;
-                }
-            }
-            if(scopeView==ScopeView.None&&!ending&&!InFlashback&&!onTitle&&!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe&&!wardenKnockback)||opening&&opening.Active))return;
-            if(style==null){
-                if(!uiFont)uiFont=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20);
-                style=new GUIStyle(GUI.skin.label){font=uiFont,fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};
-            }
-            // Keep the 1280 x 720 layout centered without stretching text on wider screens.
-            float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
-            if(scale<=0)return;
-            var offset=new Vector3((Screen.width-1280*scale)*.5f,(Screen.height-720*scale)*.5f,0);
-            uiBounds=new Rect(-offset.x/scale,-offset.y/scale,Screen.width/scale,Screen.height/scale);
-            GUI.matrix=Matrix4x4.TRS(offset,Quaternion.identity,new Vector3(scale,scale,1));
-            GUI.color=GUI.contentColor=Color.white;
-            if(ending){DrawEnding(clearedDemo,Time.unscaledTime-endingStarted);return;}
-            if(guidePage!=0){DrawSurvivalGuide();return;}
-            if(InFlashback&&!paused){DrawFlashback();return;}
+            if(!ending&&!cheatsOpen&&whisper>0){DrawWhisper();return true;}
+            if(!ending&&!cheatsOpen&&yelpScale>0){DrawYelp();return true;}
+            if(InSequence&&WaitAtFilmDoor&&!paused)hud.DrawSequenceSave();
+            return scopeView==ScopeView.None&&!ending&&!InFlashback&&!onTitle&&!cheatsOpen&&
+                ((InSequence&&!Hidden&&!InspectingSafe&&!wardenKnockback)||opening&&opening.Active);
+        }
+
+        bool DrawCurrentScreen(){
+            if(ending){DrawEnding(clearedDemo,Time.unscaledTime-endingStarted);return true;}
+            if(guidePage!=0){DrawSurvivalGuide();return true;}
+            if(InFlashback&&!paused){DrawFlashback();return true;}
             if(onTitle){
                 if(page==0&&!cheatsOpen)DrawTitle();else Menu();
-                return;
+                return true;
             }
-            if(scopeView!=ScopeView.None&&!InventoryOpen){DrawScopeTerminal();return;}
-            if(powerPadOpen){DrawPowerPad();return;}
-            if(inspectingItem){DrawItemView();return;}
-            if(openSheet.HasValue){
-                SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
-                if(openSheet==RecordId.TrialReport)DrawReadingPage(trialReport);
-                else if(openSheet is RecordId.ParkJournal or RecordId.RoomOrder)DrawReadingPage();
-                else if(openSheet==RecordId.SurgeonNotice)DrawSurgeonNotice();
-                else if(openSheet==RecordId.GuardPhoto)GUI.DrawTexture(new Rect(160,44,960,640),rosterArt,ScaleMode.ScaleToFit);
-                else GUI.DrawTexture(new Rect(350,12,580,696),SheetArt(openSheet.Value),ScaleMode.ScaleToFit);
-                DrawSafeExit();
-                return;
-            }
-            if(labView!=LabView.None){DrawLabView();return;}
-            if(InventoryOpen){DrawInventory();return;}
-            if(ViewingBoard){
-                DrawSelectionOutline();
-                DrawSafeExit();
-                DrawAcquisition();
-                if(hoveredPaper)KeyPrompt(PromptAction.Inspect,uiBounds.yMax-38f);
-                return;
-            }
-            if(mapOpen){DrawFloorMap();return;}
-            if(Hidden&&!paused){DrawSlit();return;}
-            if(paused){Menu();return;}
-            if(InspectingSafe){DrawSafe();return;}
-            DrawPulse();
-            DrawPatientHealth();
+            if(scopeView!=ScopeView.None&&!InventoryOpen){DrawScopeTerminal();return true;}
+            if(powerPadOpen){DrawPowerPad();return true;}
+            if(inspectingItem){DrawItemView();return true;}
+            if(openSheet.HasValue){DrawOpenSheet();return true;}
+            if(labView!=LabView.None){DrawLabView();return true;}
+            if(InventoryOpen){DrawInventory();return true;}
+            if(ViewingBoard){DrawBoardOverlay();return true;}
+            if(mapOpen){DrawFloorMap();return true;}
+            if(Hidden&&!paused){DrawSlit();return true;}
+            if(paused){Menu();return true;}
+            if(InspectingSafe){DrawSafe();return true;}
+            return false;
+        }
+
+        void DrawGameplayHud(){
+            health.DrawPulse(player.hp,hud,sceneAssets);
+            health.DrawPatientHealth(player.view,uiBounds,filmLeft,filmRight);
             DrawBossHealth();
             if(wardenKnockback)return;
             DrawCheeseBubble();
             player.DrawToolbelt(style,uiBounds);
-            DrawQuickSave();
+            hud.DrawQuickSave();
             if(Time.time<readerNoticeUntil)GUI.Label(new Rect(390,58,500,36),"아무 효과가 없었다.",style);
             else DrawAcquisition();
             if(neuroPick!=null){

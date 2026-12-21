@@ -2,15 +2,14 @@ using System.Collections.Generic;
 using UnityEngine;
 
 namespace Ponyeo {
-    public sealed partial class HospitalTour {
+    internal sealed class HospitalPulse {
         const float criticalHp=30;
         Material pulseInk,lowHealthInk;
         float pulsePhase,lowHealthStrength;
         float lastHp=100,fullSince=-10,healedAt=-10;
         string healText;
         [System.NonSerialized] GUIStyle healLabel;
-        void TrackPulseHealth(){
-            float hp=player.hp;
+        internal void Track(float hp){
             float target=hp>0&&hp<=criticalHp ? .29f+.71f*Mathf.Sqrt(1-hp/criticalHp) : 0;
             lowHealthStrength=Mathf.MoveTowards(lowHealthStrength,target,Time.deltaTime*(target>lowHealthStrength?4f:2f));
             if(hp>lastHp){
@@ -22,8 +21,8 @@ namespace Ponyeo {
             }
             lastHp=hp;
         }
-        float PulseOpacity(){
-            if(player.hp<100)return 1;
+        float PulseOpacity(float hp){
+            if(hp<100)return 1;
             float t=Time.time-fullSince-5;
             if(t<=0)return 1;
             if(t>=1)return 0;
@@ -34,9 +33,9 @@ namespace Ponyeo {
         static readonly int inkId=Shader.PropertyToID("_Ink");
         static readonly int bloomId=Shader.PropertyToID("_Bloom");
 
-        void DrawLowHealth(){
-            if(lowHealthStrength<=0||player.hp<=0)return;
-            if(!lowHealthInk)lowHealthInk=new Material(Resources.Load<Shader>("HospitalLowHealth"));
+        void DrawLowHealth(float hp,Rect uiBounds,HospitalSceneAssets sceneAssets){
+            if(lowHealthStrength<=0||hp<=0)return;
+            if(!lowHealthInk)lowHealthInk=sceneAssets.Own(new Material(Resources.Load<Shader>("HospitalLowHealth")));
             // The ECG spike crosses the tip at phase zero. Follow it with a softer second beat.
             float first=Mathf.Min(pulsePhase,1-pulsePhase);
             float second=pulsePhase-.195f;
@@ -49,11 +48,11 @@ namespace Ponyeo {
         internal void ShowPatientHealth(WardMonster patient){
             if(!woundedPatients.Contains(patient))woundedPatients.Add(patient);
         }
-        void DrawPatientHealth(){
+        internal void DrawPatientHealth(Camera camera,Rect uiBounds,FluoroSpider filmLeft,FluoroSpider filmRight){
             if(Event.current.type!=EventType.Repaint)return;
             void SpiderBar(FluoroSpider spider){
                 if(spider&&!spider.Dead)
-                    DrawHealthBar(spider.transform.position+Vector3.up*.85f,spider.Remaining,FluoroSpider.MaxHits,FluoroSpider.MaxHits);
+                    DrawHealthBar(camera,uiBounds,spider.transform.position+Vector3.up*.85f,spider.Remaining,FluoroSpider.MaxHits,FluoroSpider.MaxHits);
             }
             SpiderBar(filmLeft);
             SpiderBar(filmRight);
@@ -63,34 +62,33 @@ namespace Ponyeo {
                     woundedPatients.RemoveAt(i);
                     continue;
                 }
-                DrawHealthBar(patient.PatientHealthAnchor,patient.HP,patient.maxHP,patient.HealthDivisions);
+                DrawHealthBar(camera,uiBounds,patient.PatientHealthAnchor,patient.HP,patient.maxHP,patient.HealthDivisions);
             }
         }
-        void DrawHealthBar(Vector3 anchor,float hp,float maximum,int divisions){
-            var camera=player.view;
+        static void DrawHealthBar(Camera camera,Rect uiBounds,Vector3 anchor,float hp,float maximum,int divisions){
             var point=camera.WorldToViewportPoint(anchor);
             if(point.z<=0||point.x<0||point.x>1||point.y<0||point.y>1||
                 Physics.Linecast(camera.transform.position,anchor,1,QueryTriggerInteraction.Ignore))return;
             float x=uiBounds.xMin+uiBounds.width*point.x-48;
             float y=uiBounds.yMax-uiBounds.height*point.y-4;
             float fill=96f*hp/maximum;
-            SafeRect(new Rect(x-2,y-2,100,10),new Color(.025f,.018f,.018f,.9f));
-            SafeRect(new Rect(x,y,96,6),new Color32(74,51,49,255));
-            if(fill>0)SafeRect(new Rect(x,y,fill,6),new Color32(230,74,76,255));
-            for(int j=1;j<divisions;j++)SafeRect(new Rect(x+96f*j/divisions,y,1,6),new Color(0,0,0,.65f));
+            HospitalHud.Fill(new Rect(x-2,y-2,100,10),new Color(.025f,.018f,.018f,.9f));
+            HospitalHud.Fill(new Rect(x,y,96,6),new Color32(74,51,49,255));
+            if(fill>0)HospitalHud.Fill(new Rect(x,y,fill,6),new Color32(230,74,76,255));
+            for(int j=1;j<divisions;j++)HospitalHud.Fill(new Rect(x+96f*j/divisions,y,1,6),new Color(0,0,0,.65f));
         }
 
-        void DrawPulse(){
+        internal void DrawPulse(float hp,HospitalHud hud,HospitalSceneAssets sceneAssets){
             if(Event.current.type!=EventType.Repaint)return;
-            float opacity=PulseOpacity();
+            float opacity=PulseOpacity(hp);
             if(opacity<=0)return;
-            if(!pulseInk)pulseInk=new Material(Resources.Load<Shader>("HospitalPulse"));
+            if(!pulseInk)pulseInk=sceneAssets.Own(new Material(Resources.Load<Shader>("HospitalPulse")));
 
-            float hp=player.hp;
+            var uiBounds=hud.Bounds;
             float bpm=hp>60?72:hp>criticalHp?96:126;
             // Integrate the change of tempo so a hit doesn't reset the trace.
             pulsePhase=Mathf.Repeat(pulsePhase+Time.deltaTime*bpm/60f,1f);
-            DrawLowHealth();
+            DrawLowHealth(hp,uiBounds,sceneAssets);
             Color tint=hp>60?new Color32(96,242,190,255):
                 hp>criticalHp?new Color32(255,180,64,255):new Color32(255,64,76,255);
             float healing=Mathf.Clamp01((Time.time-healedAt)/.95f);
@@ -102,10 +100,10 @@ namespace Ponyeo {
             var area=new Rect(uiBounds.xMin+margin,uiBounds.yMax-margin-height,width,height);
             Graphics.DrawTexture(area,Texture2D.whiteTexture,pulseInk);
             if(healing<1){
-                healLabel??=new GUIStyle(style){fontSize=20,fontStyle=FontStyle.Bold};
+                healLabel??=new GUIStyle(hud.Style){fontSize=20,fontStyle=FontStyle.Bold};
                 var label=new Rect(area.xMax-62,area.y-23*Mathf.Sqrt(healing),70,27);
                 float alpha=1-Mathf.SmoothStep(0,1,(healing-.52f)/.48f);
-                OptionText(label,healText,healLabel,new Color(.5f,1,.8f,alpha));
+                HospitalHud.OptionText(label,healText,healLabel,new Color(.5f,1,.8f,alpha));
             }
         }
     }

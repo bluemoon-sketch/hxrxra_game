@@ -43,7 +43,7 @@ namespace Ponyeo {
 
         Material CheeseFinish(){
             if(!cheeseMaterial){
-                cheeseMaterial=new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                cheeseMaterial=sceneAssets.Own(new Material(Shader.Find("Universal Render Pipeline/Lit")));
                 var gold=Resources.Load<Texture2D>("Cheese/Gold");
                 cheeseMaterial.SetTexture("_BaseMap",gold);
                 cheeseMaterial.SetFloat("_Smoothness",.26f);

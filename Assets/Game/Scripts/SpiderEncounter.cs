@@ -256,7 +256,7 @@ namespace Ponyeo {
             var victim=player.transform;
             var view=player.view.transform;
             var start=view.position;
-            if(!biteInk)biteInk=new Material(Resources.Load<Shader>("MatronBlood"));
+            EnsureBiteInk();
             var prompt=new DrainPrompt(player.view,biteInk,hidePrompt,Binding(Key.A),Binding(Key.D));
             var fill=new GameObject("Silk bounce").AddComponent<Light>();
             fill.color=new Color(.70f,.84f,.96f);fill.range=3.8f;fill.intensity=2.9f;

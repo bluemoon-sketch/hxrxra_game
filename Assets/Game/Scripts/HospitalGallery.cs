@@ -16,12 +16,12 @@ namespace Ponyeo {
             if(jpg==null||jpg.Length==0)return;
             var photo=new Texture2D(2,2,TextureFormat.RGB24,false);
             if(!photo.LoadImage(jpg,true)){Destroy(photo);return;}
-            symbolsPhoto=photo;
+            symbolsPhoto=sceneAssets.Own(photo);
             if(seedSymbols)progress.pendingPhoto=jpg;
         }
 
         void StorePhoto(Texture2D photo){
-            symbolsPhoto=photo;
+            symbolsPhoto=sceneAssets.Own(photo);
             if(!ReadControls)return;
             progress.pendingPhoto=photo.EncodeToJPG(94);
             MarkProgressChanged();

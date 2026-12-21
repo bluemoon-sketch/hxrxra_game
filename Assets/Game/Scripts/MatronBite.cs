@@ -119,12 +119,15 @@ namespace Ponyeo {
 
     public sealed partial class HospitalTour {
         Material biteInk;
+        void EnsureBiteInk(){
+            if(!biteInk)biteInk=sceneAssets.Own(new Material(Resources.Load<Shader>("MatronBlood")));
+        }
         float bloodAt=float.NegativeInfinity;
         public bool BloodOnScreen=>Time.time-bloodAt<3.45f;
 
         void DrawBiteBlood(){
             if(!BloodOnScreen||Event.current.type!=EventType.Repaint)return;
-            if(!biteInk)biteInk=new Material(Resources.Load<Shader>("MatronBlood"));
+            EnsureBiteInk();
             biteInk.SetFloat("_Age",Time.time-bloodAt);
             biteInk.SetFloat("_Aspect",(float)Screen.width/Mathf.Max(1,Screen.height));
             biteInk.SetFloat("_Seed",Mathf.Repeat(bloodAt,1));

@@ -289,7 +289,6 @@ namespace Ponyeo {
         const string knightName="나이트 문양의 칩";
         bool hasKnight;
         Texture2D knightArt;
-        Material knightPrint;
         GameObject knightGlow;
 
         void TakeKnight(){
@@ -320,7 +319,7 @@ namespace Ponyeo {
             var pickup=drop-facing*new Vector3(.16f,0,.415f);
             pickup.y=.36f;
             knightArt=Resources.Load<Texture2D>("KnightChip");
-            var chip=PlaceChip(floors[1].transform,drop,ItemView.Knight,knightArt,out knightPrint);
+            var chip=PlaceChip(floors[1].transform,drop,ItemView.Knight,knightArt);
             chip.transform.rotation=Quaternion.FromToRotation(Vector3.up,new Vector3(-.25f,1,-1.44f))*Quaternion.Euler(-90,180,0);
             knightGlow.SetActive(false);
             void Shot(Vector3 lens,Vector3 aim,float fov,float light){

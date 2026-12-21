@@ -123,7 +123,7 @@ namespace Ponyeo {
             neuroPick=item;
             preview=-1;
             ghostTint??=new MaterialPropertyBlock();
-            if(!ghostMaterial)ghostMaterial=new Material(Resources.Load<Shader>("NeuroPreview"));
+            if(!ghostMaterial)ghostMaterial=sceneAssets.Own(new Material(Resources.Load<Shader>("NeuroPreview")));
             // Use the same imported model at all three locations. Only the committed prop is solid.
             for(int i=0;i<ghosts.Length;i++){
                 var copy=Instantiate(item.root,item.spots[i],item.turns[i],item.root.parent);

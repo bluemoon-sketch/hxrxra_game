@@ -24,7 +24,7 @@ namespace Ponyeo {
             float t=elapsed/ready;
             if(Event.current.type==EventType.Repaint){
                 // A loaded game can skip the opening title entirely.
-                if(!titleFont)titleFont=Font.CreateDynamicFontFromOSFont(new[]{"Batang","Noto Serif KR","Malgun Gothic"},82);
+                EnsureTitleFont();
                 endingHeading??=new GUIStyle(style){font=titleFont,fontSize=82,wordWrap=false};
                 endingName??=new GUIStyle(style){font=titleFont,fontSize=21,wordWrap=false};
                 float cover=Mathf.SmoothStep(0,1,t*2.2f);
@@ -63,8 +63,8 @@ namespace Ponyeo {
         }
 
         void DrawEndingEmblem(bool clear,Color accent){
-            ref var icon=ref (clear?ref quickSaveIcon:ref gameOverIcon);
-            if(!icon)icon=Resources.Load<Texture2D>(clear?"HororaQuickSave":"HororaGameOver");
+            if(!clear&&!gameOverIcon)gameOverIcon=Resources.Load<Texture2D>("HororaGameOver");
+            var icon=clear?hud.SaveIcon:gameOverIcon;
             if(!icon)return;
             var ring=new Rect(584,77,112,112);
             GUI.DrawTexture(ring,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,

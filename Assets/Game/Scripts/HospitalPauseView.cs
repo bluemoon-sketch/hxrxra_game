@@ -4,6 +4,14 @@ using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
+        static void Quit(){
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying=false;
+#else
+            Application.Quit();
+#endif
+        }
+
         const int TitlePrompt=4,QuitPrompt=5,LoadPrompt=6,NewGamePrompt=7,GuideMenu=8;
         bool MenuPromptOpen=>page is TitlePrompt or QuitPrompt or LoadPrompt or NewGamePrompt;
         const int BookIcon=-1;

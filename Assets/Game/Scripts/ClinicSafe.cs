@@ -46,7 +46,7 @@ namespace Ponyeo {
             mat.SetFloat("_Smoothness",sheen);
             if(slot is "Enamel" or "EmergencyKey" or "GeneratorKeyBase")mat.SetTexture("_BaseMap",Resources.Load<Texture2D>("ClinicSafe/"+slot));
             if(slot=="Letter")mat.SetTexture("_BaseMap",letter);
-            safeMaterials.Add(slot,mat);
+            safeMaterials.Add(slot,sceneAssets.Own(mat));
             return mat;
         }
         void PrepareClinicSafe(){
@@ -87,7 +87,7 @@ namespace Ponyeo {
                 float t=i/(float)samples.Length;
                 samples[i]=Mathf.Sin(2*Mathf.PI*48*t)*Mathf.Sin(Mathf.PI*t)*(1-t);
             }
-            padClick=AudioClip.Create("Clinic keypad",samples.Length,1,48000,false);
+            padClick=sceneAssets.Own(AudioClip.Create("Clinic keypad",samples.Length,1,48000,false));
             padClick.SetData(samples,0);
         }
         void SwingSafe(float amount)=>safeHinge.localRotation=Quaternion.Euler(0,-106*amount,0);
@@ -326,8 +326,7 @@ namespace Ponyeo {
             bool maskPlayer=!ViewingBoard&&!InspectingSafe&&player.visual;
             if(!maskPlayer&&!skin&&parts==null&&selectionOutline&&outlinedMesh==target&&outlinedProjection==projection)return;
             if(!outlineInk){
-                outlineInk=new Material(Resources.Load<Shader>("ClinicSafe/SelectionOutline"));
-                safeMaterials.Add("SelectionOutline",outlineInk);
+                outlineInk=sceneAssets.Own(new Material(Resources.Load<Shader>("ClinicSafe/SelectionOutline")));
             }
             if(!selectionOutline)selectionOutline=RenderTexture.GetTemporary(w,h,0,RenderTextureFormat.ARGB32);
             selectionOutline.filterMode=FilterMode.Bilinear;
@@ -410,9 +409,7 @@ namespace Ponyeo {
             }else if(inTrialSafe)AdvanceTrialSafe(TrialState.Open);
             else AdvanceSafe(SafeState.Open);
         }
-        static void SafeRect(Rect rect,Color tint){
-            GUI.color=tint;GUI.DrawTexture(rect,Texture2D.whiteTexture);GUI.color=Color.white;
-        }
+        static void SafeRect(Rect rect,Color tint)=>HospitalHud.Fill(rect,tint);
         void SafeText(Rect rect,string message,int size,Color ink){
             int old=style.fontSize;style.fontSize=size;
             GUI.color=ink;GUI.Label(rect,message,style);GUI.color=Color.white;

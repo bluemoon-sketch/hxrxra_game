@@ -3,6 +3,12 @@ using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
+        const int displayMode=HospitalSettings.DisplayMode,firstAudio=HospitalSettings.FirstAudio;
+        readonly int[] values=HospitalSettings.Defaults();
+        HospitalSettings settings;
+        public float Sensitivity=>.2f+.1f*values[4];
+        void Brightness()=>settings?.ApplyLighting(inside,InDarkRoom,lockerPivot?shelterFill:0);
+
         Texture2D optionIcons,optionFocus;
         [System.NonSerialized] GUIStyle optionLabel,optionValue,optionChoice,optionThumb;
         int optionRow;
@@ -20,7 +26,7 @@ namespace Ponyeo {
         int resolutionChoice;
         float resolutionScroll;
         const float resolutionStep=42;
-        int visibleSizes=>Mathf.Min(8,sizes.Length);
+        int visibleSizes=>Mathf.Min(8,settings.Sizes.Length);
         static readonly Color quietText=new(.68f,.75f,.8f);
         static readonly Color silverRule=new(.65f,.75f,.8f,.25f);
         static readonly string[] qualityChoices={"최상","상","중","하"};
@@ -83,7 +89,7 @@ namespace Ponyeo {
             }
             if(move!=0){
                 do optionRow=(optionRow+move+optionOrder.Length)%optionOrder.Length;
-                while(optionOrder[optionRow]==2&&VSync);
+                while(optionOrder[optionRow]==2&&settings.VSync);
             }
             if(optionRow==0){
                 if(enter)OpenResolutionList();
@@ -95,13 +101,10 @@ namespace Ponyeo {
         }
         void StepSetting(int i,int step){
             // The saved quality and FPS indices go from highest to lowest.
-            SetOption(i,values[i]+(i is 1 or 2?-step:step));
+            settings.SetOption(i,values[i]+(i is 1 or 2?-step:step));
         }
-        static void OptionText(Rect area,string text,GUIStyle type,Color color){
-            GUI.color=color;
-            GUI.Label(area,text,type);
-            GUI.color=Color.white;
-        }
+        static void OptionText(Rect area,string text,GUIStyle type,Color color)=>
+            HospitalHud.OptionText(area,text,type,color);
         void PrepareMenuArt(){
             if(!optionIcons)optionIcons=Resources.Load<Texture2D>("SettingsGlyphs");
             if(!optionFocus)optionFocus=Resources.Load<Texture2D>("SettingsFocus");
@@ -134,7 +137,7 @@ namespace Ponyeo {
             OptionText(new Rect(soundX+12,109,soundWidth-24,52),"사운드",title,Color.white);
             for(int row=0;row<optionOrder.Length;row++){
                 int i=optionOrder[row];
-                bool sound=i>=firstAudio,locked=i==2&&VSync;
+                bool sound=i>=firstAudio,locked=i==2&&settings.VSync;
                 var area=sound?new Rect(soundX,optionsY+(i-firstAudio)*soundStep,soundWidth,soundStep):
                     new Rect(optionsX,optionsY+row*settingsStep,rowWidth,settingsStep);
                 if(!resolutionOpen&&area.Contains(mouse)&&GUIUtility.hotControl==0){
@@ -150,7 +153,7 @@ namespace Ponyeo {
                 if(focus)DrawMenuFocus(new Rect(area.x,area.y+2,area.width,area.height-4));
                 else if(row!=0&&i!=firstAudio&&optionRow!=row-1)SafeRect(new Rect(area.x,area.y,area.width,1),silverRule);
                 if(sound){
-                    OptionText(new Rect(area.x+23,area.y+6,220,44),names[i],optionLabel,Color.white);
+                    OptionText(new Rect(area.x+23,area.y+6,220,44),HospitalSettings.Names[i],optionLabel,Color.white);
                     if(i==effectsOption)DrawEffectPreview(area,focus);
                     OptionText(new Rect(area.xMax-87,area.y+6,78,44),values[i].ToString(),optionValue,rose);
                     OptionSlider(i,area.y+70,area.x+25,area.width-50);
@@ -158,7 +161,7 @@ namespace Ponyeo {
                 }
                 float cy=area.center.y;
                 OptionIcon(i==displayMode?0:i,123,cy,28,locked?Color.gray:focus?Color.white:quietText);
-                OptionText(new Rect(154,cy-25,178,50),names[i],optionLabel,locked?Color.gray:Color.white);
+                OptionText(new Rect(154,cy-25,178,50),HospitalSettings.Names[i],optionLabel,locked?Color.gray:Color.white);
                 if(locked)OptionText(new Rect(controlX,cy-24,controlWidth,48),"화면 주사율",optionChoice,quietText);
                 else if(i==0)ResolutionPicker(cy);
                 else if(i is 3 or 4)OptionSlider(i,cy,controlX+14,controlWidth-102);
@@ -168,9 +171,9 @@ namespace Ponyeo {
             GUI.enabled=enabled;
             if(resolutionOpen)DrawResolutionList(moved);
         }
-        string ResolutionLabel(int i)=>$"{sizes[i].x} × {sizes[i].y}";
+        string ResolutionLabel(int i)=>$"{settings.Sizes[i].x} × {settings.Sizes[i].y}";
         void HighlightResolution(int index){
-            resolutionChoice=Mathf.Clamp(index,0,sizes.Length-1);
+            resolutionChoice=Mathf.Clamp(index,0,settings.Sizes.Length-1);
             resolutionScroll=Mathf.Clamp(resolutionScroll,(resolutionChoice+1-visibleSizes)*resolutionStep,resolutionChoice*resolutionStep);
         }
         void OpenResolutionList(){
@@ -181,7 +184,7 @@ namespace Ponyeo {
         }
         void ChooseResolution(int index){
             resolutionOpen=false;
-            SetOption(0,index);
+            settings.SetOption(0,index);
         }
         void ResolutionPicker(float y){
             var field=new Rect(controlX+3,y-21,controlWidth-6,42);
@@ -205,15 +208,15 @@ namespace Ponyeo {
                 return;
             }
             if(e.type==EventType.ScrollWheel){
-                resolutionScroll=Mathf.Clamp(resolutionScroll+e.delta.y*resolutionStep/3,0,(sizes.Length-visibleSizes)*resolutionStep);
+                resolutionScroll=Mathf.Clamp(resolutionScroll+e.delta.y*resolutionStep/3,0,(settings.Sizes.Length-visibleSizes)*resolutionStep);
                 e.Use();
             }
             SafeRect(rect,new Color(.038f,.065f,.086f,1));
             SafeRect(new Rect(rect.x,rect.y,rect.width,1),rose);
-            float height=sizes.Length*resolutionStep;
+            float height=settings.Sizes.Length*resolutionStep;
             resolutionScroll=DrawPageScroll(new Rect(rect.xMax-29,rect.y,28,rect.height),resolutionScroll,height);
             GUI.BeginGroup(rect);
-            for(int j=0;j<sizes.Length;j++){
+            for(int j=0;j<settings.Sizes.Length;j++){
                 var r=new Rect(0,j*resolutionStep-resolutionScroll,rect.width-(height>rect.height?30:0),resolutionStep);
                 if(moved&&GUIUtility.hotControl==0&&r.Contains(e.mousePosition)&&rect.height>e.mousePosition.y&&e.mousePosition.y>=0)
                     resolutionChoice=j;
@@ -237,14 +240,14 @@ namespace Ponyeo {
                 if(chosen||over)SafeRect(segment,chosen?new Color(1,.5f,.48f,.13f):new Color(.6f,.75f,.8f,.10f));
                 SafeRect(new Rect(segment.x,y+19,segment.width,chosen?2:1),chosen?rose:silverRule);
                 OptionText(segment,labels[index],optionChoice,chosen?rose:over?Color.white:quietText);
-                if(GUI.Button(segment,GUIContent.none,GUIStyle.none))SetOption(i,index);
+                if(GUI.Button(segment,GUIContent.none,GUIStyle.none))settings.SetOption(i,index);
             }
         }
         void OptionSlider(int i,float y,float start,float length){
-            int max=count[i]-1;
+            int max=settings.Maximum(i);
             var hit=new Rect(start-10,y-19,length+20,38);
             float value=GUI.HorizontalSlider(hit,values[i],0,max,GUIStyle.none,optionThumb);
-            SetOption(i,Mathf.RoundToInt(value));
+            settings.SetOption(i,Mathf.RoundToInt(value));
             float fill=length*values[i]/max;
             SafeRect(new Rect(start,y-1,length,2),new Color(.29f,.35f,.39f));
             SafeRect(new Rect(start,y-1,fill,2),rose);

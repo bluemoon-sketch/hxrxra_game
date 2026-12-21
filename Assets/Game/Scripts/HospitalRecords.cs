@@ -441,6 +441,29 @@ namespace Ponyeo {
             Tab(InventoryTab.Gallery,"갤러리");
         }
 
+        void UpdateOpenSheet(Keyboard k){
+            if(k.escapeKey.wasPressedThisFrame)CloseSheet();
+            else if(openSheet==RecordId.TrialReport)ScrollReadingPage(k,trialReport);
+            else if(openSheet is RecordId.ParkJournal or RecordId.RoomOrder)ScrollReadingPage(k);
+        }
+
+        void DrawOpenSheet(){
+            SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
+            if(openSheet==RecordId.TrialReport)DrawReadingPage(trialReport);
+            else if(openSheet is RecordId.ParkJournal or RecordId.RoomOrder)DrawReadingPage();
+            else if(openSheet==RecordId.SurgeonNotice)DrawSurgeonNotice();
+            else if(openSheet==RecordId.GuardPhoto)GUI.DrawTexture(new Rect(160,44,960,640),rosterArt,ScaleMode.ScaleToFit);
+            else GUI.DrawTexture(new Rect(350,12,580,696),SheetArt(openSheet.Value),ScaleMode.ScaleToFit);
+            DrawSafeExit();
+        }
+
+        void DrawBoardOverlay(){
+            DrawSelectionOutline();
+            DrawSafeExit();
+            DrawAcquisition();
+            if(hoveredPaper)KeyPrompt(PromptAction.Inspect,uiBounds.yMax-38f);
+        }
+
         void DrawRecords(){
             if(records.Count==0){
                 DrawEmptyInventory("기록 없음");

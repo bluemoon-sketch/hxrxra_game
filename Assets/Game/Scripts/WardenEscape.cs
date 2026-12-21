@@ -383,7 +383,7 @@ namespace Ponyeo {
                 opening.Begin(player,ArrivalDialogue.Scene.WardenEscape);
                 while(opening.BlocksInput)yield return null;
                 ShowMedicineSparkles(true);
-                if(ReadControls)quickSaveUntil=Time.unscaledTime+2f;
+                if(ReadControls)hud.ShowQuickSave();
             }
         }
     }

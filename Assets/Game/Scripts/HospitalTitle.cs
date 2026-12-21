@@ -7,6 +7,9 @@ namespace Ponyeo {
         static readonly string[] titleEntries={"게임 시작","불러오기","설정","게임 종료"};
         static readonly string[] titleLetters={"명","숙","종","합","병","원"};
         Font titleFont;
+        void EnsureTitleFont(){
+            if(!titleFont)titleFont=sceneAssets.Own(Font.CreateDynamicFontFromOSFont(new[]{"Batang","Noto Serif KR","Malgun Gothic"},82));
+        }
         [System.NonSerialized] GUIStyle titleType,titleOption;
         bool onTitle,startRequested,loadFromTitle;
         const float titleMusicGain=.47f;
@@ -142,7 +145,7 @@ namespace Ponyeo {
             if(ReadControls&&!startRequested)StartTitleMusic();
             Cursor.lockState=CursorLockMode.None;
             Cursor.visible=true;
-            titleFont=Font.CreateDynamicFontFromOSFont(new[]{"Batang","Noto Serif KR","Malgun Gothic"},82);
+            EnsureTitleFont();
             // The camera and the courtyard stay live. Only the opening camera move waits.
             while(ReadControls&&!startRequested){
                 titleAge+=Time.deltaTime;

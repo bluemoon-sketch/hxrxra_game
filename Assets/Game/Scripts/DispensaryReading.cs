@@ -89,7 +89,7 @@ namespace Ponyeo {
             if(trayImage&&trayImage.IsCreated())return;
             ReleaseTray();
             if(!worktop)worktop=Resources.Load<Texture2D>("Dispensary/Worktop");
-            if(!trayLight)trayLight=new Material(Resources.Load<Shader>("Dispensary/Tray"));
+            if(!trayLight)trayLight=sceneAssets.Own(new Material(Resources.Load<Shader>("Dispensary/Tray")));
             trayImage=RenderTexture.GetTemporary(1920,750,24,RenderTextureFormat.ARGB32);
             trayImage.filterMode=FilterMode.Bilinear;
             var proj=GL.GetGPUProjectionMatrix(Matrix4x4.Ortho(0,1280,-36,464,.01f,2000),true);

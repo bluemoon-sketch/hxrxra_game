@@ -268,7 +268,7 @@ namespace Ponyeo {
             bloodNote=new GameObject("Return them").AddComponent<SpriteRenderer>();
             bloodNote.transform.SetParent(neurology.transform,false);
             bloodNote.transform.SetPositionAndRotation(new Vector3(9.04f,1.86f,35.625f),Quaternion.Euler(0,180,-3));
-            bloodNote.sprite=Sprite.Create(tex,new Rect(0,0,tex.width,tex.height),Vector2.one*.5f,tex.width/1.72f,0,SpriteMeshType.FullRect);
+            bloodNote.sprite=sceneAssets.Own(Sprite.Create(tex,new Rect(0,0,tex.width,tex.height),Vector2.one*.5f,tex.width/1.72f,0,SpriteMeshType.FullRect));
         }
 
         void EnterNeuroPuzzle(){

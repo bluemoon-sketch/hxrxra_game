@@ -193,7 +193,7 @@ namespace Ponyeo {
             var power=player.flashlight.intensity;
             var lens=player.view.fieldOfView;
             player.flashlight.enabled=true;
-            if(!biteInk)biteInk=new Material(Resources.Load<Shader>("MatronBlood"));
+            EnsureBiteInk();
             var prompt=new DrainPrompt(player.view,biteInk,hidePrompt,Binding(UnityEngine.InputSystem.Key.A),Binding(UnityEngine.InputSystem.Key.D));
             bloodAt=Time.time;
             try{

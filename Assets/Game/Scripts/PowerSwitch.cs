@@ -267,7 +267,7 @@ namespace Ponyeo {
                 if(fixture.name!="TwinLight"||!pools.TryGetValue(Position(fixture),out var pool))continue;
                 var lens=fixture.GetComponentInChildren<MeshRenderer>(true);
                 if(!litFluorescent){
-                    litFluorescent=new Material(lens.sharedMaterial);
+                    litFluorescent=sceneAssets.Own(new Material(lens.sharedMaterial));
                     litFluorescent.EnableKeyword("_EMISSION");
                     litFluorescent.SetTexture("_EmissionMap",litFluorescent.GetTexture("_BaseMap"));
                 }

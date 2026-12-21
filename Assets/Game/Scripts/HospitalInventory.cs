@@ -56,9 +56,9 @@ namespace Ponyeo {
         void PrepareAcquisition(){
             if(!acquisitionFade){
                 const int width=256;
-                acquisitionFade=new Texture2D(width,1,TextureFormat.RGBA32,false){
+                acquisitionFade=sceneAssets.Own(new Texture2D(width,1,TextureFormat.RGBA32,false){
                     name="Pickup fade",wrapMode=TextureWrapMode.Clamp
-                };
+                });
                 for(int i=0;i<width;i++){
                     float edge=Mathf.Min(i,width-1-i)/(width-1f);
                     acquisitionFade.SetPixel(i,0,new Color(1,1,1,Mathf.Min(1,edge/.19f)*Mathf.Lerp(.92f,1,edge*2)));
@@ -312,7 +312,7 @@ namespace Ponyeo {
                 return;
             }
             // The pawn atlas has opaque corners. Isolate its face for IMGUI's circular clip.
-            if(!pawnIcon)pawnIcon=new RenderTexture(256,256,0){name="Pawn icon",useMipMap=true};
+            if(!pawnIcon)pawnIcon=sceneAssets.Own(new RenderTexture(256,256,0){name="Pawn icon",useMipMap=true});
             if(!pawnIcon.IsCreated()){
                 var previous=RenderTexture.active;
                 Graphics.Blit(art,pawnIcon,uv.size,uv.position);

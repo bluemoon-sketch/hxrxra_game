@@ -110,12 +110,12 @@ namespace Ponyeo {
             }
         }
 
-        internal void EaseRightWrist(){
+        internal void EaseRightWrist(bool swinging=false){
             if(!hand)return;
             // A zero arc preserves the grip or planted palm as the forearm rolls.
             float angle=Quaternion.Angle(hand.localRotation,wristRest);
             if(angle<=32)return;
-            AlignRightWrist(0,Mathf.SmoothStep(0,1,Mathf.InverseLerp(32,90,angle)),118);
+            AlignRightWrist(0,Mathf.SmoothStep(0,1,Mathf.InverseLerp(32,90,angle)),swinging?0:118);
         }
 
         void AlignRightWrist(float arc,float weight,float upperRollLimit=50f){
@@ -125,10 +125,16 @@ namespace Ponyeo {
             var fore=held*Quaternion.Inverse(wristRest);
             fore=Quaternion.FromToRotation(fore*hand.localPosition,hand.position-elbow.position)*fore;
             fore=Quaternion.Slerp(elbow.rotation,fore,weight);
-            var upper=fore*Quaternion.Inverse(elbowRest);
-            upper=Quaternion.FromToRotation(upper*elbow.localPosition,elbow.position-arm.position)*upper;
-            arm.rotation=Quaternion.RotateTowards(arm.rotation,upper,upperRollLimit*weight);
-            elbow.rotation=fore;
+            if(upperRollLimit>0){
+                var upper=fore*Quaternion.Inverse(elbowRest);
+                upper=Quaternion.FromToRotation(upper*elbow.localPosition,elbow.position-arm.position)*upper;
+                arm.rotation=Quaternion.RotateTowards(arm.rotation,upper,upperRollLimit*weight);
+                elbow.rotation=fore;
+            }else{
+                // Keep the authored shoulder pose. Share the twist between the elbow
+                // and wrist so neither joint takes the full roll of the weapon.
+                elbow.rotation=Quaternion.Slerp(elbow.rotation,fore,.5f);
+            }
             hand.rotation=Quaternion.Slerp(held,fore*wristRest,.76f*arc);
         }
 
@@ -242,7 +248,7 @@ namespace Ponyeo {
             entranceBoards=Instantiate(Resources.Load<GameObject>("OutsideBoards"),grounds.transform,false);
             entranceBoards.SetActive(false);
             entranceBoards.transform.position=new Vector3(0,0,-.96f);
-            boardTimber=new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            boardTimber=sceneAssets.Own(new Material(Shader.Find("Universal Render Pipeline/Lit")));
             boardTimber.SetTexture("_BaseMap",Resources.Load<Texture2D>("WeatheredFir"));
             boardTimber.SetFloat("_Smoothness",.14f);
             entranceBoards.GetComponentInChildren<MeshRenderer>(true).sharedMaterial=boardTimber;

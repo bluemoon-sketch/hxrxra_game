@@ -13,11 +13,10 @@ namespace Ponyeo {
         static readonly Vector3 chipRest=new(.034f,.554f,-.085f);
         Mesh chipMesh;
         Texture2D chipArt;
-        Material chipPrint;
         bool sawRookOnPickup;
 
         // The two prints share a single atlas. Carry the edge inserts around the bevel.
-        static Mesh MakeChip(){
+        Mesh MakeChip(){
             const int sides=96;
             var points=new List<Vector3>();
             var uv=new List<Vector2>();
@@ -44,15 +43,15 @@ namespace Ponyeo {
             Ring(.993f,.073f,true);
             triangles.RemoveRange(seam,triangles.Count-seam);
             Ring(.964f,.088f,true);Ring(.62f,.088f,true);Ring(.605f,.079f,true);Ring(0,.079f,true);
-            var mesh=new Mesh{name="Casino chip"};
+            var mesh=sceneAssets.Own(new Mesh{name="Casino chip"});
             mesh.SetVertices(points);mesh.SetUVs(0,uv);mesh.SetTriangles(triangles,0);
             mesh.RecalculateNormals();
             return mesh;
         }
 
-        GameObject PlaceChip(Transform parent,Vector3 position,ItemView kind,Texture2D art,out Material print){
+        GameObject PlaceChip(Transform parent,Vector3 position,ItemView kind,Texture2D art){
             if(!chipMesh)chipMesh=MakeChip();
-            print=new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            var print=sceneAssets.Own(new Material(Shader.Find("Universal Render Pipeline/Lit")));
             print.SetTexture("_BaseMap",art);
             print.SetFloat("_Smoothness",.43f);
             var chip=new GameObject(kind==ItemView.Chip?"Bloodstained chip":kind+" chip"){layer=11};
@@ -68,7 +67,7 @@ namespace Ponyeo {
         }
         void PrepareChip(){
             chipArt=Resources.Load<Texture2D>("BloodChip");
-            floatingChip=PlaceChip(pool.transform,chipRest,ItemView.Chip,chipArt,out chipPrint);
+            floatingChip=PlaceChip(pool.transform,chipRest,ItemView.Chip,chipArt);
         }
         void SaveChip(ChipState state){
             chipState=state;
@@ -111,7 +110,6 @@ namespace Ponyeo {
         const int pawnInBag=-1;
         int pawnLocation;
         GameObject pawnDrop,pawnGlow;
-        Material pawnPrint;
         Texture2D pawnArt;
         void RestorePawn(int location){
             pawnLocation=location>=pawnInBag&&location<=floors.Length?location:0;
@@ -121,7 +119,7 @@ namespace Ponyeo {
             if(!chipMesh)chipMesh=MakeChip();
             if(pawnLocation==pawnInBag)return;
             var floor=floors[pawnLocation-1].transform;
-            if(!pawnDrop)pawnDrop=PlaceChip(floor,new Vector3(-11.98f,.012f,7.05f),ItemView.Pawn,pawnArt,out pawnPrint);
+            if(!pawnDrop)pawnDrop=PlaceChip(floor,new Vector3(-11.98f,.012f,7.05f),ItemView.Pawn,pawnArt);
             pawnDrop.transform.SetParent(floor,false);
             pawnGlow.SetActive(true);
             pawnDrop.SetActive(true);
