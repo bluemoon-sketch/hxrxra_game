@@ -80,12 +80,11 @@ public static class HororaRodin {
             anim.clip=anim.GetClip("Idle");anim.playAutomatically=true;anim.clip.SampleAnimation(visual,0);
             if(!PrefabUtility.SaveAsPrefabAsset(visual,SourcePrefab))throw new Exception("Could not save character prefab");
             AssetDatabase.SaveAssets();
-            HororaPartsBuilder.Build();
             File.WriteAllLines("Logs/rodin-import.txt", clips.Select(c=>c.name+" "+c.length));
         } finally {UnityEngine.Object.DestroyImmediate(visual);}
     }
     public static bool Install(HororaPlayer p){
-        var template=AssetDatabase.LoadAssetAtPath<GameObject>(HororaPartsBuilder.Output);
+        var template=AssetDatabase.LoadAssetAtPath<GameObject>(SourcePrefab);
         if(!template)return false;
         var visual=(GameObject)PrefabUtility.InstantiatePrefab(template,p.transform);
         var bones=visual.GetComponentsInChildren<Transform>();
@@ -96,7 +95,7 @@ public static class HororaRodin {
     }
     [MenuItem("Horora/Character/Review Rodin Twins")]
     public static void Review(){
-        var visual=UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(HororaPartsBuilder.Output));
+        var visual=UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(SourcePrefab));
         var cam=new GameObject("Review camera").AddComponent<Camera>();
         var rt=new RenderTexture(512,704,24);
         var sheet=new Texture2D(1536,1408,TextureFormat.RGB24,false);

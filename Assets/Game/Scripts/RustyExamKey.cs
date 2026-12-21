@@ -2,7 +2,6 @@ using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const string examKeySave=checkpoint+".rustyExamKey";
         public bool HasRustyExamKey {get;private set;}
         GameObject cartKey;
         MeshRenderer rustyKeyModel;

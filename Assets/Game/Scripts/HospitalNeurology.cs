@@ -295,7 +295,6 @@ namespace Ponyeo {
             else cues.PlayOneShot(lit?torchOn:torchOff,.48f);
         }
 
-        const string neuroSeenKey=checkpoint+".neuroSpider";
         bool neuroSeen;
         AudioClip shriek,sting;
         float spiderTime;
@@ -306,8 +305,8 @@ namespace Ponyeo {
             InSequence=true;
             neuroSeen=true;
             if(ReadControls){
-                PlayerPrefs.SetInt(neuroSeenKey,1);
-                PlayerPrefs.Save();
+                progress.neuroSpider=1;
+                MarkProgressChanged();
             }
             var view=player.view;
             var lamp=player.flashlight;

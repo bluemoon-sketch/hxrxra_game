@@ -8,9 +8,7 @@ namespace Ponyeo {
         MeshFilter fusePanel,switchPlate;
         MeshFilter generatorFuse;
         bool generatorFuseTaken;
-        const string generatorFuseKey=checkpoint+".generatorFuse";
         readonly Transform[] replacements=new Transform[2];
-        const string fuseKey=checkpoint+".fuses",installedKey=checkpoint+".installedFuses",mainKey=checkpoint+".main";
         int fuseCount,installedFuses;
         bool aimingFuses,mainOn;
         bool FusesFull=>installedFuses==replacements.Length;
@@ -90,7 +88,6 @@ namespace Ponyeo {
 
         enum CaseState { Locked, Inspected, Open }
         CaseState fuseCaseState;
-        const string fuseCaseKey=checkpoint+".fuseCase";
         Transform caseLeft,caseRight,caseLock,caseTool;
         SkinnedMeshRenderer caseJaws;
         MeshFilter caseBrass;
@@ -143,8 +140,8 @@ namespace Ponyeo {
         void SaveCase(CaseState state){
             fuseCaseState=state;
             if(ReadControls){
-                PlayerPrefs.SetInt(fuseCaseKey,(int)state);
-                PlayerPrefs.Save();
+                progress.fuseCase=(int)state;
+                MarkProgressChanged();
             }
         }
 
@@ -179,7 +176,7 @@ namespace Ponyeo {
         }
 
         IEnumerator SnipLock(Transform padlock,MeshFilter brass,Transform tool,SkinnedMeshRenderer jaws,
-                             Transform falling,DoorLock chain=DoorLock.None){
+                             Transform falling,DoorId chain=DoorId.None){
             var cam=player.view.transform;
             var eye=cam.position;
             var latch=falling.localPosition;
@@ -199,7 +196,7 @@ namespace Ponyeo {
             }
             jaws.SetBlendShapeWeight(0,100);
             brass.sharedMesh=cutLock;
-            if(chain!=DoorLock.None)ReleaseDoor(chain);
+            if(chain!=DoorId.None)ReleaseDoor(chain);
             cues.PlayOneShot(Resources.Load<AudioClip>("Foley/CutterHitA"),.72f);
             var toolStart=tool.position;
             var twist=tool.rotation;
@@ -243,7 +240,7 @@ namespace Ponyeo {
             generatorFuseTaken=true;
             fuseCount++;
             PlayItemPickup(ItemView.Fuse);
-            if(ReadControls){SaveFuses();PlayerPrefs.Save();}
+            if(ReadControls){SaveFuses();MarkProgressChanged();}
             if(TrialFuseTaken)opening.Begin(player,ArrivalDialogue.Scene.BothFuses);
         }
 
@@ -291,7 +288,6 @@ namespace Ponyeo {
             lens.SetPropertyBlock(tubeGlow);
         }
 
-        const string tubeSave=checkpoint+".burstTubes";
         const int MedicineTube=1,PediatricTube=2,PediatricRoomTube=4;
         int burstTubes;
         readonly List<(int bit,Renderer lens,Light pool,AudioSource sound,AudioClip laugh)> burstFixtures=new(3);
@@ -450,17 +446,17 @@ namespace Ponyeo {
         }
 
         void SaveFuses(){
-            PlayerPrefs.SetInt(fuseCaseKey,(int)fuseCaseState);
-            PlayerPrefs.SetInt(generatorFuseKey,generatorFuseTaken?1:0);
-            PlayerPrefs.SetInt(fuseKey,fuseCount);
-            PlayerPrefs.SetInt(installedKey,installedFuses);
-            PlayerPrefs.SetInt(mainKey,mainOn?1:0);
+            progress.fuseCase=(int)fuseCaseState;
+            progress.generatorFuse=generatorFuseTaken?1:0;
+            progress.fuses=fuseCount;
+            progress.installedFuses=installedFuses;
+            progress.main=mainOn?1:0;
         }
 
         void RestoreFuses(bool load,bool powered){
-            generatorFuseTaken=powered||load&&PlayerPrefs.GetInt(generatorFuseKey)==1;
+            generatorFuseTaken=powered||load&&progress.generatorFuse==1;
             fuseCaseState=generatorFuseTaken?CaseState.Open:
-                load?(CaseState)PlayerPrefs.GetInt(fuseCaseKey):CaseState.Locked;
+                load?(CaseState)progress.fuseCase:CaseState.Locked;
             bool openCase=fuseCaseState==CaseState.Open;
             SetCaseDoors(openCase?1:0);
             caseBrass.sharedMesh=intactLock;
@@ -469,13 +465,13 @@ namespace Ponyeo {
             caseLock.gameObject.SetActive(!openCase);
             lockGlint.SetActive(!openCase);
             generatorFuse.gameObject.SetActive(openCase&&!generatorFuseTaken);
-            installedFuses=load?Mathf.Clamp(PlayerPrefs.GetInt(installedKey),0,replacements.Length):0;
+            installedFuses=load?Mathf.Clamp(progress.installedFuses,0,replacements.Length):0;
             if(powered)installedFuses=replacements.Length;
             // Older saves only recorded whether the safe was looted.
             int spare=TrialFuseTaken&&installedFuses==0?1:0;
-            fuseCount=load?Mathf.Max(0,PlayerPrefs.GetInt(fuseKey,spare)):spare;
+            fuseCount=load?Mathf.Max(0,progress.fuses<0?spare:progress.fuses):spare;
             for(int i=0;i<replacements.Length;i++)replacements[i].gameObject.SetActive(i<installedFuses);
-            mainOn=powered||load&&FusesFull&&PlayerPrefs.GetInt(mainKey)==1;
+            mainOn=powered||load&&FusesFull&&progress.main==1;
             SetPowerLever(mainOn?1:0);
             if(mainOn)StartCoroutine(LightFirstFloor(false));
         }
@@ -494,7 +490,7 @@ namespace Ponyeo {
                 cues.PlayOneShot(padClick,.42f);
                 installedFuses++;
                 fuseCount--;
-                if(ReadControls){SaveFuses();PlayerPrefs.Save();}
+                if(ReadControls){SaveFuses();MarkProgressChanged();}
                 yield return new WaitForSeconds(.23f);
             }
         }

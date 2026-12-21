@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const string pharmacyKey=checkpoint+".pharmacy";
         public bool PharmacyBroken {get;private set;}
         HospitalDoor pharmacy,dispensaryLink,clinicEntrance,emergencyLink,receptionExit;
         WardMonster crawler;
@@ -55,7 +54,7 @@ namespace Ponyeo {
             pharmacy=Door(8,3.3f);
             dispensaryLink=Door(13.86f,7.5f);
             dispensaryEntrance=Door(10.2f,15);
-            PrepareBoards(dispensaryEntrance,DoorLock.DispensaryBoards,false);
+            PrepareBoards(dispensaryEntrance,DoorId.DispensaryBoards,false);
             clinicEntrance=Door(-8,12.65f);
             emergencyLink=Door(-10.2f,17);
             PrepareSecondStall(floor);
@@ -253,7 +252,7 @@ namespace Ponyeo {
                 if(!struck&&t>=impact){
                     struck=true;
                     SetPharmacyBroken(true);
-                    if(ReadControls){PlayerPrefs.SetInt(pharmacyKey,1);PlayerPrefs.Save();}
+                    if(ReadControls){progress.pharmacy=1;MarkProgressChanged();}
                 }
                 if(struck)JamLeaves(recoil);
 

@@ -10,7 +10,6 @@ namespace Ponyeo {
         enum SafeState { Locked, Open, CarryingKey, DoorUnlocked }
         enum SafeView { None, Moving, Keypad, Contents, Letter }
         enum SafeTarget { None, Key, Note, Fuse }
-        const string safeSave=checkpoint+".clinicSafe";
         const float insideDepth=.675f,insideFov=34;
         SafeState safeState;
         SafeView safeView;
@@ -100,11 +99,10 @@ namespace Ponyeo {
         }
         void AdvanceSafe(SafeState state){
             safeState=state;
-            if(state==SafeState.DoorUnlocked)knownLocks&=~DoorLock.Emergency;
+            if(state==SafeState.DoorUnlocked)knownLocks.Remove(DoorId.Emergency);
             if(!ReadControls)return;
-            PlayerPrefs.SetInt(safeSave,(int)state);
-            PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);
-            PlayerPrefs.Save();
+            progress.clinicSafe=(int)state;
+            SaveKnownLocks();
         }
         void FindVault(Transform target){
             var from=player.transform.position+Vector3.up*1.24f;
@@ -421,10 +419,11 @@ namespace Ponyeo {
             style.fontSize=old;
         }
         void DrawEscapeKey(Rect key)=>DrawKeycap(key,"ESC");
-        void DrawKeycap(Rect key,string label,int fontSize=19){
-            GUI.DrawTexture(key,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,Color.white,0,6);
+        void DrawKeycap(Rect key,string label,int fontSize=19,float opacity=1){
+            // A hollow rim keeps the white backing from flashing through during a fade.
+            GUI.DrawTexture(key,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(1,1,1,opacity),opacity<1?2:0,6);
             GUI.DrawTexture(new Rect(key.x+2,key.y+2,key.width-4,key.height-4),Texture2D.whiteTexture,
-                ScaleMode.StretchToFill,true,0,new Color(.08f,.09f,.1f),0,4);
+                ScaleMode.StretchToFill,true,0,new Color(.08f,.09f,.1f,opacity),0,4);
             SafeText(key,label,fontSize,Color.white);
         }
         Rect DrawSafeExit(string alternate=null,string label="나가기"){

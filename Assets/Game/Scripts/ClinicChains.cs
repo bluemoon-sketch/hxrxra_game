@@ -4,17 +4,16 @@ using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const DoorLock chainLocks=DoorLock.MedicineChain|DoorLock.PediatricChain;
-        readonly Dictionary<HospitalDoor,Transform> chains=new();
+        // The chain and the key behind it are separate locks on the same physical door.
+        readonly Dictionary<HospitalDoor,(DoorId id,Transform loop)> chains=new();
+        bool Chained(HospitalDoor door)=>door&&chains.TryGetValue(door,out var chain)&&!releasedDoors.Contains(chain.id);
 
-        bool Chained(HospitalDoor door)=>door&&clinicLocks.TryGetValue(door,out var locks)&&(locks&chainLocks&~releasedDoors)!=0;
-
-        void ChainDoor(HospitalDoor door,DoorLock locks){
-            clinicLocks.Add(door,locks);
+        void ChainDoor(HospitalDoor door,DoorId chain,DoorId key=DoorId.None){
+            clinicLocks.Add(door,key);
             var loop=new GameObject("Handle chain").transform;
             loop.SetParent(door.transform,false);
             loop.localPosition=new Vector3(0,1.19f,-.074f);
-            chains.Add(door,loop);
+            chains.Add(door,(chain,loop));
             var links=Instantiate(Resources.Load<GameObject>("FuseCase/ClinicChain"),loop,false);
             links.GetComponentInChildren<MeshRenderer>().sharedMaterial=Resources.Load<Material>("FuseCase/Steel");
 
@@ -28,8 +27,7 @@ namespace Ponyeo {
 
         IEnumerator InspectChain(HospitalDoor door){
             canOpen=false;
-            var loop=chains[door];
-            var chain=clinicLocks[door]&chainLocks;
+            var (chain,loop)=chains[door];
             RememberLock(chain);
             var lockRoot=loop.Find("Shackle");
             var target=lockRoot.position+Vector3.down*.027f;

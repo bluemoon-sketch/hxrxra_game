@@ -5,9 +5,7 @@ using static UnityEngine.Mathf;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         [System.Flags] enum CrawlerLoot { None=0, Escaped=1, Ring=2 }
-        const string crawlerSave=checkpoint+".thoracic";
         const string ringName="이니셜이 새겨진 다이아 링",scopeKeyName="내시경실 열쇠";
-        const DoorLock scopeLocks=DoorLock.Endoscopy2Hall;
         CrawlerLoot crawlerLoot;
         Transform ringDrop,scopeDrop;
         WardMonster thoracicHunter;
@@ -18,8 +16,8 @@ namespace Ponyeo {
         void RememberLoot(CrawlerLoot bit){
             crawlerLoot|=bit;
             if(!ReadControls)return;
-            PlayerPrefs.SetInt(crawlerSave,(int)crawlerLoot);
-            PlayerPrefs.Save();
+            progress.thoracic=(int)crawlerLoot;
+            MarkProgressChanged();
         }
         void PrepareCrawlerRewards(){
             var room=floors[1].transform;
@@ -43,7 +41,7 @@ namespace Ponyeo {
         }
         void ShowCrawlerRewards(){
             bool escaped=(crawlerLoot&CrawlerLoot.Escaped)!=0;
-            scopeDrop.gameObject.SetActive(escaped&&(releasedDoors&scopeLocks)!=scopeLocks);
+            scopeDrop.gameObject.SetActive(escaped&&!releasedDoors.Contains(DoorId.Endoscopy2Hall));
             ringDrop.gameObject.SetActive(escaped&&(crawlerLoot&CrawlerLoot.Ring)==0);
         }
         void FindCrawlerRewards(){
@@ -64,7 +62,7 @@ namespace Ponyeo {
         // The key is saved on pickup. A reload before escape must still allow the fight.
         bool ResumeCrawlerEncounter(){
             if(level!=1||!Entered||!thoracic||thoracicHunter||player.Busy||EatingCheese||
-               (releasedDoors&DoorLock.Pediatrics)==0||(crawlerLoot&CrawlerLoot.Escaped)!=0)return false;
+               !releasedDoors.Contains(DoorId.Pediatrics)||(crawlerLoot&CrawlerLoot.Escaped)!=0)return false;
             if((player.transform.position-new Vector3(14.58f,0,37.68f)).sqrMagnitude>2.56f)return false;
             BeginCrawlerEncounter();
             return true;

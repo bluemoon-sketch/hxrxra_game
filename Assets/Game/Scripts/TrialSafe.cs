@@ -3,7 +3,6 @@ using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const string trialSave=checkpoint+".trialSafe";
         enum TrialState { Locked, Open, FuseTaken }
         TrialState trialState;
         Transform trialVault,trialHinge,spareFuse;
@@ -11,7 +10,7 @@ namespace Ponyeo {
         Texture2D trialReport,medicineMemo;
         GameObject trialGlint;
         bool TrialFuseTaken=>trialState==TrialState.FuseTaken;
-        bool TrialEmptied=>TrialFuseTaken&&(releasedDoors&DoorLock.Generator)!=0&&records.Contains(RecordId.TrialReport);
+        bool TrialEmptied=>TrialFuseTaken&&releasedDoors.Contains(DoorId.Generator)&&records.Contains(RecordId.TrialReport);
 
         void PrepareTrialSafe(){
             // Reuse the clinic hardware, with its own door, contents and save state.
@@ -46,7 +45,7 @@ namespace Ponyeo {
         void RestoreTrialSafe(TrialState state){
             trialState=state;
             trialHinge.localRotation=Quaternion.Euler(0,state==TrialState.Locked?0:-106,0);
-            generatorKeyMesh.gameObject.SetActive((releasedDoors&DoorLock.Generator)==0);
+            generatorKeyMesh.gameObject.SetActive(!releasedDoors.Contains(DoorId.Generator));
             spareFuse.gameObject.SetActive(!TrialFuseTaken);
             trialPaper.gameObject.SetActive(!records.Contains(RecordId.TrialReport));
             trialGlint.SetActive(!TrialEmptied);
@@ -55,9 +54,9 @@ namespace Ponyeo {
             if(state==TrialState.FuseTaken&&!TrialFuseTaken)fuseCount++;
             trialState=state;
             if(!ReadControls)return;
-            PlayerPrefs.SetInt(trialSave,(int)state);
+            progress.trialSafe=(int)state;
             SaveFuses();
-            PlayerPrefs.Save();
+            MarkProgressChanged();
         }
         void CollectTrialReport(){
             RegisterRecord(RecordId.TrialReport);
@@ -66,7 +65,7 @@ namespace Ponyeo {
         void TakeTrialItem(){
             switch(safeTarget){
                 case SafeTarget.Key:
-                    ReleaseDoor(DoorLock.Generator);
+                    ReleaseDoor(DoorId.Generator);
                     generatorKeyMesh.gameObject.SetActive(false);
                     PlayItemPickup(ItemView.GeneratorKey);
                     break;

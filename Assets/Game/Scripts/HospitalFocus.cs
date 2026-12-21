@@ -210,7 +210,7 @@ namespace Ponyeo {
                 outlinedRoot=focus.root;
                 focusParts.Clear();
                 if(focus.kind==FocusKind.Door){
-                    if(Chained(lastDoor))chains[lastDoor].GetComponentsInChildren(false,focusParts);
+                    if(Chained(lastDoor))chains[lastDoor].loop.GetComponentsInChildren(false,focusParts);
                     else foreach(var hinge in lastDoor.hinges)
                         focusParts.Add(hinge.GetComponentInChildren<MeshFilter>());
                 }else if(focus.kind==FocusKind.MusicBox){

@@ -101,6 +101,7 @@ namespace Ponyeo {
             Cursor.lockState=showCursor?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=showCursor;
         }
         void OnDestroy(){
+            FlushProgress();
 #if UNITY_EDITOR
             reviewing=false;
 #endif
@@ -235,6 +236,7 @@ namespace Ponyeo {
         }
         // Match the animated arm to the rotating bar, using the actual imported finger bases.
         void LateUpdate(){
+            FlushProgress();
             UpdateChaseMusic();
             TrackPulseHealth();
             if(level==1&&corridorPatients!=null){
@@ -374,8 +376,8 @@ namespace Ponyeo {
             if(mens?player.Busy:washroomVisit==WashroomVisit.WomenOnly)return false;
             bool menFirst=washroomVisit==WashroomVisit.None;
             washroomVisit=mens?WashroomVisit.MenVisited:WashroomVisit.WomenOnly;
-            PlayerPrefs.SetInt(washroomKey,(int)washroomVisit);
-            PlayerPrefs.Save();
+            progress.washrooms=(int)washroomVisit;
+            MarkProgressChanged();
             if(!mens)return false;
             opening.Begin(player,menFirst?ArrivalDialogue.Scene.MensRoomFirst:ArrivalDialogue.Scene.MensRoomAfterWomens);
             return true;
@@ -395,7 +397,7 @@ namespace Ponyeo {
         void ReturnFromEnding(){
             if(returningFromEnding)return;
             returningFromEnding=true;
-            Restart(!clearedDemo&&PlayerPrefs.HasKey(checkpoint)?EntryMode.Load:EntryMode.NewGame);
+            Restart(!clearedDemo&&saveStore.HasSave?EntryMode.Load:EntryMode.NewGame);
         }
         void Update(){
             if(sketch!=null)return;

@@ -241,21 +241,6 @@ namespace Ponyeo {
                 index.rotation=Quaternion.AngleAxis(12*weight,normal)*index.rotation;
                 var middle=player.gripJoints[2];
                 middle.rotation=Quaternion.AngleAxis(-12*weight,normal)*middle.rotation;
-                // The tool grip leaves room for a handle. Fold the short
-                // fingers into the palm and rest the thumb over them.
-                var across=Vector3.Cross(along,normal).normalized;
-                var joints=player.gripJoints;
-                void Fold(int joint,float bend,float inward){
-                    var rotation=Quaternion.AngleAxis(-inward*weight,along)
-                               * Quaternion.AngleAxis(bend*weight,across);
-                    joints[joint].rotation=rotation*joints[joint].rotation;
-                }
-                Fold(4,23,7);
-                Fold(5,24,0);
-                Fold(6,30,15);
-                Fold(7,30,0);
-                joints[8].rotation=Quaternion.AngleAxis(-14*weight,normal)
-                                  *Quaternion.AngleAxis(9*weight,along)*joints[8].rotation;
             }
         }
 

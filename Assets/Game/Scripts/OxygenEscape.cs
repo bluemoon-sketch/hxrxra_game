@@ -197,9 +197,8 @@ namespace Ponyeo {
 
         internal void DefeatOxygen(){
             if(ReadControls){
-                var key=checkpoint+".defeatedUpper";
-                PlayerPrefs.SetInt(key,PlayerPrefs.GetInt(key)|OxygenBit);
-                PlayerPrefs.Save();
+                progress.defeatedUpper|=OxygenBit;
+                MarkProgressChanged();
             }
             StartCoroutine(OxygenAftermath());
         }

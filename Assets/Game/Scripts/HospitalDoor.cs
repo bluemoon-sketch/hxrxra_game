@@ -90,52 +90,46 @@ namespace Ponyeo {
     public sealed partial class HospitalTour {
         public HospitalDoor[] doors;
         bool canOpen,canClose,knownLock;
-        const string knownLocksKey=checkpoint+".knownLocks";
-        [System.Flags] enum DoorLock {
-            None=0, Emergency=1, Reception=2, TreatmentWest=4, TreatmentSouth=8,
-            ExamWest=16, ExamNorth=32, Dispensary=64, DispensaryBoards=128, InjectionWest=256,
-            Generator=512, Electrical=1024, StorageLink=2048, Storage=4096, Upstairs=8192,
-            OrthoNorth=1<<14, OrthoSouth=1<<15, Endoscopy2Hall=1<<16, // Bit 17 belonged to the old paired key.
-            NeurologyBoards=1<<18, ThoracicBoards=1<<19, Pediatrics=1<<20,
-            DressingNorth=1<<21, ScopeOne=1<<22, ScopeTwo=1<<23, Theatre=1<<24,
-            CT=1<<25, MedicineChain=1<<26, PediatricChain=1<<27
-        }
-        readonly System.Collections.Generic.Dictionary<HospitalDoor,DoorLock> clinicLocks=new();
+        readonly System.Collections.Generic.Dictionary<HospitalDoor,DoorId> clinicLocks=new();
         HospitalDoor treatmentWest,treatmentSouth,examWest,examNorth,injectionWest;
         HospitalDoor generatorDoor,electricalDoor,storageLink,storageDoor;
         internal HospitalDoor PlayerDoor {get;private set;}
-        const string releasedKey=checkpoint+".releasedDoors";
-        DoorLock knownLocks,releasedDoors;
-        DoorLock LockFor(HospitalDoor door){
+        readonly System.Collections.Generic.HashSet<DoorId> knownLocks=new(),releasedDoors=new(),inspectedTerminals=new();
+        DoorId LockFor(HospitalDoor door){
+            if(Chained(door))return chains[door].id;
             if(clinicLocks.TryGetValue(door,out var clinicLock))return clinicLock;
-            if(door.stair>0 && door.transform.parent==floors[0].transform)return DoorLock.Upstairs;
-            if(door==emergencyLink)return DoorLock.Emergency;
-            if(door==receptionExit)return DoorLock.Reception;
-            if(door==treatmentWest)return DoorLock.TreatmentWest;
-            if(door==treatmentSouth)return DoorLock.TreatmentSouth;
-            if(door==examWest)return DoorLock.ExamWest;
-            if(door==examNorth)return DoorLock.ExamNorth;
-            if(door==injectionWest)return DoorLock.InjectionWest;
-            if(door==dispensaryLink)return DoorLock.Dispensary;
-            if(door==generatorDoor)return DoorLock.Generator;
-            if(door==electricalDoor)return DoorLock.Electrical;
-            if(door==storageDoor)return DoorLock.Storage;
-            if(door==storageLink)return DoorLock.StorageLink;
-            return DoorLock.None;
+            if(door.stair>0 && door.transform.parent==floors[0].transform)return DoorId.Upstairs;
+            if(door==emergencyLink)return DoorId.Emergency;
+            if(door==receptionExit)return DoorId.Reception;
+            if(door==treatmentWest)return DoorId.TreatmentWest;
+            if(door==treatmentSouth)return DoorId.TreatmentSouth;
+            if(door==examWest)return DoorId.ExamWest;
+            if(door==examNorth)return DoorId.ExamNorth;
+            if(door==injectionWest)return DoorId.InjectionWest;
+            if(door==dispensaryLink)return DoorId.Dispensary;
+            if(door==generatorDoor)return DoorId.Generator;
+            if(door==electricalDoor)return DoorId.Electrical;
+            if(door==storageDoor)return DoorId.Storage;
+            if(door==storageLink)return DoorId.StorageLink;
+            return DoorId.None;
         }
-        void RememberLock(DoorLock key){
-            if((knownLocks&key)!=0)return;
-            knownLocks|=key;
-            if(ReadControls){PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);PlayerPrefs.Save();}
+        DoorId RemainingLock(HospitalDoor door){
+            var id=LockFor(door);
+            return releasedDoors.Contains(id)?DoorId.None:id;
         }
-        void ReleaseDoor(DoorLock key,int? saveAt=null){
-            releasedDoors|=key;
-            knownLocks&=~key;
+        void RememberLock(DoorId key){
+            if(key==DoorId.None||!knownLocks.Add(key))return;
+            SaveKnownLocks();
+        }
+        void Unlock(DoorId key){
+            if(key==DoorId.None)return;
+            releasedDoors.Add(key);
+            knownLocks.Remove(key);
+        }
+        void ReleaseDoor(DoorId key,int? saveAt=null){
+            Unlock(key);
             if(saveAt.HasValue){SaveEntry(saveAt.Value);return;}
-            if(!ReadControls)return;
-            PlayerPrefs.SetInt(releasedKey,(int)releasedDoors);
-            PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);
-            PlayerPrefs.Save();
+            SaveReleasedDoors();
         }
         [System.NonSerialized] GUIStyle keyText,actionLabel,cancelLabel;
         readonly GUIContent actionText=new();
@@ -303,29 +297,29 @@ namespace Ponyeo {
                 if(use)StartCoroutine(TryHandle(ArrivalDialogue.Scene.BrokenHandle));
                 return;
             }
-            var key=LockFor(choice)&~releasedDoors;
+            var key=RemainingLock(choice);
             // Leaving room 2 never grants entry from recovery. An open door may always close.
             if(choice==scopeTwo&&(choice.Open||choice.transform.InverseTransformPoint(pos).z>0))
-                key=DoorLock.None;
+                key=DoorId.None;
             if(NeedsClinicReader(choice)){
                 if(use)AccessClinicReader(choice);
                 return;
             }
             // Both treatment room thresholds face inward (+X west, +Z south).
-            if((key==DoorLock.TreatmentWest||key==DoorLock.TreatmentSouth)
+            if((key==DoorId.TreatmentWest||key==DoorId.TreatmentSouth)
                 &&choice.transform.InverseTransformPoint(pos).z>0){
                 if(use)ReleaseDoor(key);
-                key=DoorLock.None;
+                key=DoorId.None;
             }
-            if(key==DoorLock.Emergency&&safeState>=SafeState.CarryingKey){
+            if(key==DoorId.Emergency&&safeState>=SafeState.CarryingKey){
                 if(use&&safeState==SafeState.CarryingKey)AdvanceSafe(SafeState.DoorUnlocked);
-                key=DoorLock.None;
+                key=DoorId.None;
             }
-            if(key!=DoorLock.None){
-                knownLock=(knownLocks&key)!=0;
+            if(key!=DoorId.None){
+                knownLock=knownLocks.Contains(key);
                 if(!use)return;
                 RememberLock(key);
-                if(key==DoorLock.StorageLink && choice.transform.InverseTransformPoint(pos).z>0){
+                if(key==DoorId.StorageLink && choice.transform.InverseTransformPoint(pos).z>0){
                     OpenPowerPad();
                     return;
                 }
@@ -350,7 +344,7 @@ namespace Ponyeo {
         }
         internal bool DoorLocked(HospitalDoor door)=>NeuroLocked(door)||door.Sealed||SealedForWarden(door)||door==pharmacy||Boarded(door)
             ||(door==clinicEntrance&&!PharmacyBroken)
-            ||(door==emergencyLink?safeState!=SafeState.DoorUnlocked:(LockFor(door)&~releasedDoors)!=DoorLock.None);
+            ||(door==emergencyLink?safeState!=SafeState.DoorUnlocked:RemainingLock(door)!=DoorId.None);
         internal bool CanMonsterOpen(HospitalDoor door)=>door&&door.isActiveAndEnabled&&!door.Open
             &&door.stair==0&&!door.heldOpen&&!DoorLocked(door)
             &&(door!=emergencyLink||PatientGimmickCleared)

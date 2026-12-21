@@ -17,7 +17,6 @@ namespace Ponyeo {
 
         bool enteredScopeTwo,exitedScopeOne;
         HospitalDoor approachingScope;
-        const string scopeDoorsKey=checkpoint+".recoveryDoors";
 
         void CheckScopeCrossings(){
             if(exitedScopeOne)return;
@@ -46,11 +45,11 @@ namespace Ponyeo {
             int state=0;
             for(int i=0;i<route.Length;i++)
                 if(route[i].Open)state|=(route[i].Side>0?1:2)<<(2*i);
-            PlayerPrefs.SetInt(scopeDoorsKey,state);
+            progress.recoveryDoors=state;
         }
         void RestoreScopeDoors(bool skip,bool atFilm){
             var route=ScopeRoute();
-            int state=PlayerPrefs.GetInt(scopeDoorsKey);
+            int state=progress.recoveryDoors;
             for(int i=0;i<route.Length;i++){
                 if(exitedScopeOne&&route[i]==scopeOne){SealScopeRoom();continue;}
                 int swing=(state>>(2*i))&3;
@@ -64,8 +63,8 @@ namespace Ponyeo {
         void PrepareScopeAccess(HospitalDoor first,HospitalDoor second){
             scopeOne=first;
             scopeTwo=second;
-            clinicLocks.Add(first,DoorLock.ScopeOne);
-            clinicLocks.Add(second,DoorLock.ScopeTwo);
+            clinicLocks.Add(first,DoorId.ScopeOne);
+            clinicLocks.Add(second,DoorId.ScopeTwo);
             scopePadOne=Fit(first,1.245f);
             scopePadTwo=Fit(second,-1.245f);
             Transform Fit(HospitalDoor door,float x){
@@ -82,12 +81,12 @@ namespace Ponyeo {
 
         bool NeedsClinicReader(HospitalDoor door){
             if(!door||door.Open||(door!=theatreDoor&&door!=scopeOne&&door!=scopeTwo))return false;
-            if((LockFor(door)&releasedDoors)!=0)return false;
+            if(releasedDoors.Contains(LockFor(door)))return false;
             float side=door.transform.InverseTransformPoint(player.transform.position).z;
             return door==theatreDoor?side>0:side<0;
         }
         bool AcceptsPin(HospitalDoor door)=>door==theatreDoor||
-            (door==scopeOne&&(inspectedTerminals&DoorLock.ScopeOne)!=0);
+            (door==scopeOne&&inspectedTerminals.Contains(DoorId.ScopeOne));
 
         void FindClinicReaders(){
             if(level!=1)return;
@@ -103,7 +102,7 @@ namespace Ponyeo {
         }
         void AccessClinicReader(HospitalDoor door){
             canOpen=false;
-            if(door==theatreDoor)RememberLock(DoorLock.Theatre);
+            if(door==theatreDoor)RememberLock(DoorId.Theatre);
             if(AcceptsPin(door))OpenScopePin(door);
             else OpenReaderInventory(door);
         }

@@ -5,16 +5,16 @@ using UnityEngine;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         HospitalDoor dispensaryEntrance;
-        readonly Dictionary<HospitalDoor,(DoorLock key,Transform face,Transform[] planks)> barricades=new();
+        readonly Dictionary<HospitalDoor,(DoorId key,Transform face,Transform[] planks)> barricades=new();
         bool prying;
         Vector3 pryHook;
         Quaternion pryAngle;
         float pryReach,pryPull;
         AudioSource prySound;
 
-        bool Boarded(HospitalDoor door)=>door&&barricades.TryGetValue(door,out var boards)&&(releasedDoors&boards.key)==0;
+        bool Boarded(HospitalDoor door)=>door&&barricades.TryGetValue(door,out var boards)&&!releasedDoors.Contains(boards.key);
 
-        void PrepareBoards(HospitalDoor door,DoorLock key,bool reverse){
+        void PrepareBoards(HospitalDoor door,DoorId key,bool reverse){
             // Keep the planks, grip and camera in the same aisle-facing frame.
             var face=new GameObject("Pry side").transform;
             face.SetParent(door.transform,false);
@@ -178,7 +178,7 @@ namespace Ponyeo {
             lamp.intensity=beam;
             player.PlaceCamera(1);
             yield return OpenDoor(target);
-            ReleaseDoor(key,key==DoorLock.NeurologyBoards?neurologyCheckpoint:(int?)null);
+            ReleaseDoor(key,key==DoorId.NeurologyBoards?neurologyCheckpoint:(int?)null);
         }
     }
 }

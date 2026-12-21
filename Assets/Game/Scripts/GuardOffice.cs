@@ -3,11 +3,12 @@ using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const DoorLock guardDoors = DoorLock.Dispensary | DoorLock.Storage | DoorLock.InjectionWest;
-        static readonly (string model, string label, ItemView view, DoorLock door)[] guardKeys = {
-            ("GuardPharmacy", "약국 열쇠", ItemView.PharmacyKey, DoorLock.Dispensary),
-            ("GuardStorage", "창고 열쇠", ItemView.StorageKey, DoorLock.Storage),
-            ("GuardInjection", "주사실 열쇠", ItemView.InjectionKey, DoorLock.InjectionWest)
+        static readonly DoorId[] guardDoors={DoorId.Dispensary,DoorId.Storage,DoorId.InjectionWest};
+        bool AllGuardKeys=>releasedDoors.IsSupersetOf(guardDoors);
+        static readonly (string model, string label, ItemView view, DoorId door)[] guardKeys = {
+            ("GuardPharmacy", "약국 열쇠", ItemView.PharmacyKey, DoorId.Dispensary),
+            ("GuardStorage", "창고 열쇠", ItemView.StorageKey, DoorId.Storage),
+            ("GuardInjection", "주사실 열쇠", ItemView.InjectionKey, DoorId.InjectionWest)
         };
         readonly MeshRenderer[] hangingKeys = new MeshRenderer[guardKeys.Length];
         Transform dutySheet;
@@ -123,7 +124,7 @@ namespace Ponyeo {
         void RestoreGuardKeys() {
             rosterSparkle.SetActive(!records.Contains(RecordId.GuardPhoto));
             for (int i=0;i<guardKeys.Length;i++)
-                hangingKeys[i].transform.parent.gameObject.SetActive((releasedDoors & guardKeys[i].door)==0);
+                hangingKeys[i].transform.parent.gameObject.SetActive(!releasedDoors.Contains(guardKeys[i].door));
         }
 
         bool TryGuardSchedule(bool use){
@@ -200,7 +201,7 @@ namespace Ponyeo {
         }
 
         void FindGuardKeys(){
-            if(!Entered||level!=0||(releasedDoors&guardDoors)==guardDoors)return;
+            if(!Entered||level!=0||AllGuardKeys)return;
             var from=player.transform.position+Vector3.up*1.25f;
             for(int i=0;i<hangingKeys.Length;i++){
                 var model=hangingKeys[i];

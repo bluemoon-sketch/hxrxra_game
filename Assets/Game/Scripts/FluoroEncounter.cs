@@ -5,7 +5,6 @@ using static UnityEngine.Mathf;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         enum FilmStage { Fresh, Sheltered, Broken }
-        const string filmKey=checkpoint+".filmDoor";
         FilmStage filmProgress;
         HospitalDoor filmDoor;
         Transform filmMoon,brace;
@@ -64,9 +63,9 @@ namespace Ponyeo {
         void FinishFilmFight(){
             filmProgress=FilmStage.Broken;
             if(!ReadControls)return;
-            PlayerPrefs.SetInt(filmKey,(int)filmProgress);
-            PlayerPrefs.SetInt(roomMarksKey,knownRoomMarks);
-            PlayerPrefs.Save();
+            progress.filmDoor=(int)filmProgress;
+            progress.roomMarks=knownRoomMarks;
+            MarkProgressChanged();
         }
         void GuardFilmExit(){
             awaitingFilmExit=true;

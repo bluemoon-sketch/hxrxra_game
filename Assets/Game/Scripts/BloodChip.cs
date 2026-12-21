@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const string chipKey=checkpoint+".bloodChip";
         enum ChipState { Missing, Collected, Identified }
         ChipState chipState;
         string ChipName=>chipState==ChipState.Identified?"룩 문양 칩":"피가 묻은 칩";
@@ -73,7 +72,7 @@ namespace Ponyeo {
         }
         void SaveChip(ChipState state){
             chipState=state;
-            if(ReadControls){PlayerPrefs.SetInt(chipKey,(int)state);PlayerPrefs.Save();}
+            if(ReadControls){progress.bloodChip=(int)state;MarkProgressChanged();}
         }
         bool TryBloodChip(bool use){
             if(!Entered||level!=0||chipState!=ChipState.Missing||!BowlFilled||
@@ -108,7 +107,7 @@ namespace Ponyeo {
         }
 
         // 0 is unseen, 1..4 retain the floor where Sujin vanished, -1 is collected.
-        const string sujinKey=checkpoint+".sujin",pawnName="폰 문양의 칩";
+        const string pawnName="폰 문양의 칩";
         const int pawnInBag=-1;
         int pawnLocation;
         GameObject pawnDrop,pawnGlow;
@@ -131,9 +130,9 @@ namespace Ponyeo {
             if(pawnLocation!=level+1)return;
             RestorePawn(pawnInBag);
             if(ReadControls){
-                PlayerPrefs.SetInt(sujinKey,pawnLocation);
-                PlayerPrefs.SetInt(badgeFirstKey,badgeBeforeSujin?1:0);
-                PlayerPrefs.Save();
+                progress.sujin=pawnLocation;
+                progress.badgeBeforeSujin=badgeBeforeSujin?1:0;
+                MarkProgressChanged();
             }
             PlayItemPickup(ItemView.Pawn);
             opening.Begin(player,badgeBeforeSujin?ArrivalDialogue.Scene.PawnAfterBadge:ArrivalDialogue.Scene.PawnPickup);

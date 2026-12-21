@@ -1,0 +1,141 @@
+using System;
+using System.IO;
+using UnityEngine;
+
+namespace Ponyeo {
+    // One instance per scene. The menu describes the last successful commit even
+    // while a new run is waiting for its first checkpoint.
+    internal sealed class HospitalSaveStore {
+        const int Version=1;
+        readonly string folder,primary,backup,photos;
+        bool primaryValid,readOnly;
+        string primaryPhoto,backupPhoto;
+        internal int Checkpoint {get;private set;}=-1;
+        internal bool HasSave=>Checkpoint>=0;
+        internal string Location {get;private set;}
+        internal string SavedAt {get;private set;}
+
+        internal HospitalSaveStore(string folder){
+            this.folder=folder;
+            primary=Path.Combine(folder,"save.json");
+            backup=Path.Combine(folder,"save.backup.json");
+            photos=Path.Combine(folder,"Photos");
+        }
+        internal static string Folder {
+            get {
+                var root=Application.persistentDataPath;
+#if UNITY_EDITOR
+                // Editor and standalone PlayerPrefs have always been independent.
+                root=Path.Combine(root,"Editor");
+#endif
+#if HORORA_DEMO
+                return Path.Combine(root,"DemoSave");
+#else
+                return Path.Combine(root,"Save");
+#endif
+            }
+        }
+
+        void Describe(HospitalSave data){
+            Checkpoint=data.checkpoint;
+            Location=data.location;
+            SavedAt=data.savedAt;
+        }
+
+        internal HospitalSave Open(string legacyPrefix,int startingCheese,UpperKind[] kinds,bool migrate){
+            var data=Read(primary);
+            primaryValid=data!=null;
+            primaryPhoto=data?.photo;
+            var previous=Read(backup);
+            backupPhoto=previous?.photo;
+            if(data==null&&previous!=null){
+                Debug.LogWarning("Loading hospital save from backup.");
+                data=previous;
+            }
+            if(data==null&&!readOnly){
+                data=HospitalSave.ReadLegacy(legacyPrefix,startingCheese,kinds);
+                if(data!=null&&migrate)Commit(data);
+            }
+            if(data!=null)Describe(data);
+            return data;
+        }
+
+        HospitalSave Read(string path){
+            if(!File.Exists(path))return null;
+            try{
+                var data=new HospitalSave();
+                JsonUtility.FromJsonOverwrite(File.ReadAllText(path),data);
+                if(data.version>Version){
+                    readOnly=true;
+                    Debug.LogWarning("Hospital save uses a newer version. Writes disabled.");
+                    return null;
+                }
+                if(data.version!=Version||data.checkpoint<0||data.checkpoint>20||
+                    data.knownLocks==null||data.releasedDoors==null||data.inspectedTerminals==null||
+                    data.patients==null||(!string.IsNullOrEmpty(data.photo)&&!Guid.TryParseExact(data.photo,"N",out _)))
+                    throw new InvalidDataException("Invalid hospital save fields.");
+                return data;
+            }catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException){
+                Debug.LogWarning($"Could not read {path}: {e.Message}");
+                return null;
+            }
+        }
+
+        string PhotoPath(string id)=>Path.Combine(photos,id+".jpg");
+        internal byte[] ReadPhoto(HospitalSave data){
+            if(data.pendingPhoto!=null)return data.pendingPhoto;
+            if(string.IsNullOrEmpty(data.photo))return null;
+            try{return File.ReadAllBytes(PhotoPath(data.photo));}
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException){
+                Debug.LogWarning("Cannot load gallery photo: "+e.Message);
+                return null;
+            }
+        }
+
+        static void WriteFile(string path,byte[] bytes){
+            using var stream=new FileStream(path,FileMode.Create,FileAccess.Write,FileShare.None);
+            stream.Write(bytes,0,bytes.Length);
+            stream.Flush(true);
+        }
+
+        internal bool Commit(HospitalSave data){
+            if(readOnly||data.checkpoint<0)return false;
+            var oldPhoto=data.photo;
+            try{
+                Directory.CreateDirectory(folder);
+                // Use a fresh name so an interrupted write cannot alter either saved photo.
+                if(data.pendingPhoto!=null){
+                    Directory.CreateDirectory(photos);
+                    data.photo=Guid.NewGuid().ToString("N");
+                    WriteFile(PhotoPath(data.photo),data.pendingPhoto);
+                }
+                data.version=Version;
+                var temp=primary+".tmp";
+                WriteFile(temp,System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(data,true)));
+                // Never rotate a damaged primary over the only healthy backup.
+                if(File.Exists(primary))File.Replace(temp,primary,primaryValid?backup:null);
+                else File.Move(temp,primary);
+            }catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException){
+                if(data.photo!=oldPhoto)RemovePhoto(data.photo);
+                data.photo=oldPhoto;
+                Debug.LogWarning("Hospital save failed: "+e.Message);
+                return false;
+            }
+            string retired=backupPhoto;
+            if(primaryValid)backupPhoto=primaryPhoto;
+            primaryValid=true;
+            primaryPhoto=data.photo;
+            data.pendingPhoto=null;
+            Describe(data);
+            if(!string.IsNullOrEmpty(retired)&&retired!=primaryPhoto&&retired!=backupPhoto)RemovePhoto(retired);
+            return true;
+        }
+
+        void RemovePhoto(string id){
+            try{File.Delete(PhotoPath(id));}
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException){
+                Debug.LogWarning("Could not retire gallery photo: "+e.Message);
+            }
+        }
+    }
+}

@@ -62,16 +62,13 @@ namespace Ponyeo {
                 StartCoroutine(ScanScope(readerDoor));
                 return;
             }
-            if(!mainOn&&(knownLocks&DoorLock.Upstairs)==0){
-                knownLocks|=DoorLock.Upstairs;
-                if(ReadControls){PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);PlayerPrefs.Save();}
-            }
-            RememberTerminal(DoorLock.Upstairs);
+            if(!mainOn)RememberLock(DoorId.Upstairs);
+            RememberTerminal(DoorId.Upstairs);
             StartCoroutine(ReadDoctorBadge());
         }
 
         IEnumerator ReadDoctorBadge(){
-            var offlineReaction=(releasedDoors&guardDoors)==guardDoors
+            var offlineReaction=AllGuardKeys
                 ?ArrivalDialogue.Scene.ReaderOffline
                 :ArrivalDialogue.Scene.ReaderBeforeGuardKeys;
             yield return InspectCloseup(readerFace.position,new Vector3(.16f,.045f,-.51f),
@@ -80,7 +77,7 @@ namespace Ponyeo {
             if(mainOn)yield return FinishDemo();
 #else
             if(mainOn){
-                ReleaseDoor(DoorLock.Upstairs);
+                ReleaseDoor(DoorId.Upstairs);
                 if(!stairGate.Open)yield return OpenDoor(stairGate);
             }
 #endif
@@ -222,7 +219,7 @@ namespace Ponyeo {
                 cues.PlayOneShot(Resources.Load<AudioClip>("WardAudio/Relay"),.52f);
                 if(FusesFull){
                     mainOn=true;
-                    if(ReadControls){SaveFuses();PlayerPrefs.Save();}
+                    if(ReadControls){SaveFuses();MarkProgressChanged();}
                     yield return LightFirstFloor(true);
                     yield break;
                 }

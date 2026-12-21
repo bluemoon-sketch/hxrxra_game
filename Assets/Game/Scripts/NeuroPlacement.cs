@@ -4,7 +4,6 @@ using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const string neuroKey=checkpoint+".neurology";
         int neuroSave;
         sealed class Place {
             public readonly Transform root;
@@ -74,8 +73,8 @@ namespace Ponyeo {
             for(int i=places.Length-1;i>=0;i--)code=3*code+places[i].current;
             neuroSave=neuroPhase==NeuroPhase.Clear?-1:code+1;
             if(!ReadControls)return;
-            PlayerPrefs.SetInt(neuroKey,neuroSave);
-            PlayerPrefs.Save();
+            progress.neurology=neuroSave;
+            MarkProgressChanged();
         }
         void ApplyPlaces(bool original){
             originalView=original;

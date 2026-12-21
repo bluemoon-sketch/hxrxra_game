@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const string bowlSave=checkpoint+".bowlFilled";
         HospitalDoor secondStall;
         Transform secondToilet;
         BowlSurge pool;
@@ -52,7 +51,7 @@ namespace Ponyeo {
         IEnumerator FillSecondStall(){
             SetBowlFilled(true);
             floatingChip.SetActive(false);
-            if(ReadControls){PlayerPrefs.SetInt(bowlSave,1);PlayerPrefs.Save();}
+            if(ReadControls){progress.bowlFilled=1;MarkProgressChanged();}
             var view=player.view;
             var cam=view.transform;
             var eye=cam.position;

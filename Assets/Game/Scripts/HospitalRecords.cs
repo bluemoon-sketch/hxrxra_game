@@ -14,9 +14,6 @@ namespace Ponyeo {
         Transform pharmacyNote;
         Texture2D pharmacyNoteArt;
         RecordId? openSheet;
-        const string recordsKey=checkpoint+".records";
-        const string inspectedTerminalsKey=checkpoint+".inspectedTerminals";
-        DoorLock inspectedTerminals;
         readonly List<RecordId> records=new();
         bool recordLetterOpen;
         int selectedRecord;
@@ -25,24 +22,22 @@ namespace Ponyeo {
         const float recordHeight=58;
         [System.NonSerialized] GUIStyle recordLabel;
 
-        void SaveRecords()=>PlayerPrefs.SetString(recordsKey,string.Join(",",records));
+        void SaveRecords()=>progress.records=string.Join(",",records);
 
         // Trying a locked door alone doesn't reveal what its reader or keypad shows.
-        void RememberTerminal(DoorLock terminal){
-            if((inspectedTerminals&terminal)!=0)return;
-            inspectedTerminals|=terminal;
-            if(!ReadControls)return;
-            PlayerPrefs.SetInt(inspectedTerminalsKey,(int)inspectedTerminals);
-            PlayerPrefs.Save();
+        void RememberTerminal(DoorId terminal){
+            if(terminal==DoorId.None||!inspectedTerminals.Add(terminal)||!ReadControls)return;
+            SaveTerminalHistory();
+            MarkProgressChanged();
         }
 
         ArrivalDialogue.Scene? SheetReaction(RecordId id){
-            bool tagged=(inspectedTerminals&DoorLock.Upstairs)!=0;
+            bool tagged=inspectedTerminals.Contains(DoorId.Upstairs);
             return id switch{
                 RecordId.DutyLog=>ArrivalDialogue.Scene.DutyLog,
                 RecordId.TrialRecruitment=>ArrivalDialogue.Scene.TrialRecruitment,
                 RecordId.MissingSuhyeon=>ArrivalDialogue.Scene.MissingSuhyeon,
-                RecordId.PharmacyNote when (inspectedTerminals&DoorLock.StorageLink)!=0=>ArrivalDialogue.Scene.PharmacyAfterKeypad,
+                RecordId.PharmacyNote when inspectedTerminals.Contains(DoorId.StorageLink)=>ArrivalDialogue.Scene.PharmacyAfterKeypad,
                 RecordId.PharmacyNote=>tagged?ArrivalDialogue.Scene.PharmacyAfterBadge:ArrivalDialogue.Scene.PharmacyShapes,
                 _=>null
             };
@@ -60,7 +55,7 @@ namespace Ponyeo {
                 return;
             }
             SaveRecords();
-            PlayerPrefs.Save();
+            MarkProgressChanged();
         }
 
         void RestoreRecords(bool load){
@@ -68,7 +63,7 @@ namespace Ponyeo {
             records.Clear();
 
             if(!load)return;
-            foreach(string token in PlayerPrefs.GetString(recordsKey,"").Split(',')){
+            foreach(string token in (progress.records??"").Split(',')){
                 if(System.Enum.TryParse(token,out RecordId id)&&System.Enum.IsDefined(typeof(RecordId),id)&&!records.Contains(id))
                     records.Add(id);
             }

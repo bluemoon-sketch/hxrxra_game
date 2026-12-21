@@ -4,32 +4,27 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         // Keep the photograph with this save, without changing the respawn point.
-        const string symbolsKey=checkpoint+".luminolPhoto";
         Texture2D symbolsPhoto;
         bool photoOpen;
         float photoZoom;
         Vector2 photoPan;
 
         void RestoreGallery(bool load,bool seedSymbols){
-            if(!seedSymbols&&(!load||!PlayerPrefs.HasKey(symbolsKey)))return;
+            if(!seedSymbols&&!load)return;
+            // The F2 preset always starts with its own clean capture.
+            var jpg=seedSymbols?Resources.Load<TextAsset>("ScopeSymbols.jpg").bytes:saveStore.ReadPhoto(progress);
+            if(jpg==null||jpg.Length==0)return;
             var photo=new Texture2D(2,2,TextureFormat.RGB24,false);
-            try{
-                // The F2 preset uses a clean in-game capture, independent of the previous save.
-                var jpg=seedSymbols?Resources.Load<TextAsset>("ScopeSymbols.jpg").bytes:
-                    System.Convert.FromBase64String(PlayerPrefs.GetString(symbolsKey));
-                if(photo.LoadImage(jpg,true)){
-                    if(seedSymbols&&ReadControls)PlayerPrefs.SetString(symbolsKey,System.Convert.ToBase64String(jpg));
-                    symbolsPhoto=photo;
-                    return;
-                }
-            }catch(System.FormatException){ }
-            Destroy(photo);
+            if(!photo.LoadImage(jpg,true)){Destroy(photo);return;}
+            symbolsPhoto=photo;
+            if(seedSymbols)progress.pendingPhoto=jpg;
         }
 
         void StorePhoto(Texture2D photo){
             symbolsPhoto=photo;
-            PlayerPrefs.SetString(symbolsKey,System.Convert.ToBase64String(photo.EncodeToJPG(94)));
-            PlayerPrefs.Save();
+            if(!ReadControls)return;
+            progress.pendingPhoto=photo.EncodeToJPG(94);
+            MarkProgressChanged();
         }
 
         int PhotoCount=>(symbolsPhoto?1:0)+(records.Contains(RecordId.GuardPhoto)?1:0);

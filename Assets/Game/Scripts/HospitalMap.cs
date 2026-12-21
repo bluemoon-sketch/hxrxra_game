@@ -7,7 +7,6 @@ namespace Ponyeo {
         public GameObject mapPickup,mapSparkle;
         public bool HasMap {get;private set;}
         bool mapOpen;
-        const string mapKey=checkpoint+".map";
         const string firstFloorMapName="명숙 병원 1F 약도";
 
         // Use the map's world size and height even on tilted cards and scaled props.
@@ -129,7 +128,7 @@ namespace Ponyeo {
             PlayItemPickup(ItemView.Map);
             RefreshMapPickup();
             paper.SetPositionAndRotation(paperRest,paperRotation);
-            if(ReadControls){PlayerPrefs.SetInt(mapKey,1);PlayerPrefs.Save();}
+            if(ReadControls){progress.map=1;MarkProgressChanged();}
             float yaw=player.yaw,pitch=player.pitch;
             player.Teleport(stand);
             player.yaw=yaw;player.pitch=pitch;
@@ -312,13 +311,11 @@ namespace Ponyeo {
             }
         }
 
-        const string hallKey=checkpoint+".knownHallBlocks";
-        const string clinicCrossKey=checkpoint+".clinicCross";
         bool clinicCross;
         void MarkClinicBlocked(bool marked){
             if(clinicCross==marked)return;
             clinicCross=marked;
-            if(ReadControls){PlayerPrefs.SetInt(clinicCrossKey,marked?1:0);PlayerPrefs.Save();}
+            if(ReadControls){progress.clinicCross=marked?1:0;MarkProgressChanged();}
         }
         int knownHallBlocks;
         void CheckHallBlocks(){
@@ -355,12 +352,11 @@ namespace Ponyeo {
                    Seen(-.22f,top)||Seen(.22f,top)||FrontRow())knownHallBlocks|=bit;
             }
             if(before!=knownHallBlocks&&ReadControls){
-                PlayerPrefs.SetInt(hallKey,knownHallBlocks);
-                PlayerPrefs.Save();
+                progress.knownHallBlocks=knownHallBlocks;
+                MarkProgressChanged();
             }
         }
 
-        const string roomMarksKey=checkpoint+".roomMarks";
         int knownRoomMarks;
         readonly System.Collections.Generic.List<(int bit,Transform mark,int glyph,Vector2 label,Vector2 offset)> roomMarks=new();
 
@@ -426,8 +422,8 @@ namespace Ponyeo {
                 }
                 knownRoomMarks|=bit;
                 if(ReadControls){
-                    PlayerPrefs.SetInt(roomMarksKey,knownRoomMarks);
-                    PlayerPrefs.Save();
+                    progress.roomMarks=knownRoomMarks;
+                    MarkProgressChanged();
                 }
             }finally{
                 Destroy(sketch.texture);
@@ -525,7 +521,7 @@ namespace Ponyeo {
                 }
                 foreach(var entry in clinicLocks){
                     if(entry.Key==scopeOne&&entry.Key.Braced)DoorMark(entry.Key,MapInk.Cross);
-                    else if((knownLocks&entry.Value)!=0)DoorMark(entry.Key,MapInk.Padlock);
+                    else if(knownLocks.Contains(entry.Value)||chains.TryGetValue(entry.Key,out var chain)&&knownLocks.Contains(chain.id))DoorMark(entry.Key,MapInk.Padlock);
                 }
                 return;
             }
@@ -538,22 +534,22 @@ namespace Ponyeo {
             }
             if(PharmacyBroken)DoorMark(pharmacy,MapInk.Cross);
             if(clinicCross)DoorMark(clinicEntrance,MapInk.Cross);
-            if((knownLocks&DoorLock.Emergency)!=0)DoorMark(emergencyLink,MapInk.Padlock);
-            if((knownLocks&DoorLock.Reception)!=0)DoorMark(receptionExit,MapInk.Padlock);
-            if((knownLocks&DoorLock.TreatmentWest)!=0)DoorMark(treatmentWest,MapInk.Padlock);
-            if((knownLocks&DoorLock.TreatmentSouth)!=0)DoorMark(treatmentSouth,MapInk.Padlock);
-            if((knownLocks&DoorLock.ExamWest)!=0)DoorMark(examWest,MapInk.Padlock);
-            if((knownLocks&DoorLock.ExamNorth)!=0)DoorMark(examNorth,MapInk.Padlock);
-            if((knownLocks&DoorLock.InjectionWest)!=0)DoorMark(injectionWest,MapInk.Padlock);
-            if((knownLocks&DoorLock.Dispensary)!=0)DoorMark(dispensaryLink,MapInk.Padlock);
-            if((knownLocks&DoorLock.Generator)!=0)DoorMark(generatorDoor,MapInk.Padlock);
-            if((knownLocks&DoorLock.Electrical)!=0)DoorMark(electricalDoor,MapInk.Padlock);
-            if((knownLocks&DoorLock.Storage)!=0)DoorMark(storageDoor,MapInk.Padlock);
+            if(knownLocks.Contains(DoorId.Emergency))DoorMark(emergencyLink,MapInk.Padlock);
+            if(knownLocks.Contains(DoorId.Reception))DoorMark(receptionExit,MapInk.Padlock);
+            if(knownLocks.Contains(DoorId.TreatmentWest))DoorMark(treatmentWest,MapInk.Padlock);
+            if(knownLocks.Contains(DoorId.TreatmentSouth))DoorMark(treatmentSouth,MapInk.Padlock);
+            if(knownLocks.Contains(DoorId.ExamWest))DoorMark(examWest,MapInk.Padlock);
+            if(knownLocks.Contains(DoorId.ExamNorth))DoorMark(examNorth,MapInk.Padlock);
+            if(knownLocks.Contains(DoorId.InjectionWest))DoorMark(injectionWest,MapInk.Padlock);
+            if(knownLocks.Contains(DoorId.Dispensary))DoorMark(dispensaryLink,MapInk.Padlock);
+            if(knownLocks.Contains(DoorId.Generator))DoorMark(generatorDoor,MapInk.Padlock);
+            if(knownLocks.Contains(DoorId.Electrical))DoorMark(electricalDoor,MapInk.Padlock);
+            if(knownLocks.Contains(DoorId.Storage))DoorMark(storageDoor,MapInk.Padlock);
             // Map ownership is restored by both checkpoints and chapter skips.
             var upstairs=PlanPoint(1,42);
             if(HasMap)Stamp(MapInk.Destination,upstairs+new Vector2(0,-35),56,72);
-            if((knownLocks&DoorLock.Upstairs)!=0)Stamp(MapInk.Padlock,upstairs+new Vector2(49,-24),52,54);
-            if((knownLocks&DoorLock.StorageLink)!=0)DoorMark(storageLink,MapInk.Padlock);
+            if(knownLocks.Contains(DoorId.Upstairs))Stamp(MapInk.Padlock,upstairs+new Vector2(49,-24),52,54);
+            if(knownLocks.Contains(DoorId.StorageLink))DoorMark(storageLink,MapInk.Padlock);
         }
 
         // Derive the ink from saved puzzle outcomes. Empty rooms never auto-complete.
@@ -563,14 +559,14 @@ namespace Ponyeo {
             2=>pawnLocation==pawnInBag,
             3=>safeState>=SafeState.CarryingKey&&records.Contains(RecordId.Letter),
             4=>PatientGimmickCleared,
-            5=>(releasedDoors&guardDoors)==guardDoors&&records.Contains(RecordId.DutyLog)&&records.Contains(RecordId.GuardPhoto),
+            5=>AllGuardKeys&&records.Contains(RecordId.DutyLog)&&records.Contains(RecordId.GuardPhoto),
             6=>PharmacyBroken&&records.Contains(RecordId.PharmacyNote)&&trialState>=TrialState.Open,
             7=>lab.Complete,
             8=>HasRustyExamKey||lab.Complete,
             9=>HasParkBadge&&records.Contains(RecordId.Appeal),
-            10=>(releasedDoors&(DoorLock.TreatmentWest|DoorLock.TreatmentSouth))==(DoorLock.TreatmentWest|DoorLock.TreatmentSouth),
+            10=>releasedDoors.Contains(DoorId.TreatmentWest)&&releasedDoors.Contains(DoorId.TreatmentSouth),
             11=>LoungeSeen,
-            15=>(releasedDoors&DoorLock.StorageLink)!=0,
+            15=>releasedDoors.Contains(DoorId.StorageLink),
             _=>false
         };
 

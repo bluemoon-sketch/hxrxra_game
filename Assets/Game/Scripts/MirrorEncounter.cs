@@ -102,8 +102,8 @@ namespace Ponyeo {
 
                 // Restore the live reflection before the first illuminated frame.
                 SetMarkedPane(1+level*2+pane);
-                PlayerPrefs.SetInt(mirrorKey,markedPane);
-                PlayerPrefs.Save();
+                progress.mirror=markedPane;
+                MarkProgressChanged();
                 view.clearFlags=clear;
                 view.backgroundColor=background;
                 view.cullingMask=mask;

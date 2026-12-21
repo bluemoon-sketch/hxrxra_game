@@ -11,7 +11,6 @@ namespace Ponyeo {
         enum InventoryTab { Items, Records, Keys, Gallery }
         InventoryTab inventoryTab;
         enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge, PharmacyKey, StorageKey, InjectionKey, Medicine, GeneratorKey, Fuse, Knight, PediatricKey, EndoscopyKey, DiamondRing }
-        const string cheeseKey=checkpoint+".cheese";
         const int startingCheese=20,cheeseHealing=50;
         int cheeseCount=startingCheese;
         Texture2D cheeseIcon;
@@ -38,6 +37,7 @@ namespace Ponyeo {
         const string torchName="손전등",crowbarName="깨살 1호",cuttersName="깨살 3호";
         readonly Queue<(GUIContent name,GUIContent suffix,Texture2D icon,Rect uv,bool pawn,RecordId? record)> acquisitions=new();
         float acquisitionElapsed;
+        int acquisitionFrame=-1;
         Texture2D acquisitionFade;
         [System.NonSerialized] GUIStyle pickupName,pickupText,pickupHint;
 
@@ -78,6 +78,24 @@ namespace Ponyeo {
         void DrawAcquisition(){
             if(acquisitions.Count==0||Event.current.type!=EventType.Repaint)return;
             PrepareAcquisition();
+            const float duration=2f,enter=.24f,exit=.25f;
+            // Only accumulate consecutive visible frames, even while the game is paused.
+            if(acquisitionFrame==Time.frameCount-1)acquisitionElapsed+=Mathf.Min(Time.unscaledDeltaTime,.1f);
+            acquisitionFrame=Time.frameCount;
+            if(acquisitionElapsed>=duration){
+                acquisitions.Dequeue();
+                acquisitionElapsed=0;
+                acquisitionFrame=-1;
+                return;
+            }
+
+            float t=acquisitionElapsed;
+            float arrive=Mathf.Clamp01(t/enter);
+            float leave=Mathf.Clamp01((t-duration+exit)/exit);
+            float alpha=Mathf.SmoothStep(0,1,arrive)*Mathf.SmoothStep(1,0,leave);
+            float offset=-14*Mathf.Pow(1-arrive,3)-10*leave*leave;
+            float hintAlpha=Mathf.SmoothStep(0,1,(t-.05f)/(enter-.05f))*Mathf.SmoothStep(1,0,leave*1.22f);
+            if(alpha<=0)return;
             GUI.color=GUI.contentColor=Color.white;
             var notice=acquisitions.Peek();
             float textWidth=Mathf.Ceil(pickupName.CalcSize(notice.name).x);
@@ -85,15 +103,16 @@ namespace Ponyeo {
             float suffixWidth=Mathf.Ceil(pickupText.CalcSize(notice.suffix).x);
             float content=iconSize+gap*2+textWidth+suffixWidth;
             float width=Mathf.Max(480,content/.62f);
-            float top=displayedBoss&&displayedBoss.HP>0?72:48;
+            float top=(displayedBoss&&displayedBoss.HP>0?72:48)+offset;
             var bar=new Rect(640-width*.5f,top,width,64);
-            GUI.color=new Color(.025f,.042f,.062f,.96f);
+            GUI.color=new Color(.025f,.042f,.062f,.96f*alpha);
             GUI.DrawTexture(bar,acquisitionFade);
-            GUI.color=new Color(.85f,.89f,.92f,.25f);
+            GUI.color=new Color(.85f,.89f,.92f,.25f*alpha);
             GUI.DrawTexture(new Rect(bar.x,top,width,1),acquisitionFade);
-            GUI.color=new Color(rose.r,rose.g,rose.b,.78f);
-            GUI.DrawTexture(new Rect(bar.x,bar.yMax-1,width,1),acquisitionFade);
-            GUI.color=Color.white;
+            float lineWidth=width*Mathf.SmoothStep(.35f,1,t/.32f);
+            GUI.color=new Color(rose.r,rose.g,rose.b,.78f*alpha);
+            GUI.DrawTexture(new Rect(bar.center.x-lineWidth*.5f,bar.yMax-1,lineWidth,1),acquisitionFade);
+            GUI.color=GUI.contentColor=new Color(1,1,1,alpha);
 
             float x=640-content*.5f;
             var center=new Vector2(x+iconSize*.5f,bar.center.y);
@@ -103,22 +122,19 @@ namespace Ponyeo {
                 DrawRecordPreview(id,paper);
             }else DrawPickupIcon(notice.icon,notice.uv,notice.pawn,center,iconSize);
             x+=iconSize+gap;
-            SafeRect(new Rect(x,bar.center.y-10,1,20),new Color(.78f,.84f,.9f,.36f));
+            SafeRect(new Rect(x,bar.center.y-10,1,20),new Color(.78f,.84f,.9f,.36f*alpha));
             x+=gap;
             OptionText(new Rect(x,top,textWidth,bar.height),notice.name.text,pickupName,rose);
             OptionText(new Rect(x+textWidth,top,suffixWidth,bar.height),notice.suffix.text,pickupText,Color.white);
 
             var key=new Rect(580,bar.yMax+15,45,28);
-            DrawKeycap(key,"TAB",15);
+            GUI.contentColor=new Color(1,1,1,hintAlpha);
+            DrawKeycap(key,"TAB",15,hintAlpha);
             var hint=new Rect(key.xMax+10,key.y,65,key.height);
             OptionText(new Rect(hint.x+1,hint.y+2,hint.width,hint.height),"인벤토리",pickupHint,Color.black);
             OptionText(hint,"인벤토리",pickupHint,Color.white);
 
-            acquisitionElapsed+=Time.unscaledDeltaTime;
-            if(acquisitionElapsed>=2f){
-                acquisitions.Dequeue();
-                acquisitionElapsed=0;
-            }
+            GUI.contentColor=Color.white;
         }
 
         void SelectInventoryTab(InventoryTab tab){
@@ -170,13 +186,13 @@ namespace Ponyeo {
 
         void CollectKeys(){
             foreach(var key in guardKeys)
-                if((releasedDoors&key.door)!=0)inventory.Add(InventoryItem(key.view));
-            if((releasedDoors&DoorLock.Pediatrics)!=0)inventory.Add(InventoryItem(ItemView.PediatricKey));
-            if((releasedDoors&scopeLocks)==scopeLocks)inventory.Add(InventoryItem(ItemView.EndoscopyKey));
+                if(releasedDoors.Contains(key.door))inventory.Add(InventoryItem(key.view));
+            if(releasedDoors.Contains(DoorId.Pediatrics))inventory.Add(InventoryItem(ItemView.PediatricKey));
+            if(releasedDoors.Contains(DoorId.Endoscopy2Hall))inventory.Add(InventoryItem(ItemView.EndoscopyKey));
             if(HasRustyExamKey)inventory.Add(InventoryItem(ItemView.RustyExamKey));
             if(lab.Complete)inventory.Add(InventoryItem(ItemView.CleanExamKey));
             if(safeState>=SafeState.CarryingKey)inventory.Add(InventoryItem(ItemView.EmergencyKey));
-            if((releasedDoors&DoorLock.Generator)!=0)inventory.Add(InventoryItem(ItemView.GeneratorKey));
+            if(releasedDoors.Contains(DoorId.Generator))inventory.Add(InventoryItem(ItemView.GeneratorKey));
         }
 
         void CollectItems(){
@@ -302,7 +318,7 @@ namespace Ponyeo {
                 Graphics.Blit(art,pawnIcon,uv.size,uv.position);
                 RenderTexture.active=previous;
             }
-            GUI.DrawTexture(icon,pawnIcon,ScaleMode.StretchToFill,true,0,Color.white,0,size*.5f);
+            GUI.DrawTexture(icon,pawnIcon,ScaleMode.StretchToFill,true,0,GUI.color,0,size*.5f);
         }
 
         void DrawInventoryInfo(){

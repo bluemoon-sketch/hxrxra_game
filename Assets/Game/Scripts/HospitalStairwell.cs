@@ -53,23 +53,23 @@ namespace Ponyeo {
         void PrepareStairwell(){
             LightSecondFloor();
             // Keep each entrance independently discoverable on the 2F map.
-            clinicLocks.Add(ClinicDoor(-8.5f,28.5f),DoorLock.CT);
-            ChainDoor(ClinicDoor(-5.5f,35.5f),DoorLock.MedicineChain);
-            ChainDoor(ClinicDoor(-11.6f,35.5f),DoorLock.PediatricChain|DoorLock.Pediatrics);
-            clinicLocks.Add(ClinicDoor(8.5f,27.7f),DoorLock.OrthoNorth);
-            clinicLocks.Add(ClinicDoor(8.5f,22.2f),DoorLock.OrthoSouth);
+            clinicLocks.Add(ClinicDoor(-8.5f,28.5f),DoorId.CT);
+            ChainDoor(ClinicDoor(-5.5f,35.5f),DoorId.MedicineChain);
+            ChainDoor(ClinicDoor(-11.6f,35.5f),DoorId.PediatricChain,DoorId.Pediatrics);
+            clinicLocks.Add(ClinicDoor(8.5f,27.7f),DoorId.OrthoNorth);
+            clinicLocks.Add(ClinicDoor(8.5f,22.2f),DoorId.OrthoSouth);
             scopeHall=ClinicDoor(5,27.7f);
             scopeExit=ClinicDoor(-5,27.7f);
-            clinicLocks.Add(scopeHall,DoorLock.Endoscopy2Hall);
-            clinicLocks.Add(ClinicDoor(-2.5f,15),DoorLock.DressingNorth);
+            clinicLocks.Add(scopeHall,DoorId.Endoscopy2Hall);
+            clinicLocks.Add(ClinicDoor(-2.5f,15),DoorId.DressingNorth);
             PrepareScopeAccess(ClinicDoor(-2.5f,24.5f),ClinicDoor(2.5f,24.5f));
             theatreDoor=ClinicDoor(10.5f,15);
-            clinicLocks.Add(theatreDoor,DoorLock.Theatre);
+            clinicLocks.Add(theatreDoor,DoorId.Theatre);
             theatrePad=WardProp.Place(theatreDoor.transform,"PowerPad",
                 new Vector3(-theatreDoor.span*.5f-.36f,1.22f,.13f),0,1,false,Vector3.one);
-            PrepareBoards(ClinicDoor(7,35.5f),DoorLock.NeurologyBoards,true);
+            PrepareBoards(ClinicDoor(7,35.5f),DoorId.NeurologyBoards,true);
             thoracicDoor=ClinicDoor(12.7f,35.5f);
-            PrepareBoards(thoracicDoor,DoorLock.ThoracicBoards,true);
+            PrepareBoards(thoracicDoor,DoorId.ThoracicBoards,true);
             stairwell=Instantiate(Resources.Load<GameObject>("Stairwell"),transform,false).transform;
             for(int i=0;i<floors.Length;i++){
                 var floor=floors[i].transform;
@@ -185,7 +185,7 @@ namespace Ponyeo {
             }
         }
 
-        const string knightKey=checkpoint+".knight",knightName="나이트 문양의 칩";
+        const string knightName="나이트 문양의 칩";
         bool hasKnight;
         Texture2D knightArt;
         Material knightPrint;

@@ -4,8 +4,6 @@ using UnityEngine.Rendering;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const string badgeKey=checkpoint+".staffBadge221";
-        const string badgeFirstKey=checkpoint+".badgeBeforeSujin";
         bool badgeBeforeSujin;
         public bool HasStaffBadge {get;private set;}
         bool inspectingItem;
@@ -127,11 +125,11 @@ namespace Ponyeo {
                 ReleaseDoor(guardKeys[key].door,guardKeyCheckpoint);
                 PlayItemPickup(rotatingItem);
             }else if(rotatingItem==ItemView.PediatricKey){
-                ReleaseDoor(DoorLock.Pediatrics);
+                ReleaseDoor(DoorId.Pediatrics);
                 PlayItemPickup(rotatingItem);
                 BeginCrawlerEncounter();
             }else if(rotatingItem==ItemView.EndoscopyKey){
-                ReleaseDoor(scopeLocks);
+                ReleaseDoor(DoorId.Endoscopy2Hall);
                 PlayItemPickup(rotatingItem);
             }else if(rotatingItem==ItemView.DiamondRing){
                 RememberLoot(CrawlerLoot.Ring);
@@ -147,12 +145,12 @@ namespace Ponyeo {
             }else if(rotatingItem==ItemView.RustyExamKey){
                 SetRustyExamKey(true);
                 PlayItemPickup(rotatingItem);
-                if(ReadControls){PlayerPrefs.SetInt(examKeySave,1);PlayerPrefs.Save();}
+                if(ReadControls){progress.rustyExamKey=1;MarkProgressChanged();}
                 opening.Begin(player,ArrivalDialogue.Scene.RustyExamKey);
             }else if(rotatingItem==ItemView.Badge){
                 SetStaffBadge(true);
                 PlayItemPickup(rotatingItem);
-                if(ReadControls){PlayerPrefs.SetInt(badgeKey,1);PlayerPrefs.Save();}
+                if(ReadControls){progress.staffBadge=1;MarkProgressChanged();}
                 opening.Begin(player,pawnLocation!=0?ArrivalDialogue.Scene.BadgeAfterSujin:ArrivalDialogue.Scene.StaffBadge);
             }
         }

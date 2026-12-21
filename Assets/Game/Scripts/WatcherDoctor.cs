@@ -3,7 +3,6 @@ using System.Collections;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const string watcherKey=checkpoint+".watcher";
         internal bool watcherAwake;
         bool watcherStrike;
         WatcherDoctor internist;

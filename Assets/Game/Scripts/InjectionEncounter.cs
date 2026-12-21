@@ -32,7 +32,6 @@ namespace Ponyeo {
     }
 
     public sealed partial class HospitalTour {
-        const string parkBadgeKey=checkpoint+".park117";
         public bool HasParkBadge {get;private set;}
         Texture2D parkArt,appealArt;
         Material parkPrint;
@@ -451,7 +450,7 @@ namespace Ponyeo {
                 HasParkBadge=true;
                 PlayItemPickup(ItemView.ParkBadge);
                 appealGlow.SetActive(true);
-                if(ReadControls){PlayerPrefs.SetInt(parkBadgeKey,1);PlayerPrefs.Save();}
+                if(ReadControls){progress.parkBadge=1;MarkProgressChanged();}
                 opening.Begin(player,ArrivalDialogue.Scene.ParkBadge);
                 while(opening.BlocksInput){
                     if(opening.Line>=2){

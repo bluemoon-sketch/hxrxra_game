@@ -182,7 +182,7 @@ namespace Ponyeo {
             titleChoice=choice;
             switch(choice){
                 case 0:
-                    if(PlayerPrefs.HasKey(checkpoint))OpenMenuPage(NewGamePrompt);
+                    if(saveStore.HasSave)OpenMenuPage(NewGamePrompt);
                     else startRequested=true;
                     break;
                 case 1:OpenMenuPage(LoadPrompt);break;

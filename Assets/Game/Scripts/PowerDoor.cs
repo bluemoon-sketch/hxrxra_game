@@ -42,7 +42,7 @@ namespace Ponyeo {
         }
 
         void OpenPowerPad(){
-            RememberTerminal(DoorLock.StorageLink);
+            RememberTerminal(DoorId.StorageLink);
             if(!powerTerminal)powerTerminal=Resources.Load<Texture2D>("Doors/PowerTerminal");
             canOpen=false;
             powerPadOpen=true;
@@ -91,7 +91,7 @@ namespace Ponyeo {
                 cues.PlayOneShot(Resources.Load<AudioClip>("Doors/PowerReject"),.18f);
                 return;
             }
-            ReleaseDoor(DoorLock.StorageLink);
+            ReleaseDoor(DoorId.StorageLink);
             ClosePowerPad();
             StartCoroutine(OpenDoor(storageLink));
         }

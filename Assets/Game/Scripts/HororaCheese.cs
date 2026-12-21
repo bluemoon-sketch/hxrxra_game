@@ -15,7 +15,6 @@ namespace Ponyeo {
         bool CanEatCheese=>!EatingCheese&&cheeseCount>0&&player.hp>0&&player.hp<100
             &&!player.Busy&&!player.TurningBack&&!InSequence&&!ViewingBoard;
 
-        const string linenCheeseKey=cheeseKey+".linen";
         const int cheesePerLoad=3;
         // Locations are save bits. Keep the four loose loads, table and shelf slots in order.
         static readonly Vector3[] linenSpots={
@@ -28,7 +27,6 @@ namespace Ponyeo {
         readonly Transform[] linenCheese=new Transform[linenSpots.Length];
         int collectedLinen;
 
-        const string ultrasoundCheeseKey=cheeseKey+".ultrasound";
         const int ultrasoundPerLoad=7;
         // Save bit order: visitor chair, linen hamper, foot of the exam table.
         static readonly Vector3[] ultrasoundSpots={
@@ -119,9 +117,9 @@ namespace Ponyeo {
 
         // Only SaveEntry commits the count and pickup locations so retries rewind both together.
         void SaveCheese(){
-            PlayerPrefs.SetInt(cheeseKey,cheeseCount);
-            PlayerPrefs.SetInt(linenCheeseKey,collectedLinen);
-            PlayerPrefs.SetInt(ultrasoundCheeseKey,collectedUltrasound);
+            progress.cheese=cheeseCount;
+            progress.linenCheese=collectedLinen;
+            progress.ultrasoundCheese=collectedUltrasound;
         }
 
         void FindCheese(){

@@ -87,10 +87,10 @@ namespace Ponyeo {
         void OpenMenuPage(int destination){
             page=destination;
             if(!MenuPromptOpen)return;
-            if(page==LoadPrompt&&PlayerPrefs.HasKey(checkpoint)){
-                int id=PlayerPrefs.GetInt(checkpoint);
-                saveLocation=id==scopeTwoCheckpoint?LegacySaveLocation(id):PlayerPrefs.GetString(locationKey,LegacySaveLocation(id));
-                saveTime=PlayerPrefs.GetString(saveTimeKey,"기록 없음");
+            if(page==LoadPrompt&&saveStore.HasSave){
+                int id=saveStore.Checkpoint;
+                saveLocation=id==scopeTwoCheckpoint||string.IsNullOrEmpty(saveStore.Location)?LegacySaveLocation(id):saveStore.Location;
+                saveTime=string.IsNullOrEmpty(saveStore.SavedAt)?"기록 없음":saveStore.SavedAt;
             }
             confirmSelected=false;
             promptPointer=null;
@@ -110,7 +110,7 @@ namespace Ponyeo {
                     break;
                 case TitlePrompt:Restart(EntryMode.NewGame);break;
                 case QuitPrompt:Quit();break;
-                case LoadPrompt when PlayerPrefs.HasKey(checkpoint):
+                case LoadPrompt when saveStore.HasSave:
                     if(onTitle){
                         // Let the title and its music fade together before reloading the scene.
                         page=0;
@@ -135,7 +135,7 @@ namespace Ponyeo {
         }
         void DrawMenuPrompt(){
             PreparePauseArt();
-            bool canConfirm=page!=LoadPrompt||PlayerPrefs.HasKey(checkpoint);
+            bool canConfirm=page!=LoadPrompt||saveStore.HasSave;
             bool warning=page==NewGamePrompt||(page==LoadPrompt&&canConfirm&&!onTitle);
             var (icon,question)=page switch{
                 NewGamePrompt=>(0,"처음부터 시작할까요?"),

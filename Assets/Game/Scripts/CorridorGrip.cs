@@ -4,7 +4,6 @@ using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const string gripKey=checkpoint+".corridorGrip";
         const int gripTaps=GripGauge.RequiredClicks;
         Transform grabBed;
         CorridorPatients corridorPatients;
@@ -261,7 +260,7 @@ namespace Ponyeo {
                 }
                 if(counterHit&&!ending&&player.hp>0&&level==1){
                     escapedGrip=true;
-                    if(ReadControls){PlayerPrefs.SetInt(gripKey,1);PlayerPrefs.Save();}
+                    if(ReadControls){progress.corridorGrip=1;MarkProgressChanged();}
                 }
             }finally{
                 loop.Stop();

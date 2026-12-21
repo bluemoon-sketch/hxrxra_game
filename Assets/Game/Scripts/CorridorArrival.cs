@@ -67,7 +67,6 @@ namespace Ponyeo {
     }
 
     public sealed partial class HospitalTour {
-        const string bedsSeenKey=checkpoint+".landingBeds";
         bool bedsSeen,showingBeds;
         int restless=-1;
         float restDelay;
@@ -188,7 +187,7 @@ namespace Ponyeo {
                     yield return null;
                 }
                 bedsSeen=true;
-                if(ReadControls){PlayerPrefs.SetInt(bedsSeenKey,1);PlayerPrefs.Save();}
+                if(ReadControls){progress.landingBeds=1;MarkProgressChanged();}
             }finally{
                 showingBeds=false;
                 view.fieldOfView=fov;

@@ -24,7 +24,7 @@ namespace Ponyeo {
             PrepareBarricade();
             scopeOne.Swing(0,-1);
             scopeOne.Braced=true;
-            knownLocks|=DoorLock.ScopeOne;
+            knownLocks.Add(DoorId.ScopeOne);
             scopeDrawers.SetPositionAndRotation(drawersAtDoor,Quaternion.Euler(0,90,0));
             scopeCabinet.SetPositionAndRotation(scopesAtDoor,Quaternion.identity);
             Physics.SyncTransforms();

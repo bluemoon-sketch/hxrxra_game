@@ -117,7 +117,6 @@ namespace Ponyeo {
     }
 
     public sealed partial class HospitalTour {
-        const string wardenKey=checkpoint+".wardenGone";
         bool wardenGone,wardenStaged;
         WardenThrowKind throwKind;
         BreachedDoor storageWreck;

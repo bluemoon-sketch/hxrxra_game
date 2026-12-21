@@ -16,7 +16,7 @@ namespace Ponyeo {
             var light=glint.GetComponentInChildren<Light>();
             light.transform.localPosition=Vector3.forward*.95f;
             light.intensity*=.10f;
-            pediatricKey.gameObject.SetActive((releasedDoors&DoorLock.Pediatrics)==0);
+            pediatricKey.gameObject.SetActive(!releasedDoors.Contains(DoorId.Pediatrics));
 
             PrepareCrawlerRewards();
             parkJournal=thoracic.transform.Find("Radiography/LabPapers");

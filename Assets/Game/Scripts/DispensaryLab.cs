@@ -4,8 +4,7 @@ using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const string labSave=checkpoint+".dispensaryLab";
-        const DoorLock examKeyDoors=DoorLock.ExamWest|DoorLock.ExamNorth;
+        static readonly DoorId[] examKeyDoors={DoorId.ExamWest,DoorId.ExamNorth};
         const int firstBottle=2,basin=8;
         enum Reagent { Citrate, Glycerin, Water, Glucose, Starch, Edta }
 
@@ -89,9 +88,9 @@ namespace Ponyeo {
         void SaveLab(){
             RefreshLab();
             if(!ReadControls)return;
-            PlayerPrefs.SetInt(labSave,lab.Save);
-            PlayerPrefs.SetInt(examKeySave,HasRustyExamKey?1:0);
-            PlayerPrefs.Save();
+            progress.lab=lab.Save;
+            progress.rustyExamKey=HasRustyExamKey?1:0;
+            MarkProgressChanged();
         }
 
         void FindLabItems(){
@@ -150,7 +149,8 @@ namespace Ponyeo {
                 lab.Select(basin,HasRustyExamKey);
                 SetRustyExamKey(false);
                 SaveLab();
-                ReleaseDoor(examKeyDoors);
+                foreach(var door in examKeyDoors)Unlock(door);
+                SaveReleasedDoors();
                 PlayItemPickup(ItemView.CleanExamKey);
             }finally{
                 Destroy(key);

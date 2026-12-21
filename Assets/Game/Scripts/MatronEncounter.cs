@@ -187,7 +187,6 @@ namespace Ponyeo {
     }
 
     public sealed partial class HospitalTour {
-        const string loungeKey=checkpoint+".lounge";
         public bool LoungeSeen {get;private set;}
         HospitalDoor loungeSouth,loungeNorth,loungeWest;
         WardMonster matron;
@@ -469,7 +468,7 @@ namespace Ponyeo {
                     yield return null;
                 }
                 LoungeSeen=true;
-                if(ReadControls){PlayerPrefs.SetInt(loungeKey,1);PlayerPrefs.Save();}
+                if(ReadControls){progress.lounge=1;MarkProgressChanged();}
             }finally{
                 if(opening.Active&&opening.TimedByLounge)
                     while(opening.Active)opening.Next();

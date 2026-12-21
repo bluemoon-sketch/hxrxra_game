@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const string peekKey=checkpoint+".clinicPeek";
         const float peekDistance=8.1f, retreatDistance=2.65f;
         bool peekFinished;
         Transform peekRoot,peekChest,peekHead,peekLeft,peekRight;
@@ -27,8 +26,8 @@ namespace Ponyeo {
             PosePeek(Phase(Time.time-peekStarted,.12f,.94f));
             if(delta.sqrMagnitude>retreatDistance*retreatDistance)return false;
             peekFinished=true;
-            PlayerPrefs.SetInt(peekKey,1);
-            PlayerPrefs.Save();
+            progress.clinicPeek=1;
+            MarkProgressChanged();
             StartCoroutine(WithdrawWarden());
             return true;
         }
