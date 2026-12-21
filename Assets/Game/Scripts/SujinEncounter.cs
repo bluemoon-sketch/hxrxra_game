@@ -278,13 +278,23 @@ namespace Ponyeo {
                 }
                 player.SetPlayerVisible(false);
                 sujinFx=new SujinDistortion(view);
+                var surface=actor.GetComponentInChildren<SkinnedMeshRenderer>();
+                var props=new MaterialPropertyBlock();
+                surface.GetPropertyBlock(props);
+                void Smile(float amount){
+                    props.SetFloat("_Smile",amount);
+                    surface.SetPropertyBlock(props);
+                }
+                const float turnEnd=1.48f, smileStart=turnEnd+.50f, smileEnd=smileStart+1f;
+                const float firstSmile=.56f;
                 bool snapped=false;
-                for(float t=0;t<2.07f;t+=Time.deltaTime){
+                for(float t=0;t<smileEnd+.24f;t+=Time.deltaTime){
                     float push=Ease(t,0,1.89f);
                     sobs.volume=1-Ease(t,0,.36f);
                     if(!snapped&&t>=1.05f){snapped=true;Sound("SujinNeck");}
-                    float turn=61*Ease(t,.34f,.96f)+130*Ease(t,1.05f,1.26f)-6*Ease(t,1.26f,1.48f);
+                    float turn=61*Ease(t,.34f,.96f)+130*Ease(t,1.05f,1.26f)-6*Ease(t,1.26f,turnEnd);
                     Twist(turn,14*Ease(t,1.36f,1.93f));
+                    if(t>=smileStart)Smile(firstSmile*Ease(t,smileStart,smileEnd));
                     Shot(spot+toPlayer*(1.7f-.54f*push)+Vector3.up*1.58f,
                         skull.position+Vector3.up*Mathf.Lerp(-.11f,.055f,push),39-9*push,-3*push);
                     float crackle=.36f*Ease(t,.67f,.72f)*(1-Ease(t,.73f,.81f))
@@ -301,6 +311,8 @@ namespace Ponyeo {
                 sobs.volume=1;
                 sobs.Route(SoundBus.BGM);
                 sobs.clip=Resources.Load<AudioClip>("Foley/SujinPulse");
+                var snapRight=Resources.Load<AudioClip>("Foley/SujinSnapRight");
+                var snapLeft=Resources.Load<AudioClip>("Foley/SujinSnapLeft");
                 var lunge=Resources.Load<AudioClip>("Foley/SujinLunge");
                 sujinYelp=Resources.Load<Texture2D>("HororaArarak");
                 player.SetPlayerVisible(true);
@@ -315,8 +327,17 @@ namespace Ponyeo {
                 player.SetPlayerVisible(false);
                 var lens=spot+toPlayer*2.53f+Vector3.up*1.43f;
                 var fullBody=spot+Vector3.up*1.03f;
-                // Let the torso catch up to the head, keeping her gaze on Horora.
-                for(float t=0;t<.93f;t+=Time.deltaTime){
+                // Overlap the heartbeat with the torso turn so the first step comes
+                // sooner without cutting the pulse short or speeding up the gait.
+                const float turnDuration=.93f, overlap=.75f;
+                float elapsed=overlap-turnDuration;
+                bool pulseStarted=false;
+                for(;elapsed<overlap;elapsed+=Time.deltaTime){
+                    float t=elapsed+turnDuration-overlap;
+                    if(!pulseStarted && elapsed>=0){
+                        pulseStarted=true;
+                        if(sobs.clip)sobs.Play();
+                    }
                     float turn=45*Ease(t,.04f,.35f)+135*Ease(t,.33f,.70f);
                     actor.rotation=Quaternion.AngleAxis(turn,Vector3.up)*facing;
                     Twist(185-turn,14-11*Ease(t,.43f,.83f));
@@ -325,7 +346,6 @@ namespace Ponyeo {
                 }
                 actor.rotation=Quaternion.LookRotation(toPlayer);
 
-                // Lift the right hand from the elbow, with the wrist trailing behind.
                 var elbow=Bone("RightLowerArm");
                 var fingers=Bone("RightMiddleProximal");
                 var elbowRest=elbow.localRotation;
@@ -370,23 +390,34 @@ namespace Ponyeo {
                 var launch=Walk(attackAt);
                 var closeLens=launch+toPlayer*1.5f+Vector3.up*1.54f;
                 var stare=launch+Vector3.up*1.48f;
-                var surface=actor.GetComponentInChildren<SkinnedMeshRenderer>();
-                var props=new MaterialPropertyBlock();
-                surface.GetPropertyBlock(props);
                 // Counter the roll baked into the hover pose so both eyes level out on the snap.
                 Twist(5,0);
                 var across=right.position-left.position;
                 if(Vector3.Dot(across,side)<0)across=-across;
                 float levelRoll=-Mathf.Atan2(across.y,Vector3.Dot(across,side))*Mathf.Rad2Deg;
-                const float straighten=2.92f;
-                if(sobs.clip)sobs.Play();
-                float elapsed=0;
+                const float snapAt=overlap+.26f, peak=snapAt+.14f, straighten=2.92f;
+                const float raiseAt=overlap+.35f, reverseAt=3.72f, reversePeak=reverseAt+.14f;
+                bool rightPlayed=false,leftPlayed=false;
                 for(;elapsed<attackAt;elapsed+=Time.deltaTime){
                     float t=elapsed;
-                    float cant=Mathf.Lerp(3,levelRoll+27,Ease(t,.23f,1.36f));
-                    cant=Mathf.Lerp(cant,levelRoll,Ease(t,straighten,straighten+.085f));
-                    props.SetFloat("_Smile",Ease(t,straighten+.30f,4.82f));
-                    surface.SetPropertyBlock(props);
+                    // Each clip has a short lead-in before the crack at mid-swing.
+                    if(!rightPlayed && t>=snapAt){
+                        rightPlayed=true;
+                        if(snapRight)cues.PlayOneShot(snapRight);
+                    }
+                    if(!leftPlayed && t>=reverseAt){
+                        leftPlayed=true;
+                        if(snapLeft)cues.PlayOneShot(snapLeft);
+                    }
+                    // Snap past the resting tilt, recoil once, then hold the stare.
+                    float cant=Mathf.Lerp(3,levelRoll+38,Ease(t,snapAt,peak));
+                    cant-=11*Ease(t,peak,peak+.19f);
+                    // Keep a slight tilt through the first step, then whip across before footfall.
+                    cant=Mathf.Lerp(cant,levelRoll+9,Ease(t,straighten,straighten+.34f));
+                    cant=Mathf.Lerp(cant,levelRoll-37,Ease(t,reverseAt,reversePeak));
+                    cant+=11*Ease(t,reversePeak,reversePeak+.18f);
+                    cant=Mathf.Lerp(cant,levelRoll,Ease(t,4.76f,attackAt));
+                    Smile(Mathf.Lerp(firstSmile,1f,Ease(t,straighten,4.82f)));
                     float step=Ease(t,3.05f,4.04f),lift=Mathf.Sin(Mathf.PI*step);
                     actor.position=Walk(t);
                     // Unroll the toe-down hover pose into a flat step without driving
@@ -395,12 +426,16 @@ namespace Ponyeo {
                     Plant(0,anchors[0]+toPlayer*(.49f*step)+Vector3.up*(.023f*lift-.081f*heel),-12*lift-28*heel);
                     float next=Ease(t,4.07f,5.59f),swing=Mathf.Sin(Mathf.PI*next);
                     Plant(1,anchors[1]+toPlayer*(.64f*next)+Vector3.up*(.046f*swing-.052f*next),-16*next-8*swing);
+                    // Leave the left arm hanging until the lunge.
                     shoulders[1].localRotation=rest[1];
                     elbow.localRotation=elbowRest;
                     wrists[1].localRotation=wristRest;
-                    Aim(shoulders[1],elbow,toPlayer+side*.4f-Vector3.up*.56f,Ease(t,1.36f,3.02f));
-                    Aim(elbow,wrists[1],toPlayer-side*.28f+Vector3.up*.63f,Ease(t,1.04f,2.71f));
-                    Aim(wrists[1],fingers,toPlayer-side*.19f-Vector3.up*.34f,Ease(t,1.44f,2.89f));
+                    float reach=Ease(t,raiseAt,raiseAt+.47f);
+                    float extend=Ease(t,raiseAt+.40f,straighten+.35f);
+                    float curl=Ease(t,raiseAt+.16f,raiseAt+.72f);
+                    Aim(shoulders[1],elbow,toPlayer+side*.4f-Vector3.up*.56f,.70f*reach+.30f*extend);
+                    Aim(elbow,wrists[1],toPlayer-side*.28f+Vector3.up*.63f,.86f*reach+.14f*extend);
+                    Aim(wrists[1],fingers,toPlayer-side*.19f-Vector3.up*.34f,curl);
                     Twist(5,cant);
                     float push=Ease(t,4.15f,attackAt);
                     Shot(Vector3.Lerp(lens,closeLens,push),Vector3.Lerp(fullBody,stare,push),53-10*push);

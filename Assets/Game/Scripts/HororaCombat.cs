@@ -196,16 +196,20 @@ namespace Ponyeo {
                 }
             }
             if(leftWristRest.Equals(default(Quaternion)))return;
-            // Roll the arm around its existing joint axes. Keep the hand pose
-            // and grip fixed while removing the twist from the wrist skin.
-            var hand=leftPalm.rotation;
-            var fore=hand*Quaternion.Inverse(leftWristRest);
-            fore=Quaternion.FromToRotation(fore*leftPalm.localPosition,leftPalm.position-leftElbow.position)*fore;
-            var upper=fore*Quaternion.Inverse(leftElbowRest);
-            upper=Quaternion.FromToRotation(upper*leftElbow.localPosition,leftElbow.position-leftShoulder.position)*upper;
-            leftShoulder.rotation=free?upper:Quaternion.RotateTowards(leftShoulder.rotation,upper,50);
-            leftElbow.rotation=fore;
-            leftPalm.rotation=hand;
+            AlignArmRoll(leftShoulder,leftElbow,leftPalm,leftElbowRest,leftWristRest,free);
+        }
+        // Keep the grip fixed while rolling the forearm. Also used when saving
+        // the prefab, where the runtime torch pose hasn't run yet.
+        public static void AlignArmRoll(Transform shoulder,Transform elbow,Transform palm,
+                                        Quaternion elbowRest,Quaternion wristRest,bool free=false){
+            var hand=palm.rotation;
+            var fore=hand*Quaternion.Inverse(wristRest);
+            fore=Quaternion.FromToRotation(fore*palm.localPosition,palm.position-elbow.position)*fore;
+            var upper=fore*Quaternion.Inverse(elbowRest);
+            upper=Quaternion.FromToRotation(upper*elbow.localPosition,elbow.position-shoulder.position)*upper;
+            shoulder.rotation=free?upper:Quaternion.RotateTowards(shoulder.rotation,upper,50);
+            elbow.rotation=fore;
+            palm.rotation=hand;
         }
         SkinnedMeshRenderer freeHandSkin;
         int freeHandKey=-1;

@@ -96,7 +96,8 @@ namespace Ponyeo {
                 beam.intensity=1.45f;
                 beam.transform.SetPositionAndRotation(eye,gaze);
                 view.transform.SetPositionAndRotation(eye,gaze);
-                yield return Shot(1.07f,u=>view.fieldOfView=Mathf.Lerp(45,32,1-Mathf.Pow(1-u,3)));
+                yield return Shot(.57f,u=>view.fieldOfView=Mathf.Lerp(45,32,1-Mathf.Pow(1-u,3)));
+                yield return new WaitForSeconds(.5f);
                 beam.intensity=power;
                 view.fieldOfView=lens;
                 yield return Shot(.46f,u=>Look(1-Mathf.SmoothStep(0,1,u)));
@@ -113,13 +114,10 @@ namespace Ponyeo {
 
         IEnumerator PhotographSymbols(Vector3 target){
             InSequence=true;
-            var view=player.view;
-            float lens=view.fieldOfView;
             var body=player.transform;
-            var torch=player.torchLens.Find("WardTorch");
-            bool carried=torch.gameObject.activeSelf;
-            Texture2D shot=null;
             try{
+                // Hand tracking pauses for the entire sequence, including the dialogue after the photo.
+                player.ShowEquipment(false);
                 yield return null;
                 player.SetCrouch(false);
                 var stand=new Vector3(-13.37f,body.position.y,18.88f);
@@ -159,11 +157,31 @@ namespace Ponyeo {
                 });
                 player.PlaceCamera(1);
                 yield return null;
-                yield return GlanceAtCrescent(heading);
                 opening.Begin(player,ArrivalDialogue.Scene.Luminol);
                 while(opening.BlocksInput)yield return null;
+                yield return TakeSymbolsPhoto(target);
+                if(!symbolsPhoto||(knownRoomMarks&(1<<7))!=0)yield break;
+                yield return new WaitForSeconds(.5f);
+                opening.Begin(player,ArrivalDialogue.Scene.Crescent);
+                while(opening.BlocksInput)yield return null;
+                yield return GlanceAtCrescent(heading);
+                opening.Begin(player,ArrivalDialogue.Scene.MarkDoors);
+                while(opening.BlocksInput)yield return null;
+                yield return SketchRoomMark(7);
+            }finally{
+                InSequence=false;
+                resumeFrame=Time.frameCount;
+                if(player)player.ShowEquipment(true);
+            }
+        }
 
-                player.ShowEquipment(false);
+        IEnumerator TakeSymbolsPhoto(Vector3 target){
+            var view=player.view;
+            float lens=view.fieldOfView;
+            var torch=player.torchLens.Find("WardTorch");
+            bool carried=torch.gameObject.activeSelf;
+            Texture2D shot=null;
+            try{
                 torch.gameObject.SetActive(false);
                 // Take a clean frame before the handset enters the shot.
                 shot=CaptureSymbols(target);
@@ -188,12 +206,9 @@ namespace Ponyeo {
                 }
                 if(player){
                     torch.gameObject.SetActive(carried);
-                    player.ShowEquipment(true);
                     view.fieldOfView=lens;
                     player.PlaceCamera(1);
                 }
-                InSequence=false;
-                resumeFrame=Time.frameCount;
             }
         }
 

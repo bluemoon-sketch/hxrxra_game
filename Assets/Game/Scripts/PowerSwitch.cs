@@ -242,7 +242,7 @@ namespace Ponyeo {
             if(generatorFuseTaken||fuseCaseState!=CaseState.Open)return;
             generatorFuseTaken=true;
             fuseCount++;
-            PlayItemPickup("퓨즈");
+            PlayItemPickup(ItemView.Fuse);
             if(ReadControls){SaveFuses();PlayerPrefs.Save();}
             if(TrialFuseTaken)opening.Begin(player,ArrivalDialogue.Scene.BothFuses);
         }
@@ -294,7 +294,7 @@ namespace Ponyeo {
         const string tubeSave=checkpoint+".burstTubes";
         const int MedicineTube=1,PediatricTube=2,PediatricRoomTube=4;
         int burstTubes;
-        readonly List<(int bit,Renderer lens,Light pool,AudioSource sound)> burstFixtures=new(3);
+        readonly List<(int bit,Renderer lens,Light pool,AudioSource sound,AudioClip laugh)> burstFixtures=new(3);
         Mesh shatteredTubes;
 
         void BreakTubes(Renderer lens,Light pool){
@@ -320,12 +320,12 @@ namespace Ponyeo {
             foreach(var tube in burstFixtures){
                 if(tube.bit!=bit)continue;
                 burstTubes|=bit;
-                StartCoroutine(BurstTube(tube.lens,tube.pool,tube.sound));
+                StartCoroutine(BurstTube(tube.lens,tube.pool,tube.sound,tube.laugh,bit==MedicineTube?.5f:0f));
                 break;
             }
         }
 
-        IEnumerator BurstTube(Renderer lens,Light pool,AudioSource sound){
+        IEnumerator BurstTube(Renderer lens,Light pool,AudioSource sound,AudioClip laugh,float laughDelay){
             var origin=lens.bounds.center-Vector3.up*.10f;
             var fx=new Material(Resources.Load<Shader>("TubeBurst"));
             fx.SetVector("_Source",origin);
@@ -334,6 +334,10 @@ namespace Ponyeo {
             bool broken=false;
             try{
                 for(float t=0;t<1.15f;t+=Time.deltaTime){
+                    if(laugh&&t>=laughDelay){
+                        sound.PlayOneShot(laugh,.95f);
+                        laugh=null;
+                    }
                     if(t<.09f)SetUpperLight(lens,pool,32f-24f*Mathf.SmoothStep(0,1,t/.09f));
                     else if(!broken){
                         BreakTubes(lens,pool);
@@ -361,8 +365,8 @@ namespace Ponyeo {
                     pool.gameObject.SetActive(false);
                     continue;
                 }
-                // The second fitting seen from the stairs has two shattered tubes.
-                if(at.x==0&&at.z==33.65f){
+                // Already broken on arrival: stairs, CT / Scope I, fluoroscopy corridor, medicine room.
+                if((at.x,at.z) is (0f,33.65f) or (-6.25f,29f) or (-6.25f,18f) or (-5.75f,38.75f)){
                     BreakTubes(lens,pool);
                     continue;
                 }
@@ -383,15 +387,20 @@ namespace Ponyeo {
                     sound.minDistance=4;
                     sound.maxDistance=18;
                     sound.dopplerLevel=0;
-                    sound.volume=.54f;
+                    // Leave headroom where the burst and laugh start together.
+                    sound.volume=bit==PediatricTube?.41f:.54f;
                     sound.clip=Resources.Load<AudioClip>(medicine?"Foley/MedicineTubeBurst":"Foley/PediatricTubeBurst");
                     if(bit==PediatricRoomTube)sound.pitch=.92f;
-                    burstFixtures.Add((bit,lens,pool,sound));
+                    var laugh=bit switch{
+                        MedicineTube=>Resources.Load<AudioClip>("Foley/ChildLaughA"),
+                        PediatricTube=>Resources.Load<AudioClip>("Foley/ChildLaughB"),
+                        _=>null
+                    };
+                    burstFixtures.Add((bit,lens,pool,sound,laugh));
                 }
                 // Stagger the faulty tubes along the corridors, starting at the stair door.
                 switch((at.x,at.z)){
                     case (1f,38.4f): flickeringLights.Add((lens,pool,5.8f,.85f));break;
-                    case (-6.25f,29f): flickeringLights.Add((lens,pool,8.7f,3.4f));break;
                     case (6.75f,24f): flickeringLights.Add((lens,pool,7.3f,2.1f));break;
                     case (13.7f,16.75f): flickeringLights.Add((lens,pool,9.6f,5.3f));break;
                     case (-6.25f,4f): flickeringLights.Add((lens,pool,6.9f,4.2f));break;

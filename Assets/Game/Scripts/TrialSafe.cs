@@ -59,22 +59,25 @@ namespace Ponyeo {
             SaveFuses();
             PlayerPrefs.Save();
         }
+        void CollectTrialReport(){
+            RegisterRecord(RecordId.TrialReport);
+            trialPaper.gameObject.SetActive(false);
+        }
         void TakeTrialItem(){
             switch(safeTarget){
                 case SafeTarget.Key:
                     ReleaseDoor(DoorLock.Generator);
                     generatorKeyMesh.gameObject.SetActive(false);
-                    PlayItemPickup(generatorKeyName);
+                    PlayItemPickup(ItemView.GeneratorKey);
                     break;
                 case SafeTarget.Fuse:
                     AdvanceTrialSafe(TrialState.FuseTaken);
                     spareFuse.gameObject.SetActive(false);
-                    PlayItemPickup("퓨즈");
+                    PlayItemPickup(ItemView.Fuse);
                     break;
                 case SafeTarget.Note:
-                    RegisterRecord(RecordId.TrialReport);
+                    CollectTrialReport();
                     PlayPickupSound();
-                    trialPaper.gameObject.SetActive(false);
                     pageScroll=0;
                     Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
                     safeView=SafeView.Letter;

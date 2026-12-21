@@ -2,8 +2,8 @@ Shader "Horora/Sujin Apparition" {
     Properties {
         [MainTexture] _BaseMap ("Rodin Albedo", 2D) = "white" {}
         [Normal] _BumpMap ("Surface", 2D) = "bump" {}
-        [NoScaleOffset] _Expressions ("Closed / scream", 2D) = "white" {}
-        [NoScaleOffset] _GrinMap ("Approach smile", 2D) = "white" {}
+        [NoScaleOffset] _Expressions ("Shared face", 2D) = "white" {}
+        [NoScaleOffset] _GrinMap ("Smile / lunge", 2D) = "white" {}
         [NoScaleOffset] _FaceMap ("Face light thresholds",2D)="black"{}
         [NoScaleOffset] _ActorLUT ("Actor lighting",2D)="white"{}
         _Smile ("Smile", Range(0,1)) = 0
@@ -45,11 +45,11 @@ Shader "Horora/Sujin Apparition" {
                 Varyings o;
                 o.portrait=float4(face,depth)*float4(1000,1000,1000,1);
                 o.world=TransformObjectToWorld(p.xyz);
-                // Pull just the chin down during the forward rush. Keep the neck seam stationary.
+                // Let the chin follow the opening lips without moving the neck seam.
                 float3 q=o.portrait.xyz;
                 float jaw=step(1.5,depth.y)*smoothstep(12,78,q.z)*(1-smoothstep(46,89,abs(q.x-9)));
                 jaw*=1-smoothstep(-52,21,q.y);
-                o.world.y-=jaw*lerp(.004*_Smile,.038,_Scream);
+                o.world.y-=jaw*lerp(.012*_Smile,.038,_Scream);
                 o.pos=TransformWorldToHClip(o.world);
                 o.normal=TransformObjectToWorldNormal(normal);
                 o.uv=uv;
@@ -91,7 +91,7 @@ Shader "Horora/Sujin Apparition" {
             }
 
             // Rest coordinates in millimetres keep both portraits registered through the neck turn.
-            half3 Expression(half3 lit, half3 base, float3 bind, float3 normal, half3 tone, half3 faceShade) {
+            half3 Expression(half3 lit, half3 base, float3 bind, float3 normal, half3 faceShade) {
                 float2 p=bind.xy-float2(9,0);
                 float face=smoothstep(36,94,bind.z)*(1-smoothstep(60,94,abs(p.x)));
                 face*=smoothstep(-63,-42,p.y)*(1-smoothstep(115,148,p.y));
@@ -101,33 +101,48 @@ Shader "Horora/Sujin Apparition" {
                 float hair=smoothstep(-.003,.003,base.r-base.g);
                 if(p.x<0)hair=max(smoothstep(138,142,fringe),hair*smoothstep(43,57,-p.x));
                 face*=1-hair*smoothstep(91,101,p.y);
-                // Keep the eyes and nose fixed. Fit the open jaw into the lower face.
-                float scream=step(.5,_Scream);
-                float down=84-p.y;
-                float width=lerp(206,216,scream*(1-smoothstep(15,64,p.y)));
-                float u=.5+p.x/width;
-                float v=.32+lerp(down*.0048,down*.0032+max(0,down-57)*.00295,scream);
-                float2 uv=clamp(float2(u,1-v),.01,.99);
-                uv.x=(uv.x+scream)*.5;
-                half3 skin=SAMPLE_TEXTURE2D(_Expressions,sampler_Expressions,uv).rgb;
-                // Part the lips along the curved seam. The cheeks and eyes keep their original UVs.
-                if(_Smile>0 && scream<.5) {
-                    float x=u-.5;
-                    float seam=.744-.70*x*x;
-                    float opening=lerp(.24,1.12,_Smile);
-                    float offset=(v-seam)/opening;
-                    float lips=(1-smoothstep(.055,.107,abs(offset)))*(1-smoothstep(.3,.38,abs(x)));
-                    float2 grinUV=float2(.51+x*1.08,1-(.773-1.33*x*x+offset));
-                    half3 grin=SAMPLE_TEXTURE2D(_GrinMap,sampler_GrinMap,grinUV).rgb;
-                    skin=lerp(skin,grin,lips*smoothstep(0,.43,_Smile));
+                // Both eyes stay registered to the same skin. The atlas coordinates
+                // below are pixels from the top left, with the eyes 291 px apart.
+                float2 portrait=float2(512,454)+float2(3.23*p.x,(84-p.y)*3.27-.05*p.x);
+                // Move the two lip lines together during the smile, avoiding a double mouth.
+                float2 lip=portrait-float2(512,746);
+                float lips=(1-smoothstep(112,186,abs(lip.x)))*(1-smoothstep(43,92,abs(lip.y+12)));
+                float lift=lips*(12+.10*lip.x+.0015*lip.x*lip.x);
+                float smile=_Scream>.5?0:_Smile;
+                float2 uvFace=float2(portrait.x,1024-portrait.y-lift*smile)/1024;
+                half3 skin=SAMPLE_TEXTURE2D(_Expressions,sampler_Expressions,uvFace).rgb;
+
+                // The mouth atlas has a 512x256 smile above a 512x512 open jaw.
+                // Blend only the lips and creases so the cheek markings stay still.
+                if(_Scream>.5) {
+                    float2 q=float2(p.x*3.68,(-p.y-13)*4.6);
+                    float edge=length(float2(q.x/218,(q.y+2)/159));
+                    float mask=(1-smoothstep(.80,1.08,edge))*smoothstep(-49,-38,p.y);
+                    float2 uv=clamp((float2(256,256)+float2(q.x,-q.y))/float2(512,768),.005,float2(.995,.66));
+                    half3 bite=SAMPLE_TEXTURE2D(_GrinMap,sampler_GrinMap,uv).rgb;
+                    bite*=lerp(half3(1,.90,.84),half3(.85,.56,.54),smoothstep(96,195,q.x));
+                    skin=lerp(skin,bite,mask);
+                } else if(_Smile>0) {
+                    float2 q=lip-float2(0,lift*(1-smile));
+                    // Follow the crooked lip line, keeping the corners pinned as the jaw drops.
+                    float span=1-smoothstep(40,136,abs(q.x));
+                    float gap=span*(7+25*smile*smile);
+                    float lipY=q.y+12+.10*q.x+.0015*q.x*q.x-.24*gap;
+                    q.y-=.24*gap+clamp(lipY/max(1,gap),-1,1)*(gap-7*span);
+                    float2 uv=clamp((float2(256,640)+float2(q.x,-q.y))/float2(512,768),float2(.005,.674),.995);
+                    half3 grin=SAMPLE_TEXTURE2D(_GrinMap,sampler_GrinMap,uv).rgb;
+                    // Reveal the rush teeth between the moving lips. Keep the upper row
+                    // anchored to the top lip so the teeth never stretch with the opening.
+                    float row=clamp(lipY+gap,0,2*gap);
+                    float jawY=423+row*1.85+smoothstep(.56,1,row/max(1,2*gap))*(202-3.7*gap);
+                    float2 teethUV=float2(256+1.14*q.x,768-jawY)/float2(512,768);
+                    half3 teeth=SAMPLE_TEXTURE2D(_GrinMap,sampler_GrinMap,teethUV).rgb;
+                    float enamel=smoothstep(-1,2,gap-abs(lipY))*smoothstep(0,.18,span);
+                    grin=lerp(grin,teeth*1.45,enamel);
+                    skin=lerp(skin,grin,lips*smoothstep(0,.55,smile));
                 }
-                // The original normal map includes a permanent row of teeth.
                 float key=saturate(.55+.46*dot(normalize(normal),normalize(float3(.6,.84,.52))));
-                skin*=half3(1.26,1.32,1.4)*(.68+.48*key);
-                // Leave the pinpoints and yellowed teeth readable in the dark.
-                float eyes=1-smoothstep(12,27,length(float2(abs(p.x)-45,p.y-84)));
-                float mouth=(1-smoothstep(23,42,abs(p.y)))*(1-smoothstep(29,55,abs(p.x)));
-                skin*=lerp(tone,half3(1,1,1),max(eyes,.54*mouth));
+                skin*=.86+.31*key;
                 return lerp(lit,skin*faceShade,face);
             }
 
@@ -362,6 +377,19 @@ Shader "Horora/Sujin Apparition" {
                         inset*=smoothstep(-138,-120,bind.y)*smoothstep(-41,-26,bind.z);
                     }
                     half3 tone=SkinTone(bind.xyz,pixel,head);
+                    if(head) {
+                        // Fade the portrait pigment around the cheekbone toward the ear.
+                        // Use the original skin mask so hair and uniform stay untouched.
+                        float cheek=smoothstep(20,55,abs(bind.x-9))*smoothstep(-19,57,bind.z);
+                        cheek*=smoothstep(-64,-26,bind.y)*(1-smoothstep(76,125,bind.y));
+                        half3 pigment=lerp(half3(.62,.48,.50),half3(.38,.31,.34),smoothstep(0,60,bind.x));
+                        // Reuse a patch below the eye for fine relief on the turned profile.
+                        float2 uvSide=float2(371+105*smoothstep(-28,82,bind.x)+bind.z*.92,392+bind.y*.85);
+                        half3 flake=SAMPLE_TEXTURE2D_LOD(_Expressions,sampler_Expressions,uvSide/1024,log2(max(1,pixel))).rgb;
+                        pigment*=clamp(.58+3.4*Luminance(flake),.62,1.36);
+                        tone*=lerp(half3(1,1,1),pigment,cheek);
+                        veins*=1-.62*cheek;
+                    }
                     tint=ChalkSkin(tint,c,paint,veins,inset,tone);
                     if(head && bind.z>36 && abs(bind.x-9)<94 && bind.y>-65 && bind.y<148) {
                         // Keep the portrait's painted veins and bruises. The shared face ramp
@@ -370,7 +398,7 @@ Shader "Horora/Sujin Apparition" {
                         half shadow=1-smoothstep(cutoff-.18,cutoff+.18,.38+.24*key);
                         shadow*=1-.86*faceLight.b;
                         half3 shade=LightRamp(ROW_FACE,.94,1).rgb*lerp(1,.68,shadow);
-                        tint=Expression(tint,c,bind.xyz,i.normal,tone,shade);
+                        tint=Expression(tint,c,bind.xyz,i.normal,shade);
                     }
                 }
                 float joint=bind.w-2*step(1.5,bind.w);

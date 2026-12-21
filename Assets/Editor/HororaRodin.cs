@@ -8,7 +8,7 @@ using Ponyeo;
 public static class HororaRodin {
     const string Folder = "Assets/Game/Art/Rodin/";
     public const string Model = Folder + "Horora_Twins.fbx";
-    const string Prefab = "Assets/Game/Prefabs/Horora_Twins.prefab";
+    internal const string SourcePrefab = "Assets/Game/Prefabs/Horora_Twins.prefab";
     static readonly string[] Clips = { "Idle","Walk","Run","Punch","Heavy","Dodge","Interact","Hit","Jump","Leap","Land","Load","Crouch","Sneak","ArcIn","ArcOut","ArcDown","FlyKick","Stow" };
     static string ShortName(string n) => Clips.FirstOrDefault(s => n.EndsWith(s, StringComparison.OrdinalIgnoreCase));
 
@@ -78,13 +78,14 @@ public static class HororaRodin {
             var clips=AssetDatabase.LoadAllAssetsAtPath(Model).OfType<AnimationClip>().Where(c=>!c.name.StartsWith("__")).ToArray();
             foreach(var n in Clips)anim.AddClip(clips.Single(c=>c.name==n),n);
             anim.clip=anim.GetClip("Idle");anim.playAutomatically=true;anim.clip.SampleAnimation(visual,0);
-            if(!PrefabUtility.SaveAsPrefabAsset(visual,Prefab))throw new Exception("Could not save character prefab");
+            if(!PrefabUtility.SaveAsPrefabAsset(visual,SourcePrefab))throw new Exception("Could not save character prefab");
             AssetDatabase.SaveAssets();
+            HororaPartsBuilder.Build();
             File.WriteAllLines("Logs/rodin-import.txt", clips.Select(c=>c.name+" "+c.length));
         } finally {UnityEngine.Object.DestroyImmediate(visual);}
     }
     public static bool Install(HororaPlayer p){
-        var template=AssetDatabase.LoadAssetAtPath<GameObject>(Prefab);
+        var template=AssetDatabase.LoadAssetAtPath<GameObject>(HororaPartsBuilder.Output);
         if(!template)return false;
         var visual=(GameObject)PrefabUtility.InstantiatePrefab(template,p.transform);
         var bones=visual.GetComponentsInChildren<Transform>();
@@ -95,12 +96,12 @@ public static class HororaRodin {
     }
     [MenuItem("Horora/Character/Review Rodin Twins")]
     public static void Review(){
-        var visual=UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Prefab));
+        var visual=UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(HororaPartsBuilder.Output));
         var cam=new GameObject("Review camera").AddComponent<Camera>();
         var rt=new RenderTexture(512,704,24);
         var sheet=new Texture2D(1536,1408,TextureFormat.RGB24,false);
         var prev=RenderTexture.active;bool fog=RenderSettings.fog;
-        var skins=visual.GetComponentsInChildren<SkinnedMeshRenderer>();
+        var skins=visual.GetComponentsInChildren<SkinnedMeshRenderer>().Where(s=>s.enabled&&!s.forceRenderingOff).ToArray();
         var baked=skins.Select(s=>new Mesh()).ToArray();
         var copies=skins.Select(s=>new GameObject("Preview",typeof(MeshFilter),typeof(MeshRenderer))).ToArray();
         try{
@@ -110,7 +111,7 @@ public static class HororaRodin {
             var anim=visual.GetComponent<Animation>();anim.enabled=false;
             var bones=visual.GetComponentsInChildren<Transform>().ToDictionary(t=>t.name);
             var log=new System.Collections.Generic.List<string>();
-            foreach(var s in skins.Where(s=>s.name.StartsWith("Tail_"))){
+            foreach(var s in skins.Where(s=>s.name=="Tail_L"||s.name=="Tail_R")){
                 var names=s.bones.Select(t=>t.name).ToArray();
                 var prefix="Hair_"+s.name.Last();
                 foreach(var w in s.sharedMesh.boneWeights){

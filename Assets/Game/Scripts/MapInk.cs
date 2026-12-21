@@ -81,6 +81,33 @@ namespace Ponyeo {
         public static Texture2D RoomMark(int glyph){
             if(sketches[glyph])return sketches[glyph];
             var p=new Pen(52,54);
+            Trace(p,glyph);
+            return sketches[glyph]=p.Finish("Map - room sketch "+glyph);
+        }
+
+        // Replay the actual stroke order. Only the active drawing needs a writable texture.
+        public sealed class Sketch {
+            public readonly int glyph;
+            public readonly Texture2D texture;
+            readonly System.Collections.Generic.List<int> trail=new();
+            readonly Color32[] pixels;
+            int drawn;
+            public Sketch(int glyph){
+                this.glyph=glyph;
+                var pen=new Pen(52,54,trail);
+                texture=pen.Finish("Map - drawing",true);
+                pixels=new Color32[texture.width*texture.height];
+                Trace(pen,glyph);
+            }
+            public void Advance(float progress){
+                int end=Mathf.RoundToInt(Mathf.Clamp01(progress)*trail.Count);
+                if(end<=drawn)return;
+                while(drawn<end)pixels[trail[drawn++]]=ink;
+                texture.SetPixels32(pixels);
+                texture.Apply();
+            }
+        }
+        static void Trace(Pen p,int glyph){
             switch(glyph){
                 case 1: // Six-pointed star
                     p.Line(ink,4, 27,4, 20,14, 5,39, 24,38, 46,37, 36,20, 27,6);
@@ -121,14 +148,15 @@ namespace Ponyeo {
                     break;
                 default: throw new System.ArgumentOutOfRangeException(nameof(glyph));
             }
-            return sketches[glyph]=p.Finish("Map - room sketch "+glyph);
         }
 
         sealed class Pen {
             const int resolution=3;
             readonly int width,height;
             readonly Color32[] pixels;
-            public Pen(int w,int h){
+            readonly System.Collections.Generic.List<int> trail;
+            public Pen(int w,int h,System.Collections.Generic.List<int> trail=null){
+                this.trail=trail;
                 width=w*resolution;height=h*resolution;
                 pixels=new Color32[width*height];
             }
@@ -149,17 +177,20 @@ namespace Ponyeo {
                         float radius=weight*resolution*.5f*Mathf.Lerp(.55f,1,pressure);
                         for(int y=Mathf.Max(0,(int)(p.y-radius));y<height&&y<=p.y+radius;y++)
                             for(int x=Mathf.Max(0,(int)(p.x-radius));x<width&&x<=p.x+radius;x++)
-                                if((x-p.x)*(x-p.x)+(y-p.y)*(y-p.y)<=radius*radius)
-                                    pixels[(height-1-y)*width+x]=color;
+                                if((x-p.x)*(x-p.x)+(y-p.y)*(y-p.y)<=radius*radius){
+                                    int at=(height-1-y)*width+x;
+                                    if(trail!=null&&pixels[at].a==0)trail.Add(at);
+                                    pixels[at]=color;
+                                }
                     }
                 }
             }
-            public Texture2D Finish(string name){
+            public Texture2D Finish(string name,bool writable=false){
                 var texture=new Texture2D(width,height,TextureFormat.RGBA32,true){
                     name=name,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear
                 };
                 texture.SetPixels32(pixels);
-                texture.Apply(true,true);
+                texture.Apply(true,!writable);
                 return texture;
             }
         }

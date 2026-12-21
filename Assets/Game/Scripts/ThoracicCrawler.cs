@@ -50,8 +50,8 @@ namespace Ponyeo {
             if((crawlerLoot&CrawlerLoot.Escaped)==0)return;
             void OfferDrop(Transform drop,ItemView view){
                 if(!drop.gameObject.activeSelf)return;
-                var mesh=drop.GetComponentInChildren<MeshFilter>();
-                var bounds=mesh.GetComponent<MeshRenderer>().bounds;
+                var (mesh,renderer)=FocusModel(drop,FocusKind.CrawlerReward);
+                var bounds=renderer.bounds;
                 var from=player.transform.position+Vector3.up*.82f;
                 if((from-bounds.center).sqrMagnitude>3.6f||Physics.Linecast(from,bounds.center,1,QueryTriggerInteraction.Ignore))return;
                 bounds.Expand(.13f);

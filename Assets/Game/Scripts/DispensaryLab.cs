@@ -151,7 +151,7 @@ namespace Ponyeo {
                 SetRustyExamKey(false);
                 SaveLab();
                 ReleaseDoor(examKeyDoors);
-                PlayItemPickup(cleanKeyName);
+                PlayItemPickup(ItemView.CleanExamKey);
             }finally{
                 Destroy(key);
                 Destroy(lightRig);

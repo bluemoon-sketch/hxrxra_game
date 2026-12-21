@@ -188,10 +188,11 @@ namespace Ponyeo {
             SafeRect(field,new Color(.38f,.52f,.59f,.12f));
             SafeRect(new Rect(field.x,field.yMax-1,field.width,1),resolutionOpen?rose:silverRule);
             OptionText(field,ResolutionLabel(values[0]),optionValue,rose);
-            var pivot=new Vector2(field.xMax-24,y);
             var matrix=GUI.matrix;
-            GUIUtility.RotateAroundPivot(resolutionOpen?-90:90,pivot);
-            OptionIcon(7,pivot.x,pivot.y,16,Color.white);
+            // Rotate in menu space before applying the screen scale and centering offset.
+            GUI.matrix=matrix*Matrix4x4.TRS(new Vector3(field.xMax-24,field.center.y,0),
+                Quaternion.Euler(0,0,resolutionOpen?-90:90),Vector3.one);
+            OptionIcon(7,0,0,16,Color.white);
             GUI.matrix=matrix;
             if(GUI.Button(field,GUIContent.none,GUIStyle.none))OpenResolutionList();
         }

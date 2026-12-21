@@ -150,7 +150,7 @@ namespace Ponyeo {
                 for(int i=0;i<reagents.Length;i++)if(lab.Has((Reagent)i))DrugLabel(TrayCenter(column++),i);
                 action="조제하기";
             }else{
-                GUI.DrawTexture(new Rect(538,112,204,204),Resources.Load<Texture2D>("ExamKey/InventoryKey"));
+                GUI.DrawTexture(new Rect(538,112,204,204),RustyKeyIcon);
                 action="열쇠 넣기";
             }
             if(DrawActionButton(action))ConfirmLabView();

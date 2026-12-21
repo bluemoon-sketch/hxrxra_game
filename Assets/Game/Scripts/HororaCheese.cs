@@ -117,6 +117,7 @@ namespace Ponyeo {
                 if(ultrasoundCheese[i])ultrasoundCheese[i].gameObject.SetActive((collectedUltrasound&(1<<i))==0);
         }
 
+        // Only SaveEntry commits the count and pickup locations so retries rewind both together.
         void SaveCheese(){
             PlayerPrefs.SetInt(cheeseKey,cheeseCount);
             PlayerPrefs.SetInt(linenCheeseKey,collectedLinen);
@@ -150,8 +151,7 @@ namespace Ponyeo {
             focus.root.gameObject.SetActive(false);
             int amount=CheesePerPickup;
             cheeseCount+=amount;
-            PlayItemPickup($"치즈 {amount}개");
-            if(ReadControls){SaveCheese();PlayerPrefs.Save();}
+            PlayItemPickup(ItemView.Cheese,amount);
             if(first)opening.Begin(player,ArrivalDialogue.Scene.LinenCheese);
         }
 
@@ -194,10 +194,6 @@ namespace Ponyeo {
             player.hp=Mathf.Min(100,player.hp+cheeseHealing);
             cheeseCount--;
             cheeseBubbleUntil=Time.time+cheeseBubbleDuration;
-            if(ReadControls){
-                SaveCheese();
-                PlayerPrefs.Save();
-            }
         }
 
         void DrawCheeseBubble(){

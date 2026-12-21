@@ -7,6 +7,7 @@ namespace Ponyeo {
         internal bool watcherAwake;
         bool watcherStrike;
         WatcherDoctor internist;
+        SkinnedMeshRenderer watcherSkin;
         internal Transform WatcherKeypad=>scopePadOne;
         internal bool UsingWatcherKeypad=>scopeView==ScopeView.Pin&&pinDoor==scopeOne;
         HororaTumble pushPose;
@@ -16,11 +17,12 @@ namespace Ponyeo {
             var actor=Instantiate(model,parent,false);
             actor.name="Recovery - Internist";
             actor.layer=10;
-            actor.transform.SetLocalPositionAndRotation(new Vector3(1.47f,.015f,20.4f),Quaternion.Euler(0,-12,0));
+            actor.transform.SetLocalPositionAndRotation(new Vector3(2.87f,.015f,23.18f),Quaternion.Euler(0,-44,0));
             actor.AddComponent<WardPartitions>();
             HospitalDoor DoorAt(float x,float z)=>System.Array.Find(doors,d=>d&&d.transform.parent==floors[1].transform&&
                 (d.transform.localPosition-new Vector3(x,.026f,z)).sqrMagnitude<.0025f);
             internist=actor.AddComponent<WatcherDoctor>();
+            watcherSkin=actor.GetComponent<SkinnedMeshRenderer>();
             internist.Bind(this,DoorAt(0,18.5f),scopeTwo,scopeHall,
                 neuroDoor,thoracicDoor);
         }
@@ -58,14 +60,12 @@ namespace Ponyeo {
                 opening.Begin(player,scene);
                 while(opening.BlocksInput)yield return null;
             }
-            var stand=At(2.50f,25.28f);
-            var threshold=At(2.5f,23.46f);
-            var corner=At(1.64f,23.14f);
-            var target=At(1.50f,21.48f);
+            var stand=At(2.50f,25.20f);
+            var target=At(2.46f,24.28f);
             var aim=Quaternion.LookRotation(Vector3.ProjectOnPlane(doctor.position-target,Vector3.up));
-            var challenge=target-aim*Vector3.forward*.47f;
+            var challenge=target-aim*Vector3.forward*.22f;
             var start=body.position;
-            var entry=new Vector3(2.40f,1.61f,24.40f);
+            var entry=new Vector3(2.49f,1.63f,24.58f);
             player.SetCrouch(false);
             player.Animate("Idle",.06f);
             player.SetPlayerVisible(true);
@@ -73,16 +73,15 @@ namespace Ponyeo {
             sujinYelp=Resources.Load<Texture2D>("HororaArarak");
             try{
                 cues.PlayOneShot(Resources.Load<AudioClip>("Foley/NeuroFigureSting"),.57f);
-                for(float t=0;t<.95f;t+=Time.deltaTime){
-                    float focus=Ease(t/.31f);
-                    float kick=Mathf.Exp(-12*Mathf.Max(0,t-.27f))*focus;
-                    // Zoom through the open leaves, then settle on the tilted face.
-                    var close=face.Center+face.Forward*(.64f-.1f*Ease(t/.94f));
+                for(float t=0;t<.63f;t+=Time.deltaTime){
+                    float focus=Ease(t/.085f);
+                    float kick=Mathf.Exp(-15*Mathf.Max(0,t-.08f))*focus;
+                    var close=face.Center+face.Forward*(.60f-.07f*Ease(t/.61f));
                     var eye=Vector3.Lerp(entry,close,focus);
                     var rotation=Quaternion.LookRotation(face.Center-eye);
                     cam.transform.SetPositionAndRotation(eye,rotation*Quaternion.Euler(kick*Mathf.Sin(t*82),0,-3*focus+2*kick));
                     cam.fieldOfView=Mathf.Lerp(lens,40,focus)-3*kick;
-                    if(t>.16f)body.position=Vector3.Lerp(start,stand,Ease((t-.16f)/.65f));
+                    body.position=Vector3.Lerp(start,stand,Ease(t/.50f));
                     LightFace();
                     yield return null;
                 }
@@ -92,7 +91,7 @@ namespace Ponyeo {
                 for(float t=0;t<1.02f;t+=Time.deltaTime){
                     flinch=Ease(t/.12f)*(1-Ease((t-.27f)/.47f));
                     yelpScale=Ease(t/.09f)*(1+.15f*(1-Ease((t-.09f)/.14f)))*(1-Ease((t-.83f)/.18f));
-                    Shot(new Vector3(2.99f,1.48f,23.67f+.18f*flinch),stand+Vector3.up*1.45f,47,3*flinch);
+                    Shot(new Vector3(2.23f,1.48f,24.08f+.11f*flinch),stand+Vector3.up*1.45f,47,3*flinch);
                     LightFace();
                     yield return null;
                 }
@@ -100,92 +99,93 @@ namespace Ponyeo {
                 player.Animate("Idle",.12f);
                 yield return Lines(ArrivalDialogue.Scene.WatcherStartled);
 
-                // Round the left door leaf before cutting in past the end of the bed.
-                player.UpdateGait(3.3f,true);
-                for(float t=0;t<1.27f;t+=Time.deltaTime){
-                    body.position=t<.54f?Vector3.Lerp(stand,threshold,t/.54f):
-                        t<.82f?Vector3.Lerp(threshold,corner,(t-.54f)/.28f):
-                        Vector3.Lerp(corner,challenge,(t-.82f)/.45f);
-                    float bend=Ease((t-.42f)/.22f)*(1-Ease((t-.71f)/.23f));
-                    body.rotation=Quaternion.Euler(0,180+56*bend,0);
-                    if(t<.62f)
-                        Shot(new Vector3(2.38f,1.71f,body.position.z+1.49f),
-                            Vector3.Lerp(body.position+Vector3.up*1.31f,face.Center,.32f),57);
-                    else
-                        Shot(new Vector3(-.38f,1.46f,22.79f-.68f*Ease((t-.62f)/.65f)),
-                            Vector3.Lerp(body.position+Vector3.up*1.24f,face.Center,.40f),56);
-                    if(t<.95f)LightFace();
-                    else CloseLight(Ease((t-.95f)/.32f));
+                // Only a step through the open leaves separates the boast and the first hit.
+                player.UpdateGait(1.64f,false);
+                for(float t=0;t<.44f;t+=Time.deltaTime){
+                    float u=t/.44f;
+                    body.position=Vector3.Lerp(stand,challenge,u);
+                    body.rotation=Quaternion.Slerp(Quaternion.Euler(0,180,0),aim,Ease(u));
+                    Shot(new Vector3(2.82f,1.64f,body.position.z+1.38f),
+                        Vector3.Lerp(body.position+Vector3.up*1.36f,face.Center,.48f),55);
+                    CloseLight(Ease(u));
                     yield return null;
                 }
-                // Plant both feet two paces away before the boast.
                 body.SetPositionAndRotation(challenge,aim);
                 player.yaw=aim.eulerAngles.y;
-                player.Animate("Idle",.14f);
+                player.Animate("Idle",.10f);
                 CloseLight(1);
-                yield return new WaitForSeconds(.16f);
                 yield return Lines(ArrivalDialogue.Scene.WatcherChallenge);
 
                 CloseLight(0);
                 cam.fieldOfView=lens;
-                player.PlaceCamera(1);
+                player.SetPlayerVisible(true);
                 yield return player.StrikeWatcher(target);
                 player.Animate("Idle",.09f);
-                Shot(new Vector3(-.24f,1.55f,22.01f),new Vector3(1.55f,1.40f,21.11f),47);
+                var sideEye=new Vector3(1.14f,1.57f,22.46f);
+                var twoShot=new Vector3(2.64f,1.41f,23.85f);
+                Shot(sideEye,twoShot,46);
                 CloseLight(1);
                 yield return Lines(ArrivalDialogue.Scene.WatcherStone);
 
-                // Turn into the doorway. Keep the doctor behind the lens during the rush.
-                var away=Quaternion.LookRotation(corner-target);
-                var exit=At(2.53f,23.92f);
-                player.UpdateGait(1.6f,false);
-                for(float t=0;t<1.95f;t+=Time.deltaTime){
-                    float turn=Ease(t/.42f);
-                    body.position=t<1.35f?Vector3.Lerp(target,corner,(t-.32f)/1.03f):
-                        Vector3.Lerp(corner,exit,(t-1.35f)/.60f);
-                    body.rotation=Quaternion.Slerp(aim,away,turn)*Quaternion.Euler(0,
-                        42*Ease((t-1.22f)/.24f)*(1-Ease((t-1.73f)/.22f)),0);
+                // Slip between the open leaf and the doctor, then follow the aisle to the hall.
+                var beside=At(1.77f,23.19f);
+                var exit=At(.42f,19.96f);
+                var around=Quaternion.LookRotation(beside-target);
+                var away=Quaternion.LookRotation(exit-beside);
+                const float pass=.78f,walk=2.80f;
+                Coroutine rush=null;
+                player.UpdateGait(1.72f,false);
+                for(float t=0;t<walk;t+=Time.deltaTime){
+                    if(rush==null&&t>=walk-.42f)rush=StartCoroutine(internist.RushBehind(exit));
+                    float turn=Ease(t/.28f);
+                    body.position=t<pass?Vector3.Lerp(target,beside,t/pass):
+                        Vector3.Lerp(beside,exit,(t-pass)/(walk-pass));
+                    body.rotation=Quaternion.Slerp(Quaternion.Slerp(aim,around,turn),away,Ease((t-pass+.19f)/.38f));
                     player.yaw=body.eulerAngles.y;
-                    if(t<.92f)
-                        Shot(new Vector3(-.24f,1.55f,22.01f+.75f*t),new Vector3(1.55f,1.40f,21.11f+1.12f*t),47+8*turn);
-                    else
-                        Shot(new Vector3(2.31f,1.68f,body.position.z-1.56f),new Vector3(2.51f,1.32f,24.8f),54);
+                    if(t<1.20f){
+                        Shot(sideEye-Vector3.forward*(.99f*t),Vector3.Lerp(twoShot,
+                            body.position+Vector3.up*1.31f,Ease(t/1.1f)),46+8*turn);
+                    }else{
+                        var follow=body.position+new Vector3(.20f,1.63f,1.19f);
+                        Shot(follow,body.position+new Vector3(-.55f,1.30f,-1.28f),55);
+                    }
                     if(internist.torchSpread>0)CloseLight(1-turn);
                     beam.transform.SetPositionAndRotation(player.torchLens.position,body.rotation);
                     yield return null;
                 }
-                body.SetPositionAndRotation(exit,Quaternion.identity);
+                body.SetPositionAndRotation(exit,away);
                 player.Animate("Idle",.09f);
-                player.yaw=0;
-                player.PlaceCamera(1);
-                yield return internist.RushBehind();
+                yield return rush;
                 var back=Quaternion.LookRotation(Vector3.ProjectOnPlane(doctor.position-exit,Vector3.up));
+                var fromEye=cam.transform.position;
+                var fromView=cam.transform.rotation;
                 for(float t=0;t<.76f;t+=Time.deltaTime){
                     float turn=Ease(t/.24f);
                     float roll=Ease(t/.09f)*(1-Ease((t-.18f)/.46f));
-                    body.rotation=Quaternion.Slerp(Quaternion.identity,back,turn);
+                    body.rotation=Quaternion.Slerp(away,back,turn);
                     float snap=Ease((t-.1f)/.16f);
-                    player.yaw=186*turn;
+                    player.yaw=body.eulerAngles.y;
                     player.pitch=Mathf.Lerp(3,0,turn);
-                    var eye=Vector3.Lerp(new Vector3(2.82f,1.67f,22.24f),new Vector3(2.12f,1.65f,23.51f),snap);
-                    var view=Quaternion.Slerp(Quaternion.Euler(3,0,0),Quaternion.LookRotation(face.Center-eye),snap);
+                    var eye=t<.19f?fromEye:face.Center+face.Forward*(.91f-.16f*snap);
+                    var view=t<.19f?fromView*Quaternion.Euler(0,-29*snap,0):Quaternion.LookRotation(face.Center-eye);
                     cam.transform.SetPositionAndRotation(eye,view*Quaternion.Euler(0,0,4*roll));
-                    cam.fieldOfView=lens-14*snap+6*Ease((t-.32f)/.44f);
+                    cam.fieldOfView=55-14*snap+6*Ease((t-.32f)/.44f);
                     beam.transform.SetPositionAndRotation(player.torchLens.position,Quaternion.Slerp(
-                        Quaternion.identity,Quaternion.LookRotation(face.Center-player.torchLens.position),turn));
+                        away,Quaternion.LookRotation(face.Center-player.torchLens.position),turn));
                     yield return null;
                 }
                 // Let the doctor fill the frame before cutting to Horora's reaction.
                 player.Flinch();
                 for(float t=0;t<.72f;t+=Time.deltaTime){
                     flinch=Ease(t/.11f)*(1-Ease((t-.23f)/.45f));
-                    Shot(new Vector3(2.42f,1.49f,22.55f+.10f*flinch),exit+Vector3.up*1.43f,44,2*flinch);
+                    Shot(new Vector3(.53f,1.49f,21.17f-.10f*flinch),exit+Vector3.up*1.43f,44,2*flinch);
                     LightFace();
                     yield return null;
                 }
                 flinch=0;
                 player.Animate("Idle",.09f);
                 cam.fieldOfView=lens;
+                player.yaw=back.eulerAngles.y-18;
                 player.PlaceCamera(1);
                 yield return new WaitForSeconds(2f);
                 yield return Lines(ArrivalDialogue.Scene.WatcherBravado);
@@ -207,9 +207,9 @@ namespace Ponyeo {
         IEnumerator PushWatcher(){
             var body=player.transform;
             var delta=Vector3.ProjectOnPlane(internist.transform.position-body.position,Vector3.up);
-            var dir=delta.normalized;
+            var facing=Quaternion.LookRotation(delta);
+            var dir=internist.PushDirection(delta.normalized);
             var start=body.rotation;
-            var facing=Quaternion.LookRotation(dir);
             pushReach=delta.magnitude;
             pushPose=new HororaTumble(player);
             InSequence=true;
@@ -708,14 +708,33 @@ namespace Ponyeo {
             var start=p.transform.position;
             var delta=transform.position-start;
             delta.y=0;
-            if(delta.sqrMagnitude>1.20f*1.20f||delta.sqrMagnitude<.001f||Zone(start)==Outside)return false;
+            // Only the doctor is confined to his route. Horora can shove across a threshold.
+            if(delta.sqrMagnitude>1.20f*1.20f||delta.sqrMagnitude<.001f||Zone(transform.position)==Outside)return false;
             var dir=delta.normalized;
             if(Vector3.Dot(dir,Quaternion.Euler(0,p.yaw,0)*Vector3.forward)<.78f||!Visible(p.view))return false;
             // Reject reaching through low carts as well as closed doors.
             var center=start+delta*.5f+Vector3.up*.78f;
             var extents=new Vector3(.14f,.70f,delta.magnitude*.5f);
             return !Physics.CheckBox(center,extents,Quaternion.LookRotation(dir),1,QueryTriggerInteraction.Ignore)
-                &&PushRoom(transform.position,dir,.04f)>.02f;
+                &&PushRoom(transform.position,PushDirection(dir),.04f)>.02f;
+        }
+
+        // A glancing shove into an open leaf can leave no room for even the first step.
+        // Keep Horora facing the doctor, but let him slide along the leaf if clear.
+        internal Vector3 PushDirection(Vector3 dir){
+            var here=transform.position;
+            var center=here+body.center;
+            var half=Vector3.up*(body.height*.5f-body.radius);
+            const float probe=.45f;
+            if(!Physics.CapsuleCast(center-half,center+half,Radius,dir,out var hit,probe,1,QueryTriggerInteraction.Ignore))
+                return dir;
+            var door=hit.collider.GetComponentInParent<HospitalDoor>();
+            if(!door||!door.Open)return dir;
+            var slide=Vector3.ProjectOnPlane(dir,hit.normal);
+            slide.y=0;
+            slide.Normalize();
+            if(Vector3.Dot(dir,slide)<.8f)return dir;
+            return PushRoom(here,slide,probe)>hit.distance?slide:dir;
         }
 
         readonly RaycastHit[] pushHits=new RaycastHit[16];
@@ -899,15 +918,20 @@ namespace Ponyeo {
         internal WatcherFace Portrait=>face??=new WatcherFace(transform);
 
         bool rushing;
-        internal IEnumerator RushBehind(){
+        internal IEnumerator RushBehind(Vector3 exit){
             rushing=true;
             var start=transform.position;
-            var end=new Vector3(1.32f,start.y,22.12f);
+            var corner=new Vector3(1.81f,start.y,23.16f);
+            var end=new Vector3(1.53f,start.y,21.94f);
+            var facing=Quaternion.LookRotation(exit-end);
+            facing=Quaternion.Euler(0,facing.eulerAngles.y-18,0);
             int foot=0;
             const float footInterval=.19f;
             for(float t=0;t<.66f;t+=Time.deltaTime){
                 float u=Mathf.Clamp01(t/(3*footInterval));
-                transform.position=Vector3.Lerp(start,end,u);
+                transform.position=u<.45f?Vector3.Lerp(start,corner,u/.45f):
+                    Vector3.Lerp(corner,end,(u-.45f)/.55f);
+                transform.rotation=Quaternion.Slerp(Quaternion.LookRotation(Vector3.left),facing,Mathf.SmoothStep(0,1,(u-.24f)/.39f));
                 stride=u*1.5f;
                 Walk(1);
                 if(foot<3&&t>=foot*footInterval){
@@ -917,7 +941,7 @@ namespace Ponyeo {
                 }
                 yield return null;
             }
-            transform.SetPositionAndRotation(end,Quaternion.Euler(0,-6,0));
+            transform.SetPositionAndRotation(end,facing);
             StopWalking();
             path.Reset();
             steps.pitch=1;

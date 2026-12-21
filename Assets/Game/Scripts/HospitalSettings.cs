@@ -401,8 +401,7 @@ namespace Ponyeo {
                 bool atFilm=id==filmCheckpoint;
                 EnterLevel(1,false,atScopeTwo:!exitedScopeOne&&!atFilm,atScopeExit:exitedScopeOne,atFilm:atFilm);
                 if(reachedFilm){
-                    foreach(var entry in roomMarks)
-                        if(exitSkip||entry.bit!=(1<<7))knownRoomMarks|=entry.bit;
+                    if(exitSkip)foreach(var entry in roomMarks)knownRoomMarks|=entry.bit;
                     knownHallBlocks|=(1<<northRecords)|(1<<westScreen)|(1<<southBed)|(1<<orthoBlock)|(1<<lungBlock);
                 }
                 RestoreScopeDoors(scopeTwoSkip,atFilm);

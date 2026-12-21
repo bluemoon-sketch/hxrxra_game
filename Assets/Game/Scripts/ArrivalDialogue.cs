@@ -18,23 +18,40 @@ namespace Ponyeo {
         };
         static readonly int[] faces={Curious,Smile,Smile,Serious,Serious};
         public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys, LinenCheese, MatronEscape, InspectFuseLock, CutFuseLock, BothFuses,
-            DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint, NeuroSpider, OxygenDefeated, CrawlerEscaped, ScopeReset, Luminol, WatcherChallenge, WatcherStone, WatcherBravado, WatcherStartled, WatcherDoubt, InspectChain, FilmChallenge }
-        static readonly (string speaker,string text,int face)[] watcherBravado={
-            (Hero,"에이 우는 천사잖아, 질릴만큼 본 패턴.",Contempt),
-            (Hero,"하나도 안무섭다구!",Smile)
-        };
-        static readonly (string speaker,string text,int face)[] missingSuhyeon={
-            (Hero,"실종자라니... 역시 이 병원, 뭔가 있어.",Serious),
-            (Hero,"포녀가 걱정 돼. 제발 무사해 줘...",Worried)
-        };
+            DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint, NeuroSpider, OxygenDefeated, CrawlerEscaped, ScopeReset, Luminol, WatcherChallenge, WatcherStone, WatcherBravado, WatcherStartled, WatcherDoubt, InspectChain, FilmChallenge, Crescent, MarkDoors, ScopeBarricade }
+        // 한 감정으로 이어지는 독백은 표정을 한 번만 정한다.
+        static (string speaker,string text,int face)[] HororaLines(int face,params string[] texts)
+            =>System.Array.ConvertAll(texts,text=>(Hero,text,face));
+
+        static readonly (string speaker,string text,int face)[] filmChallenge=HororaLines(Angry,
+            "야, 너! 신경과에서 놀래켰던 벌레괴물녀잖아!\n줄여서 벌괴녀!",
+            "머리 딱 대, 아주 매콤할거야!");
+        static readonly (string speaker,string text,int face)[] watcherStone=HororaLines(Curious,
+            "아라라... 돌덩이를 때린것 같아.",
+            "그냥 무시하고 가면 되는걸까? 움직이지도 않잖아.");
+        static readonly (string speaker,string text,int face)[] watcherBravado=HororaLines(Smile,
+            "에이 우는 천사잖아, 질릴만큼 본 패턴.",
+            "하나도 안무섭다구!");
+        static readonly (string speaker,string text,int face)[] neuroDark=HororaLines(Serious,
+            "손전등이 왜 꺼진거람?",
+            "일단 손전등을 다시 켜자.");
+        static readonly (string speaker,string text,int face)[] neuroHint=HororaLines(Serious,
+            "이 물건들, 원래 위치 기억나...? 일단 나는 기억 안 나.",
+            "손전등을 껐다 켜볼까?");
+        static readonly (string speaker,string text,int face)[] scopeReset=HororaLines(Serious,
+            "그냥 부서버릴까...",
+            "아냐아냐, 비밀번호를 찾아보자.");
+        static readonly (string speaker,string text,int face)[] missingSuhyeon=HororaLines(Worried,
+            "실종자라니... 역시 이 병원, 뭔가 있어.",
+            "포녀가 걱정 돼. 제발 무사해 줘...");
         static readonly (string speaker,string text,int face)[] trialRecruitment={
             (Hero,"임상시험 사례비를 480만원이나?",Curious),
             (Hero,"너무 수상하잖아.",Serious),
-            (Hero,"아까 불법 임상시험 글을 읽어서 그런가?",Worried)
+            (Hero,"아까 불법 임상시험 글을 읽어서 그런가?",Serious)
         };
         static readonly (string speaker,string text,int face)[] stairCollapse={
             (Hero,"막혔네... 한 번에 보내주는 꼴을 못봤어.",Serious),
-            (Hero,"일단 2층부터 돌아봐야할까나?",Curious),
+            (Hero,"일단 2층부터 돌아봐야할까나?",Serious),
             (Hero,"잠깐...",Curious)
         };
         static readonly (string speaker,string text,int face)[] dutyLog={
@@ -54,15 +71,15 @@ namespace Ponyeo {
             (Hero,"전기실 입구에서 봤던 도형들이야.\n이게 입력 순서인 것 같은데.",Curious),
             (Hero,"역시 나... 조금 천재일지도?",Smile)
         };
-        static readonly (string speaker,string text,int face)[] linenCheese={
-            (Hero,"아니, 이런 곳에 왜 치즈가...?",1),
-            (Hero,"세상에 나쁜 치즈는 없다! 라는 프로그램도 있잖아?\n챙겨, 챙겨.",3)
-        };
-        static readonly (string speaker,string text,int face)[] luminolLines={
-            (Hero,"방 안쪽 문에 새겨진 문양이랑 똑같아.",Curious),
-            (Hero,"비밀번호와 관계있을지도...?",Serious),
-            (Hero,"사진을 찍어둬야겠어.",Smile)
-        };
+        static readonly (string speaker,string text,int face)[] linenCheese=HororaLines(Smile,
+            "아니, 이런 곳에 왜 치즈가...?",
+            "세상에 나쁜 치즈는 없다! 라는 프로그램도 있잖아?\n챙겨, 챙겨.");
+        static readonly (string speaker,string text,int face)[] luminolLines=HororaLines(Curious,
+            "뭔가 암호 같은 게 적혀 있어.",
+            "일단 사진 찍어두자. 찰칵~!");
+        static readonly (string speaker,string text,int face)[] markDoors=HororaLines(Serious,
+            "그러고 보니, 지나왔던 방들의 문에도\n문양이 그려져 있었던 것 같아.",
+            "지도에 표시해두자!");
         static readonly (string speaker,string text,int face)[] guardSchedule={
             (Hero,"불안하게 퓨즈 이야기가 있네.",Serious),
             (Hero,"나중에 또 오기 귀찮으니 찍어두자.",Serious)
@@ -81,10 +98,9 @@ namespace Ponyeo {
             (Hero,"사원증으로 통과하는 문 같아.\n그런데 전기가 들어오지 않나 봐.",Serious),
             (Hero,"지도에 전기실이 있었던 것 같은데.",Serious)
         };
-        static readonly (string speaker,string text,int face)[] bothFuses={
-            (Hero,"드디어 두번째 퓨즈 획득!",Smile),
-            (Hero,"이제 전기실의 퓨즈박스에 이 퓨즈들을 꽂으면\n비상계단 문을 열 수 있을거야, 응!",Laugh)
-        };
+        static readonly (string speaker,string text,int face)[] bothFuses=HororaLines(Smile,
+            "드디어 두번째 퓨즈 획득!",
+            "이제 전기실의 퓨즈박스에 이 퓨즈들을 꽂으면\n비상계단 문을 열 수 있을거야, 응!");
         static readonly (string speaker,string text,int face)[] fuseTrip={
             (Hero,"또야... 퓨즈가 필요해.",Serious),
             (Hero,"줄여서 또즈.",Serious)
@@ -93,10 +109,9 @@ namespace Ponyeo {
             (Hero,"저 괴물, 앞을 보지 못하나 봐.",Worried),
             (Hero,"다른 공포게임에서 했던 것처럼 몰래 움직인다면...",Worried)
         };
-        static readonly (string speaker,string text,int face)[] loungeEscape={
-            (Hero,"이 괴물, 전혀 공격이 통하지 않아!",Worried),
-            (Hero,"일단 도망쳐서 숨어야겠어",Serious)
-        };
+        static readonly (string speaker,string text,int face)[] loungeEscape=HororaLines(Worried,
+            "이 괴물, 전혀 공격이 통하지 않아!",
+            "일단 도망쳐서 숨어야겠어");
         public Scene Current {get;private set;}
         internal bool TimedByLounge=>Current is Scene.Matron or Scene.MatronEscape;
         bool Timed=>TimedByLounge||Current is Scene.SpiderPush or Scene.SpiderChallenge or Scene.PryBoards;
@@ -378,14 +393,20 @@ namespace Ponyeo {
             Scene.TrialRecruitment=>trialRecruitment.Length,
             Scene.MissingSuhyeon=>missingSuhyeon.Length,
             Scene.WatcherStartled or Scene.WatcherChallenge or Scene.WatcherDoubt=>1,
-            Scene.WatcherStone or Scene.FilmChallenge=>2,
+            Scene.ScopeBarricade=>2,
+            Scene.WatcherStone=>watcherStone.Length,
+            Scene.FilmChallenge=>filmChallenge.Length,
             Scene.WatcherBravado=>watcherBravado.Length,
-            Scene.NeuroDark or Scene.NeuroHint or Scene.ScopeReset=>2,
+            Scene.NeuroDark=>neuroDark.Length,
+            Scene.NeuroHint=>neuroHint.Length,
+            Scene.ScopeReset=>scopeReset.Length,
             Scene.NeuroUnease or Scene.NeuroLeave or Scene.NeuroLocked or Scene.NeuroSpider or Scene.OxygenDefeated or Scene.CrawlerEscaped=>1,
             Scene.PharmacyShapes=>pharmacyShapes.Length,
             Scene.PharmacyAfterBadge=>pharmacyAfterBadge.Length,
             Scene.PharmacyAfterKeypad=>pharmacyAfterKeypad.Length,
             Scene.LinenCheese=>linenCheese.Length,
+            Scene.Crescent=>1,
+            Scene.MarkDoors=>markDoors.Length,
             Scene.Luminol=>luminolLines.Length,
             Scene.GuardSchedule=>guardSchedule.Length,
             Scene.Matron=>loungeThoughts.Length,
@@ -441,26 +462,28 @@ namespace Ponyeo {
                 Scene.DutyLog=>dutyLog[Line],
                 Scene.TrialRecruitment=>trialRecruitment[Line],
                 Scene.MissingSuhyeon=>missingSuhyeon[Line],
-                Scene.FilmChallenge=>Line==0?(Hero,"야, 너! 신경과에서 놀래켰던 벌레괴물녀잖아!\n줄여서 벌괴녀!",Angry):(Hero,"머리 딱 대, 아주 매콤할거야!",Smile),
+                Scene.FilmChallenge=>filmChallenge[Line],
                 Scene.WatcherStartled=>(Hero,"깜짝 놀랐잖아요, 개야!",Angry),
-                Scene.WatcherChallenge=>(Hero,"오늘도 한명 더 올라갑니다, 주님! 하이얍~!",Laugh),
-                Scene.WatcherStone=>Line==0?(Hero,"아라라... 돌덩이를 때린것 같아.",Worried):(Hero,"그냥 무시하고 가면 되는걸까? 움직이지도 않잖아.",Curious),
+                Scene.WatcherChallenge=>(Hero,"오늘도 한명 더 올라갑니다, 주님! 하이얍~!",Angry),
+                Scene.ScopeBarricade=>Line==0?(Hero,"어휴, 이제 완벽해!",Smile):(Hero,"어디 보자, 내가 어디서 왔더라...",Curious),
+                Scene.WatcherStone=>watcherStone[Line],
                 Scene.WatcherBravado=>watcherBravado[Line],
                 Scene.WatcherDoubt=>(Hero,"바라보면서 가면 안쫓아오는거... 맞지?",Worried),
-                Scene.NeuroDark=>Line==0?(Hero,"손전등이 왜 꺼진거람?",Worried):(Hero,"일단 손전등을 다시 켜자.",Serious),
-                Scene.NeuroUnease=>(Hero,"음... 뭔가 위화감이 느껴지는데...",Curious),
+                Scene.NeuroDark=>neuroDark[Line],
+                Scene.NeuroUnease=>(Hero,"음... 뭔가 위화감이 느껴지는데...",Serious),
                 Scene.CrawlerEscaped=>(Hero,"비겁하게 도망가는거야, 개야?",Angry),
-                Scene.ScopeReset=>Line==0?(Hero,"그냥 부서버릴까...",Angry):(Hero,"아냐아냐, 비밀번호를 찾아보자.",Serious),
+                Scene.ScopeReset=>scopeReset[Line],
                 Scene.OxygenDefeated=>(Hero,"호로라한테 까불어? 쯧, 별것도 아닌 게.",Contempt),
                 Scene.NeuroSpider=>(Hero,"아씨... 깜짝이야, 대체 뭐냐구!!",Angry),
                 Scene.NeuroLeave=>(Hero,"으으 불길해, 여기서 나가야겠어.",Worried),
                 Scene.NeuroLocked=>(Hero,"역시 이럴 줄 알았어. 내가 뭘 하면 될까?",Serious),
-                Scene.NeuroHint=>Line==0?(Hero,"이 물건들, 원래 위치 기억나...? 일단 나는 기억 안 나.",Worried)
-                    :(Hero,"손전등을 껐다 켜볼까?",Curious),
+                Scene.NeuroHint=>neuroHint[Line],
                 Scene.PharmacyShapes=>pharmacyShapes[Line],
                 Scene.PharmacyAfterBadge=>pharmacyAfterBadge[Line],
                 Scene.PharmacyAfterKeypad=>pharmacyAfterKeypad[Line],
                 Scene.LinenCheese=>linenCheese[Line],
+                Scene.Crescent=>(Hero,"잠깐, 7번, 초승달! 익숙하다, 너?",Curious),
+                Scene.MarkDoors=>markDoors[Line],
                 Scene.Luminol=>luminolLines[Line],
                 Scene.GuardSchedule=>guardSchedule[Line],
                 Scene.Matron=>loungeThoughts[Line],

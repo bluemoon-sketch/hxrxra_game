@@ -333,27 +333,19 @@ namespace Ponyeo {
             filmDebris.SetBroken(true);
             SetBrace(new(-7.88f,.051f,16.93f),new(-6.67f,.051f,17.42f));
         }
-        IEnumerator SmashFilmDoor(Animation patient,Vector3 stepEnd){
+        IEnumerator SmashFilmDoor(Animation patient){
             var actor=patient.transform;
             var origin=actor.position;
             var run=filmSill-origin;
             var face=actor.rotation;
             FilmMotion(patient,"Walk",.33f);
             GuardFilmExit();
-            var recoil=player.transform.position;
-            bool stepping=true;
             FilmSound("WardAudio/SpiderAttackA",.39f);
             yield return Shot(.64f,u=>{
-                if(stepping){
-                    player.transform.position=Vector3.Lerp(recoil,stepEnd,EaseFilm(u/.15f));
-                    if(u>=.15f){stepping=false;player.StopLocomotion();}
-                }
                 actor.position=origin+run*(.84f*u*u)+Vector3.up*(.09f*Sin(PI*Clamp01(u/.32f)));
                 var track=Vector3.Lerp(actor.position,filmSill,EaseFilm(u)) + Vector3.up;
                 FilmShot(Vector3.Lerp(new(-13.38f,1.42f,20.17f),new(-11.92f,1.39f,19.09f),EaseFilm(u)),track,61-8*u);
             });
-            // This close-up is the last view of the crescent before the marked leaf falls.
-            knownRoomMarks|=1<<7;
             BreakFilmDoor();
             FilmSound("Foley/WardenDoorBreak",.46f);
             var impact=actor.position;

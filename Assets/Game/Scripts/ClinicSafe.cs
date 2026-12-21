@@ -111,7 +111,7 @@ namespace Ponyeo {
             var to=target.TransformPoint(0,.24f,0);
             if((to-from).sqrMagnitude>1.85f*1.85f)return;
             if(Physics.Linecast(from,to,out var hit,1,QueryTriggerInteraction.Ignore)&&!hit.transform.IsChildOf(target))return;
-            Offer(FocusKind.Safe,target,mesh:target.Find("Housing").GetComponent<MeshFilter>());
+            Offer(FocusKind.Safe,target);
         }
 
         void VaultCamera(float depth,float fov,Vector2 aim){
@@ -230,6 +230,8 @@ namespace Ponyeo {
                         continue;
                     }
                     if(back){
+                        if(inTrialSafe)CollectTrialReport();
+                        else RegisterRecord(RecordId.Letter);
                         if(takingLastFuse&&TrialFuseTaken)opening.Begin(player,ArrivalDialogue.Scene.BothFuses);
                         yield break;
                     }
@@ -242,7 +244,7 @@ namespace Ponyeo {
                     }
                     else if(safeTarget==SafeTarget.Key){
                         AdvanceSafe(SafeState.CarryingKey);
-                        PlayItemPickup(emergencyKeyName);
+                        PlayItemPickup(ItemView.EmergencyKey);
                         emergencyKey.SetActive(false);
                         safeTarget=SafeTarget.None;
                     }
@@ -306,7 +308,7 @@ namespace Ponyeo {
         }
         // The safe and bedroom share one silhouette, keyed by the actual selected object.
         MaterialPropertyBlock outlinePart;
-        void UpdateSelectionOutline(Component target,Matrix4x4 computerMask=default,List<MeshFilter> parts=null){
+        void UpdateSelectionOutline(Component target,Matrix4x4 computerMask=default,List<MeshFilter> parts=null,Texture stencil=null){
             var skin=target as SkinnedMeshRenderer;
             var filter=target as MeshFilter;
             var mesh=skin?skin.sharedMesh:filter?filter.sharedMesh:null;
@@ -339,7 +341,10 @@ namespace Ponyeo {
                 outlineInk.SetMatrix("_ObjectToDesk",computerMask);
                 cmd.SetRenderTarget(mask);
                 cmd.ClearRenderTarget(false,true,Color.clear);
-                if(parts!=null){
+                if(stencil){
+                    outlineInk.SetTexture("_MarkTex",stencil);
+                    cmd.DrawMesh(mesh,Matrix4x4.identity,outlineInk,0,3);
+                }else if(parts!=null){
                     outlinePart??=new MaterialPropertyBlock();
                     var vp=GL.GetGPUProjectionMatrix(cam.projectionMatrix,true)*cam.worldToCameraMatrix;
                     foreach(var part in parts){
@@ -416,11 +421,11 @@ namespace Ponyeo {
             style.fontSize=old;
         }
         void DrawEscapeKey(Rect key)=>DrawKeycap(key,"ESC");
-        void DrawKeycap(Rect key,string label){
+        void DrawKeycap(Rect key,string label,int fontSize=19){
             GUI.DrawTexture(key,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,Color.white,0,6);
             GUI.DrawTexture(new Rect(key.x+2,key.y+2,key.width-4,key.height-4),Texture2D.whiteTexture,
                 ScaleMode.StretchToFill,true,0,new Color(.08f,.09f,.1f),0,4);
-            SafeText(key,label,19,Color.white);
+            SafeText(key,label,fontSize,Color.white);
         }
         Rect DrawSafeExit(string alternate=null,string label="나가기"){
             float extra=0;

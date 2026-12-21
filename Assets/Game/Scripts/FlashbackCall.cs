@@ -11,13 +11,17 @@ namespace Ponyeo {
         SkinnedMeshRenderer mobileSkin;
         int mobileGrip=-1;
         static readonly int GripSpace=Shader.PropertyToID("_GripSpace");
+        static readonly int TapJoint=Shader.PropertyToID("_TapJoint");
         MaterialPropertyBlock gripShading;
 
-        void SetGripSpace(Matrix4x4 matrix){
+        void SetGripSpace(Matrix4x4 matrix,float tap=0){
             if(!mobileSkin)return;
             gripShading??=new MaterialPropertyBlock();
             mobileSkin.GetPropertyBlock(gripShading);
             gripShading.SetMatrix(GripSpace,matrix);
+            // Centre of the thumb pad in handset millimetres, after the arm IK.
+            Vector3 pad=tap>0?matrix.MultiplyPoint3x4(hand.position+hand.rotation*new Vector3(.015f,.030f,-.023f))*1000:Vector3.zero;
+            gripShading.SetVector(TapJoint,new Vector4(pad.x,pad.y,pad.z,tap));
             mobileSkin.SetPropertyBlock(gripShading);
         }
 
@@ -146,8 +150,11 @@ namespace Ponyeo {
             SolveArm(player.leftShoulder,player.leftElbow,wrist,cell.TransformPoint(-.060f,-.095f,-.006f),
                      hold,body.TransformDirection(pole));
             player.AlignLeftWrist();
-            SetGripSpace(cell.worldToLocalMatrix);
-            if(screenTouch<=0)return;
+            if(screenTouch>0)PoseMobileTap(cell,body);
+            SetGripSpace(cell.worldToLocalMatrix,screenTouch);
+        }
+
+        void PoseMobileTap(Transform cell,Transform body){
             var joints=player.gripJoints;
             for(int i=0;i<8;i++)
                 joints[i].localRotation=Quaternion.Slerp(joints[i].localRotation,i<2?Quaternion.identity:player.closedGrip[i],screenTouch*.94f);

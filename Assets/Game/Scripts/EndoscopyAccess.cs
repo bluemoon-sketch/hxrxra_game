@@ -52,6 +52,7 @@ namespace Ponyeo {
             var route=ScopeRoute();
             int state=PlayerPrefs.GetInt(scopeDoorsKey);
             for(int i=0;i<route.Length;i++){
+                if(exitedScopeOne&&route[i]==scopeOne){SealScopeRoom();continue;}
                 int swing=(state>>(2*i))&3;
                 bool atRespawn=!atFilm&&route[i]==(exitedScopeOne?scopeExit:scopeHall);
                 bool opened=skip?(exitedScopeOne||i<4||(atFilm&&i<7)):swing!=0;

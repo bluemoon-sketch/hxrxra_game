@@ -126,7 +126,7 @@ namespace Ponyeo {
                 yield return null;
             }
             HasMap=true;
-            PlayItemPickup(firstFloorMapName);
+            PlayItemPickup(ItemView.Map);
             RefreshMapPickup();
             paper.SetPositionAndRotation(paperRest,paperRotation);
             if(ReadControls){PlayerPrefs.SetInt(mapKey,1);PlayerPrefs.Save();}
@@ -371,27 +371,70 @@ namespace Ponyeo {
             roomMarks.Add((1<<glyph,mark,glyph,label,offset));
         }
 
-        void CheckRoomMarks(){
+        void FindRoomMark(){
             if(level!=1||!Entered||BlockInput||(!symbolsPhoto&&!records.Contains(RecordId.RoomOrder)))return;
             var cam=player.view;
             var eye=cam.transform.position;
-            int before=knownRoomMarks;
+            var reach=player.transform.position+Vector3.up*1.2f;
             foreach(var entry in roomMarks){
                 var mark=entry.mark;
-                if((knownRoomMarks&entry.bit)!=0||!mark.gameObject.activeInHierarchy)continue;
-                // The inscription is on the moving leaf's -Z face. Reject edge-on views.
+                if((knownRoomMarks&entry.bit)!=0||!mark||!mark.gameObject.activeInHierarchy)continue;
+                // Only pre-existing saves can have the photo without the crescent.
+                if(entry.glyph==7&&!symbolsPhoto)continue;
+                // Either leaf and the opening share one target. A detached mark still needs direct aim.
+                bool selectedDoor=focus.kind==FocusKind.Door&&mark.IsChildOf(focus.root);
+                if(!selectedDoor&&(mark.position-reach).sqrMagnitude>1.65f*1.65f)continue;
+                // Check the moving leaf, not the doorway, from both Horora and her camera.
+                if(Vector3.Dot(mark.position-reach,mark.forward)<=0)continue;
                 var ray=mark.position-eye;
-                if(Vector3.Dot(ray.normalized,mark.forward)<.22f)continue;
+                if(Vector3.Dot(ray.normalized,mark.forward)<(selectedDoor?.05f:.22f))continue;
                 var v=cam.WorldToViewportPoint(mark.position);
                 if(v.z<cam.nearClipPlane||v.z>cam.farClipPlane||v.x<=0||v.x>=1||v.y<=0||v.y>=1)continue;
                 // The leaf's own collider extends slightly past the painted surface.
-                if(Physics.Linecast(eye,mark.position,out var hit,1,QueryTriggerInteraction.Ignore)&&
-                   hit.transform!=mark.parent)continue;
-                knownRoomMarks|=entry.bit;
+                bool Blocked(Vector3 from)=>Physics.Linecast(from,mark.position,out var hit,1,QueryTriggerInteraction.Ignore)&&
+                    hit.transform!=mark.parent;
+                if(Blocked(eye)||Blocked(reach))continue;
+                if(selectedDoor){
+                    focus=new Focus{kind=FocusKind.RoomMark,root=mark,mesh=FocusModel(mark,FocusKind.RoomMark).mesh,index=entry.glyph,score=focus.score};
+                    canOpen=canClose=false;
+                    return;
+                }
+                Offer(FocusKind.RoomMark,mark,entry.glyph);
             }
-            if(before!=knownRoomMarks&&ReadControls){
-                PlayerPrefs.SetInt(roomMarksKey,knownRoomMarks);
-                PlayerPrefs.Save();
+        }
+
+        MapInk.Sketch sketch;
+        IEnumerator SketchRoomMark(int glyph){
+            int bit=1<<glyph;
+            if(sketch!=null||(knownRoomMarks&bit)!=0)yield break;
+            // The crescent is nested inside the phone scene. Later sketches start from gameplay.
+            bool nested=InSequence;
+            float speed=Time.timeScale;
+            const float inkStart=.42f,inkDuration=.87f;
+            var pen=Resources.Load<AudioClip>("Foley/MapPen");
+            sketch=new MapInk.Sketch(glyph);
+            InSequence=true;
+            Time.timeScale=0;
+            try{
+                for(float t=0;t<2.1f;t+=Mathf.Min(Time.unscaledDeltaTime,.06f)){
+                    if(t>=inkStart&&pen){
+                        cues.PlayOneShot(pen,.32f);
+                        pen=null;
+                    }
+                    sketch.Advance((t-inkStart)/inkDuration);
+                    yield return null;
+                }
+                knownRoomMarks|=bit;
+                if(ReadControls){
+                    PlayerPrefs.SetInt(roomMarksKey,knownRoomMarks);
+                    PlayerPrefs.Save();
+                }
+            }finally{
+                Destroy(sketch.texture);
+                sketch=null;
+                Time.timeScale=speed;
+                InSequence=nested;
+                resumeFrame=Time.frameCount;
             }
         }
 
@@ -472,15 +515,18 @@ namespace Ponyeo {
             }
             if(level==1){
                 foreach(var entry in roomMarks){
-                    if((knownRoomMarks&entry.bit)==0)continue;
+                    bool drawing=sketch?.glyph==entry.glyph;
+                    if(!drawing&&(knownRoomMarks&entry.bit)==0)continue;
                     var center=entry.label+entry.offset;
                     if((center-here).sqrMagnitude<48*48)center=entry.label-entry.offset;
                     // The short ultrasound room only has space beside its label.
                     float size=entry.offset.x==0?50:41;
-                    Stamp(MapInk.RoomMark(entry.glyph),center,size,size*1.04f);
+                    Stamp(drawing?sketch.texture:MapInk.RoomMark(entry.glyph),center,size,size*1.04f);
                 }
-                foreach(var entry in clinicLocks)
-                    if((knownLocks&entry.Value)!=0)DoorMark(entry.Key,MapInk.Padlock);
+                foreach(var entry in clinicLocks){
+                    if(entry.Key==scopeOne&&entry.Key.Braced)DoorMark(entry.Key,MapInk.Cross);
+                    else if((knownLocks&entry.Value)!=0)DoorMark(entry.Key,MapInk.Padlock);
+                }
                 return;
             }
             for(int i=0;i<mapRooms.Length;i++){
@@ -545,17 +591,17 @@ namespace Ponyeo {
             if(level==1){
                 if(!outpatientMap)outpatientMap=Resources.Load<Texture2D>("HospitalPlan2");
             }else if(!floorPlan)floorPlan=Resources.Load<Texture2D>("HospitalPlan");
-            mapText??=new GUIStyle(style){
+            if(level!=1)mapText??=new GUIStyle(style){
                 fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,
                 padding=new RectOffset(),wordWrap=false,clipping=TextClipping.Overflow
             };
             GUI.color=new Color(.012f,.025f,.038f,.87f);
-            GUI.DrawTexture(uiBounds,Texture2D.whiteTexture);
+            GUI.DrawTexture(sketch==null?uiBounds:new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
             GUI.color=Color.white;
-            var close=DrawSafeExit(Binding(Key.M),"닫기");
+            var close=sketch==null?DrawSafeExit(Binding(Key.M),"닫기"):default;
             var previous=GUI.matrix;
             // On narrow displays keep the plan clear of the controls and legend.
-            float right=(close.xMin-uiBounds.xMin-12)*Screen.width/uiBounds.width;
+            float right=sketch==null?(close.xMin-uiBounds.xMin-12)*Screen.width/uiBounds.width:Screen.width;
             float scale=Mathf.Min(right/1127f,Screen.height/1396f)*.96f;
             var start=new Vector2(Mathf.Min((Screen.width-1127*scale)*.5f,right-1127*scale),(Screen.height-1396*scale)*.5f);
             GUI.matrix=Matrix4x4.identity;
@@ -605,7 +651,7 @@ namespace Ponyeo {
             }
             GUI.matrix=previous;
             GUI.contentColor=Color.white;
-            DrawLocationLegend(close,outside);
+            if(sketch==null)DrawLocationLegend(close,outside);
         }
     }
 }

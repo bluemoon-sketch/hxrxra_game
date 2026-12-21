@@ -94,7 +94,7 @@ namespace Ponyeo {
         void FinishBloodChipPickup(){
             if(chipState!=ChipState.Missing)return;
             SaveChip(sawRookOnPickup?ChipState.Identified:ChipState.Collected);
-            PlayItemPickup(ChipName);
+            PlayItemPickup(ItemView.Chip);
         }
         void IdentifyChip(){
             // During pickup the chip has no inventory slot yet. Commit both states on ESC.
@@ -135,7 +135,7 @@ namespace Ponyeo {
                 PlayerPrefs.SetInt(badgeFirstKey,badgeBeforeSujin?1:0);
                 PlayerPrefs.Save();
             }
-            PlayItemPickup(pawnName);
+            PlayItemPickup(ItemView.Pawn);
             opening.Begin(player,badgeBeforeSujin?ArrivalDialogue.Scene.PawnAfterBadge:ArrivalDialogue.Scene.PawnPickup);
         }
         void FindPawn(Vector3 pos){

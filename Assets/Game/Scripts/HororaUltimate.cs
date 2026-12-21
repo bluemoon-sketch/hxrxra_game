@@ -282,7 +282,15 @@ namespace Ponyeo {
             DrawSwing(tip,grip,t-beats[beat]);
             DrawStrikeBursts();
             DrawUltimate(t,tip);
-            PlaceCamera(Time.deltaTime);
+            if(watcherCombo){
+                // Shoot across the threshold from inside recovery, clear of the open leaves.
+                var arm=Vector3.zero;
+                var aim=Quaternion.identity;
+                FrameUltimate(ref arm,ref aim);
+                var eye=transform.position+Vector3.up*1.42f+arm;
+                view.transform.SetPositionAndRotation(eye,aim);
+                flashlight.transform.SetPositionAndRotation(eye,aim);
+            }else PlaceCamera(Time.deltaTime);
             if(t>=UltimateDuration)EndUltimate();
         }
 
@@ -301,9 +309,11 @@ namespace Ponyeo {
                 height=.26f+.31f*Mathf.Cos(1.72f*t);
                 back=1.48f+.48f*pull;
                 if(watcherCombo){
-                    // Keep the doctor's silhouette clear of the spinning kick.
-                    side=2.08f+.20f*Mathf.Sin(t*2);
-                    back=.58f+.3f*pull;
+                    var eye=new Vector3(1.14f-.29f*Mathf.Sin(t*1.6f),1.53f+height*.75f,
+                        22.34f-.31f*pull+.08f*kick);
+                    arm=eye-transform.position-Vector3.up*1.42f;
+                    aim=Quaternion.LookRotation(new Vector3(2.68f,1.16f+.05f*kick,23.85f)-eye);
+                    return;
                 }
             }else if(Tool==1){
                 float swing=Ease(3.31f,end,t);

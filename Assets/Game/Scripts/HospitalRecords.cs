@@ -51,7 +51,7 @@ namespace Ponyeo {
         void RegisterRecord(RecordId id){
             if(records.Contains(id))return;
             records.Add(id);
-            NotifyAcquisition(RecordName(id));
+            NotifyAcquisition(RecordName(id),null,default,record:id);
             foreach(var notice in clinicNotices)
                 if(notice.id==id)notice.glow.SetActive(false);
             if(!ReadControls)return;
@@ -457,7 +457,10 @@ namespace Ponyeo {
             var preview=new Rect(773,125,348,348*pageHeight/800);
             if(GUI.Button(preview,GUIContent.none,GUIStyle.none)||DrawActionButton("상세보기"))OpenRecord();
             if(e.type!=EventType.Repaint)return;
-            var id=RecordAt(selectedRecord);
+            DrawRecordPreview(RecordAt(selectedRecord),preview);
+        }
+
+        void DrawRecordPreview(RecordId id,Rect preview){
             if(id==RecordId.Letter)GUI.DrawTexture(preview,letter,ScaleMode.ScaleToFit);
             else if(SheetArt(id) is Texture2D art)GUI.DrawTexture(preview,art,ScaleMode.ScaleToFit);
             else{

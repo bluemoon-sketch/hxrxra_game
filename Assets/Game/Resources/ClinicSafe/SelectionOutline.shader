@@ -1,6 +1,9 @@
 Shader "Hidden/Horora/ClinicSelection"
 {
-    Properties { _MainTex ("Selection", 2D) = "black" {} }
+    Properties {
+        _MainTex ("Selection", 2D) = "black" {}
+        _MarkTex ("Door inscription", 2D) = "white" {}
+    }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" }
@@ -72,6 +75,29 @@ Shader "Hidden/Horora/ClinicSelection"
                 return mul(_WorldToClip, mul(unity_ObjectToWorld, vertex));
             }
             half4 ClearStroke() : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        // Only the painted strokes of the transparent door decal belong in the mask.
+        Pass
+        {
+            HLSLPROGRAM
+            #pragma vertex MarkVertex
+            #pragma fragment MarkAlpha
+            float4x4 _ObjectToClip;
+            sampler2D _MarkTex;
+            struct MarkUV { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
+            MarkUV MarkVertex(float4 vertex : POSITION, float2 uv : TEXCOORD0)
+            {
+                MarkUV o;
+                o.pos = mul(_ObjectToClip, vertex);
+                o.uv = uv;
+                return o;
+            }
+            half MarkAlpha(MarkUV i) : SV_Target
+            {
+                return smoothstep(.15, .48, tex2D(_MarkTex, i.uv).a);
+            }
             ENDHLSL
         }
     }

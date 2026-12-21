@@ -52,6 +52,7 @@ namespace Ponyeo {
         public const float ReturnLine=-20.35f;
         public void TurnNotice(){opening.Begin(player,ArrivalDialogue.Scene.TurnBack);}
         [System.NonSerialized] GUIStyle style;
+        Font uiFont;
         Rect uiBounds;
         public AudioClip wind,swish,blow;
         DoorAudio doorAudio;
@@ -108,6 +109,7 @@ namespace Ponyeo {
             if(bloodNote)Destroy(bloodNote.sprite);
             ReleaseSujinFx();
             if(titleFont)Destroy(titleFont);
+            if(uiFont)Destroy(uiFont);
             if(pulseInk)Destroy(pulseInk);
             if(lowHealthInk)Destroy(lowHealthInk);
             if(cheeseMaterial)Destroy(cheeseMaterial);
@@ -127,6 +129,7 @@ namespace Ponyeo {
             if(pawnPrint)Destroy(pawnPrint);
             if(knightPrint)Destroy(knightPrint);
             if(pawnIcon)Destroy(pawnIcon);
+            if(acquisitionFade)Destroy(acquisitionFade);
             if(chipMesh)Destroy(chipMesh);
             if(padClick)Destroy(padClick);
             foreach(var material in safeMaterials.Values)Destroy(material);
@@ -255,6 +258,7 @@ namespace Ponyeo {
             if(crawlerScene){player.DrawBedImpact();PoseWindowTaunt();}
         }
         void PoseHospitalInteraction(){
+            if(barricade!=null){barricade.Apply();return;}
             if(filmRig!=null){PoseFilmFight();return;}
             if(braceReach>0){BraceHand();return;}
             if(pushPose!=null){pushPose.PushDoctor(pushTime,pushReach);return;}
@@ -394,12 +398,14 @@ namespace Ponyeo {
             Restart(!clearedDemo&&PlayerPrefs.HasKey(checkpoint)?EntryMode.Load:EntryMode.NewGame);
         }
         void Update(){
+            if(sketch!=null)return;
             if(level==1)UpdateUpperLights(lightsSinceEntry+=Time.deltaTime);
             var k=Keyboard.current;
 #if !HORORA_DEMO
             if(Entered&&!onTitle&&!ending&&!InFlashback&&!BlockInput){
                 UpdateStairs();
                 if(!InSequence)CheckGrip();
+                if(level==1&&!InSequence)CheckBarricade();
                 if(level==1&&!InSequence)CheckFilmRoom();
             }
 #endif
@@ -468,7 +474,6 @@ namespace Ponyeo {
             if(!BlockInput&&Down(Key.C))EatCheese();
             if(level==0&&inside!=(z>.35f))SetAtmosphere(z>.35f);
             CheckHallBlocks();
-            CheckRoomMarks();
             CheckStorageEntry();
             CheckGeneratorEntry();
             CheckScopeCrossings();
@@ -503,6 +508,7 @@ namespace Ponyeo {
             }
         }
         void OnGUI(){
+            if(sketch!=null){DrawFloorMap();return;}
             if(printingPhoto){DrawPrint();return;}
             if(gripped&&!ending){
                 DrawGripBubble();
@@ -523,7 +529,10 @@ namespace Ponyeo {
                 }
             }
             if(scopeView==ScopeView.None&&!ending&&!InFlashback&&!onTitle&&!cheatsOpen&&((InSequence&&!Hidden&&!InspectingSafe&&!wardenKnockback)||opening&&opening.Active))return;
-            if(style==null)style=new GUIStyle(GUI.skin.label){font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20),fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};
+            if(style==null){
+                if(!uiFont)uiFont=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20);
+                style=new GUIStyle(GUI.skin.label){font=uiFont,fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};
+            }
             // Keep the 1280 x 720 layout centered without stretching text on wider screens.
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
             if(scale<=0)return;
@@ -575,7 +584,7 @@ namespace Ponyeo {
             else DrawAcquisition();
             if(neuroPick!=null){
                 if(preview>=0)KeyPrompt(PromptAction.Place);
-                OptionText(new Rect(1000,615,240,38),"ESC   취소",InteractionLabel(17),Color.white);
+                DrawActionButton("취소",escape:true);
             }
             else DrawWorldFocus();
         }

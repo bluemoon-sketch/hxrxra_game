@@ -7,11 +7,11 @@ namespace Ponyeo {
         // A separate instance keeps the scripted spider out of the combat roster.
         sealed class FilmSpider : System.IDisposable {
             internal readonly Animation motion;
-            internal readonly Transform root,head,left,right,scythe;
+            internal readonly Transform root,head,left,right,scythe,foreleg;
             readonly SkinnedMeshRenderer skin;
             readonly Mesh mask;
-            readonly Material teeth;
-            internal float gape,roll,sweep,snap,stare;
+            readonly Material lining;
+            internal float gape,ocelli,roll,sweep,snap,stare;
             internal Vector3 gaze;
             internal FilmSpider(Transform room){
                 var go=Instantiate(Resources.Load<UpperWardRoster>("UpperWardRoster").spider,room,false);
@@ -26,30 +26,36 @@ namespace Ponyeo {
                 left=Bone("ArmLTip");
                 right=Bone("ArmRTip");
                 scythe=Bone("LegR0Tip");
-                mask=Instantiate(skin.sharedMesh);
-                NeuroSpiderScare.ShapeJaw(mask,System.Array.IndexOf(skin.bones,head));
-                skin.sharedMesh=mask;
-                teeth=new Material(Resources.Load<Shader>("SpiderThroat")){
-                    mainTexture=Resources.Load<Texture2D>("SpiderFangs")
-                };
-                skin.sharedMaterials=new[]{skin.sharedMaterial,teeth};
+                foreleg=Bone("LegL0Tip");
+                mask=FilmSpiderMouth.Build(skin.sharedMesh,System.Array.IndexOf(skin.bones,head));
+                if(mask){
+                    skin.sharedMesh=mask;
+                    lining=new Material(Resources.Load<Shader>("FilmMouth"));
+                    lining.SetTexture("_Patient",skin.sharedMaterial.GetTexture("_BaseMap"));
+                    lining.SetTexture("_Face",Resources.Load<Texture2D>("Film-B-eyes"));
+                    lining.SetTexture("_Fangs",Resources.Load<Texture2D>("Film-A-fangs"));
+                    skin.sharedMaterials=new[]{skin.sharedMaterial,lining};
+                }
             }
             Material dust;
             PatientParticles plume;
             float impactTime;
-            internal float stamp,clawHeight;
+            internal float stamp,clawHeight,withdraw,thrust,extension;
             internal void ThrowDust(Vector3 hit){
                 // CastRush's floor puffs are world-space. Leave them behind as the spider runs.
                 dust=new Material(Resources.Load<Shader>("CastRush"));
-                const int count=30;
+                const int count=48;
                 var marks=new Vector4[count];
                 for(int i=0;i<count;i++){
                     float angle=i*2.4f;
-                    var p=hit+new Vector3(.29f*Sin(angle),.025f,.36f*Cos(angle));
-                    marks[i]=new Vector4(p.x,p.y,p.z,-1-.007f*(i%10));
+                    // Stagger a second wave along the path of the flying tiles.
+                    float wave=Max(0,i-25)/22f;
+                    var p=hit+new Vector3(.50f*Sin(angle)-1.82f*wave-.18f,.055f,.47f*Cos(angle));
+                    marks[i]=new Vector4(p.x,p.y,p.z,-1-.003f*(i%10)-.28f*wave);
                 }
                 dust.SetVectorArray("_Marks",marks);
-                dust.SetVector("_Forward",Vector3.right);
+                dust.SetVector("_Forward",Vector3.left);
+                dust.SetVector("_Origin",hit);
                 impactTime=Time.time;
                 const int quads=48*5+24+8*count;
                 plume=new PatientParticles(root.parent,dust,quads);
@@ -57,15 +63,16 @@ namespace Ponyeo {
             }
             void PlantClaw(Transform tip,float side){
                 var mid=tip.parent;
-                var target=root.position+root.forward*1.06f+root.right*(.33f*side);
-                target.y=clawHeight;
+                var target=root.position+root.forward*(1.06f-.39f*withdraw)
+                    +root.right*((.33f+.17f*withdraw)*side);
+                target.y=clawHeight+side*.17f*withdraw;
                 SolveArm(mid.parent,mid,tip,Vector3.Lerp(tip.position,target,stamp),tip.rotation,
-                    root.right*side+Vector3.up*.57f);
+                    root.right*side+Vector3.up*(.57f+.53f*withdraw));
             }
             internal void Pose(){
                 if(dust){
                     float age=Time.time-impactTime;
-                    if(age<.65f)dust.SetVector("_Timing",new Vector4(age,-1,0,0));
+                    if(age<1.46f)dust.SetVector("_Timing",new Vector4(age,age,impactTime,0));
                     else plume.Hide();
                 }
                 if(stamp>0){
@@ -82,11 +89,20 @@ namespace Ponyeo {
                 }
                 if(stare>0){
                     var direction=Quaternion.LookRotation(gaze-head.position,root.up);
-                    var target=direction*Quaternion.Euler(-6,0,roll)*Quaternion.Inverse(NeuroSpiderScare.faceFrame);
+                    var target=direction*Quaternion.Euler(-6-4*snap,-8*snap,roll)*Quaternion.Inverse(NeuroSpiderScare.faceFrame);
                     head.rotation=Quaternion.Slerp(head.rotation,target,stare);
                 }
-                skin.SetBlendShapeWeight(mask.blendShapeCount-1,gape*100);
-                teeth.SetFloat("_Open",gape);
+                if(mask){
+                    skin.SetBlendShapeWeight(0,Clamp01(gape)*100);
+                    lining.SetFloat("_Open",ocelli);
+                    lining.SetFloat("_Light",.60f+.78f*Clamp01(snap*1.3f));
+                }
+                if(thrust>0){
+                    var mid=foreleg.parent;
+                    var spike=root.TransformPoint(-.98f+.83f*extension,1.71f-.18f*extension,.49f+1.28f*extension);
+                    SolveArm(mid.parent,mid,foreleg,Vector3.Lerp(foreleg.position,spike,thrust),foreleg.rotation,
+                        root.up-root.right*.82f);
+                }
                 if(sweep>0){
                     // The long front leg sweeps across at head height, curling back under the body.
                     float reach=Sin(PI*sweep);
@@ -102,13 +118,13 @@ namespace Ponyeo {
                 plume?.Release();
                 if(dust)Destroy(dust);
                 Destroy(mask);
-                Destroy(teeth);
+                Destroy(lining);
             }
         }
 
         FilmSpider filmRig;
         WindowStance filmStance;
-        float filmGuard,filmRecoil,clawContact,filmDuck,filmSwing;
+        float filmGuard,filmRecoil,clawContact,filmDuck,filmSwing,filmEvade,filmHook,hookPhase,filmPry;
         static readonly Vector3 filmLanding=new(-11.46f,.026f,18.61f);
         IEnumerator FilmAmbush(SilkLayer strands){
             var cam=player.view.transform;
@@ -131,38 +147,42 @@ namespace Ponyeo {
             try{
                 FilmMotion(rig.motion,"Idle",2.4f);
                 var face=Quaternion.LookRotation(Vector3.left);
-                bool hiss=false,drop=false,landed=false;
-                yield return Shot(2.64f,u=>{
-                    float t=2.64f*u;
+                const float secondDrop=1.21f,cutAt=1.53f;
+                bool hiss=false,drop=false;
+                yield return Shot(cutAt,u=>{
+                    float t=cutAt*u;
                     float E(float a,float b)=>EaseFilm(InverseLerp(a,b,t));
-                    float slip=E(.04f,.87f),turn=E(1.89f,2.015f),fall=Pow(Clamp01((t-1.45f)/.70f),2);
-                    float rattle=Sin(34*t)*E(.69f,.87f)*(1-E(1.14f,1.49f));
-                    rig.gape=E(.71f,1.04f)*(1-E(1.63f,2.15f));
-                    rig.roll=48*E(.31f,.77f)-74*E(.91f,1.02f)+26*turn+4*rattle;
-                    var pivot=Vector3.Lerp(hole+new Vector3(.1f,.92f,0),hole+new Vector3(.28f,-1.01f,-.24f),slip);
-                    pivot=Vector3.Lerp(pivot,filmLanding+Vector3.up*.85f,fall);
-                    pivot+=Vector3.forward*(.075f*Sin(t*5)*(1-turn));
-                    var spin=face*Quaternion.Euler(0,7*rattle,(179+5*Sin(4*t))*(1-turn));
-                    rig.root.SetPositionAndRotation(pivot-spin*Vector3.up*.85f,spin);
+                    // The silk catches her weight once. Keep the flip entirely on the cut.
+                    float plunge=E(.12f,.50f),tug=Sin(PI*E(.43f,.68f));
+                    float fall=Pow(InverseLerp(secondDrop,cutAt,t),2);
+                    float rattle=Sin(34*t)*E(.46f,.59f)*(1-E(.79f,1.13f));
+                    float reveal=E(.36f,.68f)*(1-E(1.11f,1.48f));
+                    rig.gape=E(.47f,.73f)*(1-E(1.08f,1.38f));
+                    rig.roll=48*E(.21f,.54f)-74*E(.79f,.90f)+26*E(1.13f,cutAt)+4*rattle;
+                    var pivot=hole+Vector3.Lerp(new(.10f,.92f,0),new(.28f,-.99f,-.24f),plunge);
+                    pivot+=new Vector3(0,-.095f*tug,.06f*Sin(5*t)*(1-fall));
+                    pivot=Vector3.Lerp(pivot,filmLanding+Vector3.up*1.32f,fall);
+                    var pose=face*Quaternion.Euler(0,7*rattle,179+5*Sin(4*t));
+                    rig.root.SetPositionAndRotation(pivot-pose*Vector3.up*.85f,pose);
                     strands.Begin();
                     for(int j=-1;j<=1;j++){
                         var d=Vector3.forward*j;
-                        strands.Line(hole+d*.17f,pivot+d*.032f,.009f,new Color(.75f,.86f,.94f,.85f*(1-turn)));
+                        strands.Line(hole+d*.17f,pivot+d*.032f,.009f,new Color(.75f,.86f,.94f,.85f*(1-fall)));
                     }
                     strands.Submit();
-                    if(!hiss&&t>=.88f){hiss=true;FilmSound("WardAudio/SpiderAlert",.37f);}
-                    if(!drop&&t>=1.49f){drop=true;FilmSound("WardAudio/SpiderDrop",.52f);}
-                    if(!landed&&t>=2.15f){landed=true;FilmSound("WardAudio/SpiderLand",.68f);}
-                    float close=E(.42f,1.11f)*(1-E(1.42f,1.93f));
-                    var focus=Vector3.Lerp(hole,pivot+spin*new Vector3(0,.52f,.47f),E(.12f,.89f));
-                    focus=Vector3.Lerp(focus,pivot+Vector3.up*.11f,E(1.37f,1.82f));
-                    var at=eye+new Vector3(.22f,.35f,.21f)*close;
+                    if(!hiss&&t>=.54f){hiss=true;FilmSound("WardAudio/SpiderAlert",.37f);}
+                    if(!drop&&t>=secondDrop){drop=true;FilmSound("WardAudio/SpiderDrop",.52f);}
+                    var focus=Vector3.Lerp(hole,pivot+pose*new Vector3(0,.52f,.47f),E(.13f,.52f));
+                    var at=eye+new Vector3(.22f,.35f,.21f)*reveal;
                     rig.gaze=at;
-                    rig.stare=E(.04f,.38f)*(1-E(1.39f,1.71f));
-                    float shock=t<2.15f?0:Exp(-13*(t-2.15f));
-                    light.intensity=1.28f+5.8f*E(.48f,.82f)+2*turn+.7f*rattle;
-                    FilmShot(at,focus,47-12*close+10*turn-6*shock,2.3f*shock+.29f*rattle);
+                    rig.stare=E(.13f,.42f)*(1-E(1.16f,cutAt));
+                    light.intensity=1.28f+5.8f*E(.27f,.55f)+2*fall+.7f*rattle;
+                    FilmShot(at,focus,47-12*reveal+6*fall,.68f*tug+.29f*rattle);
                 });
+                strands.Begin();
+                strands.Submit();
+                rig.roll=-33;
+                rig.root.SetPositionAndRotation(filmLanding,face);
                 yield return FilmDuel(rig.motion);
             }finally{filmRig=null;}
         }
@@ -174,16 +194,24 @@ namespace Ponyeo {
                 filmStance.Shift(.11f*filmDuck,.31f*filmDuck,-.09f*filmDuck);
                 chest.rotation=Quaternion.AngleAxis(49*filmDuck,root.right)*Quaternion.AngleAxis(-26*filmDuck,root.up)*chest.rotation;
                 head.rotation=Quaternion.AngleAxis(-26*filmDuck,root.right)*head.rotation;
-                DirectBar(new(-.36f,.18f,1),filmDuck);
-            }else if(filmGuard>0){
+            }
+            if(filmHook>0){
+                var root=player.transform;
+                float w=filmHook,phase=hookPhase;
+                chest.rotation=Quaternion.AngleAxis((-24+57*phase)*w,root.up)*chest.rotation;
+                var wrist=root.TransformPoint(.36f-.48f*phase,.70f+.76f*phase,.39f+.15f*Sin(PI*phase));
+                PoseRightArm(Vector3.Lerp(hand.position,wrist,w),hand.rotation,root.TransformDirection(1,-1,-.32f));
+                DirectBar(new Vector3(-.23f,-.71f+1.58f*phase,1),w);
+            }else if(filmDuck>0)DirectBar(new(-.36f,.18f,1),filmDuck);
+            else if(filmGuard>0){
                 var root=player.transform;
                 float w=filmGuard,r=filmRecoil;
                 filmStance.Shift(0,(.085f+.085f*r)*w,-.075f*r*w);
                 chest.rotation=Quaternion.AngleAxis((12-25*r)*w,root.right)*chest.rotation;
                 head.rotation=Quaternion.AngleAxis((-16+21*r)*w,root.right)*head.rotation;
-                var wrist=root.TransformPoint(.21f,1.21f-.13f*r,.39f-.095f*r);
+                var wrist=root.TransformPoint(.21f+.14f*filmPry,1.21f-.13f*r+.26f*filmPry,.39f-.095f*r+.12f*filmPry);
                 PoseRightArm(Vector3.Lerp(hand.position,wrist,w),hand.rotation,root.TransformDirection(1,-1,-.32f));
-                DirectBar(new Vector3(-1,.33f-.22f*r,.04f),w);
+                DirectBar(new Vector3(-1,.33f-.22f*r+.44f*filmPry,.04f),w);
                 if(clawContact>0){
                     void Catch(Transform tip,float offset,float side){
                         var mid=tip.parent;
@@ -194,6 +222,14 @@ namespace Ponyeo {
                     Catch(filmRig.left,.255f,1);
                     Catch(filmRig.right,.518f,-1);
                 }
+            }else if(filmEvade>0){
+                var root=player.transform;
+                float w=filmEvade;
+                chest.rotation=Quaternion.AngleAxis(-24*w,root.right)*chest.rotation;
+                head.rotation=Quaternion.AngleAxis(13*w,root.right)*head.rotation;
+                var wrist=root.TransformPoint(.23f,1.13f,.31f);
+                PoseRightArm(Vector3.Lerp(hand.position,wrist,w),hand.rotation,root.TransformDirection(1,-1,-.42f));
+                DirectBar(new(-.66f,.74f,.31f),w);
             }else player.FitToolToHand();
             if(filmSwing>-.2f&&filmSwing<.29f)player.FilmTrail(filmSwing);
             player.DrawBedImpact();
@@ -225,9 +261,22 @@ namespace Ponyeo {
             player.flashlight.intensity=12;
             try{
                 FilmMotion(patient,"Idle",2.6f);
-                FilmSound("WardAudio/SpiderRoar",.72f);
-                yield return Shot(1.54f,u=>{
+                // Finish the drop in the close-up, with the impact leading the roar.
+                const float impact=.10f;
+                bool landed=false;
+                yield return Shot(impact+1.54f,v=>{
+                    float t=v*(impact+1.54f)-impact;
+                    float u=Clamp01(t/1.54f);
+                    float height=t<0?-3.4f*t:-.08f*Sin(PI*Clamp01(t/.17f));
+                    actor.position=landing+Vector3.up*height;
+                    if(!landed&&t>=0){
+                        landed=true;
+                        FilmSound("WardAudio/SpiderLand",.68f);
+                        FilmSound("WardAudio/SpiderRoar",.72f);
+                    }
                     float roar=EaseFilm((u-.08f)/.18f)*(1-EaseFilm((u-.68f)/.31f));
+                    // Only the landing roar opens the secondary eyes. The hanging hiss uses the jaw alone.
+                    filmRig.ocelli=EaseFilm((u-.245f)/.074f)*(1-EaseFilm((u-.72f)/.15f));
                     float shudder=Sin(u*64)*roar;
                     filmRig.gape=roar*(.97f+.03f*Sin(77*u));
                     filmRig.roll=-33+46*EaseFilm((u-.07f)/.16f)-22*EaseFilm((u-.65f)/.32f)+shudder*4;
@@ -235,23 +284,24 @@ namespace Ponyeo {
                     var eye=landing+new Vector3(-2.16f+.48f*roar,1.39f+.07f*u,.28f-.23f*u);
                     filmRig.gaze=eye;
                     filmRig.stare=roar;
-                    FilmShot(eye,landing+new Vector3(-.57f,1.43f,0),43-14*roar,roar*.68f);
+                    FilmShot(eye,landing+new Vector3(-.57f,1.43f+.65f*height,0),43-14*roar,roar*.68f+(landed?1.4f*Exp(-29*u):0));
                 });
-                filmRig.snap=filmRig.gape=0;
+                filmRig.ocelli=filmRig.snap=filmRig.gape=0;
                 FilmShot(new(-12.26f,1.44f,20.31f),new(-12.72f,1.14f,18.62f),57);
                 opening.Begin(player,ArrivalDialogue.Scene.FilmChallenge);
                 while(opening.BlocksInput)yield return null;
                 yield return FilmExchange(patient,stand,landing);
                 yield return FilmRiposte(patient);
             }finally{
-                filmGuard=filmRecoil=clawContact=filmDuck=0;
+                filmGuard=filmRecoil=clawContact=filmDuck=filmEvade=filmHook=filmPry=0;
                 filmStance=null;
                 if(player&&tool!=1)player.ToggleEquipment(tool==0?1:tool);
             }
         }
 
         IEnumerator FilmRiposte(Animation patient){
-            const float miss=.29f,evaded=.42f,slam=evaded+.5f,retreat=slam+.08f,turn=slam+.35f;
+            const float miss=.29f,evaded=.42f,slam=evaded+.5f;
+            const float launch=slam+.30f,flight=.49f,touchdown=launch+flight,turn=touchdown+.22f;
             var hero=player.transform;
             var actor=patient.transform;
             var start=hero.position;
@@ -264,27 +314,29 @@ namespace Ponyeo {
             float previous=-1;
             player.Timed("ArcOut",.57f,.045f);
             player.FilmWindup(false);
-            FilmMotion(patient,"Idle",1);
+            // Keep the pinned attack under the arm pose until the escape, with no idle transition.
             yield return Shot(turn,u=>{
                 float t=u*turn;
                 bool On(float at)=>previous<at&&t>=at;
                 float E(float a,float b)=>EaseFilm(InverseLerp(a,b,t));
-                clawContact=1-E(0,.07f);
+                clawContact=1-E(0,.115f);
                 filmGuard=1-E(.025f,.14f);
                 filmRecoil=.58f*filmGuard;
-                float hop=E(.14f,evaded);
+                float hop=E(.115f,evaded);
+                float coil=E(.025f,.16f)*(1-E(.16f,.34f))+.68f*E(.31f,evaded)*(1-E(evaded,.66f));
                 float lift=E(evaded+.05f,slam-.15f);
                 float hit=E(slam-.15f,slam);
                 float rise=lift-hit;
                 float shock=t<slam?0:Exp(-11*(t-slam));
                 float crouch=hit*(1-E(slam+.08f,turn));
                 float air=4*hop*(1-hop);
-                actor.SetPositionAndRotation(Vector3.Lerp(origin,finish,hop)+Vector3.up*(.32f*air+.08f*rise-.09f*crouch),
-                    facing*Quaternion.Euler(-16*air-19*rise+26*crouch,0,0));
+                actor.SetPositionAndRotation(Vector3.Lerp(origin,finish,hop)+Vector3.up*(.26f*air+.08f*rise-.09f*crouch-.09f*coil),
+                    facing*Quaternion.Euler(9*coil-6*air-14*rise+21*crouch,-12*coil,6*air));
                 rig.roll=-19+42*hop-50*lift+27*hit;
                 rig.gape=.82f*lift*(1-E(slam,turn));
-                rig.stamp=lift*(1-E(slam+.11f,turn));
-                rig.clawHeight=1.86f-1.82f*hit;
+                rig.stamp=E(0,.1f)*(1-E(slam+.11f,turn));
+                rig.withdraw=E(.055f,.22f)*(1-lift);
+                rig.clawHeight=1.19f+.17f*air-.14f*coil+.67f*lift-1.82f*hit;
                 if(On(.095f))FilmSound("WardAudio/SpiderRake",.33f);
                 if(On(evaded))FilmSound("WardAudio/SpiderLand",.36f);
                 if(On(slam)){
@@ -295,18 +347,136 @@ namespace Ponyeo {
                 filmSwing=t-miss;
                 if(t<.55f)player.SwingBedStrike(miss-t);
                 if(On(.56f))player.Animate("Idle",.14f);
-                if(On(retreat))player.UpdateGait(1.52f,false,true);
-                hero.position=start+Vector3.right*(.38f*E(.07f,.36f)-.56f*E(retreat,retreat+.37f));
+                if(On(slam+.095f))player.Timed("Load",launch-slam-.095f,.045f);
+                if(On(launch))player.Timed("Jump",flight,.04f);
+                if(On(touchdown)){
+                    player.Timed("Land",.31f,.04f);
+                    FilmSound("WardAudio/Steps/HororaStep3",.41f);
+                }
+                previous=t;
+                float elapsed=Clamp(t-launch,0,flight);
+                float jump=elapsed/flight;
+                float altitude=4.905f*elapsed*(flight-elapsed);
+                filmEvade=E(slam,launch+.05f)*(1-E(touchdown+.025f,turn));
+                hero.position=start+Vector3.right*(.38f*E(.07f,.36f)-1.08f*jump)+Vector3.up*altitude;
+                if(t>=slam+.24f){
+                    // Stay on the same side of the action. Leave space to see her feet clear the tiles.
+                    float settle=E(touchdown,turn);
+                    float follow=E(launch,touchdown+.1f);
+                    var closeEye=Vector3.Lerp(new(-12.48f,1.31f,19.75f),new(-13.19f,1.27f,19.65f),follow);
+                    var look=hero.position+new Vector3(.18f-.11f*settle,.88f+.18f*settle-altitude*.09f,0);
+                    float bounce=t<touchdown?0:Exp(-17*(t-touchdown));
+                    player.flashlight.intensity=5.3f;
+                    FilmShot(closeEye,look,61+5*jump-17*settle,.68f*bounce);
+                    return;
+                }
                 var focus=(hero.position+actor.position)*.5f+Vector3.up*(1.22f+.16f*air-.17f*hop-.31f*hit);
                 var at=Vector3.Lerp(eye,new(-12.68f,2.61f,19.85f),E(.05f,.63f));
                 at+=new Vector3(.05f*Sin(87*t),-.1f*Cos(74*t),.11f)*shock;
                 FilmShot(at,focus,59+10*hop-8*shock,3.6f*shock);
+            });
+            // Cut to the already turned spider after Horora lands.
+            actor.rotation=CrawlFacing(filmSill-actor.position);
+            player.flashlight.intensity=12;
+            player.Animate("Idle",.10f);
+            filmSwing=-1;
+            yield return SmashFilmDoor(patient);
+        }
+
+        // The other foreleg darts over a low sidestep. Catch the next grab high
+        // on the bar and drive both wrists apart before the finishing blows.
+        IEnumerator FilmPress(Animation patient){
+            const float jab=.45f,hook=.92f,catchAt=1.77f,butt=2.32f,smash=2.72f,duration=3.12f;
+            var rig=filmRig;
+            var hero=player.transform;
+            var actor=rig.root;
+            var heroStart=hero.position;
+            var monsterStart=actor.position;
+            var facing=actor.rotation;
+            float previous=-1;
+            FilmMotion(patient,"AttackScythe",1.08f);
+            player.Animate("Idle",.12f);
+            yield return Shot(duration,u=>{
+                float t=u*duration;
+                bool On(float at)=>previous<at&&t>=at;
+                float E(float a,float b)=>EaseFilm(InverseLerp(a,b,t));
+                float Pulse(float at)=>t<at?0:Exp(-15*(t-at));
+                float dart=E(.18f,jab)-E(.56f,1.03f);
+                float dodge=E(.13f,.43f)-E(.6f,1.06f);
+                float rake=E(.04f,.31f)-E(.64f,.93f);
+                float hookUp=E(.62f,1.03f);
+                float reel=E(hook,1.16f)-E(1.25f,1.52f);
+                float lunge=E(1.31f,catchAt)-E(1.94f,2.24f);
+                float buckle=E(smash,2.86f)-E(2.86f,duration);
+                float brace=E(1.48f,catchAt)-E(1.97f,2.20f);
+                float pry=E(1.81f,2.08f);
+                float drive=E(2.05f,butt)+E(2.46f,smash);
+                float stagger=E(butt,2.48f)+E(smash,3.01f);
+
+                filmDuck=dodge;
+                filmHook=E(.54f,.75f)-E(1.05f,1.31f);
+                hookPhase=hookUp;
+                filmGuard=brace;
+                filmRecoil=.44f*(E(catchAt,1.83f)-E(1.83f,2.02f));
+                clawContact=E(1.65f,catchAt)-E(1.95f,2.07f);
+                filmPry=pry*brace;
+                rig.thrust=rake;
+                rig.extension=dart;
+                rig.stamp=E(1.20f,1.54f)-E(2.08f,2.33f);
+                rig.withdraw=1-lunge;
+                rig.clawHeight=1.23f+.39f*(1-lunge)+.23f*pry;
+                rig.gape=.65f*dart+.91f*lunge+.38f*reel;
+                rig.snap=.65f*dart+.51f*lunge;
+                rig.roll=-52*dart+36*reel+32*lunge-29*Pulse(butt)+32*Pulse(smash)-21*buckle;
+                actor.rotation=facing*Quaternion.Euler(12*dart-13*reel+9*lunge-14*buckle,
+                    -21*dart+14*reel+12*Pulse(butt),-13*dart+8*reel);
+                float push=.16f*drive;
+                float closeIn=E(2.31f,smash)-E(smash,duration);
+                float follow=E(.67f,hook)-E(hook,1.17f);
+                hero.position=heroStart+new Vector3(-.16f*dodge+.29f*hookUp-.12f*lunge+push+.19f*follow+.085f*closeIn,0,-.34f*dodge);
+                actor.position=monsterStart+new Vector3(-.35f*dart+.13f*reel-.02f*lunge-.18f*follow
+                    -.19f*E(1.88f,2.12f)+.40f*stagger-.14f*closeIn,.13f*lunge-.10f*reel-.09f*buckle,.16f*dart);
+
+                if(On(.21f))FilmSound("WardAudio/SpiderRake",.51f);
+                if(On(.60f)){
+                    player.Timed("ArcIn",.64f,.05f);
+                    player.FilmWindup(false);
+                }
+                if(On(1.27f)){
+                    FilmMotion(patient,"AttackPin",1.27f);
+                    FilmSound("Foley/FilmSpiderLunge",.63f);
+                }
+                if(On(catchAt)){
+                    FilmSound("Foley/FilmSpiderParry",.78f);
+                    player.FilmBlock(hero.TransformPoint(0,1.24f,.41f),false);
+                }
+                if(On(2.09f)){
+                    player.Timed("ArcOut",.43f,.04f);
+                    player.FilmWindup(false);
+                }
+                if(On(2.47f)){
+                    player.Timed("ArcDown",.51f,.035f);
+                    player.FilmWindup(true);
+                }
+                float at=t<.60f?-1:t<1.28f?hook:t<2.09f?-1:t<2.47f?butt:smash;
+                filmSwing=at<0?-1:t-at;
+                if(at>=0){
+                    player.SwingBedStrike(at-t);
+                    if(On(at)){
+                        player.BedImpact(hero.TransformPoint(0,at==hook?1.4f:1.12f,.91f),Vector3.left);
+                        FilmMotion(patient,at==hook?"HitRight":at==butt?"HitLeft":"HitHeavy",at==smash?.62f:.39f);
+                    }
+                }
+                float punch=1.8f*Pulse(hook)+1.5f*Pulse(catchAt)+1.4f*Pulse(butt)+2.5f*Pulse(smash);
+                player.flashlight.intensity=12+3*punch;
+                var focus=(hero.position+actor.position)*.5f+Vector3.up*(1.10f-.24f*dodge+.16f*lunge);
+                var eye=t<1.26f?Vector3.Lerp(new(-12.97f,1.48f,20.16f),new(-12.16f,1.42f,20.01f),E(0,1.15f)):
+                    Vector3.Lerp(new(-13.36f,1.39f,20.12f),new(-12.11f,1.56f,20.17f),E(1.34f,2.92f));
+                FilmShot(eye,focus,62-7*lunge-2*punch,punch);
                 previous=t;
             });
-            // Cut on the recoil. The next frame already faces the exit.
-            actor.rotation=CrawlFacing(filmSill-actor.position);
+            actor.rotation=facing;
             filmSwing=-1;
-            yield return SmashFilmDoor(patient,start-Vector3.right*.18f);
         }
 
         IEnumerator FilmExchange(Animation patient,Vector3 stand,Vector3 landing){
@@ -316,8 +486,15 @@ namespace Ponyeo {
             var rig=filmRig;
             float previous=-1;
             FilmMotion(patient,"AttackScythe",.97f);
-            yield return Shot(4.52f,u=>{
-                float t=4.52f*u;
+            const float pressAt=2.85f;
+            float gained=0;
+            yield return Shot(pressAt,u=>Frame(pressAt*u));
+            float beforePress=hero.position.x;
+            yield return FilmPress(patient);
+            gained=hero.position.x-beforePress;
+            yield return Shot(4.52f-pressAt,u=>Frame(Lerp(pressAt,4.52f,u)));
+
+            void Frame(float t){
                 bool On(float at)=>previous<at&&t>=at;
                 float E(float a,float b)=>EaseFilm(InverseLerp(a,b,t));
                 float Pulse(float at)=>t<at?0:Exp(-16*(t-at));
@@ -342,6 +519,10 @@ namespace Ponyeo {
                 float m=-.85f*E(.06f,.46f)+.46f*E(.54f,.88f)-.42f*E(.95f,parry)
                     +.13f*E(parry,1.44f)+.16f*E(first,1.83f)+.21f*E(second,2.14f)+.52f*E(third,2.84f)
                     -.36f*E(3.57f,block)-.57f*force;
+                // Keep the ground won in the counters until the pin shoves both back.
+                float advance=gained*(1-force);
+                h+=advance;
+                m+=advance;
                 hero.position=stand+Vector3.right*h-Vector3.forward*(.22f*filmDuck);
                 actor.position=landing+Vector3.right*m+Vector3.up*(.13f*Sin(PI*E(.84f,parry)));
                 if(On(.23f))FilmSound("Foley/FilmSpiderLunge",.6f);
@@ -387,7 +568,7 @@ namespace Ponyeo {
                 var focus=(actor.position+hero.position)*.5f+Vector3.up*(1.05f-.14f*filmDuck+.18f*E(2.55f,3.25f));
                 var eye=Vector3.Lerp(new(-12.89f,1.37f,20.22f),new(-12.46f,1.54f,20.27f),E(0,.88f));
                 eye=Vector3.Lerp(eye,new(-12.97f,1.48f,20.16f),E(.91f,2.66f));
-                if(t>=2.85f)eye=Vector3.Lerp(new(-13.89f,1.34f,19.61f),new(-12.63f,1.03f,20.10f),E(3.45f,block));
+                if(t>pressAt)eye=Vector3.Lerp(new(-13.64f,1.34f,19.61f),new(-12.63f,1.03f,20.10f),E(3.45f,block))+Vector3.right*advance;
                 float kick=1.9f*Pulse(parry)+1.4f*Pulse(first)+1.82f*Pulse(second)+2.6f*Pulse(third);
                 float fov=63-9*bite-12*E(2.85f,3.49f)+8*E(3.59f,3.9f)-2*kick;
                 // Keep the first contact still for 80 ms, then push both bodies back under the bar.
@@ -398,7 +579,7 @@ namespace Ponyeo {
                 FilmShot(eye,focus,fov-10*shock+6*Sin(PI*force),kick);
                 player.view.transform.rotation*=Quaternion.Euler(-5.8f*Cos(72*age)*shock,4.3f*Sin(91*age)*shock,6.3f*Cos(55*age)*shock);
                 previous=t;
-            });
+            }
         }
     }
 

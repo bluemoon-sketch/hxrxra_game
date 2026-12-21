@@ -197,7 +197,7 @@ namespace Ponyeo {
             // This arrival is already saved. Crossing the ward door must not replace it.
             arrivalFrom=-1;
             SaveEntry(knightLandingCheckpoint);
-            PlayItemPickup(knightName);
+            PlayItemPickup(ItemView.Knight);
             opening.Begin(player,ArrivalDialogue.Scene.KnightPickup);
         }
 

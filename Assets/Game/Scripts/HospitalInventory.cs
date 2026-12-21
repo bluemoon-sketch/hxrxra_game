@@ -17,6 +17,8 @@ namespace Ponyeo {
         Texture2D cheeseIcon;
         internal int CheeseCount=>cheeseCount;
         internal Texture2D CheeseIcon=>cheeseIcon?cheeseIcon:cheeseIcon=Resources.Load<Texture2D>("Cheese/Icon");
+        Texture2D rustyKeyIcon;
+        Texture2D RustyKeyIcon=>rustyKeyIcon?rustyKeyIcon:rustyKeyIcon=Resources.Load<Texture2D>("ExamKey/InventoryKey");
         readonly List<(string name,Texture2D icon,Rect uv,ItemView view)> inventory=new();
         int selectedItem;
         bool inventoryMapOpen;
@@ -34,39 +36,83 @@ namespace Ponyeo {
         const string rustyKeyName="두껍게 녹슨 열쇠",cleanKeyName="제2 진료실 열쇠";
         const string badgeName="피가 묻은 사원증",parkBadgeName="박정호의 사원증";
         const string torchName="손전등",crowbarName="깨살 1호",cuttersName="깨살 3호";
-        readonly Queue<string> acquisitions=new();
+        readonly Queue<(GUIContent name,GUIContent suffix,Texture2D icon,Rect uv,bool pawn,RecordId? record)> acquisitions=new();
         float acquisitionElapsed;
+        Texture2D acquisitionFade;
+        [System.NonSerialized] GUIStyle pickupName,pickupText,pickupHint;
 
-        void PlayItemPickup(string itemName){
+        void PlayItemPickup(ItemView view,int amount=0){
+            var item=InventoryItem(view);
             PlayPickupSound();
-            NotifyAcquisition(itemName);
+            NotifyAcquisition(amount>0?$"{item.name} {amount}개":item.name,item.icon,item.uv,view==ItemView.Pawn);
         }
 
-        void NotifyAcquisition(string itemName){
+        void NotifyAcquisition(string itemName,Texture2D icon,Rect uv,bool pawn=false,RecordId? record=null){
             char last=itemName[itemName.Length-1];
             bool finalConsonant=last>='가'&&last<='힣'&&(last-'가')%28!=0;
-            acquisitions.Enqueue(itemName+(finalConsonant?"을":"를")+" 획득했다.");
+            acquisitions.Enqueue((new GUIContent(itemName),new GUIContent(finalConsonant?"을 획득했다.":"를 획득했다."),icon,uv,pawn,record));
+        }
+
+        void PrepareAcquisition(){
+            if(!acquisitionFade){
+                const int width=256;
+                acquisitionFade=new Texture2D(width,1,TextureFormat.RGBA32,false){
+                    name="Pickup fade",wrapMode=TextureWrapMode.Clamp
+                };
+                for(int i=0;i<width;i++){
+                    float edge=Mathf.Min(i,width-1-i)/(width-1f);
+                    acquisitionFade.SetPixel(i,0,new Color(1,1,1,Mathf.Min(1,edge/.19f)*Mathf.Lerp(.92f,1,edge*2)));
+                }
+                acquisitionFade.Apply(false,true);
+            }
+            if(pickupText!=null)return;
+            pickupText=new GUIStyle(style){
+                font=Resources.Load<Font>("Pretendard-Medium"),fontSize=19,
+                padding=new RectOffset(),wordWrap=false,alignment=TextAnchor.MiddleCenter
+            };
+            pickupName=new GUIStyle(pickupText){fontSize=21,fontStyle=FontStyle.Bold};
+            pickupHint=new GUIStyle(pickupText){fontSize=15};
         }
 
         // Count only visible time. Dialogue and close-ups can follow a pickup immediately.
         void DrawAcquisition(){
             if(acquisitions.Count==0||Event.current.type!=EventType.Repaint)return;
+            PrepareAcquisition();
             GUI.color=GUI.contentColor=Color.white;
-            string message=acquisitions.Peek();
-            int old=style.fontSize;
-            style.fontSize=19;
-            float width=Mathf.Max(380,Mathf.Ceil(style.CalcSize(new GUIContent(message)).x)+40);
-            style.fontSize=old;
+            var notice=acquisitions.Peek();
+            float textWidth=Mathf.Ceil(pickupName.CalcSize(notice.name).x);
+            const float iconSize=46,gap=12;
+            float suffixWidth=Mathf.Ceil(pickupText.CalcSize(notice.suffix).x);
+            float content=iconSize+gap*2+textWidth+suffixWidth;
+            float width=Mathf.Max(480,content/.62f);
             float top=displayedBoss&&displayedBoss.HP>0?72:48;
-            var bar=new Rect(640-width*.5f,top,width,42);
-            SafeRect(bar,new Color(.02f,.026f,.027f,.9f));
-            SafeText(bar,message,19,new Color(.96f,.94f,.85f));
+            var bar=new Rect(640-width*.5f,top,width,64);
+            GUI.color=new Color(.025f,.042f,.062f,.96f);
+            GUI.DrawTexture(bar,acquisitionFade);
+            GUI.color=new Color(.85f,.89f,.92f,.25f);
+            GUI.DrawTexture(new Rect(bar.x,top,width,1),acquisitionFade);
+            GUI.color=new Color(rose.r,rose.g,rose.b,.78f);
+            GUI.DrawTexture(new Rect(bar.x,bar.yMax-1,width,1),acquisitionFade);
+            GUI.color=Color.white;
 
-            var key=new Rect(563,bar.yMax+10,60,36);
-            DrawKeycap(key,"TAB");
-            var label=new Rect(key.xMax+6,key.y,88,key.height);
-            SafeText(new Rect(label.x+1,label.y+2,label.width,label.height),"인벤토리",19,Color.black);
-            SafeText(label,"인벤토리",19,Color.white);
+            float x=640-content*.5f;
+            var center=new Vector2(x+iconSize*.5f,bar.center.y);
+            if(notice.record is RecordId id){
+                float paperWidth=SheetArt(id)?iconSize:iconSize*800/pageHeight;
+                var paper=new Rect(0,0,paperWidth,iconSize){center=center};
+                DrawRecordPreview(id,paper);
+            }else DrawPickupIcon(notice.icon,notice.uv,notice.pawn,center,iconSize);
+            x+=iconSize+gap;
+            SafeRect(new Rect(x,bar.center.y-10,1,20),new Color(.78f,.84f,.9f,.36f));
+            x+=gap;
+            OptionText(new Rect(x,top,textWidth,bar.height),notice.name.text,pickupName,rose);
+            OptionText(new Rect(x+textWidth,top,suffixWidth,bar.height),notice.suffix.text,pickupText,Color.white);
+
+            var key=new Rect(580,bar.yMax+15,45,28);
+            DrawKeycap(key,"TAB",15);
+            var hint=new Rect(key.xMax+10,key.y,65,key.height);
+            OptionText(new Rect(hint.x+1,hint.y+2,hint.width,hint.height),"인벤토리",pickupHint,Color.black);
+            OptionText(hint,"인벤토리",pickupHint,Color.white);
 
             acquisitionElapsed+=Time.unscaledDeltaTime;
             if(acquisitionElapsed>=2f){
@@ -83,52 +129,69 @@ namespace Ponyeo {
 
         void CollectInventory(){
             inventory.Clear();
-            var full=new Rect(0,0,1,1);
-            if(usingReader||inventoryTab==InventoryTab.Keys)CollectKeys(full);
-            if(usingReader||inventoryTab==InventoryTab.Items)CollectItems(full);
+            if(usingReader||inventoryTab==InventoryTab.Keys)CollectKeys();
+            if(usingReader||inventoryTab==InventoryTab.Items)CollectItems();
             selectedItem=selectedRecord=0;
             recordScroll=0;
             photoOpen=inventoryMapOpen=false;
             inventoryPointer=Vector2.negativeInfinity;
         }
 
-        void CollectKeys(Rect full){
-            foreach(var key in guardKeys)
-                if((releasedDoors&key.door)!=0)
-                    inventory.Add((key.label,Resources.Load<Texture2D>("WardClutter/"+key.model+"Icon"),full,key.view));
-            if((releasedDoors&DoorLock.Pediatrics)!=0)
-                inventory.Add((pediatricKeyName,Resources.Load<Texture2D>("WardClutter/PediatricKeyIcon"),full,ItemView.PediatricKey));
-            if((releasedDoors&scopeLocks)==scopeLocks)
-                inventory.Add((scopeKeyName,Resources.Load<Texture2D>("WardClutter/EndoscopyKeyIcon"),full,ItemView.EndoscopyKey));
-            if(HasRustyExamKey)
-                inventory.Add((rustyKeyName,Resources.Load<Texture2D>("ExamKey/InventoryKey"),full,ItemView.RustyExamKey));
-            if(lab.Complete)
-                inventory.Add((cleanKeyName,Resources.Load<Texture2D>("ExamKey/InventoryClean"),full,ItemView.CleanExamKey));
-            if(safeState>=SafeState.CarryingKey)
-                inventory.Add((emergencyKeyName,Resources.Load<Texture2D>("ClinicSafe/InventoryKey"),full,ItemView.EmergencyKey));
-            if((releasedDoors&DoorLock.Generator)!=0)
-                inventory.Add((generatorKeyName,Resources.Load<Texture2D>("ClinicSafe/GeneratorKeyIcon"),full,ItemView.GeneratorKey));
+        // Pickups and inventory slots use the same names, atlas regions and key variants.
+        (string name,Texture2D icon,Rect uv,ItemView view) InventoryItem(ItemView view){
+            var full=new Rect(0,0,1,1);
+            var badgeFront=new Rect(.003f,.003f,.494f,.994f);
+            if(view is ItemView.PharmacyKey or ItemView.StorageKey or ItemView.InjectionKey){
+                var key=System.Array.Find(guardKeys,k=>k.view==view);
+                return (key.label,Resources.Load<Texture2D>("WardClutter/"+key.model+"Icon"),full,view);
+            }
+            return view switch{
+                ItemView.PediatricKey=>(pediatricKeyName,Resources.Load<Texture2D>("WardClutter/PediatricKeyIcon"),full,view),
+                ItemView.EndoscopyKey=>(scopeKeyName,Resources.Load<Texture2D>("WardClutter/EndoscopyKeyIcon"),full,view),
+                ItemView.RustyExamKey=>(rustyKeyName,RustyKeyIcon,full,view),
+                ItemView.CleanExamKey=>(cleanKeyName,Resources.Load<Texture2D>("ExamKey/InventoryClean"),full,view),
+                ItemView.EmergencyKey=>(emergencyKeyName,Resources.Load<Texture2D>("ClinicSafe/InventoryKey"),full,view),
+                ItemView.GeneratorKey=>(generatorKeyName,Resources.Load<Texture2D>("ClinicSafe/GeneratorKeyIcon"),full,view),
+                ItemView.Chip=>(ChipName,chipArt,ChipFace(view),view),
+                ItemView.Pawn=>(pawnName,pawnArt,ChipFace(view),view),
+                ItemView.DiamondRing=>(ringName,Resources.Load<Texture2D>("WardClutter/KeepsakeIcon"),full,view),
+                ItemView.Knight=>(knightName,knightArt,ChipFace(view),view),
+                ItemView.Badge=>(badgeName,badgeArt,badgeFront,view),
+                ItemView.ParkBadge=>(parkBadgeName,parkArt,badgeFront,view),
+                ItemView.Fuse=>("퓨즈",Resources.Load<Texture2D>("Doors/FuseIcon"),full,view),
+                ItemView.Map=>(firstFloorMapName,floorPlan?floorPlan:floorPlan=Resources.Load<Texture2D>("HospitalPlan"),full,view),
+                ItemView.Torch=>(torchName,player.toolbelt,new Rect(0,0,1f/3,1),view),
+                ItemView.Crowbar=>(crowbarName,player.toolbelt,new Rect(1f/3,0,1f/3,1),view),
+                ItemView.Cutters=>(cuttersName,player.toolbelt,new Rect(2f/3,0,1f/3,1),view),
+                ItemView.Cheese=>("치즈",CheeseIcon,full,view),
+                _=>throw new System.ArgumentOutOfRangeException(nameof(view))
+            };
         }
 
-        void CollectItems(Rect full){
-            if(chipState!=ChipState.Missing)inventory.Add((ChipName,chipArt,ChipFace(ItemView.Chip),ItemView.Chip));
-            if(pawnLocation==pawnInBag)inventory.Add((pawnName,pawnArt,ChipFace(ItemView.Pawn),ItemView.Pawn));
-            if((crawlerLoot&CrawlerLoot.Ring)!=0)
-                inventory.Add((ringName,Resources.Load<Texture2D>("WardClutter/KeepsakeIcon"),full,ItemView.DiamondRing));
-            if(hasKnight)inventory.Add((knightName,knightArt,ChipFace(ItemView.Knight),ItemView.Knight));
-            // The badge print atlas contains both sides. Show only the front in the grid.
-            if(HasStaffBadge)inventory.Add((badgeName,badgeArt,new Rect(.003f,.003f,.494f,.994f),ItemView.Badge));
-            if(HasParkBadge)inventory.Add((parkBadgeName,parkArt,new Rect(.003f,.003f,.494f,.994f),ItemView.ParkBadge));
-            if(fuseCount>0)inventory.Add(("퓨즈",Resources.Load<Texture2D>("Doors/FuseIcon"),full,ItemView.Fuse));
-            if(HasMap){
-                if(!floorPlan)floorPlan=Resources.Load<Texture2D>("HospitalPlan");
-                inventory.Add((firstFloorMapName,floorPlan,full,ItemView.Map));
-            }
-            var belt=player.toolbelt;
-            if(HasSlot(0))inventory.Add((torchName,belt,new Rect(0,0,1f/3,1),ItemView.Torch));
-            if(HasSlot(1))inventory.Add((crowbarName,belt,new Rect(1f/3,0,1f/3,1),ItemView.Crowbar));
-            if(HasSlot(2))inventory.Add((cuttersName,belt,new Rect(2f/3,0,1f/3,1),ItemView.Cutters));
-            if(cheeseCount>0)inventory.Add(("치즈",CheeseIcon,full,ItemView.Cheese));
+        void CollectKeys(){
+            foreach(var key in guardKeys)
+                if((releasedDoors&key.door)!=0)inventory.Add(InventoryItem(key.view));
+            if((releasedDoors&DoorLock.Pediatrics)!=0)inventory.Add(InventoryItem(ItemView.PediatricKey));
+            if((releasedDoors&scopeLocks)==scopeLocks)inventory.Add(InventoryItem(ItemView.EndoscopyKey));
+            if(HasRustyExamKey)inventory.Add(InventoryItem(ItemView.RustyExamKey));
+            if(lab.Complete)inventory.Add(InventoryItem(ItemView.CleanExamKey));
+            if(safeState>=SafeState.CarryingKey)inventory.Add(InventoryItem(ItemView.EmergencyKey));
+            if((releasedDoors&DoorLock.Generator)!=0)inventory.Add(InventoryItem(ItemView.GeneratorKey));
+        }
+
+        void CollectItems(){
+            if(chipState!=ChipState.Missing)inventory.Add(InventoryItem(ItemView.Chip));
+            if(pawnLocation==pawnInBag)inventory.Add(InventoryItem(ItemView.Pawn));
+            if((crawlerLoot&CrawlerLoot.Ring)!=0)inventory.Add(InventoryItem(ItemView.DiamondRing));
+            if(hasKnight)inventory.Add(InventoryItem(ItemView.Knight));
+            if(HasStaffBadge)inventory.Add(InventoryItem(ItemView.Badge));
+            if(HasParkBadge)inventory.Add(InventoryItem(ItemView.ParkBadge));
+            if(fuseCount>0)inventory.Add(InventoryItem(ItemView.Fuse));
+            if(HasMap)inventory.Add(InventoryItem(ItemView.Map));
+            if(HasSlot(0))inventory.Add(InventoryItem(ItemView.Torch));
+            if(HasSlot(1))inventory.Add(InventoryItem(ItemView.Crowbar));
+            if(HasSlot(2))inventory.Add(InventoryItem(ItemView.Cutters));
+            if(cheeseCount>0)inventory.Add(InventoryItem(ItemView.Cheese));
         }
 
         void OpenItem(int index){
@@ -215,23 +278,28 @@ namespace Ponyeo {
             if(!item.icon)return;
             bool chip=IsChip(item.view);
             float size=selected&&!chip?76:70;
-            float aspect=item.icon.width*item.uv.width/(item.icon.height*item.uv.height);
+            DrawPickupIcon(item.icon,item.uv,item.view==ItemView.Pawn,center,size);
+            if(item.view is ItemView.Cheese or ItemView.Fuse){
+                string quantity=(item.view==ItemView.Fuse?fuseCount:cheeseCount).ToString();
+                var count=new Rect(center.x+7,center.y+18,38,24);
+                SafeText(new Rect(count.x+1,count.y+1,count.width,count.height),quantity,18,Color.black);
+                SafeText(count,quantity,18,Color.white);
+            }
+        }
+
+        void DrawPickupIcon(Texture2D art,Rect uv,bool pawn,Vector2 center,float size){
+            if(!art)return;
+            float aspect=art.width*uv.width/(art.height*uv.height);
             var icon=new Rect(0,0,size*Mathf.Min(1,aspect),size/Mathf.Max(1,aspect)){center=center};
-            if(item.view!=ItemView.Pawn){
-                GUI.DrawTextureWithTexCoords(icon,item.icon,item.uv);
-                if(item.view is ItemView.Cheese or ItemView.Fuse){
-                    string quantity=(item.view==ItemView.Fuse?fuseCount:cheeseCount).ToString();
-                    var count=new Rect(center.x+7,center.y+18,38,24);
-                    SafeText(new Rect(count.x+1,count.y+1,count.width,count.height),quantity,18,Color.black);
-                    SafeText(count,quantity,18,Color.white);
-                }
+            if(!pawn){
+                GUI.DrawTextureWithTexCoords(icon,art,uv);
                 return;
             }
             // The pawn atlas has opaque corners. Isolate its face for IMGUI's circular clip.
             if(!pawnIcon)pawnIcon=new RenderTexture(256,256,0){name="Pawn icon",useMipMap=true};
             if(!pawnIcon.IsCreated()){
                 var previous=RenderTexture.active;
-                Graphics.Blit(item.icon,pawnIcon,item.uv.size,item.uv.position);
+                Graphics.Blit(art,pawnIcon,uv.size,uv.position);
                 RenderTexture.active=previous;
             }
             GUI.DrawTexture(icon,pawnIcon,ScaleMode.StretchToFill,true,0,Color.white,0,size*.5f);

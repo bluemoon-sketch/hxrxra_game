@@ -5,6 +5,15 @@ using System.Collections;
 namespace Ponyeo {
     public sealed class HospitalDoor : MonoBehaviour {
         public Transform[] hinges;
+        MeshFilter focusLeaf;
+        internal MeshFilter FocusLeaf {
+            get {
+                // Some doors replace their original panels during room setup.
+                if(!focusLeaf||!focusLeaf.gameObject.activeInHierarchy)
+                    focusLeaf=hinges[0].GetComponentInChildren<MeshFilter>();
+                return focusLeaf;
+            }
+        }
         public float span;
         public int stair;
         public bool stall;
@@ -54,9 +63,12 @@ namespace Ponyeo {
                 Open=t>=1;
                 return;
             }
-            float angle=side*89f*Mathf.SmoothStep(0,1,t);
-            for(int i=0;i<hinges.Length;i++)hinges[i].localRotation=Quaternion.Euler(0,i==0?angle:-angle,0);
+            for(int i=0;i<hinges.Length;i++)SwingLeaf(i,t,side);
             Open=t>=1;
+        }
+        internal void SwingLeaf(int i,float t,float side){
+            float angle=side*89f*Mathf.SmoothStep(0,1,t);
+            hinges[i].localRotation=Quaternion.Euler(0,i==0?angle:-angle,0);
         }
         internal bool BlocksSound(Vector3 from,Vector3 to){
             if(Open||heldOpen||!isActiveAndEnabled)return false;
@@ -125,7 +137,9 @@ namespace Ponyeo {
             PlayerPrefs.SetInt(knownLocksKey,(int)knownLocks);
             PlayerPrefs.Save();
         }
-        [System.NonSerialized] GUIStyle keyText,actionLabel;
+        [System.NonSerialized] GUIStyle keyText,actionLabel,cancelLabel;
+        readonly GUIContent actionText=new();
+        readonly GUIContent promptText=new();
         GUIStyle InteractionLabel(int size)=>new GUIStyle(style){
             fontSize=size,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,
             wordWrap=false,clipping=TextClipping.Overflow,
@@ -133,13 +147,15 @@ namespace Ponyeo {
         };
         // Fractional HUD scales can round a measured label down by a pixel.
         // Leave room on both sides without shifting the key or changing the gap.
-        Rect InteractionTextRect(GUIStyle font,GUIContent text,Vector2 center,float gap,bool useBinding){
+        Rect InteractionTextRect(GUIStyle font,GUIContent text,Vector2 center,float gap,bool escape=false){
             var size=font.CalcSize(text);
             float width=Mathf.Ceil(size.x);
-            float left=center.x-(40+gap+width)*.5f;
-            DrawInteractionKey(new Rect(left,center.y-20,40,40),useBinding);
+            float keyWidth=escape?60:40;
+            float left=center.x-(keyWidth+gap+width)*.5f;
+            if(escape)DrawEscapeKey(new Rect(left,center.y-18,keyWidth,36));
+            else DrawInteractionKey(new Rect(left,center.y-20,keyWidth,40),true);
             float height=Mathf.Max(40,Mathf.Ceil(size.y)+4);
-            return new Rect(left+40+gap-4,center.y-height*.5f,width+8,height);
+            return new Rect(left+keyWidth+gap-4,center.y-height*.5f,width+8,height);
         }
         internal static readonly Rect InteractionKeyUV=new Rect(.303f,.243f,.158f,.457f);
         void DrawInteractionKey(Rect rect,bool useBinding){
@@ -151,20 +167,22 @@ namespace Ponyeo {
             GUI.DrawTexture(rect,actionPlate);
             GUI.Label(rect,key,style);
         }
-        bool DrawActionButton(string label){
-            var button=new Rect(512,614,256,64);
+        bool DrawActionButton(string label,bool escape=false){
+            var button=escape?new Rect(1000,615,240,38):new Rect(512,614,256,64);
             GUI.color=Color.white;
-            actionLabel??=InteractionLabel(24);
-            var text=new GUIContent(label);
-            var textRect=InteractionTextRect(actionLabel,text,button.center,20,true);
-            GUI.Label(textRect,text,actionLabel);
-            return GUI.Button(button,GUIContent.none,GUIStyle.none);
+            var font=escape?(cancelLabel??=InteractionLabel(17)):(actionLabel??=InteractionLabel(24));
+            actionText.text=label;
+            var textRect=InteractionTextRect(font,actionText,button.center,escape?10:20,escape);
+            GUI.Label(textRect,actionText,font);
+            // Placement cancellation is handled by NeuroChoiceInput, without a mouse hit area.
+            return !escape&&GUI.Button(button,GUIContent.none,GUIStyle.none);
         }
         // Interaction prompts take only the action. Never reveal the target before inspection.
-        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pet, Broadcast, Pose, UseItem, UseFuse, Use, Move, Place, Push }
+        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pet, Broadcast, Pose, UseItem, UseFuse, Use, Move, Place, Push, Record }
         void KeyPrompt(PromptAction action,float centerY=546f){
             string label=action switch{
                 PromptAction.Push=>"밀기",
+                PromptAction.Record=>"기록",
                 PromptAction.Move=>"이동한다",
                 PromptAction.Place=>"배치한다",
                 PromptAction.Inspect=>"조사",
@@ -184,12 +202,12 @@ namespace Ponyeo {
                 _=>throw new System.ArgumentOutOfRangeException(nameof(action))
             };
             keyText??=InteractionLabel(26);
-            var text=new GUIContent(label);
-            var textRect=InteractionTextRect(keyText,text,new Vector2(640,centerY),10,true);
+            promptText.text=label;
+            var textRect=InteractionTextRect(keyText,promptText,new Vector2(640,centerY),10);
             var shadow=textRect;
             shadow.position+=new Vector2(1,2);
-            GUI.contentColor=Color.black;GUI.Label(shadow,text,keyText);
-            GUI.contentColor=Color.white;GUI.Label(textRect,text,keyText);
+            GUI.contentColor=Color.black;GUI.Label(shadow,promptText,keyText);
+            GUI.contentColor=Color.white;GUI.Label(textRect,promptText,keyText);
         }
         // Keep the prompt at the threshold. Only make room for the moving panel on use.
         IEnumerator StepClear(Vector3 away,float distance){
@@ -235,6 +253,7 @@ namespace Ponyeo {
                 MarkClinicBlocked(false);
             if(!focus.root&&level==0&&Entered&&CheckPharmacy(pos))return;
             var view=Vector3.ProjectOnPlane(player.view.transform.forward,Vector3.up).normalized;
+            HospitalDoor selected=null;
             foreach(var door in doors){
                 if(door.Sealed||SealedForWarden(door))continue;
                 if(door.OpeningByMonster||(door==pharmacy&&!PharmacyBroken)||!door.gameObject.activeInHierarchy)continue;
@@ -250,10 +269,11 @@ namespace Ponyeo {
                 float height=door.stall?1.84f:2.37f;
                 var size=right*door.span;
                 var zone=new Bounds(center+Vector3.up*(height*.5f),new Vector3(Mathf.Abs(size.x)+.08f,height,Mathf.Abs(size.z)+.08f));
-                Offer(FocusKind.Door,door.transform,area:zone,mesh:door.hinges[0].GetComponentInChildren<MeshFilter>());
+                Offer(FocusKind.Door,door.transform,area:zone,mesh:door.FocusLeaf);
+                if(focus.root==door.transform)selected=door;
             }
             if(focus.kind!=FocusKind.Door||player.Busy)return;
-            lastDoor=focus.root.GetComponent<HospitalDoor>();
+            lastDoor=selected;
             HandleDoor(lastDoor,use);
         }
         void HandleDoor(HospitalDoor choice,bool use){
@@ -361,6 +381,10 @@ namespace Ponyeo {
             player.Animate("Interact",.07f);
             doorAudio.Interior(cues,door,closing);
             float travelTime=door.Sliding?1.08f:.65f;
+#if !HORORA_DEMO
+            bool revealWatcher=!closing&&door==scopeTwo&&side>0&&!watcherAwake&&internist;
+            if(revealWatcher)travelTime=.25f;
+#endif
             for(float t=0;t<.214f+travelTime;t+=Time.deltaTime){
                 float u=Mathf.SmoothStep(0,1,t/.26f);
                 body.rotation=Quaternion.Slerp(initial,face,u);
@@ -375,7 +399,7 @@ namespace Ponyeo {
                 yield return WardenThrow(electricalWarden,WardenThrowKind.Entry);
             if(firstVisit)yield return LoungeEncounter();
 #if !HORORA_DEMO
-            if(!closing&&door==scopeTwo&&side>0&&!watcherAwake&&internist)
+            if(revealWatcher)
                 yield return MeetWatcher();
 #endif
             // Only a completed player close can put a door on the pursuit route.

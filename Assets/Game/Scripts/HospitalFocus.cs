@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         enum FocusKind { None, Board, Neuro, Chip, Pawn, Map, Badge, GuardKey, PediatricKey, CrawlerReward, ExamKey, Lab, Medicine,
-            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push, MusicBox }
+            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push, MusicBox, RoomMark }
 
         struct Focus {
             public FocusKind kind;
@@ -16,6 +16,23 @@ namespace Ponyeo {
         Focus focus;
         Transform previousFocus;
         bool showAim;
+        readonly System.Collections.Generic.Dictionary<Transform,(MeshFilter mesh,Renderer renderer)> focusModels=new();
+
+        // Cache component references only. Moving props and hinged panels need live world bounds.
+        (MeshFilter mesh,Renderer renderer) FocusModel(Transform root,FocusKind kind){
+            if(focusModels.TryGetValue(root,out var model)&&model.mesh&&model.renderer&&
+                model.mesh.gameObject.activeInHierarchy)return model;
+            var mesh=kind switch{
+                FocusKind.Safe=>root.Find("Housing").GetComponent<MeshFilter>(),
+                FocusKind.ExamKey=>rustyKeyModel.GetComponent<MeshFilter>(),
+                FocusKind.Locker=>LockerHinge(root).GetComponentInChildren<MeshFilter>(),
+                FocusKind.RoomMark=>root.GetComponent<MeshFilter>(),
+                _=>null
+            };
+            if(!mesh)mesh=root.GetComponentInChildren<MeshFilter>();
+            if(!mesh)return default;
+            return focusModels[root]=(mesh,mesh.GetComponent<Renderer>());
+        }
 
         static bool IsPickup(FocusKind kind)=>kind is FocusKind.Chip or FocusKind.Pawn or FocusKind.Map or
             FocusKind.Badge or FocusKind.GuardKey or FocusKind.PediatricKey or FocusKind.CrawlerReward or
@@ -25,9 +42,14 @@ namespace Ponyeo {
         // Only camera-space distance decides between eligible targets.
         void Offer(FocusKind kind,Transform root,int index=0,Bounds? area=null,MeshFilter mesh=null){
             if(!root||!root.gameObject.activeInHierarchy)return;
-            if(!mesh)mesh=root.GetComponentInChildren<MeshFilter>();
-            if(!mesh)return;
-            var bounds=area??mesh.GetComponent<Renderer>().bounds;
+            Bounds bounds;
+            if(mesh&&area.HasValue)bounds=area.Value;
+            else{
+                var model=FocusModel(root,kind);
+                mesh=model.mesh;
+                if(!mesh)return;
+                bounds=area??model.renderer.bounds;
+            }
             var cam=player.view;
             var ray=new Ray(cam.transform.position,cam.transform.forward);
             var delta=bounds.center-ray.origin;
@@ -40,7 +62,7 @@ namespace Ponyeo {
             var gap=hit?Vector3.zero:(bounds.ClosestPoint(axis)-axis)/height;
             float miss=gap.magnitude;
             bool large=kind is FocusKind.Door or FocusKind.Locker;
-            float limit=large ? .21f : kind==FocusKind.Board ? .10f : .145f;
+            float limit=large ? .21f : kind==FocusKind.RoomMark ? .065f : kind==FocusKind.Board ? .10f : .145f;
             float aimDistance=miss;
             if(miss>limit&&IsPickup(kind)&&bounds.min.y>head.position.y+.18f){
                 // Stretch only the upper half of the pickup area. Rank by the original miss.
@@ -76,7 +98,7 @@ namespace Ponyeo {
             if(CheckClinicPeek(player.transform.position)||CheckInjectionRoom(player.transform.position)||
                CheckWashrooms()||CheckSujin()||CheckMensMirror())return;
             if(BlockInput||player.Busy||EatingCheese)return;
-            if(SelectNeuroItem(false))Offer(FocusKind.Neuro,neuroTarget.root,mesh:neuroTarget.mesh);
+            if(SelectNeuroItem(false))Offer(FocusKind.Neuro,neuroTarget.root,area:neuroTarget.renderer.bounds,mesh:neuroTarget.mesh);
             FindClinicBoard();
             if(TryBloodChip(false))Offer(FocusKind.Chip,floatingChip.transform);
             if(TryMapPickup(false))Offer(FocusKind.Map,mapPickup.transform);
@@ -85,7 +107,7 @@ namespace Ponyeo {
             FindThoracicItems();
             FindMusicBox();
             FindOrderNote();
-            if(TryRustyExamKey(false))Offer(FocusKind.ExamKey,cartKey.transform,mesh:rustyKeyModel.GetComponent<MeshFilter>());
+            if(TryRustyExamKey(false))Offer(FocusKind.ExamKey,cartKey.transform);
             FindLabItems();
             FindMedicines();
             FindCheese();
@@ -99,11 +121,12 @@ namespace Ponyeo {
                 FindVault(vault);
                 FindVault(trialVault);
             }
-            if(TryLocker(false))Offer(FocusKind.Locker,nearLocker,mesh:nearLocker.Find("Hinge").GetComponentInChildren<MeshFilter>());
+            if(TryLocker(false))Offer(FocusKind.Locker,nearLocker);
             FindDoors(false);
             if(BlockInput){focus=default;showAim=false;return;}
+            FindRoomMark();
             if(level==1&&watcherAwake&&internist&&internist.CanPush()){
-                focus=new Focus{kind=FocusKind.Push,root=internist.transform,mesh=internist.GetComponent<SkinnedMeshRenderer>()};
+                focus=new Focus{kind=FocusKind.Push,root=internist.transform,mesh=watcherSkin};
                 showAim=true;
                 canOpen=canClose=false;
             }
@@ -116,6 +139,7 @@ namespace Ponyeo {
         void UseFocus(){
             switch(focus.kind){
                 case FocusKind.Push: StartCoroutine(PushWatcher());break;
+                case FocusKind.RoomMark: StartCoroutine(SketchRoomMark(focus.index));break;
                 case FocusKind.Board: OpenBoard();break;
                 case FocusKind.Neuro: BeginChoice(neuroTarget);break;
                 case FocusKind.Chip: TryBloodChip(true);break;
@@ -164,6 +188,7 @@ namespace Ponyeo {
 
         PromptAction FocusPrompt()=>focus.kind switch{
             FocusKind.Push=>PromptAction.Push,
+            FocusKind.RoomMark=>PromptAction.Record,
             FocusKind.Neuro=>PromptAction.Move,
             FocusKind.Reader when focus.root==theatrePad||focus.root==scopePadOne&&AcceptsPin(scopeOne)=>PromptAction.Inspect,
             FocusKind.Reader=>PromptAction.UseItem,
@@ -198,7 +223,8 @@ namespace Ponyeo {
                     focusParts.Add(focus.root.Find("Hinge/Door").GetComponent<MeshFilter>());
                 }
             }
-            UpdateSelectionOutline(focus.mesh,parts:focusParts.Count>0?focusParts:null);
+            var stencil=focus.kind==FocusKind.RoomMark?FocusModel(focus.root,focus.kind).renderer.sharedMaterial.mainTexture:null;
+            UpdateSelectionOutline(focus.mesh,parts:focusParts.Count>0?focusParts:null,stencil:stencil);
         }
 
         void DrawWorldFocus(){
