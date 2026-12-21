@@ -155,47 +155,12 @@ namespace Ponyeo {
             leaves[1].localRotation=Quaternion.Euler(0,78*fraction,0);
             blocker.SetActive(fraction<.82f);
         }
-        public void SetLevel(int dest,bool descending){
-            EnterLevel(dest,descending);
-            SaveEntry(level*2+(descending?1:0));
-        }
-        void EnterLevel(int dest,bool descending,bool beforeWardDoor=false,bool atNeurology=false,bool atScopeTwo=false,bool atScopeExit=false,bool atFilm=false){
-            arrivalFrom=-1;
-            ActivateLevel(dest);
-            bool northLanding=descending||dest!=0;
-            var entry=northLanding?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f);
-            if(atFilm){
-                entry=filmStand;
-                if(player.Tool!=1)player.ToggleEquipment(1);
-            }else if(atScopeTwo||atScopeExit){
-                var door=atScopeExit?scopeExit:scopeHall;
-                entry=door.transform.position+Vector3.left*(atScopeExit?1.15f:1.06f)+Vector3.up*.01f;
-                if(player.Tool!=1)player.ToggleEquipment(1);
-            }else if(atNeurology){
-                // Resume on the corridor side, facing into the room, clear of the puzzle trigger.
-                var face=barricades[neuroDoor].face;
-                entry=PryStand(face);
-                neuroDoor.Swing(1,-1);
-                northLanding=false;
-                if(player.Tool!=1)player.ToggleEquipment(1);
-            }else if(beforeWardDoor){
-                var door=stairDoors[dest];
-                door.Swing(0,1);
-                entry=new Vector3(door.transform.position.x,.03f,door.transform.position.z+1.1f);
-            }
-            player.Teleport(entry);
-            if(northLanding){
-                player.yaw=atFilm?90:atScopeTwo||atScopeExit?270:180;
-                player.transform.rotation=Quaternion.Euler(0,player.yaw,0);
-            }
-            SetAtmosphere(true);Physics.SyncTransforms();
-        }
         public bool PatientGimmickCleared {get;private set;}
         // Connect only the success event of the patient encounter.
         public void CompletePatientGimmick(){
             if(PatientGimmickCleared)return;
             SetPatientGimmick(true);
-            SaveEntry(afterEmergencyCheckpoint);
+            SaveEntry(Checkpoint.AfterEmergency);
         }
         void SetPatientGimmick(bool cleared){
             PatientGimmickCleared=cleared;
@@ -236,7 +201,7 @@ namespace Ponyeo {
         }
         // Match the animated arm to the rotating bar, using the actual imported finger bases.
         void LateUpdate(){
-            FlushProgress();
+            FlushProgress(force:false);
             UpdateChaseMusic();
             TrackPulseHealth();
             if(level==1&&corridorPatients!=null){

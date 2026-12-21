@@ -89,7 +89,7 @@ namespace Ponyeo {
             if(!MenuPromptOpen)return;
             if(page==LoadPrompt&&saveStore.HasSave){
                 int id=saveStore.Checkpoint;
-                saveLocation=id==scopeTwoCheckpoint||string.IsNullOrEmpty(saveStore.Location)?LegacySaveLocation(id):saveStore.Location;
+                saveLocation=id==Checkpoint.ScopeTwo||string.IsNullOrEmpty(saveStore.Location)?LegacySaveLocation(id):saveStore.Location;
                 saveTime=string.IsNullOrEmpty(saveStore.SavedAt)?"기록 없음":saveStore.SavedAt;
             }
             confirmSelected=false;

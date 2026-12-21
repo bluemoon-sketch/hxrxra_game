@@ -207,7 +207,7 @@ namespace Ponyeo {
                 });
                 SecureFilmDoor();
                 filmProgress=FilmStage.Sheltered;
-                SaveEntry(filmCheckpoint);
+                SaveEntry(Checkpoint.Film);
                 FilmSound("Foley/WallHitB",.29f);
                 player.Animate("Idle",.08f);
                 yield return Shot(.38f,u=>{

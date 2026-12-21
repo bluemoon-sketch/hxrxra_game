@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Linq;
 using UnityEngine.InputSystem;
 using System.Collections;
 
@@ -95,6 +96,53 @@ namespace Ponyeo {
         HospitalDoor generatorDoor,electricalDoor,storageLink,storageDoor;
         internal HospitalDoor PlayerDoor {get;private set;}
         readonly System.Collections.Generic.HashSet<DoorId> knownLocks=new(),releasedDoors=new(),inspectedTerminals=new();
+        void SaveKnownLocks(){
+            if(!ReadControls)return;
+            progress.knownLocks=knownLocks.ToArray();
+            MarkProgressChanged();
+        }
+        void SaveReleasedDoors(){
+            if(!ReadControls)return;
+            progress.releasedDoors=releasedDoors.ToArray();
+            SaveKnownLocks();
+        }
+        void SaveTerminalHistory(){
+            progress.inspectedTerminals=inspectedTerminals.ToArray();
+            progress.hasTerminalHistory=true;
+        }
+
+        void RestoreDoorHistory(HospitalEntry entry){
+            knownLocks.Clear();
+            releasedDoors.Clear();
+            inspectedTerminals.Clear();
+            if(entry.Load){
+                knownLocks.UnionWith(progress.knownLocks);
+                releasedDoors.UnionWith(progress.releasedDoors);
+            }else if(entry.Emergency)knownLocks.Add(DoorId.Reception);
+        }
+
+        void ApplyDoorProgress(HospitalEntry entry){
+            if(enteredGenerator)releasedDoors.Add(DoorId.Generator);
+            if(entry.FirstFloorComplete)releasedDoors.UnionWith(new[]{DoorId.TreatmentWest,DoorId.TreatmentSouth,DoorId.Upstairs});
+            if(entry.Id is >=1 and <=7)releasedDoors.Add(DoorId.Upstairs);
+            if(wardenGone)releasedDoors.Add(DoorId.StorageLink);
+            if(entry.Exam)releasedDoors.Add(DoorId.DispensaryBoards);
+            if(entry.Guard)releasedDoors.UnionWith(guardDoors);
+            if(lab.Complete)releasedDoors.UnionWith(examKeyDoors);
+            knownLocks.ExceptWith(releasedDoors);
+            // Before terminal history existed, either a lock attempt or an unlock counted.
+            if(entry.Load){
+                if(progress.hasTerminalHistory)inspectedTerminals.UnionWith(progress.inspectedTerminals);
+                else foreach(var idToCheck in new[]{DoorId.Upstairs,DoorId.StorageLink})
+                    if(knownLocks.Contains(idToCheck)||releasedDoors.Contains(idToCheck))inspectedTerminals.Add(idToCheck);
+            }
+            if(entry.ReachedFilm)inspectedTerminals.UnionWith(new[]{DoorId.Upstairs,DoorId.StorageLink,DoorId.ScopeOne,DoorId.ScopeTwo});
+            RestoreGuardKeys();
+            dutySheet.gameObject.SetActive(!records.Contains(RecordId.DutyLog));
+            RestoreBoards();
+            foreach(var pair in chains)pair.Value.loop.gameObject.SetActive(Chained(pair.Key));
+        }
+
         DoorId LockFor(HospitalDoor door){
             if(Chained(door))return chains[door].id;
             if(clinicLocks.TryGetValue(door,out var clinicLock))return clinicLock;

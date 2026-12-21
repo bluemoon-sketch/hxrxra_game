@@ -318,6 +318,14 @@ namespace Ponyeo {
             if(ReadControls){progress.clinicCross=marked?1:0;MarkProgressChanged();}
         }
         int knownHallBlocks;
+        void RestoreMap(HospitalEntry entry){
+            clinicCross=entry.Value(progress.clinicCross)==1;
+            // Only the three original obstructions are known at the emergency skip.
+            knownHallBlocks=entry.FirstFloorComplete?firstFloorBlockMask:entry.Value(progress.knownHallBlocks,0b111);
+            knownRoomMarks=entry.Value(progress.roomMarks);
+            washroomVisit=(WashroomVisit)entry.Value(progress.washrooms,(int)WashroomVisit.MenVisited);
+        }
+
         void CheckHallBlocks(){
             if(level<0||level>1||!Entered||BlockInput)return;
             var floor=floors[level].transform;

@@ -61,7 +61,6 @@ namespace Ponyeo {
         }
 
         HospitalSave Read(string path){
-            if(!File.Exists(path))return null;
             try{
                 var data=new HospitalSave();
                 JsonUtility.FromJsonOverwrite(File.ReadAllText(path),data);
@@ -70,13 +69,21 @@ namespace Ponyeo {
                     Debug.LogWarning("Hospital save uses a newer version. Writes disabled.");
                     return null;
                 }
-                if(data.version!=Version||data.checkpoint<0||data.checkpoint>20||
+                if(data.version!=Version||data.checkpoint<0||data.checkpoint>Ponyeo.Checkpoint.Last||
                     data.knownLocks==null||data.releasedDoors==null||data.inspectedTerminals==null||
                     data.patients==null||(!string.IsNullOrEmpty(data.photo)&&!Guid.TryParseExact(data.photo,"N",out _)))
                     throw new InvalidDataException("Invalid hospital save fields.");
                 return data;
-            }catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException){
+            }catch(FileNotFoundException){return null;}
+            catch(DirectoryNotFoundException){return null;}
+            catch(Exception e) when(e is ArgumentException or InvalidDataException){
                 Debug.LogWarning($"Could not read {path}: {e.Message}");
+                return null;
+            }catch(Exception e) when(e is IOException or UnauthorizedAccessException){
+                // A file locked by another process may be perfectly valid. Never replace it
+                // with a stale legacy import or a backup in this session.
+                readOnly=true;
+                Debug.LogWarning($"Cannot access {path}. Writes disabled: {e.Message}");
                 return null;
             }
         }
@@ -99,7 +106,7 @@ namespace Ponyeo {
         }
 
         internal bool Commit(HospitalSave data){
-            if(readOnly||data.checkpoint<0)return false;
+            if(readOnly||data.checkpoint<0||data.checkpoint>Ponyeo.Checkpoint.Last)return false;
             var oldPhoto=data.photo;
             try{
                 Directory.CreateDirectory(folder);
@@ -112,8 +119,9 @@ namespace Ponyeo {
                 data.version=Version;
                 var temp=primary+".tmp";
                 WriteFile(temp,System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(data,true)));
-                // Never rotate a damaged primary over the only healthy backup.
-                if(File.Exists(primary))File.Replace(temp,primary,primaryValid?backup:null);
+                // Keep the healthy backup during recovery. Give Windows a separate
+                // destination for the damaged file instead of deleting it on replace.
+                if(File.Exists(primary))File.Replace(temp,primary,primaryValid?backup:Path.Combine(folder,"save.damaged.json"));
                 else File.Move(temp,primary);
             }catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException){
                 if(data.photo!=oldPhoto)RemovePhoto(data.photo);

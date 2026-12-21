@@ -178,7 +178,7 @@ namespace Ponyeo {
             lamp.intensity=beam;
             player.PlaceCamera(1);
             yield return OpenDoor(target);
-            ReleaseDoor(key,key==DoorId.NeurologyBoards?neurologyCheckpoint:(int?)null);
+            ReleaseDoor(key,key==DoorId.NeurologyBoards?Checkpoint.Neurology:(int?)null);
         }
     }
 }

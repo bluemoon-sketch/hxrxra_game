@@ -308,8 +308,35 @@ namespace Ponyeo {
         static readonly Vector3 counter03=new(3.57f,.013f,8.28f);
         void FinishReceptionCall(bool save){
             EnterFirstFloor(counter03,-65,17);
-            if(save)SaveEntry(afterCallCheckpoint);
+            if(save)SaveEntry(Checkpoint.AfterCall);
         }
+        void ResumeFirstFloor(int id){
+            // The patient breaks the corridor exit. The clinic connecting door stays open.
+            if(PatientGimmickCleared)emergencyLink.Swing(1,-1);
+            if(enteredGenerator)generatorDoor.Swing(1,-1);
+            if(id==Checkpoint.UpstairsGate){
+                var gate=stairGate.transform;
+                EnterFirstFloor(gate.TransformPoint(0,.03f,-1.1f),gate.eulerAngles.y,5);
+            }else if(id==Checkpoint.Generator){
+                EnterFirstFloor(generatorDoor.transform.TransformPoint(0,0,1.21f),-12,7);
+            }else if(id==Checkpoint.Storage){
+                // Stand clear of the fallen door and look back at the breach.
+                if(wardenGone)EnterFirstFloor(storageDoor.transform.TransformPoint(-.72f,0,3.6f),164,12);
+                else EnterFirstFloor(storageDoor.transform.TransformPoint(0,0,1.25f),-26,8);
+            }else if(id==Checkpoint.PharmacyNote){
+                EnterFirstFloor(new Vector3(10.12f,.025f,2.58f),90,17);
+            }else if(id==Checkpoint.GuardKey){
+                EnterFirstFloor(new Vector3(-11.85f,.025f,28.65f),0,10);
+            }else if(id==Checkpoint.AfterExamKey){
+                dispensaryEntrance.Swing(1,1);
+                var bench=labProps[basin].parent;
+                EnterFirstFloor(bench.TransformPoint(.13f,.025f,-1.24f),bench.eulerAngles.y,12);
+            }else{
+                var door=emergencyLink.transform;
+                EnterFirstFloor(door.position-door.forward*.95f,door.eulerAngles.y,5);
+            }
+        }
+
         void EnterFirstFloor(Vector3 position,float yaw,float pitch){
             open=true;
             SealEntrance();

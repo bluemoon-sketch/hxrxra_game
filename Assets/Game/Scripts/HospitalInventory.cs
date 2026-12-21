@@ -78,7 +78,7 @@ namespace Ponyeo {
         void DrawAcquisition(){
             if(acquisitions.Count==0||Event.current.type!=EventType.Repaint)return;
             PrepareAcquisition();
-            const float duration=2f,enter=.24f,exit=.25f;
+            const float duration=3f,enter=.24f,exit=.25f;
             // Only accumulate consecutive visible frames, even while the game is paused.
             if(acquisitionFrame==Time.frameCount-1)acquisitionElapsed+=Mathf.Min(Time.unscaledDeltaTime,.1f);
             acquisitionFrame=Time.frameCount;
@@ -365,6 +365,10 @@ namespace Ponyeo {
             GUI.color=Color.white;
         }
 
+        void DrawEmptyInventory(string message){
+            SafeText(new Rect(86,182,1108,456),message,23,new Color(.69f,.76f,.81f));
+        }
+
         void DrawInventory(){
             if(photoOpen&&!usingReader){DrawPhoto();return;}
             if(inventoryMapOpen){DrawFloorMap();return;}
@@ -376,7 +380,7 @@ namespace Ponyeo {
                 if(inventoryTab==InventoryTab.Gallery){DrawGallery();return;}
                 if(inventoryTab==InventoryTab.Records){DrawRecords();return;}
                 if(inventory.Count==0){
-                    SafeText(new Rect(86,182,570,recordHeight),inventoryTab==InventoryTab.Keys?"열쇠 없음":"물품 없음",21,new Color(.69f,.76f,.81f));
+                    DrawEmptyInventory(inventoryTab==InventoryTab.Keys?"열쇠 없음":"물품 없음");
                     return;
                 }
             }

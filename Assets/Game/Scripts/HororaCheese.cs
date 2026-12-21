@@ -105,6 +105,16 @@ namespace Ponyeo {
             return stash;
         }
 
+        void RestoreCheese(HospitalEntry entry){
+            if(entry.ReachedFilm)
+                RestoreCheese(startingCheese+linenSpots.Length*cheesePerLoad+ultrasoundSpots.Length*ultrasoundPerLoad,
+                    (1<<linenSpots.Length)-1,(1<<ultrasoundSpots.Length)-1);
+            else if(entry.FirstFloorComplete)
+                RestoreCheese(startingCheese+linenSpots.Length*cheesePerLoad,(1<<linenSpots.Length)-1);
+            else
+                RestoreCheese(entry.Load?progress.cheese:startingCheese,entry.Value(progress.linenCheese),entry.Value(progress.ultrasoundCheese));
+        }
+
         void RestoreCheese(int count,int collected,int ultrasoundMask=0){
             cheeseCount=Mathf.Clamp(count,0,startingCheese+linenSpots.Length*cheesePerLoad+ultrasoundSpots.Length*ultrasoundPerLoad);
             collectedLinen=collected&((1<<linenSpots.Length)-1);

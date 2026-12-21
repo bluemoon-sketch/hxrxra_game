@@ -62,7 +62,7 @@ namespace Ponyeo {
         void DrawGallery(){
             int count=PhotoCount;
             if(count==0){
-                SafeText(new Rect(86,182,570,recordHeight),"사진 없음",21,new Color(.69f,.76f,.81f));
+                DrawEmptyInventory("사진 없음");
                 return;
             }
             var mouse=Event.current.mousePosition;

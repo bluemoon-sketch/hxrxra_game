@@ -122,7 +122,7 @@ namespace Ponyeo {
             Resume(false);
             int key=System.Array.FindIndex(guardKeys,k=>k.view==rotatingItem);
             if(key>=0){
-                ReleaseDoor(guardKeys[key].door,guardKeyCheckpoint);
+                ReleaseDoor(guardKeys[key].door,Checkpoint.GuardKey);
                 PlayItemPickup(rotatingItem);
             }else if(rotatingItem==ItemView.PediatricKey){
                 ReleaseDoor(DoorId.Pediatrics);

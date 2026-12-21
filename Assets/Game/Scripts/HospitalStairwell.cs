@@ -101,26 +101,124 @@ namespace Ponyeo {
             }
         }
 
-        void ActivateLevel(int dest){
-            if(dest==1&&!operatingTheatre)
+        void SavePatients(){
+            progress.patients=new HospitalSave.Patient[patientKinds.Length];
+            for(int i=0;i<patientKinds.Length;i++){
+                var kind=patientKinds[i];
+                var spot=patientSpots[(int)kind];
+                progress.patients[i]=new HospitalSave.Patient{
+                    kind=kind,remaining=PatientRemaining(kind),placed=spot.HasValue,spot=spot.GetValueOrDefault()
+                };
+            }
+        }
+
+        void RestorePatients(){
+            foreach(var patient in progress.patients){
+                if(System.Array.IndexOf(patientKinds,patient.kind)<0)continue;
+                int index=(int)patient.kind;
+                patientWakeAt[index]=Time.time+Mathf.Clamp(patient.remaining,0,WardMonster.PatientRespawnSeconds(patient.kind));
+                if(patient.placed)patientSpots[index]=patient.spot;
+            }
+        }
+
+        void RestoreUpperEncounters(HospitalEntry entry){
+            crawlerLoot=(CrawlerLoot)entry.Value(progress.thoracic);
+            neuroSave=entry.Value(progress.neurology);
+            neuroSeen=entry.Value(progress.neuroSpider)!=0;
+            if(entry.AfterPry||neuroSave!=0)releasedDoors.Add(DoorId.NeurologyBoards); // Saves from before the barricade.
+            defeatedUpper=entry.Value(progress.defeatedUpper)&PermanentUpper;
+            if(entry.ScopeTwo){
+                neuroSave=-1;
+                neuroSeen=true;
+                defeatedUpper|=OxygenBit;
+                crawlerLoot=CrawlerLoot.Escaped|CrawlerLoot.Ring;
+                releasedDoors.UnionWith(new[]{DoorId.ThoracicBoards,DoorId.Pediatrics,DoorId.Endoscopy2Hall});
+            }
+            if(entry.ReachedFilm)releasedDoors.Add(DoorId.ScopeTwo);
+            if(entry.ExitScope)releasedDoors.Add(DoorId.ScopeOne);
+            if(neuroSave>=0)defeatedUpper&=~OxygenBit;
+        }
+
+        public void SetLevel(int dest,bool descending){
+            EnterLevel(dest,descending);
+            SaveEntry(level*2+(descending?1:0));
+        }
+        void EnterLevel(int dest,bool descending,int checkpoint=-1){
+            arrivalFrom=-1;
+            ActivateLevel(dest);
+            bool northLanding=descending||dest!=0;
+            var entry=northLanding?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f);
+            if(checkpoint==Checkpoint.Film){
+                entry=filmStand;
+                if(player.Tool!=1)player.ToggleEquipment(1);
+            }else if(checkpoint is Checkpoint.ScopeTwo or Checkpoint.ScopeExit){
+                bool atScopeExit=checkpoint==Checkpoint.ScopeExit;
+                var door=atScopeExit?scopeExit:scopeHall;
+                entry=door.transform.position+Vector3.left*(atScopeExit?1.15f:1.06f)+Vector3.up*.01f;
+                if(player.Tool!=1)player.ToggleEquipment(1);
+            }else if(checkpoint==Checkpoint.Neurology){
+                // Resume on the corridor side, facing into the room, clear of the puzzle trigger.
+                var face=barricades[neuroDoor].face;
+                entry=PryStand(face);
+                neuroDoor.Swing(1,-1);
+                northLanding=false;
+                if(player.Tool!=1)player.ToggleEquipment(1);
+            }else if(checkpoint==Checkpoint.KnightLanding){
+                var door=stairDoors[dest];
+                door.Swing(0,1);
+                entry=new Vector3(door.transform.position.x,.03f,door.transform.position.z+1.1f);
+            }
+            player.Teleport(entry);
+            if(northLanding){
+                player.yaw=checkpoint switch{Checkpoint.Film=>90,Checkpoint.ScopeTwo or Checkpoint.ScopeExit=>270,_=>180};
+                player.transform.rotation=Quaternion.Euler(0,player.yaw,0);
+            }
+            SetAtmosphere(true);Physics.SyncTransforms();
+        }
+
+        void ResumeLandingOrClinic(HospitalEntry entry){
+            int id=entry.Id;
+            open=true;SealEntrance();
+            if(Checkpoint.IsScope(id)){
+                enteredScopeTwo=true;
+                exitedScopeOne=id==Checkpoint.ScopeExit;
+                bool atFilm=id==Checkpoint.Film;
+                EnterLevel(1,false,id);
+                if(entry.ReachedFilm){
+                    if(entry.ExitScope)foreach(var mark in roomMarks)knownRoomMarks|=mark.bit;
+                    knownHallBlocks|=(1<<northRecords)|(1<<westScreen)|(1<<southBed)|(1<<orthoBlock)|(1<<lungBlock);
+                }
+                RestoreScopeDoors(entry.ScopeTwo,atFilm);
+                if(atFilm&&filmProgress==FilmStage.Sheltered)SecureFilmDoor();
+                if(atFilm&&filmProgress==FilmStage.Broken)GuardFilmExit();
+                Physics.SyncTransforms();
+            }else if(id is Checkpoint.Neurology or Checkpoint.KnightLanding)EnterLevel(1,false,id);
+            else{
+                id=Mathf.Clamp(id,0,7);
+                EnterLevel(id/2,(id&1)==1);
+            }
+        }
+
+        void ActivateClinic(){
+            if(!operatingTheatre)
                 operatingTheatre=Instantiate(Resources.Load<GameObject>("OperatingTheatre"),floors[1].transform,false);
-            if(dest==1&&!ctRoom)
+            if(!ctRoom)
                 ctRoom=Instantiate(Resources.Load<GameObject>("CTRoom"),floors[1].transform,false);
-            if(dest==1&&!ultrasound){
+            if(!ultrasound){
                 ultrasound=Instantiate(Resources.Load<GameObject>("Ultrasound"),floors[1].transform,false);
                 PrepareUltrasoundCheese();
             }
-            if(dest==1&&!pediatrics){
+            if(!pediatrics){
                 pediatrics=Instantiate(Resources.Load<GameObject>("Pediatrics"),floors[1].transform,false);
                 musicBox=pediatrics.GetComponentInChildren<PediatricMusicBox>(true);
             }
-            if(dest==1&&!internalMedicine)
+            if(!internalMedicine)
                 internalMedicine=Instantiate(Resources.Load<GameObject>("InternalMedicine"),floors[1].transform,false);
-            if(dest==1&&!neurology){
+            if(!neurology){
                 neurology=Instantiate(Resources.Load<GameObject>("Neurology"),floors[1].transform,false);
                 neurology.AddComponent<NeurologyRoom>().Bind(this);
             }
-            if(dest==1&&!thoracic){
+            if(!thoracic){
                 var floor=floors[1].transform;
                 thoracic=Instantiate(Resources.Load<GameObject>("Thoracic"),floor,false);
                 // Only the east window in thoracic surgery has both casements missing.
@@ -129,9 +227,9 @@ namespace Ponyeo {
                     Resources.Load<GameObject>("ThoracicSash").GetComponentInChildren<MeshFilter>(true).sharedMesh;
                 PrepareThoracicItems(window);
             }
-            if(dest==1&&!endoscopy)
+            if(!endoscopy)
                 endoscopy=Instantiate(Resources.Load<GameObject>("Endoscopy"),floors[1].transform,false);
-            if(dest==1&&!fluoroscopy){
+            if(!fluoroscopy){
                 fluoroscopy=Instantiate(Resources.Load<GameObject>("Fluoroscopy"),floors[1].transform,false);
                 // Label centres and free space around them on the 1127 x 1396 plan.
                 MountRoomMark(ClinicDoor(0,18.5f),endoscopy,9,new(564,687),new(0,-42));
@@ -142,24 +240,27 @@ namespace Ponyeo {
                 MountRoomMark(ClinicDoor(-8.5f,17.9f),fluoroscopy,7,new(238,748),new(0,-38));
                 fluoroscopy.transform.Find("Luminol").gameObject.AddComponent<LuminolReveal>().Bind(this);
             }
-            if(dest==1&&!pulmonary)
+            if(!pulmonary)
                 pulmonary=Instantiate(Resources.Load<GameObject>("Pulmonary"),floors[1].transform,false);
-            if(dest==1&&!southSuite)
+            if(!southSuite)
                 southSuite=Instantiate(Resources.Load<GameObject>("SouthSuite"),floors[1].transform,false);
-            if(dest==1&&!hallWaiting){
+            if(!hallWaiting){
                 hallWaiting=Instantiate(Resources.Load<GameObject>("HallWaiting"),floors[1].transform,false);
                 PrepareClinicBoard();
             }
-            if(dest==1&&upperActors==null){
+            if(upperActors==null){
                 upperActors=Resources.Load<UpperWardRoster>("UpperWardRoster").Place(this);
                 PrepareCorridor();
             }
-            if(dest==1)
-                foreach(var actor in upperActors)
-                    if((defeatedUpper&(1<<(int)actor.upperKind))!=0){
-                        actor.gameObject.SetActive(false);
-                        if(actor.nest)actor.nest.gameObject.SetActive(false);
-                    }
+            foreach(var actor in upperActors)
+                if((defeatedUpper&(1<<(int)actor.upperKind))!=0){
+                    actor.gameObject.SetActive(false);
+                    if(actor.nest)actor.nest.gameObject.SetActive(false);
+                }
+        }
+
+        void ActivateLevel(int dest){
+            if(dest==1)ActivateClinic();
             // Debug floor changes can bypass both sealed doors. Re-arm on return.
             if(level==1&&dest!=1&&upperActors!=null)
                 foreach(var actor in upperActors)
@@ -196,7 +297,7 @@ namespace Ponyeo {
             hasKnight=true;
             // This arrival is already saved. Crossing the ward door must not replace it.
             arrivalFrom=-1;
-            SaveEntry(knightLandingCheckpoint);
+            SaveEntry(Checkpoint.KnightLanding);
             PlayItemPickup(ItemView.Knight);
             opening.Begin(player,ArrivalDialogue.Scene.KnightPickup);
         }

@@ -51,11 +51,35 @@ namespace Ponyeo {
                 if(notice.id==id)notice.glow.SetActive(false);
             if(!ReadControls)return;
             if(id==RecordId.PharmacyNote){
-                SaveEntry(pharmacyNoteCheckpoint);
+                SaveEntry(Checkpoint.PharmacyNote);
                 return;
             }
             SaveRecords();
             MarkProgressChanged();
+        }
+
+        void SeedRecords(HospitalEntry entry){
+            if(entry.Emergency)records.Add(RecordId.Letter);
+            if(entry.Exam){
+                records.Add(RecordId.Reagents);
+                records.Add(RecordId.Study);
+            }
+            if(entry.Guard)records.Add(RecordId.Appeal);
+            if(entry.FirstFloorComplete){
+                records.Add(RecordId.DutyLog);
+                records.Add(RecordId.GuardPhoto);
+            }
+            if(entry.Pharmacy)records.Add(RecordId.PharmacyNote);
+            if(entry.FirstFloorComplete)records.Add(RecordId.MedicineMemo);
+            if(entry.Generator)records.Add(RecordId.TrialReport);
+            if(entry.ScopeTwo){
+                records.Add(RecordId.SurgeonNotice);
+                records.Add(RecordId.TrialRecruitment);
+                records.Add(RecordId.VisitingNotice);
+                records.Add(RecordId.MissingSuhyeon);
+                records.Add(RecordId.ParkJournal);
+                if(entry.ExitScope)records.Add(RecordId.RoomOrder);
+            }
         }
 
         void RestoreRecords(bool load){
@@ -419,7 +443,7 @@ namespace Ponyeo {
 
         void DrawRecords(){
             if(records.Count==0){
-                SafeText(new Rect(86,182,570,recordHeight),"기록 없음",21,new Color(.69f,.76f,.81f));
+                DrawEmptyInventory("기록 없음");
                 return;
             }
             var list=new Rect(87,184,580,visibleRecords*recordHeight);

@@ -379,7 +379,7 @@ namespace Ponyeo {
             }
             if(final){
                 // Commit the breach before dialogue, then show the notice once the HUD returns.
-                SaveEntry(storageCheckpoint);
+                SaveEntry(Checkpoint.Storage);
                 opening.Begin(player,ArrivalDialogue.Scene.WardenEscape);
                 while(opening.BlocksInput)yield return null;
                 ShowMedicineSparkles(true);

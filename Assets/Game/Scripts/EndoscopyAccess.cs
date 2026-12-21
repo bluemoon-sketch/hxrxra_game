@@ -34,7 +34,7 @@ namespace Ponyeo {
             approachingScope=null;
             exitedScopeOne=door==scopeExit;
             enteredScopeTwo=true;
-            SaveEntry(exitedScopeOne?scopeExitCheckpoint:scopeTwoCheckpoint);
+            SaveEntry(exitedScopeOne?Checkpoint.ScopeExit:Checkpoint.ScopeTwo);
         }
 
         // Save order is stable. The first four doors form the original Scope II route.
