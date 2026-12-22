@@ -81,7 +81,7 @@ namespace Ponyeo {
         }
 
         void FindMusicBox(){
-            if(level!=1||!Entered||!musicBox||!musicBox.isActiveAndEnabled)return;
+            if(level!=1||!Entered||!musicBox||!musicBox.isActiveAndEnabled||pediatricScare<PediatricStage.Escaped)return;
             var from=player.transform.position+Vector3.up*1.4f;
             if((musicBox.transform.position-from).sqrMagnitude>1.7f*1.7f)return;
             var area=musicBox.Area;

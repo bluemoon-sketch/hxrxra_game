@@ -222,14 +222,14 @@ namespace Ponyeo {
             chest.rotation=Quaternion.AngleAxis(weight*(waving?10:-9),body.up)*chest.rotation;
             head.rotation=Quaternion.AngleAxis(weight*tilt,body.forward)*head.rotation;
             var localHead=body.InverseTransformPoint(head.position);
-            var wrist=localHead+(waving?new Vector3(.25f,-.035f+.014f*wave,.21f):new Vector3(.143f,-.076f,.166f));
-            var along=body.TransformDirection(waving?.14f+wave:.18f,1,.04f).normalized;
+            var wrist=localHead+(waving?new Vector3(.25f,-.035f+.014f*wave,.21f):new Vector3(.156f,-.076f,.176f));
+            var along=body.TransformDirection(waving?.06f+wave:-.08f,1,.04f).normalized;
             var basis=Quaternion.LookRotation((index.position+little.position)*.5f-hand.position,index.position-little.position);
             var palm=Quaternion.LookRotation(along,-body.right);
             var turn=palm*Quaternion.Inverse(basis)*hand.rotation;
             var arc=Mathf.Sin(weight*Mathf.PI);
             var goal=Vector3.Lerp(hand.position,body.TransformPoint(wrist),weight)+body.forward*(.19f*arc);
-            PoseRightArm(goal,Quaternion.Slerp(hand.rotation,turn,weight),body.TransformDirection(.38f,-1,.14f));
+            PoseRightArm(goal,Quaternion.Slerp(hand.rotation,turn,weight),body.TransformDirection(waving?.31f:.25f,-1,.14f));
             AlignRightWrist(arc,weight);
             for(int i=0;i<player.gripJoints.Length;i++){
                 var finger=player.gripJoints[i];

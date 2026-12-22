@@ -1,5 +1,21 @@
 # 명숙 종합병원 제작 리소스
 
+## 런타임 로딩 경로
+
+`Assets/Game/Resources`에는 코드가 이름으로 불러오는 에셋을 둔다. 프리팹과 재질에서만 참조하는 파일은 `Assets/Game/Art`에 두고 이동할 때 기존 `.meta`를 함께 옮겨 GUID를 유지한다. 이 파일들도 참조를 통해 빌드에 포함된다.
+
+| 구성 | Resources에서 불러오는 항목 | Art에서 참조하는 항목 |
+|---|---|---|
+| 병원 소품 | `WardClutter/Models`의 모델과 `WardClutter`의 재질 | `WardClutter/Textures`의 재질용 이미지 |
+| 회상 | `Flashback/Room`의 모델·재질과 `Flashback/Phone`의 휴대폰 | `Flashback/Room`의 표면 이미지와 `Flashback/Phone/Shell.png` |
+| 계단 환자 | `LandingPatients`의 프리팹과 `LinenTowelsRig` | `LandingPatients`의 환자 메시·재질·텍스처 |
+| 조제실·열쇠 | `Dispensary/PlankA`, `Dispensary/PlankB`, `ExamKey/Clean`, `ExamKey/Rusted`, `ExamKey/Blank` | `Dispensary`의 판자와 `ExamKey`의 열쇠 원본 및 재질 |
+| 퓨즈함 | `FuseCase`의 모델과 재질 | `FuseCase`의 표면·노멀 이미지 |
+
+`Tools/ward_clutter.py`와 `Tools/exam_key.py`는 이 경로에 맞춰 출력한다. 소품의 모델과 재질은 이름을 조합해 로드하므로 직접 쓴 문자열이 검색되지 않아도 이동 전에 호출부를 확인한다.
+
+`ScopeDoor.png`와 `ScopeReader.png`는 FBX가 같은 폴더에서 찾는 텍스처이므로 `Resources/WardClutter/Models`에 유지한다. 재질의 참조가 정상이어도 FBX의 참조가 사라질 수 있다. 추가 이동 시 Unity의 `AssetDatabase.GetDependencies`로 모델과 재질 양쪽의 참조를 비교한다.
+
 ## 이미지젠
 
 Unity에서 사용하는 파일은 `Assets/Game/Art/Hospital`에 있다. 원본 표정 시트에서 눈썹과 눈, 입은 셰이더로 분리해 표시한다.

@@ -5,8 +5,9 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 root = Path.cwd()
-folder = root / 'Assets/Game/Resources/ExamKey'
-folder.mkdir(exist_ok=True)
+# Clean and Rusted prefabs in Resources share this mesh and its baked textures.
+folder = root / 'Assets/Game/Art/ExamKey'
+folder.mkdir(parents=True, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(root / 'ArtSource/Rodin/ExamKey.glb'))
 obj, = [o for o in bpy.context.scene.objects if o.type == 'MESH']

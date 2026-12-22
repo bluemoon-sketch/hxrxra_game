@@ -28,6 +28,7 @@ namespace Ponyeo {
         public int fuseCase,generatorFuse,fuses,installedFuses,main;
         public int bowlFilled,bloodChip,knight,corridorGrip,landingBeds,patientGimmick,wardenGone;
         public int neurology,neuroSpider,thoracic,burstTubes,filmDoor,watcher,defeatedUpper,lounge,recoveryDoors;
+        public int pediatricScare;
         public DoorId[] knownLocks,releasedDoors,inspectedTerminals;
         public bool hasTerminalHistory;
         public Patient[] patients;

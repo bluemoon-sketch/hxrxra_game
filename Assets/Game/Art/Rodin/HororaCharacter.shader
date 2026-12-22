@@ -9,6 +9,9 @@ Shader "Horora/Character" {
         [Toggle(_PONYEO)] _Ponyeo("Ponyeo", Float) = 0
         [Toggle(_PORTRAIT)] _Portrait("Painted face", Float) = 0
         [Toggle(_TAILOR)] _Tailor("Tailor atlas", Float) = 0
+        [Toggle(_GARMENT)] _Garment("Standalone garment", Float) = 0
+        _FabricTint("Fabric tint", Color) = (1,1,1,1)
+        [NoScaleOffset] _Embroidery("Back embroidery (UV2)", 2D) = "black" {}
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 0
         [HideInInspector] _MainTex("BaseMap", 2D) = "white" {}
         [HideInInspector] _Surface("Surface", Float) = 0
@@ -38,13 +41,16 @@ Shader "Horora/Character" {
             #pragma target 3.0
             #pragma vertex CharacterVertex
             #pragma fragment CharacterForward
-            #pragma shader_feature_local_fragment _ _PORTRAIT _TAILOR
+            #pragma shader_feature_local_fragment _ _PORTRAIT _TAILOR _GARMENT
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             TEXTURE2D(_StrandMap);
             SAMPLER(sampler_StrandMap);
+            half4 _FabricTint;
+            TEXTURE2D(_Embroidery);
+            SAMPLER(sampler_Embroidery);
             TEXTURE2D(_PortraitDetail);
             SAMPLER(sampler_PortraitDetail);
             float4 _PortraitDetail_TexelSize;
@@ -272,6 +278,69 @@ Shader "Horora/Character" {
                 n *= dot(n,view)<0 ? -1 : 1;
                 half3 base = SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).rgb;
                 half cool = 1-smoothstep(.14,.67,_BaseColor.g);
+                #ifdef _GARMENT
+                // Independent garment UVs have no hair, hand or skin atlas regions.
+                base *= _FabricTint.rgb;
+                // Forest puff sleeves include baked shadows from the original
+                // closed cape. Restore the linen colour when the arm lifts.
+                if(abs(i.strandUV.y-1.75) < .001)
+                    base = lerp(base,max(base,half3(.49h,.425h,.397h)),saturate(i.strandUV.x));
+                // UV2.y identifies the raincoat tape, enamel pull and silver slide.
+                if(abs(i.strandUV.y-1.8125) < .001)
+                    base = lerp(base,half3(.023h,.014h,.043h),saturate(i.strandUV.x));
+                if(abs(i.strandUV.y-1.875) < .001)
+                    base = half3(.71h,.059h,.147h)*i.strandUV.x;
+                if(abs(i.strandUV.y-1.9375) < .001) {
+                    half glint = pow(saturate(dot(n,normalize(view+PortraitKey()))),24);
+                    base = half3(.52h,.48h,.46h)*i.strandUV.x+.63h*glint;
+                }
+                if(i.strandUV.y >= 2) {
+                    half web = abs(i.strandUV.x-.5h);
+                    half trim = smoothstep(.32h,.39h,web)-smoothstep(.39h,.46h,web);
+                    base *= .72h + .50h*trim + .23h*(1-2*web);
+                }
+                if(i.strandUV.y <= -4) {
+                    // Ivory collar, turned edge, stitching and pearl stud.
+                    float u = i.strandUV.x, v = -4-i.strandUV.y;
+                    float seam = min(abs(v-.15),abs(v-.91));
+                    float join = abs(u+.006);
+                    float edge = 1-smoothstep(.0001,.0011,join);
+                    half detail = .99h-.14h*(1-smoothstep(0,.035,seam))-.14h*edge;
+                    detail += .075h*smoothstep(.95,1,v)-.10h*(1-smoothstep(.02,.17,v));
+                    float2 stud = float2((u-.001)/.005,(v-.49)*6);
+                    half gloss = 1-smoothstep(.03,.47,length(stud-float2(-.24,.30)));
+                    base = half3(.88h,.76h,.71h)*detail;
+                    base *= .78h+.22h*smoothstep(.9,1.42,length(stud+float2(0,.18)));
+                    base = lerp(base,half3(.87h,.71h,.62h)*(.94h+.21h*stud.y)+gloss*.33h,1-smoothstep(.8,1,length(stud)));
+                }
+                // Woven valley and highlight follow the flared pleat in bind space.
+                else if(i.strandUV.y < -1) {
+                    half k = abs(i.strandUV.x);
+                    half groove = exp2(-1.9h*k*k);
+                    half ridge = exp2(-3.2h*(k-1.24h)*(k-1.24h));
+                    base *= 1 + (.15h*ridge-.48h*groove)*saturate(-1-i.strandUV.y);
+                }
+                // Mirror the oak sprig across the back seam, excluding the gold piping.
+                float2 sprig = float2(abs(i.strandUV.x)-.13, i.strandUV.y);
+                if (sprig.x > .03 && sprig.x < min(.95,.661+.392*sprig.y) &&
+                    sprig.y < .94 && sprig.y > max(.095,.365-.46*sprig.x)) {
+                    half3 thread = SAMPLE_TEXTURE2D_LOD(_Embroidery,sampler_Embroidery,sprig,0).rgb;
+                    base = lerp(base,thread*.84h,smoothstep(.08h,.30h,thread.r-thread.b));
+                }
+                half3 shade = LightRamp(ROW_CLOTH,.60h+.34h*dot(n,PortraitKey()),cool).rgb;
+                // On a lifted shoulder, grazing normals inside a gathered
+                // fold would ink the whole fold as if it were a silhouette.
+                half inkStrength = .69h;
+                if(abs(i.strandUV.y-1.625) < .001) {
+                    half shoulder = saturate(i.strandUV.x);
+                    inkStrength = lerp(inkStrength,.16h,shoulder);
+                    // Blend the toon ramp on close folds so adjacent normals
+                    // do not produce disconnected, nearly black patches.
+                    shade = lerp(shade,LightRamp(ROW_CLOTH,.64h,cool).rgb,.82h*shoulder);
+                    base = lerp(base,max(base,half3(.034h,.046h,.038h)),shoulder);
+                }
+                half3 color = InkContour(base * shade,dot(n,view),inkStrength) * CostumeGradient(i.world.y-GetObjectToWorldMatrix()._m13);
+                #else
                 #if !defined(_PONYEO) && !defined(_PORTRAIT) && !defined(_TAILOR)
                     // Tail meshes have vertex paint but no UV2. Unity supplies UV0 there,
                     // which would otherwise select different hair tiles along each tail.
@@ -408,6 +477,33 @@ Shader "Horora/Character" {
                     half3 bounce = lerp(half3(.135h,.058h,.052h),half3(.297h,.160h,.143h),chest);
                     color += (color * half3(.54h,.215h,.19h) + bounce) * (neck * warmth);
                 #endif
+                #ifndef _TAILOR
+                    // The underside of the jaw, neck and nape meet across three
+                    // atlas islands. Share a soft shadow under the hair and chin.
+                    #ifdef _PORTRAIT
+                        half jawEdge = smoothstep(.76h,1.02h,length(face));
+                        half underChin = jawEdge * smoothstep(.16h,.36h,face.y)
+                                       * (1 - smoothstep(.29h,.65h,base.g));
+                        half join = underChin * (1 - smoothstep(1.34,1.4,max(abs(face.x),face.y)));
+                    #else
+                        float2 uv = i.uv;
+                        float2 bounds = min(uv - float2(.36,.858),float2(.508,.995) - uv);
+                        half neckUV = smoothstep(0,.009,min(bounds.x,bounds.y));
+                        half highNeck = max(smoothstep(.425,.453,uv.x),1 - smoothstep(.89,.919,uv.y));
+                        float2 roots = (uv - float2(.946,.433)) * float2(47,64);
+                        half atRoots = 1 - smoothstep(.59,1.0,dot(roots,roots));
+                        // A sliver below the right ear folds onto the ear island.
+                        float2 earBase = (uv - float2(.071,.034)) * float2(85,68);
+                        half underEar = 1 - smoothstep(.42,1.0,dot(earBase,earBase));
+                        // Feather through the painted hairline, not the polygon
+                        // boundary where the scalp stops using the second UV set.
+                        half join = max(max(neckUV * highNeck,atRoots),underEar) * smoothstep(.095h,.224h,base.g);
+                    #endif
+                    join *= smoothstep(.18h,.48h,base.r) * (1 - hairMask);
+                    half3 shadowSkin = lerp(half3(.68h,.27h,.23h),half3(.48h,.165h,.165h),cool);
+                    shadowSkin *= .95h + .16h * dot(n,PortraitKey());
+                    color = lerp(color,shadowSkin,.98h * join);
+                #endif
                 #endif
                 #if defined(_PORTRAIT) && !defined(_PONYEO)
                     // The two brow strips share row 380 of the face atlas.
@@ -420,6 +516,7 @@ Shader "Horora/Character" {
                         ink *= 1 - .13h * edge;
                         color = ink * LightRamp(ROW_HAIR,.78,cool).rgb * lerp(1.0h,.86h,cool);
                     }
+                #endif
                 #endif
                 color *= PortraitExposure(_BaseColor.rgb);
                 #if defined(_SCREEN_SPACE_OCCLUSION)

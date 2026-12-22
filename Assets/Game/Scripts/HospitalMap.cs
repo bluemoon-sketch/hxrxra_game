@@ -527,6 +527,11 @@ namespace Ponyeo {
                     float size=entry.offset.x==0?50:41;
                     Stamp(drawing?sketch.texture:MapInk.RoomMark(entry.glyph),center,size,size*1.04f);
                 }
+                if(FlowerGame){
+                    foreach(var door in doors)
+                        if(door&&door.transform.parent==floors[1].transform)DoorMark(door,MapInk.Cross);
+                    return;
+                }
                 foreach(var entry in clinicLocks){
                     if(entry.Key==scopeOne&&entry.Key.Braced)DoorMark(entry.Key,MapInk.Cross);
                     else if(knownLocks.Contains(entry.Value)||chains.TryGetValue(entry.Key,out var chain)&&knownLocks.Contains(chain.id))DoorMark(entry.Key,MapInk.Padlock);

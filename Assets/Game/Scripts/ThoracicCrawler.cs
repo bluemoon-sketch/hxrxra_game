@@ -37,6 +37,10 @@ namespace Ponyeo {
             }
             Lay(scopeDrop,launchSpot.x-.34f,launchSpot.z,.204f);
             Lay(ringDrop,launchSpot.x+.21f,launchSpot.z+.08f,.116f);
+            ctDrop=WardProp.Place(room,"EndoscopyKey",Vector3.zero,0,1,false,Vector3.zero);
+            ctDrop.name=ctKeyName;
+            Lay(ctDrop,flowerSpot.x,flowerSpot.z+.06f,.204f);
+            ctDrop.gameObject.SetActive(pediatricScare==PediatricStage.Won&&!releasedDoors.Contains(DoorId.CT));
             ShowCrawlerRewards();
         }
         void ShowCrawlerRewards(){
@@ -45,7 +49,6 @@ namespace Ponyeo {
             ringDrop.gameObject.SetActive(escaped&&(crawlerLoot&CrawlerLoot.Ring)==0);
         }
         void FindCrawlerRewards(){
-            if((crawlerLoot&CrawlerLoot.Escaped)==0)return;
             void OfferDrop(Transform drop,ItemView view){
                 if(!drop.gameObject.activeSelf)return;
                 var (mesh,renderer)=FocusModel(drop,FocusKind.CrawlerReward);
@@ -55,6 +58,8 @@ namespace Ponyeo {
                 bounds.Expand(.13f);
                 Offer(FocusKind.CrawlerReward,drop,(int)view,bounds,mesh);
             }
+            OfferDrop(ctDrop,ItemView.CTKey);
+            if((crawlerLoot&CrawlerLoot.Escaped)==0)return;
             OfferDrop(scopeDrop,ItemView.EndoscopyKey);
             OfferDrop(ringDrop,ItemView.DiamondRing);
         }

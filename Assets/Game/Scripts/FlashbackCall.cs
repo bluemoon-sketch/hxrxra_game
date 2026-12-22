@@ -130,10 +130,15 @@ namespace Ponyeo {
             var wrist=player.leftPalm;
             float sway=.0016f*Mathf.Sin(Time.time*2.2f);
             var cell=mobile.transform;
-            var center=Vector3.Lerp(new Vector3(-.095f,1.067f,.267f),new Vector3(-.037f,1.257f,.378f),mobileLift);
+            // In the bedroom the phone faces Horora. Bring the handset closer
+            // and guide the elbow out so the cuff follows the palm in profile.
+            // The hospital camera still aims outward at its original target.
+            var reading=InFlashback;
+            var raised=reading?new Vector3(-.022f,1.283f,.343f):new Vector3(-.037f,1.257f,.378f);
+            var center=Vector3.Lerp(new Vector3(-.095f,1.067f,.267f),raised,mobileLift);
             center+=new Vector3(handVibration*.002f*Mathf.Sin(92*Time.time),sway,0);
-            cell.SetPositionAndRotation(body.TransformPoint(center),body.rotation*Quaternion.Euler(63-40*mobileLift,3,5));
-            if(!InFlashback)
+            cell.SetPositionAndRotation(body.TransformPoint(center),body.rotation*Quaternion.Euler(Mathf.Lerp(63,reading?26:23,mobileLift),3,5));
+            if(!reading)
                 cell.rotation=Quaternion.Slerp(cell.rotation,Quaternion.LookRotation((mobileSubject??roster.position)-cell.position),mobileLift);
             // Angle the head slightly toward the handset in the left hand.
             head.rotation=Quaternion.AngleAxis(-2.8f*mobileLift,body.up)
@@ -146,7 +151,7 @@ namespace Ponyeo {
             var across=cell.TransformDirection(.72f,-.53f,0).normalized;
             var basisOnPhone=Quaternion.LookRotation(across,.060f*along+.027f*Vector3.Cross(along,across));
             var hold=basisOnPhone*Quaternion.Inverse(basisInHand)*wrist.rotation;
-            var pole=Vector3.Lerp(new Vector3(-.8f,-1,-.12f),new Vector3(-.55f,-1,-.12f),mobileLift);
+            var pole=Vector3.Lerp(new Vector3(-.8f,-1,-.12f),new Vector3(reading?-.76f:-.55f,-1,-.12f),mobileLift);
             SolveArm(player.leftShoulder,player.leftElbow,wrist,cell.TransformPoint(-.060f,-.095f,-.006f),
                      hold,body.TransformDirection(pole));
             player.AlignLeftWrist();

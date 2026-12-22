@@ -214,6 +214,7 @@ MeshRenderer:
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 2100000, guid: 04e07578f85e7334ba167344e6c75f75, type: 2}
+  - {fileID: 2100000, guid: e05ace4d13b4481d858995b71ea6e156, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1419,6 +1420,7 @@ MeshRenderer:
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 2100000, guid: 04e07578f85e7334ba167344e6c75f75, type: 2}
+  - {fileID: 2100000, guid: e05ace4d13b4481d858995b71ea6e156, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1973,6 +1975,7 @@ MeshRenderer:
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 2100000, guid: 04e07578f85e7334ba167344e6c75f75, type: 2}
+  - {fileID: 2100000, guid: e05ace4d13b4481d858995b71ea6e156, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -2063,6 +2066,7 @@ MeshRenderer:
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 2100000, guid: a8a0bd39206b4ef9b971d42b6efc1c3b, type: 2}
+  - {fileID: 2100000, guid: 88033b99cf5b4c718efd1a051d64657c, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -2707,6 +2711,7 @@ MeshRenderer:
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 2100000, guid: a8a0bd39206b4ef9b971d42b6efc1c3b, type: 2}
+  - {fileID: 2100000, guid: 88033b99cf5b4c718efd1a051d64657c, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

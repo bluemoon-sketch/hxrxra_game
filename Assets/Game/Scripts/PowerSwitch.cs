@@ -306,19 +306,22 @@ namespace Ponyeo {
         }
 
         void CheckBurstTubes(){
-            if(burstTubes==(MedicineTube|PediatricTube|PediatricRoomTube)||!Entered||onTitle||ending||BlockInput||player.hp<=0)return;
+            if(!Entered||onTitle||ending||BlockInput||player.hp<=0)return;
             var p=player.transform.position;
             // The northbound approach to the T junction, then the west turn by pediatrics.
             int bit=p.z>=30.6f&&p.z<35.5f&&p.x>=-8.5f&&p.x< -5f?MedicineTube:
                 p.z>=31.8f&&p.z<35.5f&&p.x<=-9.5f&&p.x>=-16f?PediatricTube:
                 p.z>=35.9f&&p.z<42f&&p.x>=-16f&&p.x< -9f?PediatricRoomTube:0;
-            if(bit==0||(burstTubes&bit)!=0)return;
-            foreach(var tube in burstFixtures){
-                if(tube.bit!=bit)continue;
-                burstTubes|=bit;
-                StartCoroutine(BurstTube(tube.lens,tube.pool,tube.sound,tube.laugh,bit==MedicineTube?.5f:0f));
-                break;
+            if(bit==0)return;
+            if((burstTubes&bit)==0){
+                foreach(var tube in burstFixtures){
+                    if(tube.bit!=bit)continue;
+                    burstTubes|=bit;
+                    StartCoroutine(BurstTube(tube.lens,tube.pool,tube.sound,tube.laugh,bit==MedicineTube?.5f:0f));
+                    break;
+                }
             }
+            if(bit==PediatricRoomTube)CheckPediatricScare();
         }
 
         IEnumerator BurstTube(Renderer lens,Light pool,AudioSource sound,AudioClip laugh,float laughDelay){

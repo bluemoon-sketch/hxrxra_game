@@ -62,7 +62,14 @@ half3 PortraitFace(half3 base, float3 world, half3 normalWS, half3 viewWS, float
     // when the head turns independently of the body or is seen in a mirror.
     float2 dx=ddx(face),dy=ddy(face);
     float3 right=ddx(world)*dy.y-ddy(world)*dx.y;
-    right*=sign(dx.x*dy.y-dx.y*dy.x)*rsqrt(max(dot(right,right),1e-20));
+    float detUV=dx.x*dy.y-dx.y*dy.x;
+    right*=sign(detUV)*rsqrt(max(dot(right,right),1e-20));
+    #if defined(_PORTRAIT) && !defined(_PONYEO)
+        // Under the jaw the projected UVs collapse to a line. Fade to the
+        // average cheek threshold before rounding noise can flip the light.
+        float area=length(cross(ddx(world),ddy(world)));
+        right*=smoothstep(.5,2.0,abs(detUV)/max(area,1e-16));
+    #endif
     half3 key=PortraitKey();
     half4 map=ReadPortrait(face);
     #if defined(_PORTRAIT) && !defined(_PONYEO)

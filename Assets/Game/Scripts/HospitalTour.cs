@@ -98,6 +98,7 @@ namespace Ponyeo {
         void Resume(bool pause){
             Time.timeScale=pause?0f:1f;
             PauseMusic(wardenMusic,pause);
+            if(counter)PauseMusic(counter.voice,pause);
             PauseMusic(bedroomMusic,pause);
             if(!ending)PauseMusic(chaseMusic,pause);
             paused=pause;
@@ -360,6 +361,7 @@ namespace Ponyeo {
                 if(!InSequence)CheckGrip();
                 if(level==1&&!InSequence)CheckBarricade();
                 if(level==1&&!InSequence)CheckFilmRoom();
+                if(level==1&&!InSequence)CheckFlowerHall();
             }
 #endif
             if(guidePage!=0){UpdateSurvivalGuide(k);return;}
@@ -408,6 +410,7 @@ namespace Ponyeo {
                 if(opening.BlocksInput)opening.Frame(ReadControls);
                 else if(exploring&&ReadControls){
                     if((InventoryOpen||!paused)&&HandleInventory(k))return;
+                    if(!paused&&!InventoryOpen&&Time.frameCount!=resumeFrame&&Down(Key.T))player.ToggleOutfit();
                     HandleMenu(k);
                 }
                 return;
@@ -418,6 +421,8 @@ namespace Ponyeo {
             if(!InSequence&&!Hidden&&HandleInventory(k))return;
             if((!InSequence||Hidden)&&HandleMenu(k))return;
             if(InSequence)return;
+            if(FlowerGame)return;
+            if(!BlockInput&&!InventoryOpen&&Down(Key.T))player.ToggleOutfit();
             if(!BlockInput&&ResumeCrawlerEncounter())return;
             if(!BlockInput&&Down(Key.C))EatCheese();
             if(level==0&&inside!=(z>.35f))SetAtmosphere(z>.35f);

@@ -46,6 +46,8 @@ Shader "Hidden/Horora/WardSkin" {
             #include "../Art/ActorToon.hlsl"
             float4 _WardHit;
             float4 _DrainPulse;
+            float _PetalEyes;
+            float4x4 _PetalHead;
 
             half4 WardRamp(half3 n, half3 direction, half4 face, half cool) {
                 half light=.5+.5*dot(n,direction);
@@ -123,6 +125,27 @@ Shader "Hidden/Horora/WardSkin" {
                 half3 lit=WardLighting(data,skin,face);
                 lit*=CostumeGradient(i.positionWS.y-GetObjectToWorldMatrix()._m13);
                 half4 color=half4(MixFog(InkContour(lit,facing,.91),data.fogCoord),1);
+                if(_PetalEyes!=0){
+                    float3 h=mul(_PetalHead,float4(i.positionWS,1)).xyz;
+                    float2 d=float2(abs(h.x)-.0345,h.y-.100);
+                    float front=smoothstep(.047,.069,h.z);
+                    if(_PetalEyes>0){
+                        float2 p=d/float2(.009,.006);
+                        float core=exp2(-dot(p,p));
+                        float halo=exp2(-dot(p,p)*.18);
+                        color.rgb+=front*_PetalEyes*(half3(5.1,.32,.18)*core+half3(1.65,.002,.002)*halo);
+                    }else{
+                        // Follow the lid line across the eye / face material boundary.
+                        float2 lid=float2(d.x-.001,d.y-.09*d.x)/float2(.0188,.0075);
+                        float edge=lid.y + .12*lid.x*lid.x;
+                        float opening=abs(edge)+.82*lid.x*lid.x;
+                        color.rgb*=1-smoothstep(.045,.060,h.z)*(1-smoothstep(.87,1.18,opening));
+                        // The folded lining shares the face material. Suppress specular
+                        // highlights only on the dark interior as the jaw opens.
+                        if(abs(h.x)<.033 && h.y<.052 && h.y>-.01 && h.z>.035)
+                            color.rgb*=smoothstep(.033,.075,skin.albedo.r);
+                    }
+                }
                 if(_DrainPulse.w>0){
                     float3 diff=i.positionWS-_DrainPulse.xyz;
                     float flow=_DrainPulse.w*(1-smoothstep(.002,.016,dot(diff,diff)));

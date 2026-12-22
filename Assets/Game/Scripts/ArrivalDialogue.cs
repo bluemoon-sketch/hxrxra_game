@@ -18,7 +18,8 @@ namespace Ponyeo {
         };
         static readonly int[] faces={Curious,Smile,Smile,Serious,Serious};
         public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys, LinenCheese, MatronEscape, InspectFuseLock, CutFuseLock, BothFuses,
-            DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint, NeuroSpider, OxygenDefeated, CrawlerEscaped, ScopeReset, Luminol, WatcherChallenge, WatcherStone, WatcherBravado, WatcherStartled, WatcherDoubt, InspectChain, FilmChallenge, Crescent, MarkDoors, ScopeBarricade }
+            DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint, NeuroSpider, OxygenDefeated, CrawlerEscaped, ScopeReset, Luminol, WatcherChallenge, WatcherStone, WatcherBravado, WatcherStartled, WatcherDoubt, InspectChain, FilmChallenge, Crescent, MarkDoors, ScopeBarricade,
+            MusicBox, ChildEscaped, FlowerGame }
         // 한 감정으로 이어지는 독백은 표정을 한 번만 정한다.
         static (string speaker,string text,int face)[] HororaLines(int face,params string[] texts)
             =>System.Array.ConvertAll(texts,text=>(Hero,text,face));
@@ -393,7 +394,8 @@ namespace Ponyeo {
             Scene.TrialRecruitment=>trialRecruitment.Length,
             Scene.MissingSuhyeon=>missingSuhyeon.Length,
             Scene.WatcherStartled or Scene.WatcherChallenge or Scene.WatcherDoubt=>1,
-            Scene.ScopeBarricade=>2,
+            Scene.ScopeBarricade or Scene.MusicBox=>2,
+            Scene.ChildEscaped or Scene.FlowerGame=>1,
             Scene.WatcherStone=>watcherStone.Length,
             Scene.FilmChallenge=>filmChallenge.Length,
             Scene.WatcherBravado=>watcherBravado.Length,
@@ -466,6 +468,9 @@ namespace Ponyeo {
                 Scene.WatcherStartled=>(Hero,"깜짝 놀랐잖아요, 개야!",Angry),
                 Scene.WatcherChallenge=>(Hero,"오늘도 한명 더 올라갑니다, 주님! 하이얍~!",Angry),
                 Scene.ScopeBarricade=>Line==0?(Hero,"어휴, 이제 완벽해!",Smile):(Hero,"어디 보자, 내가 어디서 왔더라...",Curious),
+                Scene.MusicBox=>Line==0?(Hero,"오르골 너무 소름끼쳐!",Worried):(Hero,"당장 꺼야겠어.",Serious),
+                Scene.ChildEscaped=>(Hero,"우서?? 너 잡히면 한번 봐!",Angry),
+                Scene.FlowerGame=>(Hero,"아라... 저 자세는?!",Curious),
                 Scene.WatcherStone=>watcherStone[Line],
                 Scene.WatcherBravado=>watcherBravado[Line],
                 Scene.WatcherDoubt=>(Hero,"바라보면서 가면 안쫓아오는거... 맞지?",Worried),

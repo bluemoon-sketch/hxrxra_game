@@ -390,7 +390,7 @@ namespace Ponyeo {
             player.ShowEquipment(true);
             InSequence=false;
         }
-        internal bool DoorLocked(HospitalDoor door)=>NeuroLocked(door)||door.Sealed||SealedForWarden(door)||door==pharmacy||Boarded(door)
+        internal bool DoorLocked(HospitalDoor door)=>FlowerGame||NeuroLocked(door)||door.Sealed||SealedForWarden(door)||door==pharmacy||Boarded(door)
             ||(door==clinicEntrance&&!PharmacyBroken)
             ||(door==emergencyLink?safeState!=SafeState.DoorUnlocked:RemainingLock(door)!=DoorId.None);
         internal bool CanMonsterOpen(HospitalDoor door)=>door&&door.isActiveAndEnabled&&!door.Open

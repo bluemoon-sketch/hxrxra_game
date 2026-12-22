@@ -261,6 +261,10 @@ namespace Ponyeo {
             if(ultimate&&!Bar)return;
             var k=Keyboard.current;var m=Mouse.current;if(k==null||m==null)return;
             bool input=tour.ReadControls;
+            if(tour.FlowerGame){
+                WalkFlowerHall(input?ReadTravelInput(m):Vector2.zero);
+                return;
+            }
             if(TurningBack){FaceEntrance();input=false;}
             if(input)SetCrouch(tour.Held(Key.LeftCtrl));
             bool run=input&&!Crouched&&tour.Held(Key.LeftShift);
@@ -412,6 +416,9 @@ namespace Ponyeo {
         }
         public void PlaceCamera(float dt){
             var target=transform.position+Vector3.up*(1.42f-.35f*Mathf.SmoothStep(0,1,crouchBlend));
+            bool playing=tour&&tour.FlowerGame;
+            // Move past the ponytails as we reach the child. Keep the turn readable right up to contact.
+            float approach=playing?tour.FlowerApproach:0;
             var aim=Quaternion.Euler(pitch,yaw,0);
             float tan=Mathf.Tan(view.fieldOfView*Mathf.Deg2Rad*.5f);
             float radius=Mathf.Max(.16f,.035f+view.nearClipPlane*Mathf.Sqrt(1+tan*tan*(1+view.aspect*view.aspect)));
@@ -424,13 +431,13 @@ namespace Ponyeo {
                           Mathf.SmoothStep(0,1,Mathf.InverseLerp(.7f,.94f,-(aim*Vector3.forward).z));
                 }
             }
-            float boom=Mathf.Lerp(1.68f,.97f,focus);
+            float boom=Mathf.Lerp(Mathf.Lerp(1.68f,.97f,focus),.78f,approach);
             // Keep the center ray in the aisle. Swapping shoulders moves the
             // flashlight almost a metre sideways even with no change in aim.
             bool reset=cameraDistance<0||dt>=.5f;
             float side=CameraClearance(target,aim*Vector3.right,radius);
             float room=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.22f,.85f,side));
-            float desired=Mathf.Lerp(.20f*room,.477f,focus);
+            float desired=playing ? .69f*room : Mathf.Lerp(.20f*room,.477f,focus);
             shoulder=reset?desired:Mathf.MoveTowards(shoulder,desired,1.5f*dt);
             float shake=shakeUntil>Time.time?Mathf.Sin(Time.time*115)*(shakeUntil-Time.time)*.21f:0;
             var delta=aim*new Vector3(shoulder,.15f+shake,-boom);
@@ -439,6 +446,11 @@ namespace Ponyeo {
 #endif
             FollowCameraArm(target,delta,radius,dt,reset);
             var pos=ClearHead(target,target+delta.normalized*cameraDistance,aim*Vector3.right,radius);
+            if(approach>0){
+                var look=tour.FlowerFace-pos;
+                float alignment=Mathf.InverseLerp(.5f,.86f,Vector3.Dot(aim*Vector3.forward,look.normalized));
+                aim=Quaternion.Slerp(aim,Quaternion.LookRotation(look),approach*alignment);
+            }
             view.transform.SetPositionAndRotation(pos,aim);
             if(tour&&flashlight)flashlight.transform.SetPositionAndRotation(pos,aim);
             if(hidden)SetPlayerVisible(true);
@@ -460,6 +472,9 @@ namespace Ponyeo {
             beam.shadowBias=.1f;beam.shadowNormalBias=0;
         }
         void LateUpdate(){
+            UpdatePose();
+        }
+        void UpdatePose(){
             if(!tour||tour.ViewingBoard)return;
             PlayerSteps();
 #if !HORORA_DEMO

@@ -10,6 +10,7 @@ namespace Ponyeo {
         AudioSource source;
         Quaternion startRotation;
         bool playing,paused;
+        internal bool Winding=>playing&&source.loop;
 
         internal Bounds Area {
             get {
@@ -38,7 +39,19 @@ namespace Ponyeo {
                 Stop();
                 return;
             }
+            StartTune(melody,false);
+        }
+
+        internal void WindUp()=>StartTune(Resources.Load<AudioClip>("Foley/PediatricWarp"),true);
+        internal void Jam(){
+            Stop();
+            source.PlayOneShot(Resources.Load<AudioClip>("Foley/PediatricCatch"),1.2f);
+        }
+
+        void StartTune(AudioClip clip,bool loop){
             startRotation=carousel.localRotation;
+            source.clip=clip;
+            source.loop=loop;
             source.Play();
             playing=true;
         }
@@ -56,7 +69,15 @@ namespace Ponyeo {
             }
             // Follow the audio clock. Let the last notes ring as the spring winds down.
             playing=source.isPlaying;
-            float t=playing?source.time:melody.length;
+            float t=playing?source.time:source.clip.length;
+            if(source.loop){
+                // One complete number of turns per loop. A dragging spring catches twice.
+                float angle=1440*t/source.clip.length;
+                angle-=11*Mathf.SmoothStep(0,1,(t-1.48f)/.7f)+19*Mathf.SmoothStep(0,1,(t-4.74f)/1.1f);
+                angle+=30*Mathf.SmoothStep(0,1,(t-6f)/10f);
+                carousel.localRotation=startRotation*Quaternion.AngleAxis(angle,Vector3.up);
+                return;
+            }
             const float slowDown=1.6f;
             float tail=Mathf.Max(0,t-(melody.length-slowDown));
             float degrees=54f*(t-tail*tail/(2*slowDown));

@@ -108,6 +108,7 @@ namespace Ponyeo {
             progress.neuroSpider=neuroSeen?1:0;
             progress.thoracic=(int)crawlerLoot;
             progress.burstTubes=burstTubes;
+            progress.pediatricScare=(int)pediatricScare;
             progress.filmDoor=(int)filmProgress;
             progress.watcher=watcherAwake&&id!=Checkpoint.ScopeTwo?1:0;
             progress.defeatedUpper=defeatedUpper;
@@ -139,6 +140,7 @@ namespace Ponyeo {
             // Restore both floors before placing the player. Backtracking must see
             // the same state, even when the checkpoint is upstairs.
             RestoreBurstTubes(entry.Value(progress.burstTubes));
+            pediatricScare=(PediatricStage)entry.Value(progress.pediatricScare);
             watcherAwake=entry.ReachedFilm||entry.Id!=Checkpoint.ScopeTwo&&entry.Value(progress.watcher)==1;
             RestoreCheese(entry);
             if(entry.Load)RestorePatients();

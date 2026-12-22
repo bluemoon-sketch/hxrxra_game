@@ -155,6 +155,9 @@ def finish_carton(mesh, name, height):
 
 out = Path.cwd() / 'Assets/Game/Resources/WardClutter/Models'
 out.mkdir(parents=True, exist_ok=True)
+# WardProp loads the FBX by name. Its material references the texture by GUID.
+textures = Path.cwd() / 'Assets/Game/Art/WardClutter/Textures'
+textures.mkdir(parents=True, exist_ok=True)
 
 # Pass names after -- to export only those props without touching older imports.
 selection = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -222,7 +225,7 @@ for name, metres, resolution in [
         diffuse = next(n.image for n in obj.active_material.node_tree.nodes
                        if n.type == 'TEX_IMAGE' and n.image.colorspace_settings.name == 'sRGB')
         diffuse.scale(resolution, resolution)
-        diffuse.filepath_raw = str(out / (name + '.png'))
+        diffuse.filepath_raw = str(textures / (name + '.png'))
         diffuse.file_format = 'PNG'
         diffuse.save()
     obj.data.materials.clear()
