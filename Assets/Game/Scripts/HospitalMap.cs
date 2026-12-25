@@ -51,13 +51,16 @@ namespace Ponyeo {
             var from=player.transform.position;
             if((target-from).sqrMagnitude>1.55f*1.55f||
                 Physics.Linecast(from+Vector3.up*1.2f,target,1,QueryTriggerInteraction.Ignore))return false;
-            if(use){
-                progress.secondFloorMap=true;
-                printedMap.gameObject.SetActive(false);
-                PlayItemPickup(ItemView.Map);
-                MarkProgressChanged();
-            }
+            if(use)TakePrintedMap();
             return true;
+        }
+
+        void TakePrintedMap(){
+            if(HasSecondFloorMap)return;
+            progress.secondFloorMap=true;
+            if(printedMap)printedMap.gameObject.SetActive(false);
+            PlayItemPickup(ItemView.Map);
+            MarkProgressChanged();
         }
 
         public bool TryMapPickup(bool use){
@@ -560,7 +563,8 @@ namespace Ponyeo {
             }
             if(level==1){
                 // Point at the east wall landing, leaving the printed lift symbol visible.
-                Stamp(MapInk.Destination,PlanPoint(16,16.75f)+new Vector2(0,-35),56,72);
+                if(progress.secondFloorMapOpened||ShowingMapIntro&&mapIntroLine==secondFloorIntro.Length-1)
+                    Stamp(MapInk.Destination,PlanPoint(16,16.75f)+new Vector2(0,-35),56,72);
                 foreach(var entry in roomMarks){
                     bool drawing=sketch?.glyph==entry.glyph;
                     if(!drawing&&(knownRoomMarks&entry.bit)==0)continue;
@@ -679,14 +683,22 @@ namespace Ponyeo {
         bool ShowingMapIntro=>(mapOpen||inventoryMapOpen)&&mapIntroLine>=0;
         Rect mapCloseButton;
 
-        // Only opening the map by hand counts. Automatic sketches leave the intro pending.
+        bool forcedClinicMap;
+        IEnumerator ShowEscapeRoute(){
+            TakePrintedMap();
+            forcedClinicMap=true;
+            OpenFloorMap();
+            while(ShowingMapIntro)yield return null;
+            yield return new WaitForSecondsRealtime(.85f);
+            forcedClinicMap=mapOpen=false;
+            Resume(false);
+        }
+
         void OpenFloorMap(){
             if(!CanViewMap)return;
             mapIntroLine=-1;
             if(level==1&&!progress.secondFloorMapOpened){
                 mapIntroLine=0;
-                progress.secondFloorMapOpened=true;
-                MarkProgressChanged();
             }else if(CanMatchNumbers){
                 StartCoroutine(MatchRoomNumbers());
                 return;
@@ -697,11 +709,13 @@ namespace Ponyeo {
 
         bool HandleMapInput(Keyboard k){
             bool click=Mouse.current?.leftButton.wasPressedThisFrame==true;
-            if(BackPressed(k)||Down(Key.M)||(click&&mapCloseButton.Contains(PadPointer())))return true;
+            if(BackPressed(k)||Down(Key.M)||(click&&mapCloseButton.Contains(PadPointer())))return !forcedClinicMap;
             if(ShowingMapIntro&&(Down(Key.E)||k.enterKey.wasPressedThisFrame||k.spaceKey.wasPressedThisFrame||click)){
                 if(++mapIntroLine==secondFloorIntro.Length){
                     mapIntroLine=-1;
-                    if(CanMatchNumbers)StartCoroutine(MatchRoomNumbers());
+                    progress.secondFloorMapOpened=true;
+                    MarkProgressChanged();
+                    if(!forcedClinicMap&&CanMatchNumbers)StartCoroutine(MatchRoomNumbers());
                 }
             }
             return false;
@@ -721,12 +735,12 @@ namespace Ponyeo {
             // The moving phone passes behind the text while sliding into place.
             if(matching!=null&&matching.lift>0)DrawMapPhone(matching.lift);
             if(speaking)opening.DrawMapShade(uiBounds);
-            var close=drawingOnly?default:DrawSafeExit(Binding(Key.M),"닫기");
+            var close=drawingOnly||forcedClinicMap?default:DrawSafeExit(Binding(Key.M),"닫기");
             if(!drawingOnly&&matching==null)mapCloseButton=close;
             var previous=GUI.matrix;
             // On narrow displays keep the plan clear of the controls and legend.
             float unit=Screen.width/uiBounds.width;
-            float right=drawingOnly||speaking?Screen.width:(close.xMin-uiBounds.xMin-12)*unit;
+            float right=drawingOnly||speaking||forcedClinicMap?Screen.width:(close.xMin-uiBounds.xMin-12)*unit;
             // Leave the entire plan above the speaker's name and between the puzzle controls.
             float height=speaking?Screen.height-244*unit:Screen.height;
             float scale=Mathf.Min(right/1127f,height/1396f)*.96f;
@@ -781,7 +795,7 @@ namespace Ponyeo {
             GUI.contentColor=Color.white;
             if(matching!=null)DrawNumberMatch(close);
             else if(sketch==null){
-                DrawLocationLegend(close,outside);
+                if(!forcedClinicMap)DrawLocationLegend(close,outside);
                 if(ShowingMapIntro)opening.DrawMapCaption(this,secondFloorIntro[mapIntroLine],mapIntroLine==0?ArrivalDialogue.Smile:ArrivalDialogue.Serious,true);
             }
         }

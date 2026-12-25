@@ -103,6 +103,7 @@ namespace Ponyeo {
         }
 
         IEnumerator BreakOxygenTies(){
+            if(!progress.secondFloorMapOpened)yield return ShowEscapeRoute();
             InSequence=tearingFree=true;
             player.PrepareForBite();
             var view=player.view;

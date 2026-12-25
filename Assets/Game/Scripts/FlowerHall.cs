@@ -5,15 +5,15 @@ using static UnityEngine.Mathf;
 namespace Ponyeo {
     public partial class HororaPlayer {
         // A released movement key means stop now. Do not count normal walking inertia.
-        void WalkFlowerHall(Vector2 axes){
+        void WalkFlowerHall(Vector2 axes,bool run){
             var direction=TravelDirection(axes);
             FaceTravel(direction,Time.deltaTime);
             var before=transform.position;
-            var travel=direction*(walkSpeed*Time.deltaTime);
+            var travel=direction*((run?runSpeed:walkSpeed)*Time.deltaTime);
             travel.z=Max(travel.z,HospitalTour.flowerStart.z-before.z);
             motor.Move(travel-Vector3.up*(2*Time.deltaTime));
-            UpdateTravelGait(before,axes,false);
-            tour.FlowerStep(Vector3.ProjectOnPlane(transform.position-before,Vector3.up).sqrMagnitude>.0000001f);
+            UpdateTravelGait(before,axes,run);
+            tour.FlowerStep(Vector3.ProjectOnPlane(transform.position-before,Vector3.up).sqrMagnitude>.0000001f,run);
         }
     }
 
@@ -26,7 +26,7 @@ namespace Ponyeo {
         const float flowerReturnPitch=30;
         PediatricChild counter;
         Transform farewell;
-        bool watching,caught,touched,leavingClinic;
+        bool watching,caught,touched,leavingClinic,heardRunning;
         internal bool FlowerGame=>counter!=null;
         internal Vector3 FlowerFace=>flowerSpot+Vector3.up*.99f;
         internal float FlowerApproach=>SmoothStep(0,1,InverseLerp(3.3f,.75f,flowerSpot.z-player.transform.position.z));
@@ -41,9 +41,10 @@ namespace Ponyeo {
             StartCoroutine(PlayFlowers());
         }
 
-        internal void FlowerStep(bool moved){
+        internal void FlowerStep(bool moved,bool run){
             if(caught||touched)return;
             if(watching&&moved){caught=true;return;}
+            if(moved&&run)heardRunning=true;
             var d=player.transform.position-counter.transform.position;
             touched=d.x*d.x+d.z*d.z<.58f*.58f;
         }
@@ -70,6 +71,8 @@ namespace Ponyeo {
             var beam=player.flashlight;
             float power=beam.intensity;
             var hall=BuildFlowerCorridor();
+            var scareChord=Resources.Load<AudioClip>("Foley/FlowerScare");
+            var childShriek=Resources.Load<AudioClip>("Foley/NeuroSpiderScream");
             counter=PediatricChild.Spawn(hall.transform,flowerSpot,Quaternion.identity);
             try{
                 counter.Act("Count",1,0);
@@ -92,7 +95,8 @@ namespace Ponyeo {
                     InSequence=false;
                     while(!caught&&!touched){
                         delay=FlowerDelay(delay);
-                        for(float t=0;t<delay&&!touched;t+=Time.deltaTime)yield return null;
+                        heardRunning=false;
+                        for(float t=0;t<delay&&!touched&&!heardRunning;t+=Time.deltaTime)yield return null;
                         if(touched)break;
                         counter.Act("LookBack",3.65f);
                         // With no chant, the start of the turn is the only warning.
@@ -109,7 +113,7 @@ namespace Ponyeo {
                     }
                     InSequence=true;
                     if(touched)break;
-                    yield return FlowerScare();
+                    yield return FlowerScare(scareChord,childShriek);
                     if(player.hp<=0)yield break;
                     FaceCounter();
                     yield return new WaitForSeconds(.45f);
@@ -151,6 +155,11 @@ namespace Ponyeo {
                 opening.Begin(player,ArrivalDialogue.Scene.FlowerFarewell);
                 while(opening.BlocksInput)yield return null;
                 pediatricScare=PediatricStage.Won;
+                if(figureBook){
+                    focusModels.Remove(figureBook);
+                    Destroy(figureBook.gameObject);
+                    Destroy(figureGlint);
+                }
                 SaveEntry(Checkpoint.Flowers);
             }finally{
                 counter=null;
@@ -178,7 +187,7 @@ namespace Ponyeo {
             farewell.localScale=new Vector3(.63f/.084f,.42f/.126f,1);
         }
 
-        IEnumerator FlowerScare(){
+        IEnumerator FlowerScare(AudioClip chord,AudioClip shriek){
             var cam=player.view;
             var lamp=player.flashlight;
             float lens=cam.fieldOfView,power=lamp.intensity;
@@ -192,20 +201,34 @@ namespace Ponyeo {
             var state=anim["Lunge"];
             state.speed=0;
             lamp.enabled=true;
-            FilmSound("Foley/NeuroFigureSting",.51f);
+            const float closeUp=.18f;
+            var voice=counter.voice;
+            float pitch=voice.pitch,volume=voice.volume;
+            bool screamed=false;
+            cues.PlayOneShot(chord,.35f);
             yield return Shot(.86f,u=>{
+                // The chord hits on detection. The scream belongs to the face at the lens.
+                if(!screamed&&u>=closeUp){
+                    screamed=true;
+                    voice.pitch=1.18f;
+                    voice.PlayOneShot(shriek,.205f);
+                }
+                voice.volume=volume*(1-Soft((u-.78f)/.18f));
                 state.time=.23f+.38f*Soft(u*1.85f);
                 anim.Sample();
                 var face=counter.head;
                 var center=face.TransformPoint(0,.071f,.09f);
                 float jolt=1-Soft((u-.14f)/.62f);
-                float distance=.246f+.64f*(1-Soft(u/.18f))+.02f*Cos(u*34)*jolt;
+                float distance=.246f+.64f*(1-Soft(u/closeUp))+.02f*Cos(u*34)*jolt;
                 var eye=center+face.forward*distance+face.up*.014f;
                 cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(center-eye,face.up)*Quaternion.Euler(1.5f*jolt*Sin(u*77),0,7*Sin(u*12)*jolt));
                 cam.fieldOfView=45;
                 lamp.transform.SetPositionAndRotation(eye-face.up*.074f,Quaternion.LookRotation(center-eye+face.up*.074f));
                 lamp.intensity=distance*distance*1.95f;
             });
+            voice.Stop();
+            voice.pitch=pitch;
+            voice.volume=volume;
             actor.SetPositionAndRotation(original.position,original.rotation);
             counter.eyes=0;
             counter.Act("Count",1,0);

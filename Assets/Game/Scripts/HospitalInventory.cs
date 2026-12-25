@@ -10,7 +10,7 @@ namespace Ponyeo {
         const int inventoryColumns=6,itemsPerPage=inventoryColumns*4;
         enum InventoryTab { Items, Records, Keys, Gallery }
         InventoryTab inventoryTab;
-        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge, PharmacyKey, StorageKey, InjectionKey, Medicine, GeneratorKey, Fuse, Knight, PediatricKey, EndoscopyKey, DiamondRing, CTKey }
+        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge, PharmacyKey, StorageKey, InjectionKey, Medicine, GeneratorKey, Fuse, Knight, PediatricKey, EndoscopyKey, DiamondRing, CTKey, Wallet, DressingKey }
         const int startingCheese=20,cheeseHealing=50;
         int cheeseCount=startingCheese;
         Texture2D cheeseIcon;
@@ -164,7 +164,8 @@ namespace Ponyeo {
             }
             return view switch{
                 ItemView.PediatricKey=>(pediatricKeyName,Resources.Load<Texture2D>("WardClutter/PediatricKeyIcon"),full,view),
-                ItemView.EndoscopyKey=>(scopeKeyName,Resources.Load<Texture2D>("WardClutter/EndoscopyKeyIcon"),full,view),
+                ItemView.EndoscopyKey=>(scopeKeyName,Resources.Load<Texture2D>("WardClutter/ScopeKeyIcon"),full,view),
+                ItemView.DressingKey=>(dressingKeyName,Resources.Load<Texture2D>("WardClutter/DressingKeyIcon"),full,view),
                 ItemView.CTKey=>(ctKeyName,Resources.Load<Texture2D>("WardClutter/EndoscopyKeyIcon"),full,view),
                 ItemView.RustyExamKey=>(rustyKeyName,RustyKeyIcon,full,view),
                 ItemView.CleanExamKey=>(cleanKeyName,Resources.Load<Texture2D>("ExamKey/InventoryClean"),full,view),
@@ -172,6 +173,7 @@ namespace Ponyeo {
                 ItemView.GeneratorKey=>(generatorKeyName,Resources.Load<Texture2D>("ClinicSafe/GeneratorKeyIcon"),full,view),
                 ItemView.Chip=>(ChipName,chipArt,ChipFace(view),view),
                 ItemView.Pawn=>(pawnName,pawnArt,ChipFace(view),view),
+                ItemView.Wallet=>(walletName,Resources.Load<Texture2D>("PonyeoWallet/Icon"),full,view),
                 ItemView.DiamondRing=>(ringName,Resources.Load<Texture2D>("WardClutter/KeepsakeIcon"),full,view),
                 ItemView.Knight=>(knightName,knightArt,ChipFace(view),view),
                 ItemView.Badge=>(badgeName,badgeArt,badgeFront,view),
@@ -192,6 +194,7 @@ namespace Ponyeo {
             if(releasedDoors.Contains(DoorId.Pediatrics))inventory.Add(InventoryItem(ItemView.PediatricKey));
             if(releasedDoors.Contains(DoorId.Endoscopy2Hall))inventory.Add(InventoryItem(ItemView.EndoscopyKey));
             if(releasedDoors.Contains(DoorId.CT))inventory.Add(InventoryItem(ItemView.CTKey));
+            if(releasedDoors.Contains(DoorId.DressingNorth))inventory.Add(InventoryItem(ItemView.DressingKey));
             if(HasRustyExamKey)inventory.Add(InventoryItem(ItemView.RustyExamKey));
             if(lab.Complete)inventory.Add(InventoryItem(ItemView.CleanExamKey));
             if(safeState>=SafeState.CarryingKey)inventory.Add(InventoryItem(ItemView.EmergencyKey));
@@ -202,6 +205,7 @@ namespace Ponyeo {
             if(chipState!=ChipState.Missing)inventory.Add(InventoryItem(ItemView.Chip));
             if(pawnLocation==pawnInBag)inventory.Add(InventoryItem(ItemView.Pawn));
             if((crawlerLoot&CrawlerLoot.Ring)!=0)inventory.Add(InventoryItem(ItemView.DiamondRing));
+            if(progress.ponyeoWallet)inventory.Add(InventoryItem(ItemView.Wallet));
             if(hasKnight)inventory.Add(InventoryItem(ItemView.Knight));
             if(HasStaffBadge)inventory.Add(InventoryItem(ItemView.Badge));
             if(HasParkBadge)inventory.Add(InventoryItem(ItemView.ParkBadge));
@@ -328,7 +332,9 @@ namespace Ponyeo {
             var item=inventory[selectedItem];
             string description=item.view switch{
                 ItemView.EndoscopyKey=>"제2 내시경실 문을 여는 열쇠야.",
+                ItemView.DressingKey=>"CT 조작실에 있던 탈의실 열쇠야.",
                 ItemView.CTKey=>"소아청소년과 문 앞에 놓여 있던 CT실 열쇠야.",
+                ItemView.Wallet=>"제1내시경실 침상에서 찾은 포녀의 지갑이야.",
                 ItemView.DiamondRing=>"금색 반지 안쪽에 뭔가 새겨져 있어.",
                 ItemView.PediatricKey=>"곰인형 키링이 달린 소아청소년과 열쇠야.",
                 ItemView.PharmacyKey=>"조제실과 약국 사이의 문에 맞는 열쇠야.",

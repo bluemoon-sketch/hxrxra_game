@@ -375,6 +375,7 @@ namespace Ponyeo {
                 if(level==1&&!InSequence)CheckFlowerHall();
             }
 #endif
+            if(forcedClinicMap){if(ReadControls)HandleMapInput(k);return;}
             if(guidePage!=0){UpdateSurvivalGuide(k);return;}
             if(EatingCheese&&!paused)UpdateCheese();
             if(player.hp<=0&&Entered&&!onTitle&&!ending&&!watcherStrike)ShowEnding(false);
@@ -432,10 +433,10 @@ namespace Ponyeo {
             if(!InSequence&&!Hidden&&HandleInventory(k))return;
             if((!InSequence||Hidden)&&HandleMenu(k))return;
             if(InSequence)return;
+            if(!BlockInput&&Down(Key.C))EatCheese();
             if(FlowerGame)return;
             if(!BlockInput&&!InventoryOpen&&Down(Key.T))player.ToggleOutfit();
             if(!BlockInput&&ResumeCrawlerEncounter())return;
-            if(!BlockInput&&Down(Key.C))EatCheese();
             if(level==0&&inside!=(z>.35f))SetAtmosphere(z>.35f);
             CheckHallBlocks();
             CheckStorageEntry();
@@ -452,6 +453,10 @@ namespace Ponyeo {
 
         // Cutscene effects are drawn in screen coordinates before the scaled UI.
         bool DrawSceneOverlay(){
+            if(showDressingKey){
+                if(hud.Begin())SafeText(new Rect(370,590,540,46),dressingKeyName,26,Color.white);
+                return true;
+            }
             if(matching!=null){if(hud.Begin())DrawFloorMap();return true;}
             if(sketch!=null){DrawFloorMap();return true;}
             if(printingPhoto){DrawPrint();return true;}

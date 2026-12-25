@@ -81,7 +81,7 @@ namespace Ponyeo {
                 records.Add(RecordId.MissingSuhyeon);
                 records.Add(RecordId.ParkJournal);
                 if(entry.ExitScope)records.Add(RecordId.RoomOrder);
-                if(entry.AfterFlowers)records.Add(RecordId.LeeDraft);
+                if(entry.FiguresCleared)records.Add(RecordId.LeeDraft);
             }
         }
 

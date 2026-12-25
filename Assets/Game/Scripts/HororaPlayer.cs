@@ -262,7 +262,7 @@ namespace Ponyeo {
             var k=Keyboard.current;var m=Mouse.current;if(k==null||m==null)return;
             bool input=tour.ReadControls;
             if(tour.FlowerGame){
-                WalkFlowerHall(input?ReadTravelInput(m):Vector2.zero);
+                WalkFlowerHall(input?ReadTravelInput(m):Vector2.zero,input&&tour.Held(Key.LeftShift));
                 return;
             }
             if(TurningBack){FaceEntrance();input=false;}

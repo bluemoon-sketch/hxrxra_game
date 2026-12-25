@@ -21,14 +21,17 @@ namespace Ponyeo {
         }
         void PrepareCrawlerRewards(){
             var room=floors[1].transform;
-            scopeDrop=WardProp.Place(room,"EndoscopyKey",Vector3.zero,0,1,false,Vector3.zero);
+            scopeDrop=new GameObject(scopeKeyName).transform;
+            scopeDrop.SetParent(room,false);
+            LabelledKey(scopeDrop,"ScopeKey");
+            scopeDrop.localRotation=Quaternion.Euler(0,180,0);
             ringDrop=WardProp.Place(room,"Keepsake",Vector3.zero,0,1,false,Vector3.zero);
             void Lay(Transform prop,float x,float z,float size){
                 var art=prop.GetComponentInChildren<MeshRenderer>();
                 art.gameObject.layer=11;
                 prop.localScale*=size/art.bounds.size.magnitude;
                 var bounds=art.bounds;
-                if(bounds.size.y>bounds.size.z)prop.Rotate(90,0,0);
+                if(bounds.size.y>bounds.size.z)prop.Rotate(90,0,0,Space.World);
                 prop.Rotate(Vector3.up,prop==scopeDrop?32:-24,Space.World);
                 bounds=art.bounds;
                 prop.position+=new Vector3(x-bounds.center.x,.012f-bounds.min.y,z-bounds.center.z);
@@ -60,6 +63,8 @@ namespace Ponyeo {
                 Offer(FocusKind.CrawlerReward,drop,(int)view,bounds,mesh);
             }
             OfferDrop(ctDrop,ItemView.CTKey);
+            if(dressingDrop&&player.transform.position.z>30&&player.transform.position.x> -12.6f)
+                OfferDrop(dressingDrop,ItemView.DressingKey);
             if((crawlerLoot&CrawlerLoot.Escaped)==0)return;
             OfferDrop(scopeDrop,ItemView.EndoscopyKey);
             OfferDrop(ringDrop,ItemView.DiamondRing);

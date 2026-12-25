@@ -366,8 +366,8 @@ namespace Ponyeo {
                     pool.gameObject.SetActive(false);
                     continue;
                 }
-                // Already broken on arrival: stairs, CT / Scope I, fluoroscopy corridor, medicine room.
-                if((at.x,at.z) is (0f,33.65f) or (-6.25f,29f) or (-6.25f,18f) or (-5.75f,38.75f)){
+                // Already broken on arrival: stairs, CT / Scope I, CT scan bay, fluoroscopy corridor, medicine room.
+                if((at.x,at.z) is (0f,33.65f) or (-6.25f,29f) or (-12.25f,28.9f) or (-6.25f,18f) or (-5.75f,38.75f)){
                     BreakTubes(lens,pool);
                     continue;
                 }

@@ -23,7 +23,8 @@ namespace Ponyeo {
             Checkpoint.ScopeTwo=>"2F 제2내시경실",
             Checkpoint.Film=>"2F 특수촬영실",
             Checkpoint.ScopeExit=>"2F 제1내시경실 앞 복도",
-            Checkpoint.Flowers=>"2F 소아청소년과",
+            Checkpoint.FiguresMedicine=>"2F 내과",
+            Checkpoint.FiguresPediatrics or Checkpoint.Flowers=>"2F 소아청소년과",
             2 or 3 or Checkpoint.KnightLanding=>"2F 계단",
             >=0 and <=7=>$"{id/2+1}F "+((id&1)==0?LobbyName(id/2):"계단"),
             _=>"???"
@@ -140,9 +141,9 @@ namespace Ponyeo {
 
             // Restore both floors before placing the player. Backtracking must see
             // the same state, even when the checkpoint is upstairs.
-            RestoreBurstTubes(entry.AfterFlowers?MedicineTube|PediatricTube|PediatricRoomTube:entry.Value(progress.burstTubes));
-            pediatricScare=entry.AfterFlowers?PediatricStage.Won:(PediatricStage)entry.Value(progress.pediatricScare);
-            if(entry.AfterFlowers){
+            RestoreBurstTubes(entry.FiguresCleared?MedicineTube|PediatricTube|PediatricRoomTube:entry.Value(progress.burstTubes));
+            pediatricScare=entry.AfterFlowers?PediatricStage.Won:entry.FiguresCleared?PediatricStage.Escaped:(PediatricStage)entry.Value(progress.pediatricScare);
+            if(entry.FiguresCleared){
                 progress.childDrawing=progress.mannequinClueRead=true;
                 progress.mannequinPair=progress.mannequinOdd=-1;
                 progress.secondFloorMapOpened=true;

@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         enum FocusKind { None, Board, Neuro, Chip, Pawn, Map, Badge, GuardKey, PediatricKey, CrawlerReward, ExamKey, Lab, Medicine,
-            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push, MusicBox, RoomMark, Mannequins, MedicineFigure, Elevator }
+            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push, MusicBox, RoomMark, Mannequins, MedicineFigure, Elevator, Wallet }
 
         struct Focus {
             public FocusKind kind;
@@ -35,7 +35,7 @@ namespace Ponyeo {
         }
 
         static bool IsPickup(FocusKind kind)=>kind is FocusKind.Chip or FocusKind.Pawn or FocusKind.Map or
-            FocusKind.Badge or FocusKind.GuardKey or FocusKind.PediatricKey or FocusKind.CrawlerReward or
+            FocusKind.Badge or FocusKind.Wallet or FocusKind.GuardKey or FocusKind.PediatricKey or FocusKind.CrawlerReward or
             FocusKind.ExamKey or FocusKind.Lab or FocusKind.Medicine or FocusKind.Cheese or FocusKind.Sheet;
 
         // Eligibility (reach, line of sight, puzzle state) stays with each object.
@@ -178,6 +178,7 @@ namespace Ponyeo {
             FindClinicBoard();
             if(TryBloodChip(false))Offer(FocusKind.Chip,floatingChip.transform);
             if(TryMapPickup(false))Offer(FocusKind.Map,MapTarget);
+            FindWallet();
             if(TryStaffBadge(false))Offer(FocusKind.Badge,deskBadge.transform);
             FindGuardKeys();
             FindThoracicItems();
@@ -226,6 +227,11 @@ namespace Ponyeo {
                 case FocusKind.Pawn: InspectPawnPickup();break;
                 case FocusKind.Map: TryMapPickup(true);break;
                 case FocusKind.Badge: TryStaffBadge(true);break;
+                case FocusKind.Wallet:
+                    walletDrop.gameObject.SetActive(false);
+                    Resume(true);
+                    BeginItemView(ItemView.Wallet);
+                    break;
                 case FocusKind.GuardKey: TakeGuardKey(focus.index);break;
                 case FocusKind.CrawlerReward:
                     focus.root.gameObject.SetActive(false);

@@ -138,7 +138,7 @@ namespace Ponyeo {
             }
             if(entry.ReachedFilm)releasedDoors.Add(DoorId.ScopeTwo);
             if(entry.ExitScope)releasedDoors.Add(DoorId.ScopeOne);
-            if(entry.AfterFlowers){
+            if(entry.FiguresCleared){
                 releasedDoors.UnionWith(new[]{DoorId.MedicineChain,DoorId.PediatricChain});
                 defeatedUpper|=ScopePatientBit;
             }
@@ -154,7 +154,12 @@ namespace Ponyeo {
             ActivateLevel(dest);
             bool northLanding=descending||dest!=0;
             var entry=northLanding?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f);
-            if(checkpoint==Checkpoint.Flowers){
+            if(checkpoint is Checkpoint.FiguresMedicine or Checkpoint.FiguresPediatrics){
+                float x=checkpoint==Checkpoint.FiguresMedicine?-5.5f:-11.6f;
+                entry=new Vector3(x,.015f,37.5f);
+                ClinicDoor(x,35.5f).Swing(1,1);
+                if(player.Tool!=1)player.ToggleEquipment(1);
+            }else if(checkpoint==Checkpoint.Flowers){
                 entry=flowerReturn;
                 if(player.Tool!=1)player.ToggleEquipment(1);
             }else if(checkpoint==Checkpoint.Film){
@@ -191,7 +196,7 @@ namespace Ponyeo {
             open=true;SealEntrance();
             if(Checkpoint.HasScopeRoute(id)){
                 enteredScopeTwo=true;
-                exitedScopeOne=id is Checkpoint.ScopeExit or Checkpoint.Flowers;
+                exitedScopeOne=id is Checkpoint.ScopeExit or Checkpoint.Flowers or Checkpoint.FiguresMedicine or Checkpoint.FiguresPediatrics;
                 bool atFilm=id==Checkpoint.Film;
                 EnterLevel(1,false,id);
                 if(entry.ReachedFilm){
@@ -213,8 +218,12 @@ namespace Ponyeo {
         void ActivateClinic(){
             if(!operatingTheatre)
                 operatingTheatre=Instantiate(Resources.Load<GameObject>("OperatingTheatre"),floors[1].transform,false);
-            if(!ctRoom)
+            if(!ctRoom){
                 ctRoom=Instantiate(Resources.Load<GameObject>("CTRoom"),floors[1].transform,false);
+                PlaceDressingKey();
+                var technician=Instantiate(Resources.Load<GameObject>("CTTechnician"),ctRoom.transform,false);
+                technician.AddComponent<CTTechnician>().Bind(this);
+            }
             if(!ultrasound){
                 ultrasound=Instantiate(Resources.Load<GameObject>("Ultrasound"),floors[1].transform,false);
                 PrepareUltrasoundCheese();
@@ -241,8 +250,10 @@ namespace Ponyeo {
                     Resources.Load<GameObject>("ThoracicSash").GetComponentInChildren<MeshFilter>(true).sharedMesh;
                 PrepareThoracicItems(window);
             }
-            if(!endoscopy)
+            if(!endoscopy){
                 endoscopy=Instantiate(Resources.Load<GameObject>("Endoscopy"),floors[1].transform,false);
+                if(!progress.ponyeoWallet)PlaceWallet();
+            }
             if(!fluoroscopy){
                 fluoroscopy=Instantiate(Resources.Load<GameObject>("Fluoroscopy"),floors[1].transform,false);
                 // Label centres and free space around them on the 1127 x 1396 plan.

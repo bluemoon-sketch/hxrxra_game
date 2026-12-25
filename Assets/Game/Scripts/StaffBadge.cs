@@ -64,12 +64,15 @@ namespace Ponyeo {
                 ?fuseMesh.GetComponent<MeshRenderer>().sharedMaterial.GetTexture("_MetallicGlossMap")
                 :Texture2D.blackTexture);
             int key=System.Array.FindIndex(guardKeys,k=>k.view==kind);
-            if(medicine||key>=0||kind is ItemView.DiamondRing or ItemView.EndoscopyKey or ItemView.CTKey or ItemView.PediatricKey or ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.Fuse or ItemView.RustyExamKey or ItemView.CleanExamKey or ItemView.Cheese){
+            if(kind==ItemView.Wallet){
+                PrepareWalletView();
+            }else if(medicine||key>=0||kind is ItemView.DiamondRing or ItemView.EndoscopyKey or ItemView.CTKey or ItemView.DressingKey or ItemView.PediatricKey or ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.Fuse or ItemView.RustyExamKey or ItemView.CleanExamKey or ItemView.Cheese){
                 // Read the imported mesh even when unequipped. Ignore the player's hand pose.
                 var part=medicine?medicine:key>=0?hangingKeys[key]:kind switch{
                     ItemView.Cheese=>Resources.Load<GameObject>("Cheese/Wedge").GetComponentInChildren<MeshRenderer>(),
                     ItemView.DiamondRing=>ringDrop.GetComponentInChildren<MeshRenderer>(true),
                     ItemView.EndoscopyKey=>scopeDrop.GetComponentInChildren<MeshRenderer>(true),
+                    ItemView.DressingKey=>dressingDrop.GetComponentInChildren<MeshRenderer>(true),
                     ItemView.CTKey=>ctDrop.GetComponentInChildren<MeshRenderer>(true),
                     ItemView.PediatricKey=>pediatricKey.GetComponentInChildren<MeshRenderer>(true),
                     ItemView.EmergencyKey=>keyMesh.GetComponent<MeshRenderer>(),
@@ -87,7 +90,7 @@ namespace Ponyeo {
                     ItemView.Cheese=>Quaternion.Euler(0,0,-9)*Quaternion.Euler(-35,0,0)*Quaternion.Euler(0,208,0),
                     ItemView.DiamondRing=>Quaternion.Euler(-31,-26,12),
                     ItemView.PharmacyKey or ItemView.StorageKey or ItemView.InjectionKey or
-                    ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.EndoscopyKey or ItemView.CTKey or
+                    ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.EndoscopyKey or ItemView.CTKey or ItemView.DressingKey or
                     ItemView.RustyExamKey or ItemView.CleanExamKey=>Quaternion.AngleAxis(180,Vector3.up)*Quaternion.AngleAxis(-24,Vector3.forward),
                     ItemView.Fuse=>Quaternion.AngleAxis(-24,Vector3.forward),
                     ItemView.PediatricKey=>Quaternion.Euler(0,180,0),
@@ -125,10 +128,18 @@ namespace Ponyeo {
             if(key>=0){
                 ReleaseDoor(guardKeys[key].door,Checkpoint.GuardKey);
                 PlayItemPickup(rotatingItem);
+            }else if(rotatingItem==ItemView.Wallet){
+                progress.ponyeoWallet=true;
+                MarkProgressChanged();
+                FlushProgress();
+                StartCoroutine(RecallWallet());
             }else if(rotatingItem==ItemView.PediatricKey){
                 ReleaseDoor(DoorId.Pediatrics);
                 PlayItemPickup(rotatingItem);
                 BeginCrawlerEncounter();
+            }else if(rotatingItem==ItemView.DressingKey){
+                ReleaseDoor(DoorId.DressingNorth);
+                PlayItemPickup(rotatingItem);
             }else if(rotatingItem==ItemView.CTKey){
                 ReleaseDoor(DoorId.CT);
                 PlayItemPickup(rotatingItem);
@@ -165,6 +176,13 @@ namespace Ponyeo {
                 return;
             }
             if(BackPressed(keyboard)){CloseItemView();return;}
+            if(rotatingItem==ItemView.Wallet){
+                if(walletOpen==0&&Down(Key.E))OpenWallet();
+                if(walletOpen>0&&walletOpen<1){
+                    AnimateWallet();
+                    return;
+                }
+            }
             if(rotatingItem==ItemView.Cheese&&InventoryOpen&&(keyboard.eKey.wasPressedThisFrame||Down(Key.E)||Down(Key.C))){
                 EatCheese();
                 return;
@@ -180,7 +198,7 @@ namespace Ponyeo {
             badgeDirty=true;
         }
         void RenderItemView(){
-            int size=Mathf.Clamp(Screen.height,512,1280);
+            int size=Mathf.Clamp(Screen.height,rotatingItem==ItemView.Wallet?1024:512,1280);
             if(badgeImage&&(badgeImage.width!=size||!badgeImage.IsCreated()))ReleaseBadgeImage();
             if(!badgeDirty&&badgeImage)return;
             if(!badgeImage){
@@ -189,6 +207,7 @@ namespace Ponyeo {
             }
             var turn=Quaternion.AngleAxis(badgeAngles.y,Vector3.right)*Quaternion.AngleAxis(-badgeAngles.x,Vector3.up);
             var model=Matrix4x4.Rotate(turn)*inspectionPose;
+            if(rotatingItem==ItemView.Wallet)model=FitWallet(model);
             var view=Matrix4x4.TRS(Vector3.back,Quaternion.identity,new Vector3(1,1,-1));
             var projection=GL.GetGPUProjectionMatrix(Matrix4x4.Ortho(-.075f,.075f,-.075f,.075f,.01f,2),true);
             // Rebind after an editor reload while the inspection window is open.
@@ -202,6 +221,7 @@ namespace Ponyeo {
             cmd.SetRenderTarget(badgeImage);
             cmd.ClearRenderTarget(true,true,Color.clear);
             cmd.DrawMesh(inspectionMesh,Matrix4x4.identity,badgeViewer,0,0);
+            if(rotatingItem==ItemView.Wallet)DrawWalletCards(cmd,projection*view,model);
             Graphics.ExecuteCommandBuffer(cmd);
             // A glancing edge isn't enough. The marked face must turn toward the viewer.
             if(rotatingItem==ItemView.Chip&&(turn*Vector3.forward).z<-.6f)IdentifyChip();
@@ -210,6 +230,7 @@ namespace Ponyeo {
         void DrawItemView(){
             if(!badgeImage)return;
             if(Event.current.type==EventType.Repaint)DrawItemPreview();
+            if(rotatingItem==ItemView.Wallet&&walletOpen==0&&DrawActionButton("열기"))OpenWallet();
             if(!InventoryOpen||rotatingItem!=ItemView.Cheese)return;
             bool enabled=GUI.enabled;
             GUI.enabled=enabled&&CanEatCheese;
@@ -225,16 +246,18 @@ namespace Ponyeo {
                 GUI.color=new Color(.006f,.013f,.022f,.85f);
                 GUI.DrawTexture(uiBounds,Texture2D.whiteTexture);
                 GUI.color=Color.white;
-                GUI.DrawTexture(new Rect(336,56,608,608),badgeImage);
+                if(rotatingItem==ItemView.Wallet)DrawWalletPreview();
+                else GUI.DrawTexture(new Rect(336,56,608,608),badgeImage);
                 if(rotatingItem==ItemView.DiamondRing)SafeText(new Rect(370,30,540,46),ringName,26,Color.white);
                 if(rotatingItem==ItemView.EndoscopyKey)SafeText(new Rect(370,30,540,46),scopeKeyName,26,Color.white);
+                if(rotatingItem==ItemView.DressingKey)SafeText(new Rect(370,30,540,46),dressingKeyName,26,Color.white);
                 if(rotatingItem==ItemView.CTKey)SafeText(new Rect(370,30,540,46),ctKeyName,26,Color.white);
                 if(rotatingItem==ItemView.PediatricKey)SafeText(new Rect(370,30,540,46),pediatricKeyName,26,Color.white);
                 foreach(var key in guardKeys)
                     if(key.view==rotatingItem)SafeText(new Rect(370,30,540,46),key.label,26,Color.white);
             }
             DrawSafeExit();
-            float center=InventoryOpen?393:640;
+            float center=InventoryOpen?393:rotatingItem==ItemView.Wallet&&walletOpen==0?1060:640;
             GUI.DrawTexture(new Rect(center-82,633,50,50),rotateIcon,ScaleMode.ScaleToFit);
             SafeText(new Rect(center-30,634,112,48),"돌려보기",23,Color.white);
         }

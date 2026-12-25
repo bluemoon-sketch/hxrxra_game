@@ -4,9 +4,9 @@ namespace Ponyeo {
         // 0..7 encode floor and travel direction, including the unbuilt upper floors.
         internal const int AfterCall=8,AfterEmergency=9,AfterExamKey=10,GuardKey=11,PharmacyNote=12;
         internal const int Storage=13,Generator=14,UpstairsGate=15,KnightLanding=16,Neurology=17;
-        internal const int ScopeTwo=18,ScopeExit=19,Film=20,Flowers=21,Last=Flowers;
+        internal const int ScopeTwo=18,ScopeExit=19,Film=20,Flowers=21,FiguresMedicine=22,FiguresPediatrics=23,Last=FiguresPediatrics;
 
-        internal static bool HasScopeRoute(int id)=>id is ScopeTwo or Film or ScopeExit or Flowers;
+        internal static bool HasScopeRoute(int id)=>id is ScopeTwo or Film or ScopeExit or Flowers or FiguresMedicine or FiguresPediatrics;
         internal static bool IsFirstFloorRoom(int id)=>id is AfterEmergency or AfterExamKey or GuardKey
             or PharmacyNote or Storage or Generator or UpstairsGate;
         internal static bool HasKnight(int id)=>id is KnightLanding or Neurology||HasScopeRoute(id);
@@ -16,7 +16,7 @@ namespace Ponyeo {
     internal enum EntryMode {
         NewGame, Load, AfterCall, AfterEmergency, AfterExamKey, AfterGuardKeys, AfterPharmacyNote,
         EnterStorage, AfterWarden, EnterGenerator, UpstairsGate, Outpatient, AfterNeurologyBoards,
-        EnterScopeTwo, ExitScopeOne, BraceFilm, AfterFlowers
+        EnterScopeTwo, ExitScopeOne, BraceFilm, AfterFlowers, AfterFigures
     }
 
     // A preset seeds earlier discoveries. Loading that same checkpoint must keep
@@ -26,7 +26,8 @@ namespace Ponyeo {
         internal readonly int Id;
         internal bool Load=>Mode==EntryMode.Load;
         internal bool AfterFlowers=>Mode==EntryMode.AfterFlowers;
-        internal bool ExitScope=>AfterFlowers||Mode==EntryMode.ExitScopeOne;
+        internal bool FiguresCleared=>AfterFlowers||Mode==EntryMode.AfterFigures;
+        internal bool ExitScope=>FiguresCleared||Mode==EntryMode.ExitScopeOne;
         internal bool BraceFilm=>Mode==EntryMode.BraceFilm;
         internal bool ReachedFilm=>BraceFilm||ExitScope;
         internal bool ScopeTwo=>ReachedFilm||Mode==EntryMode.EnterScopeTwo;
@@ -58,6 +59,7 @@ namespace Ponyeo {
                 EntryMode.ExitScopeOne=>Checkpoint.ScopeExit,
                 EntryMode.BraceFilm=>Checkpoint.Film,
                 EntryMode.AfterFlowers=>Checkpoint.Flowers,
+                EntryMode.AfterFigures=>Checkpoint.FiguresPediatrics,
                 _=>throw new System.ArgumentOutOfRangeException(nameof(mode))
             };
         }

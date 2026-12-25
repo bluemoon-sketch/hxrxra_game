@@ -1,7 +1,6 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.UI;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
@@ -16,6 +15,19 @@ namespace Ponyeo {
             (  .57f,2.38f,"Shattered", 166,283,-15),
             ( -.06f,3.53f,"Severed",   287,151, 22),
             (  .01f,5.06f,"Listener",  138,260,-17)
+        };
+
+        // The first sketch pairs the same poses across the aisle, except for the traitor.
+        // Two ordinary raised hands keep the clue about the tilted head meaningful.
+        static readonly (string model,float yaw,float pitch,float turn,float tilt)[] traitorRoomPoses={
+            ("Folded",    128, 22, 25, -8),
+            ("Signal",    208,-14,-26,-16),
+            ("Reach",     104, 10, 32,  5),
+            ("Listener",  167, -8, 14, 26),
+            ("Hollow",    239, 24,-30,-12),
+            ("Shattered", 150,-15, 32,  9),
+            ("Severed",   216, 18, 17,-24),
+            ("Signal",    119, 12, 21,  0)
         };
 
         sealed class MedicineFigure {
@@ -64,6 +76,7 @@ namespace Ponyeo {
         }
 
         void CheckChildSearch(){
+            if(pediatricScare==PediatricStage.Won)return;
             if(progress.mannequinPair<0&&progress.mannequinClueRead&&!figureBook)ShowFigureBook();
             if(pediatricScare!=PediatricStage.Escaped||!FigureSearchPending)return;
             int count=figureSpots.Length;
@@ -100,19 +113,22 @@ namespace Ponyeo {
             anchor.SetParent(room,false);
             anchor.localPosition=new Vector3(doorX+spot.x,0,35.5f+spot.z);
             int index=spotIndex+(room==pediatrics.transform?figureSpots.Length:0);
-            bool odd=index+1==progress.mannequinOdd;
-            string model=FindingTraitor?(odd?"Signal":"Folded"):figureSpots[modelIndex].model;
+            bool different=spotIndex!=modelIndex;
+            string model=figureSpots[modelIndex].model;
+            float yaw=different?spot.otherYaw:spot.yaw;
+            float pitch=different?-23:12,turn=different?-22:18,tilt=different?-2*spot.tilt:spot.tilt;
+            if(FindingTraitor){
+                (model,yaw,pitch,turn,tilt)=traitorRoomPoses[spotIndex];
+                if(index+1==progress.mannequinOdd)
+                    (model,yaw,pitch,turn,tilt)=("Signal",180f,0f,0f,32f);
+                else if(model=="Signal"&&(progress.mannequinOdd-1)%figureSpots.Length==spotIndex)
+                    model="Folded";
+            }
             var body=Instantiate(mannequins.transform.Find(model),anchor,true);
             var head=body.Find("Head");
-            bool different=spotIndex!=modelIndex;
-            float yaw=different?spot.otherYaw:spot.yaw;
             body.localPosition=Vector3.zero;
             body.localRotation=Quaternion.Euler(-90,yaw,0);
-            head.rotation=Quaternion.Euler(different?-23:12,yaw+(different?-22:18),different?-2*spot.tilt:spot.tilt);
-            if(FindingTraitor){
-                body.localRotation=Quaternion.Euler(-90,180,0);
-                head.rotation=Quaternion.Euler(0,180,odd?32:0);
-            }
+            head.rotation=Quaternion.Euler(pitch,yaw+turn,tilt);
             body.gameObject.SetActive(true);
             var capsule=anchor.gameObject.AddComponent<CapsuleCollider>();
             capsule.radius=.225f;
@@ -126,7 +142,6 @@ namespace Ponyeo {
             progress.mannequinClueRead=true;
             figureGlint.SetActive(false);
             MarkProgressChanged();
-            opening.Begin(player,FindingTraitor?ArrivalDialogue.Scene.TraitorSketch:ArrivalDialogue.Scene.ScapegoatSketch);
         }
 
         void FindMedicineFigures(){
@@ -157,8 +172,19 @@ namespace Ponyeo {
                 bool correct=first?index+1==progress.mannequinOdd:index%figureSpots.Length==progress.mannequinPair-1;
                 if(!correct){
                     yield return FigureStrike(medicineFigures[index]);
+                    if(player.hp<=0)yield break;
+                    int misses=++progress.mannequinMistakes;
+                    MarkProgressChanged();
+                    if(misses is 2 or 4){
+                        var hint=first
+                            ? (misses==2?ArrivalDialogue.Scene.TraitorHint:ArrivalDialogue.Scene.TraitorRooms)
+                            : (misses==2?ArrivalDialogue.Scene.ScapegoatHint:ArrivalDialogue.Scene.ScapegoatRooms);
+                        opening.Begin(player,hint);
+                        while(opening.BlocksInput)yield return null;
+                    }
                     yield break;
                 }
+                progress.mannequinMistakes=0;
                 bool left=index>=figureSpots.Length;
                 yield return FigureParty();
                 FigureLights(false);
@@ -178,7 +204,7 @@ namespace Ponyeo {
                 if(!first){
                     yield return FigureChildEscape(left?-11.6f:-5.5f);
                     progress.mannequinPair=-1;
-                    MarkProgressChanged();
+                    SaveEntry(left?Checkpoint.FiguresPediatrics:Checkpoint.FiguresMedicine);
                 }
             }finally{
                 if(figureBlackout)FigureLights(true);
@@ -205,39 +231,16 @@ namespace Ponyeo {
             overlay.transform.SetParent(transform,false);
             overlay.renderMode=RenderMode.ScreenSpaceOverlay;
             overlay.sortingOrder=opening.canvas.sortingOrder;
-            var pieces=new RectTransform[164];
-            var velocity=new Vector2[pieces.Length];
-            var spin=new float[pieces.Length];
-            var rng=new System.Random();
-            float Roll()=>(float)rng.NextDouble();
+            var effect=new GameObject("Foil and streamers",typeof(RectTransform),typeof(CanvasRenderer),typeof(PrizeConfetti)).GetComponent<PrizeConfetti>();
+            var rect=effect.rectTransform;
+            rect.SetParent(overlay.transform,false);
+            rect.anchorMin=rect.offsetMin=Vector2.zero;
+            rect.anchorMax=Vector2.one;
+            rect.offsetMax=Vector2.zero;
             try{
-                for(int i=0;i<pieces.Length;i++){
-                    var paper=new GameObject("Confetti",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
-                    paper.raycastTarget=false;
-                    paper.color=Color.HSVToRGB(Roll(),.53f+.44f*Roll(),1);
-                    var rect=pieces[i]=paper.rectTransform;
-                    rect.SetParent(overlay.transform,false);
-                    rect.anchorMin=rect.anchorMax=new Vector2(i%2==0?.09f:.91f,.3f);
-                    rect.sizeDelta=new Vector2(4+Roll()*6,10+Roll()*17);
-                    velocity[i]=new Vector2((i%2==0?1:-1)*(Roll()*1.6f-.18f),.45f+Roll()*1.42f);
-                    spin[i]=(Roll()-.5f)*1450;
-                }
-                FilmSound("Foley/MannequinPrize",.75f);
+                FilmSound("Foley/MannequinPrize",.62f);
                 FilmSound("Foley/MannequinPop",.72f);
-                yield return Shot(2.1f,u=>{
-                    float scale=Screen.height/900f;
-                    for(int i=0;i<pieces.Length;i++){
-                        var rect=pieces[i];
-                        float t=u*2.1f-(i%2)*.12f;
-                        var pos=velocity[i]*(1-Mathf.Exp(-2.1f*t))*.65f;
-                        pos.y-=.34f*t*t;
-                        pos.x+=.018f*t*Mathf.Sin(10*t+i);
-                        rect.anchoredPosition=new Vector2(pos.x*Screen.width,pos.y*Screen.height);
-                        rect.localRotation=Quaternion.Euler(0,0,i*71+t*spin[i]);
-                        float size=t<=0?0:scale*Mathf.Clamp01((1-u)*7);
-                        rect.localScale=new Vector3(size*(.12f+Mathf.Abs(Mathf.Cos(t*14+i))),size,1);
-                    }
-                });
+                yield return Shot(2.1f,u=>effect.Sample(2.1f*u));
             }finally{
                 Destroy(overlay.gameObject);
             }

@@ -7,6 +7,8 @@ namespace Ponyeo {
     public sealed class SpiderEyes : MonoBehaviour {
         static readonly int Face = Shader.PropertyToID("_SpiderFace");
         static readonly int Enabled = Shader.PropertyToID("_SpiderEyes");
+        static readonly int Orbit = Shader.PropertyToID("_SpiderOrbit");
+        Texture2D orbit;
         SkinnedMeshRenderer skin;
         Transform head;
         Matrix4x4 headToFace;
@@ -17,6 +19,8 @@ namespace Ponyeo {
             var bones=skin.bones;
             int index=System.Array.FindIndex(bones,b=>b&&b.name=="Head");
             if(index<0){enabled=false;return;}
+            orbit=Resources.Load<Texture2D>("SpiderOrbit");
+            if(!orbit){enabled=false;return;}
             head=bones[index];
             var origin=new Vector3(-.035794f,1.448694f,.603166f);
             var face=Matrix4x4.TRS(origin,NeuroSpiderScare.faceFrame,Vector3.one*.001f);
@@ -26,6 +30,7 @@ namespace Ponyeo {
 
         void LateUpdate(){
             skin.GetPropertyBlock(props);
+            props.SetTexture(Orbit,orbit);
             props.SetFloat(Enabled,1);
             props.SetMatrix(Face,headToFace*head.worldToLocalMatrix);
             skin.SetPropertyBlock(props);

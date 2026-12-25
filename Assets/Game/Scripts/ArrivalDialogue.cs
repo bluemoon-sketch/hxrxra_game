@@ -20,7 +20,7 @@ namespace Ponyeo {
         public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys, LinenCheese, MatronEscape, InspectFuseLock, CutFuseLock, BothFuses,
             DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint, NeuroSpider, OxygenDefeated, CrawlerEscaped, ScopeReset, Luminol, WatcherChallenge, WatcherStone, WatcherBravado, WatcherStartled, WatcherDoubt, InspectChain, FilmChallenge, Crescent, MarkDoors, ScopeBarricade,
             MusicBox, ChildEscaped, FlowerGame, Mannequins, LeeDraft, MedicineFigures, LandingBeds, Elevator, WatcherGlance, RoomOrder,
-            ScapegoatSketch, TraitorSketch, FlowerFarewell }
+            FlowerFarewell, WalletMemory, WalletFound, TraitorHint, TraitorRooms, ScapegoatHint, ScapegoatRooms }
         // 한 감정으로 이어지는 독백은 표정을 한 번만 정한다.
         static (string speaker,string text,int face)[] HororaLines(int face,params string[] texts)
             =>System.Array.ConvertAll(texts,text=>(Hero,text,face));
@@ -145,6 +145,13 @@ namespace Ponyeo {
         // Contempt는 남자 화장실 악취처럼 강한 혐오감이나 경멸을 드러내는 대사에만 사용한다.
         const int Laugh=1,Contempt=4,Angry=5,Shy=7;
         const int CallerCalm=8,CallerSmile=9,CallerWorried=10,CallerSurprised=11;
+        static readonly (string speaker,string text,int face) operatingTable=
+            ("포녀","그렇게 된 것 같아. 주변에 수술대가 보이고...\n약품이 든 선반이 보여.",CallerCalm);
+        static readonly (string speaker,string text,int face)[] walletFound={
+            (Hero,"포녀가 여기에 있었나 봐.",Serious),
+            (Hero,"여긴 2층인데... 여기 있다가 3층으로 끌려간걸까...?",Worried),
+            (Hero,"일단 챙겨 가자.",Serious)
+        };
         static readonly (string speaker,string text,int face)[] mobileCall={
             (Hero,"여보세요? 포녀야?",Curious),
             ("포녀","으...으응, 나야.... 포녀.",CallerWorried),
@@ -154,7 +161,7 @@ namespace Ponyeo {
             ("포녀","놀라지 말고 들어... 지금 이미 난 병원이야.",CallerCalm),
             ("포녀","지금 나, 납치됐어.",CallerWorried),
             (Hero,"나, 납치!!? 병원에 납치? 무슨 말이야, 그게!",Worried),
-            ("포녀","그렇게 된 것 같아. 주변에 수술대가 보이고...\n약품이 든 선반이 보여.",CallerCalm),
+            operatingTable,
             ("포녀","그리고 나 갇혀있어. 문이 열리지 않아.",CallerSurprised),
             (Hero,"어디야, 거기! 당장 갈게.",Worried),
             ("포녀","\"명숙 종합병원\". 여기서 찾은 서류에\n그렇게 적혀 있어.",CallerCalm),
@@ -411,7 +418,8 @@ namespace Ponyeo {
         int Count=>Current switch{
             Scene.LandingBeds=>landingBeds.Length,
             Scene.StairCollapse=>stairCollapse.Length,
-            Scene.KnightPickup=>1,
+            Scene.KnightPickup or Scene.WalletMemory=>1,
+            Scene.WalletFound=>walletFound.Length,
             Scene.DutyLog=>dutyLog.Length,
             Scene.TrialRecruitment=>trialRecruitment.Length,
             Scene.LeeDraft=>leeDraft.Length,
@@ -419,7 +427,7 @@ namespace Ponyeo {
             Scene.WatcherStartled or Scene.WatcherChallenge or Scene.WatcherDoubt=>1,
             Scene.ScopeBarricade or Scene.MusicBox or Scene.Elevator or Scene.FlowerFarewell=>2,
             Scene.ChildEscaped or Scene.FlowerGame or Scene.Mannequins=>1,
-            Scene.MedicineFigures or Scene.ScapegoatSketch or Scene.TraitorSketch=>1,
+            Scene.MedicineFigures or Scene.TraitorHint or Scene.TraitorRooms or Scene.ScapegoatHint or Scene.ScapegoatRooms=>1,
             Scene.WatcherStone=>watcherStone.Length,
             Scene.WatcherGlance=>watcherGlance.Length,
             Scene.RoomOrder=>roomOrder.Length,
@@ -502,11 +510,15 @@ namespace Ponyeo {
                 Scene.ScopeBarricade=>Line==0?(Hero,"어휴, 이제 완벽해!",Smile):(Hero,"어디 보자, 내가 어디서 왔더라...",Curious),
                 Scene.MusicBox=>Line==0?(Hero,"오르골 소리가 너무 소름끼쳐...!",Worried):(Hero,"당장 꺼버리자.",Serious),
                 Scene.MedicineFigures=>(Hero,"잠깐, 여기에 이런 것들이 있었던가?",Curious),
-                Scene.TraitorSketch=>(Hero,"그래, 어디 놀아보자 이거지?",Curious),
-                Scene.ScapegoatSketch=>(Hero,"희생양을 찾아!",Curious),
+                Scene.TraitorHint=>(Hero,"마네킹 하나만 자세가 다른가 봐.\n그 마네킹을 찾아야 해.",Curious),
+                Scene.TraitorRooms=>(Hero,"소아청소년과와 내과에서, 자세가 다른 마네킹을 찾아야 해.",Serious),
+                Scene.ScapegoatHint=>(Hero,"한 마네킹만 자세가 같다는 뜻이 아닐까?",Curious),
+                Scene.ScapegoatRooms=>(Hero,"양쪽 방에서 똑같은 모양의 마네킹을 찾아야 해!",Serious),
                 Scene.Mannequins=>(Hero,"웬 마네킹들이... 여기 병원이잖아.\n불안불안한데...",Worried),
                 Scene.ChildEscaped=>(Hero,"우서?? 너 잡히면 한번 봐!",Angry),
                 Scene.FlowerGame=>(Hero,"아라... 저 자세는?!",Curious),
+                Scene.WalletMemory=>operatingTable,
+                Scene.WalletFound=>walletFound[Line],
                 Scene.FlowerFarewell=>Line==0?(Hero,"아냐... 언니가 널 또 보면 꿀밤이 마렵거든?",Angry):(Hero,"사양할게.",Serious),
                 Scene.WatcherStone=>watcherStone[Line],
                 Scene.WatcherGlance=>watcherGlance[Line],
