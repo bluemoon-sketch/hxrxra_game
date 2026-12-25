@@ -599,8 +599,9 @@ namespace Ponyeo {
                     return;
                 }
                 foreach(var entry in clinicLocks){
-                    if(entry.Key==scopeOne&&entry.Key.Braced)DoorMark(entry.Key,MapInk.Cross);
-                    else if(knownLocks.Contains(entry.Value)||chains.TryGetValue(entry.Key,out var chain)&&knownLocks.Contains(chain.id))DoorMark(entry.Key,MapInk.Padlock);
+                    if(entry.Key==scopeOne&&entry.Key.Braced){
+                        if(!BlinkScopeCross)DoorMark(entry.Key,MapInk.Cross);
+                    }else if(knownLocks.Contains(entry.Value)||chains.TryGetValue(entry.Key,out var chain)&&knownLocks.Contains(chain.id))DoorMark(entry.Key,MapInk.Padlock);
                 }
                 return;
             }
@@ -636,7 +637,7 @@ namespace Ponyeo {
             "신경과"=>neuroSave<0,
             "흉부외과"=>(crawlerLoot&CrawlerLoot.Escaped)!=0,
             "특수촬영실"=>filmProgress==FilmStage.Broken,
-            "제1내시경실"=>exitedScopeOne,
+            "제1내시경실"=>exitedScopeOne&&!progress.dressingRouteShown&&!BlinkScopeCross,
             "제2내시경실"=>(defeatedUpper&ScopePatientBit)!=0,
             "내시경 회복실"=>watcherAwake,
             "내과"=>progress.mannequinPair<0,
@@ -694,10 +695,12 @@ namespace Ponyeo {
             Resume(false);
         }
 
-        void OpenFloorMap(){
+        void OpenFloorMap(bool automatic=false){
             if(!CanViewMap)return;
             mapIntroLine=-1;
-            if(level==1&&!progress.secondFloorMapOpened){
+            if(!forcedClinicMap&&DressingRoutePending&&!CTGlass.InRoom(player.transform.position)){
+                BeginDressingRoute(automatic);
+            }else if(level==1&&!progress.secondFloorMapOpened){
                 mapIntroLine=0;
             }else if(CanMatchNumbers){
                 StartCoroutine(MatchRoomNumbers());
@@ -709,8 +712,13 @@ namespace Ponyeo {
 
         bool HandleMapInput(Keyboard k){
             bool click=Mouse.current?.leftButton.wasPressedThisFrame==true;
+            bool advance=click||k!=null&&(Down(Key.E)||k.enterKey.wasPressedThisFrame||k.spaceKey.wasPressedThisFrame);
+            if(dressingLine>=0){
+                if(advance&&DressingLineTime>=0)AdvanceDressingRoute();
+                return false;
+            }
             if(BackPressed(k)||Down(Key.M)||(click&&mapCloseButton.Contains(PadPointer())))return !forcedClinicMap;
-            if(ShowingMapIntro&&(Down(Key.E)||k.enterKey.wasPressedThisFrame||k.spaceKey.wasPressedThisFrame||click)){
+            if(ShowingMapIntro&&advance){
                 if(++mapIntroLine==secondFloorIntro.Length){
                     mapIntroLine=-1;
                     progress.secondFloorMapOpened=true;
@@ -731,7 +739,7 @@ namespace Ponyeo {
             bool drawingOnly=sketch!=null&&matching==null;
             GUI.DrawTexture(drawingOnly?new Rect(0,0,Screen.width,Screen.height):uiBounds,Texture2D.whiteTexture);
             GUI.color=Color.white;
-            bool speaking=matching!=null||ShowingMapIntro;
+            bool speaking=matching!=null||ShowingMapIntro||dressingLine>=0;
             // The moving phone passes behind the text while sliding into place.
             if(matching!=null&&matching.lift>0)DrawMapPhone(matching.lift);
             if(speaking)opening.DrawMapShade(uiBounds);
@@ -783,6 +791,7 @@ namespace Ponyeo {
                 Place(level==0?"↑ 2층":level==2?"↓ 2층  ↑ 4층":"↓ 3층",PlanPoint(1,40),teal);
                 if(level==0)Print("정문",new Vector2(564,1301),29,rust);
             }
+            if(dressingLine>=0)DrawDressingRoute(start,scale);
             DrawMapNotes(start,scale,here);
             if(!outside){
                 var look=floors[level].transform.InverseTransformDirection(player.view.transform.forward);
@@ -796,7 +805,10 @@ namespace Ponyeo {
             if(matching!=null)DrawNumberMatch(close);
             else if(sketch==null){
                 if(!forcedClinicMap)DrawLocationLegend(close,outside);
-                if(ShowingMapIntro)opening.DrawMapCaption(this,secondFloorIntro[mapIntroLine],mapIntroLine==0?ArrivalDialogue.Smile:ArrivalDialogue.Serious,true);
+                if(dressingLine>=0&&DressingLineTime>=0){
+                    var line=dressingLines[dressingLine];
+                    opening.DrawMapCaption(this,line.text,line.face,true);
+                }else if(ShowingMapIntro)opening.DrawMapCaption(this,secondFloorIntro[mapIntroLine],mapIntroLine==0?ArrivalDialogue.Smile:ArrivalDialogue.Serious,true);
             }
         }
     }

@@ -1,10 +1,11 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Ponyeo {
     // Sample the final shoulder camera, after HororaPlayer has positioned it.
     [DefaultExecutionOrder(1100)]
     public sealed class CTTechnician : MonoBehaviour {
-        const float Exposure=3.5f, Damage=10f;
+        const float Exposure=3.5f, Rest=1.2f, Damage=10f;
         static readonly int Charge=Shader.PropertyToID("_Charge");
         static readonly int Flash=Shader.PropertyToID("_Flash");
         static readonly int Emission=Shader.PropertyToID("_EmissionColor");
@@ -16,9 +17,10 @@ namespace Ponyeo {
         Renderer body,flare;
         Light spill;
         MaterialPropertyBlock props;
-        AudioSource charging,shutter;
-        bool audioPaused;
-        float elapsed,flash,twist;
+        AudioSource charging,shutter,laugh;
+        AudioClip hitSound;
+        bool audioPaused,alerted;
+        float elapsed,cooldown,twist;
 
         internal void Bind(HospitalTour game){
             tour=game;
@@ -33,9 +35,10 @@ namespace Ponyeo {
             flare=transform.Find("Lens glow").GetComponent<Renderer>();
             spill=flare.GetComponent<Light>();
             props=new MaterialPropertyBlock();
-            // The next charge can start while the shutter is still ringing.
             charging=LensAudio("Foley/CTCharge",.48f);
             shutter=LensAudio("Foley/CTFlash",.72f);
+            laugh=LensAudio("Foley/CTLaugh",.62f);
+            hitSound=Resources.Load<AudioClip>("WardAudio/WardPatientImpact");
             Illuminate(0);
         }
 
@@ -67,10 +70,7 @@ namespace Ponyeo {
         // rays inside the glazed openings, leaving the sill, frame and door opaque.
         bool ThroughGlass(RaycastHit hit){
             if(hit.transform!=partition)return false;
-            var p=partition.InverseTransformPoint(hit.point);
-            if(p.y<1.01f||p.y>2.39f)return false;
-            return Mathf.Abs(hit.normal.z)>.9f ? p.x>-12.49f&&p.x<-10.45f :
-                   Mathf.Abs(hit.normal.x)>.9f&&p.z>29.98f&&p.z<31.57f;
+            return CTGlass.PaneAt(hit)!=CTGlass.Pane.None;
         }
 
         bool ClearView(Vector3 from,Vector3 to,bool requirePane=false){
@@ -81,21 +81,54 @@ namespace Ponyeo {
             return true;
         }
 
-        bool Visible(Camera cam,Vector3 player){
-            var eye=lens.position;
-            var v=cam.WorldToViewportPoint(eye);
-            if(v.z<cam.nearClipPlane||v.z>cam.farClipPlane||v.x<0||v.x>1||v.y<0||v.y>1)return false;
-            var flat=Vector3.ProjectOnPlane(cam.transform.forward,Vector3.up);
-            if(Vector3.Dot(eye-player,flat)<=0)return false;
-            return ClearView(cam.transform.position,eye);
+        // Sample the moving silhouette in bone space. The corner post can hide
+        // the lens while one shoulder is still visible through the other pane.
+        static readonly Vector3[] headPoints={
+            new(-.21f,.16f,0),new(.21f,.16f,0),
+            new(0,.16f,.21f),new(0,.16f,-.21f),
+            new(-.14f,.24f,.13f),new(.14f,.24f,.13f)
+        };
+        static readonly Vector3[] upperBodyPoints={
+            new(-.46f,.01f,.54f),new(.44f,.01f,.54f), // shoulders
+            new(-.66f,.19f,.10f),new(.67f,-.12f,.09f), // elbows
+            new(-.57f,.36f,.04f),new(.55f,-.08f,.34f),
+            new(0,.27f,.18f),new(0,.22f,.42f), // apron
+            new(-.28f,-.04f,.88f),new(.26f,.12f,.90f),new(0,0,.99f), // harness
+            new(.17f,-.31f,.28f)
+        };
+
+        bool Visible(Camera cam){
+            if(!body.enabled||(cam.cullingMask&(1<<body.gameObject.layer))==0)return false;
+            var from=cam.transform.position;
+            float near=cam.nearClipPlane,far=cam.farClipPlane;
+            bool InSight(Vector3 point){
+                var v=cam.WorldToViewportPoint(point);
+                return v.z>=near&&v.z<=far&&v.x>=0&&v.x<=1&&v.y>=0&&v.y<=1&&ClearView(from,point);
+            }
+            if(InSight(lens.position))return true;
+            foreach(var point in headPoints)if(InSight(optic.TransformPoint(point)))return true;
+            foreach(var point in upperBodyPoints)if(InSight(yoke.TransformPoint(point)))return true;
+            return false;
         }
 
         void LateUpdate(){
+            if(pending)EndCapture();
+            if(imprint){
+                float age=Time.time-exposedAt;
+                if(age>=Recovery)ReleaseImprint();
+                else{
+                    exposureFx.active=Time.timeScale>0;
+                    exposureFx.fx.SetFloat("_Age",age);
+                    if(exposureFx.active&&age<.92f&&!tour.BlockInput&&tour.player.hp>0)
+                        reaction.FlashFlinch(age);
+                }
+            }
             if(!tour)return;
             if(Time.timeScale==0){
                 if(!audioPaused){
                     charging.Pause();
                     shutter.Pause();
+                    laugh.Pause();
                     audioPaused=true;
                 }
                 return;
@@ -103,6 +136,7 @@ namespace Ponyeo {
             if(audioPaused){
                 charging.UnPause();
                 shutter.UnPause();
+                laugh.UnPause();
                 audioPaused=false;
             }
             if(Time.deltaTime<=0)return;
@@ -113,15 +147,17 @@ namespace Ponyeo {
 
         void Tick(HororaPlayer p,bool active,float dt){
             var pos=p.transform.position;
-            if(!active||(pos-transform.position).sqrMagnitude>144){
+            if(!CTGlass.InRoom(pos)){
+                alerted=false;
                 ResetExposure();
                 return;
             }
+            if(!active){ResetExposure();return;}
             var target=pos+Vector3.up*(p.Crouched?1.03f:1.53f);
-            Track(ClearView(optic.position,target)?target:transform.TransformPoint(new Vector3(1.2f,1,1.25f)),dt);
-            flash=Mathf.Max(0,flash-dt);
-            bool visible=Visible(p.view,pos);
-            if(pos.x< -8.5f&&pos.z>25.5f&&pos.z<31.6f&&tour.CanShowDressingKey){
+            bool visible=Visible(p.view);
+            if(!alerted&&(visible||ClearView(optic.position,target)))alerted=true;
+            Track(alerted?target:transform.TransformPoint(new Vector3(1.2f,1,1.25f)),dt);
+            if(tour.CanShowDressingKey){
                 var camera=p.view.transform;
                 var key=tour.DressingKeyPosition;
                 bool LookingAt(Vector3 point)=>Vector3.Dot(camera.forward,(point-camera.position).normalized)>.9f
@@ -132,25 +168,37 @@ namespace Ponyeo {
                     return;
                 }
             }
-            if(visible){
+            // Only the part of this frame after the shutter rest counts as charge.
+            if(cooldown>0){
+                float wait=Mathf.Min(dt,cooldown);
+                cooldown-=wait;
+                dt-=wait;
+            }
+            if(alerted&&dt>.00001f){
                 if(elapsed==0)charging.Play();
                 elapsed+=dt;
                 if(elapsed>=Exposure-.00001f){
                     elapsed=0;
-                    flash=.36f;
+                    cooldown=Rest;
                     charging.Stop();
                     shutter.Play();
-                    p.WardDamage(null,Damage);
+                    // The shutter keeps its cadence behind cover. Only a frontal
+                    // view at the instant of exposure can hurt Horora.
+                    if(visible&&Vector3.Dot(p.transform.forward,optic.position-pos)>0){
+                        float before=p.hp;
+                        p.WardDamage(hitSound,Damage,.38f);
+                        if(p.hp<before){
+                            Expose(p.view);
+                            laugh.PlayDelayed(.18f);
+                        }
+                    }
                 }
-            }else if(elapsed>0||shutter.isPlaying){
-                StopAudio();
-                elapsed=0;
             }
             Illuminate(elapsed/Exposure);
         }
 
         void Illuminate(float amount){
-            float burst=Mathf.Clamp01((flash-.23f)/.13f);
+            float burst=1-Mathf.SmoothStep(0,1,(Rest-cooldown)/.17f);
             float energy=amount*amount;
             props.SetColor(Emission,new Color(.23f+5*energy,.006f+.045f*energy,.002f)+Color.white*(8*burst));
             body.SetPropertyBlock(props);
@@ -160,32 +208,95 @@ namespace Ponyeo {
             props.SetFloat(Charge,amount);
             props.SetFloat(Flash,burst);
             flare.SetPropertyBlock(props);
-            spill.color=Color.Lerp(new Color(1,.045f,.018f),Color.white,burst);
-            spill.intensity=.32f*energy+burst*4;
+            spill.color=burst>0?new Color(.84f,.93f,1):new Color(1,.045f,.018f);
+            spill.range=burst>0?8.5f:1.2f;
+            spill.intensity=.32f*energy+burst*32;
         }
 
         void StopAudio(){
             charging.Stop();
             shutter.Stop();
+            laugh.Stop();
             audioPaused=false;
         }
 
         void ResetExposure(){
-            if(elapsed==0&&flash==0&&!shutter.isPlaying&&!audioPaused)return;
+            if(elapsed==0&&cooldown==0&&!shutter.isPlaying&&!laugh.isPlaying&&!audioPaused)return;
             StopAudio();
-            elapsed=flash=0;
+            elapsed=cooldown=0;
             Illuminate(0);
         }
+        // Capture once before the HUD. The residue stays in screen space
+        // even when Horora turns away during the next charge.
+        const float Recovery=1.65f;
+        float exposedAt;
+        PlayerViewPass exposureFx;
+        HororaTumble reaction;
+        Camera pending;
+        RenderTexture imprint;
+        bool captured;
+
+        void Expose(Camera cam){
+            reaction??=new HororaTumble(tour.player);
+            exposureFx??=new PlayerViewPass(cam,"CTAfterimage",1);
+            if(!exposureFx.fx)return;
+            exposedAt=Time.time;
+            exposureFx.fx.SetVector("_Lens",cam.WorldToViewportPoint(lens.position));
+            exposureFx.fx.SetFloat("_Seed",Mathf.Repeat(exposedAt,1));
+            imprint=RenderTexture.GetTemporary(Mathf.Max(1,cam.pixelWidth/4),Mathf.Max(1,cam.pixelHeight/4),0,RenderTextureFormat.ARGB32);
+            imprint.filterMode=FilterMode.Bilinear;
+            imprint.wrapMode=TextureWrapMode.Clamp;
+            captured=false;
+            pending=cam;
+            CameraCaptureBridge.AddCaptureAction(cam,Capture);
+        }
+
+        void Capture(RenderTargetIdentifier source,CommandBuffer cmd){
+            cmd.Blit(source,imprint);
+            captured=true;
+        }
+
+        void EndCapture(){
+            // Removing the callback during the render pass would invalidate its enumerator.
+            if(pending)CameraCaptureBridge.RemoveCaptureAction(pending,Capture);
+            pending=null;
+        }
+
+        void ReleaseImprint(){
+            if(exposureFx!=null)exposureFx.active=false;
+            if(!imprint)return;
+            RenderTexture.ReleaseTemporary(imprint);
+            imprint=null;
+        }
+
         void OnDisable(){
+            alerted=false;
+            EndCapture();
+            ReleaseImprint();
             if(charging&&shutter)ResetExposure();
         }
 
+        void OnDestroy(){
+            exposureFx?.Release();
+        }
+
         void OnGUI(){
-            if(flash<=0||Event.current.type!=EventType.Repaint)return;
-            var prev=GUI.color;
-            GUI.color=new Color(.95f,.98f,1,Mathf.SmoothStep(0,.88f,flash/.32f));
-            GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
-            GUI.color=prev;
+            if(Time.timeScale==0||Event.current.type!=EventType.Repaint)return;
+            if(!imprint){
+                // Reflected light reaches the screen even if the lens is out of view.
+                float fade=Mathf.Clamp01(1-(Rest-cooldown)/.24f);
+                if(fade<=0)return;
+                var previous=GUI.color;
+                GUI.color=new Color(.87f,.94f,1,.56f*fade*fade);
+                GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
+                GUI.color=previous;
+                return;
+            }
+            var afterimage=exposureFx.fx;
+            afterimage.SetFloat("_Age",Time.time-exposedAt);
+            afterimage.SetFloat("_Aspect",(float)Screen.width/Mathf.Max(1,Screen.height));
+            Texture image=captured?imprint:Texture2D.blackTexture;
+            Graphics.DrawTexture(new Rect(0,0,Screen.width,Screen.height),image,afterimage,0);
         }
     }
 }

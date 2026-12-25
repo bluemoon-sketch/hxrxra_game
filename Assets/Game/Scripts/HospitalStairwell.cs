@@ -220,6 +220,8 @@ namespace Ponyeo {
                 operatingTheatre=Instantiate(Resources.Load<GameObject>("OperatingTheatre"),floors[1].transform,false);
             if(!ctRoom){
                 ctRoom=Instantiate(Resources.Load<GameObject>("CTRoom"),floors[1].transform,false);
+                boothGlass=ctRoom.AddComponent<CTGlass>();
+                boothGlass.Bind(progress);
                 PlaceDressingKey();
                 var technician=Instantiate(Resources.Load<GameObject>("CTTechnician"),ctRoom.transform,false);
                 technician.AddComponent<CTTechnician>().Bind(this);

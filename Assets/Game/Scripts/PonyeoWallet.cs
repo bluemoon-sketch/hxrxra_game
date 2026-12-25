@@ -86,27 +86,27 @@ namespace Ponyeo {
         }
 
         // Bend only the subdivided leather spine. Its centreline keeps the same length.
-        // The rigid right leaf and the card in it share the tangent at the end of the arc.
+        // The flower sits on the back of the ID pocket. Fold this leaf over the debit card.
         void BendWallet(float open){
-            const float half=.116f;
+            const float half=.072f;
             float angle=PI*(1-open);
             float radius=angle>.0001f?2*half/angle:0;
-            Vector3 Arc(float a)=>new(-half+radius*Sin(a),0,radius*(Cos(a)-1));
+            Vector3 Arc(float a)=>new(half-radius*Sin(a),0,radius*(Cos(a)-1));
             walletCover=radius==0?Matrix4x4.identity:
-                Matrix4x4.TRS(Arc(angle),Quaternion.AngleAxis(angle*Rad2Deg,Vector3.up),Vector3.one)*
-                Matrix4x4.Translate(Vector3.left*half);
+                Matrix4x4.TRS(Arc(angle),Quaternion.AngleAxis(-angle*Rad2Deg,Vector3.up),Vector3.one)*
+                Matrix4x4.Translate(Vector3.right*half);
             for(int i=0;i<walletFlat.Length;i++){
                 var p=walletFlat[i];
                 var n=walletNormal[i];
-                if(radius==0||p.x<=-half){
+                if(radius==0||p.x>=half){
                     walletBent[i]=p;
                     walletBentNormal[i]=n;
-                }else if(p.x>=half){
+                }else if(p.x<=-half){
                     walletBent[i]=walletCover.MultiplyPoint3x4(p);
                     walletBentNormal[i]=walletCover.MultiplyVector(n);
                 }else{
-                    float a=(p.x+half)/radius;
-                    var rotation=Quaternion.AngleAxis(a*Rad2Deg,Vector3.up);
+                    float a=(half-p.x)/radius;
+                    var rotation=Quaternion.AngleAxis(-a*Rad2Deg,Vector3.up);
                     walletBent[i]=Arc(a)+rotation*new Vector3(0,p.y,p.z);
                     walletBentNormal[i]=rotation*n;
                 }
@@ -131,14 +131,14 @@ namespace Ponyeo {
 
         void DrawWalletCards(CommandBuffer cmd,Matrix4x4 camera,Matrix4x4 model){
             void Print(Material ink,Matrix4x4 panel,float x){
-                var pose=model*panel*Matrix4x4.TRS(new Vector3(x,.172f,-.0555f),Quaternion.identity,
-                    new Vector3(.694f/.084f,.44f/.126f,1.5f))*badgeModel.transform.localToWorldMatrix;
+                var pose=model*panel*Matrix4x4.TRS(new Vector3(x,.121f,-.029f),Quaternion.identity,
+                    new Vector3(.714f/.084f,.451f/.126f,1.5f))*badgeModel.transform.localToWorldMatrix;
                 ink.SetMatrix("_Orientation",pose);
                 ink.SetMatrix("_ObjectToClip",camera*pose);
                 cmd.DrawMesh(badgeModel.sharedMesh,Matrix4x4.identity,ink,0,0);
             }
-            Print(identityPrint,Matrix4x4.identity,-.518f);
-            Print(debitPrint,walletCover,.518f);
+            Print(identityPrint,walletCover,-.503f);
+            Print(debitPrint,Matrix4x4.identity,.503f);
         }
 
         float WalletViewWidth=>Lerp(418,850,SmoothStep(0,1,walletOpen));

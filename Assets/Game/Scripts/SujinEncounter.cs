@@ -1,10 +1,6 @@
 using System.Collections;
 using System.Linq;
 using UnityEngine;
-using UnityEngine.Rendering;
-using UnityEngine.Rendering.RenderGraphModule;
-using UnityEngine.Rendering.RenderGraphModule.Util;
-using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 
 namespace Ponyeo {
@@ -15,22 +11,8 @@ namespace Ponyeo {
         HororaTumble tumble;
         float tumbleTime;
 
-        // Only the player's camera gets interference. Mirrors and inventory cameras
-        // must never pick up the pass, even while the scream is on screen.
-        sealed class SujinDistortion : ScriptableRenderPass {
-            readonly Camera view;
-            readonly Material fx;
-            bool active;
-
-            public SujinDistortion(Camera camera){
-                view=camera;
-                var shader=Resources.Load<Shader>("SujinDistortion");
-                if(!shader||!shader.isSupported)return;
-                fx=new Material(shader);
-                renderPassEvent=RenderPassEvent.BeforeRenderingPostProcessing;
-                requiresIntermediateTexture=true;
-                RenderPipelineManager.beginCameraRendering+=Enqueue;
-            }
+        sealed class SujinDistortion : PlayerViewPass {
+            public SujinDistortion(Camera camera):base(camera,"SujinDistortion"){}
             public void Set(float noise,float rush,float time,Vector3 eyes,float wave=0,float clearRadius=0){
                 active=noise>0||rush>0;
                 if(!active||!fx)return;
@@ -39,24 +21,6 @@ namespace Ponyeo {
                 fx.SetFloat("_Tick",Mathf.Floor(time*32));
                 fx.SetFloat("_Wave",wave);
                 fx.SetFloat("_ClearRadius",clearRadius);
-            }
-            void Enqueue(ScriptableRenderContext context,Camera camera){
-                if(active&&camera==view&&fx)camera.GetUniversalAdditionalCameraData().scriptableRenderer.EnqueuePass(this);
-            }
-            public override void RecordRenderGraph(RenderGraph graph,ContextContainer frame){
-                var buffers=frame.Get<UniversalResourceData>();
-                if(buffers.isActiveTargetBackBuffer)return;
-                var src=buffers.activeColorTexture;
-                var desc=graph.GetTextureDesc(src);
-                desc.name="Sujin distortion";
-                desc.clearBuffer=false;
-                var dst=graph.CreateTexture(desc);
-                graph.AddBlitPass(new RenderGraphUtils.BlitMaterialParameters(src,dst,fx,0),passName:desc.name);
-                buffers.cameraColor=dst;
-            }
-            public void Release(){
-                RenderPipelineManager.beginCameraRendering-=Enqueue;
-                if(fx)Object.Destroy(fx);
             }
         }
         SujinDistortion sujinFx;

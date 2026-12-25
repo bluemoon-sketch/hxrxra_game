@@ -34,6 +34,9 @@ namespace Ponyeo {
         public int mannequinOdd; // 0 unassigned, 1-16 across both rooms, -1 after the traitor.
         public int mannequinMistakes;
         public bool dressingKeySeen;
+        public bool dressingRouteShown;
+        public int ctFrontHits,ctSideHits;
+        public float ctFrontImpact,ctSideImpact;
         public bool mannequinClueRead;
         public bool ponyeoWallet;
         public bool childDrawing,secondFloorMap,secondFloorMapOpened;

@@ -47,6 +47,17 @@ namespace Ponyeo {
             leftLeg=Leg("L");rightLeg=Leg("R");leftArm=Arm("L");rightArm=Arm("R");
         }
 
+        // Layer a wince onto locomotion without interrupting a swing or moving the player.
+        internal void FlashFlinch(float time){
+            float E(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,time));
+            float recoil=E(0,.11f)*(1-E(.11f,.31f));
+            float curl=E(.14f,.38f)*(1-E(.46f,.92f));
+            spine.rotation=Quaternion.AngleAxis(19*curl-10*recoil,root.right)
+                *Quaternion.AngleAxis(8*curl-4*recoil,root.forward)*spine.rotation;
+            head.rotation=Quaternion.AngleAxis(15*curl-8*recoil,root.right)
+                *Quaternion.AngleAxis(19*curl+12*recoil,root.up)*head.rotation;
+        }
+
         // Brace on both feet, then drive the open right palm forward at chest height.
         internal void PushDoctor(float time,float distance){
             float E(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,time));

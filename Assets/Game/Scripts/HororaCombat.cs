@@ -377,6 +377,7 @@ namespace Ponyeo {
 
         void ResolveSwing(Vector3 origin,float radius,float reach,int damage,int hitUnits,bool radial=false){
             var forward=transform.forward;
+            tour.StrikeBoothGlass(origin,forward,reach+radius,radial);
             var hits=Physics.SphereCastAll(origin,radius,forward,reach,~(1<<9),QueryTriggerInteraction.Ignore);
             struckTargets.Clear();
             pushedBodies.Clear();

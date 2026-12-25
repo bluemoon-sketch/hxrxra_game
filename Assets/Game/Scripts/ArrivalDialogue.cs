@@ -20,7 +20,7 @@ namespace Ponyeo {
         public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys, LinenCheese, MatronEscape, InspectFuseLock, CutFuseLock, BothFuses,
             DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint, NeuroSpider, OxygenDefeated, CrawlerEscaped, ScopeReset, Luminol, WatcherChallenge, WatcherStone, WatcherBravado, WatcherStartled, WatcherDoubt, InspectChain, FilmChallenge, Crescent, MarkDoors, ScopeBarricade,
             MusicBox, ChildEscaped, FlowerGame, Mannequins, LeeDraft, MedicineFigures, LandingBeds, Elevator, WatcherGlance, RoomOrder,
-            FlowerFarewell, WalletMemory, WalletFound, TraitorHint, TraitorRooms, ScapegoatHint, ScapegoatRooms }
+            FlowerFarewell, WalletMemory, WalletFound, TraitorHint, TraitorRooms, ScapegoatHint, ScapegoatRooms, LeaveCT }
         // 한 감정으로 이어지는 독백은 표정을 한 번만 정한다.
         static (string speaker,string text,int face)[] HororaLines(int face,params string[] texts)
             =>System.Array.ConvertAll(texts,text=>(Hero,text,face));
@@ -426,7 +426,7 @@ namespace Ponyeo {
             Scene.MissingSuhyeon=>missingSuhyeon.Length,
             Scene.WatcherStartled or Scene.WatcherChallenge or Scene.WatcherDoubt=>1,
             Scene.ScopeBarricade or Scene.MusicBox or Scene.Elevator or Scene.FlowerFarewell=>2,
-            Scene.ChildEscaped or Scene.FlowerGame or Scene.Mannequins=>1,
+            Scene.ChildEscaped or Scene.FlowerGame or Scene.Mannequins or Scene.LeaveCT=>1,
             Scene.MedicineFigures or Scene.TraitorHint or Scene.TraitorRooms or Scene.ScapegoatHint or Scene.ScapegoatRooms=>1,
             Scene.WatcherStone=>watcherStone.Length,
             Scene.WatcherGlance=>watcherGlance.Length,
@@ -514,6 +514,7 @@ namespace Ponyeo {
                 Scene.TraitorRooms=>(Hero,"소아청소년과와 내과에서, 자세가 다른 마네킹을 찾아야 해.",Serious),
                 Scene.ScapegoatHint=>(Hero,"한 마네킹만 자세가 같다는 뜻이 아닐까?",Curious),
                 Scene.ScapegoatRooms=>(Hero,"양쪽 방에서 똑같은 모양의 마네킹을 찾아야 해!",Serious),
+                Scene.LeaveCT=>(Hero,"일단 열쇠를 얻었으니 사진사 아저씨는 촬영하게 두고,\n빠져나가자!",Smile),
                 Scene.Mannequins=>(Hero,"웬 마네킹들이... 여기 병원이잖아.\n불안불안한데...",Worried),
                 Scene.ChildEscaped=>(Hero,"우서?? 너 잡히면 한번 봐!",Angry),
                 Scene.FlowerGame=>(Hero,"아라... 저 자세는?!",Curious),

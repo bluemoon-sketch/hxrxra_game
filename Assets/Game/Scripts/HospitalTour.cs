@@ -430,6 +430,7 @@ namespace Ponyeo {
             if(opening&&opening.BlocksInput){opening.Frame(ReadControls);return;}
             if(!ReadControls)return;
             if(neuroPick!=null){NeuroChoiceInput(k);return;}
+            if(!BlockInput&&CheckDressingRoute())return;
             if(!InSequence&&!Hidden&&HandleInventory(k))return;
             if((!InSequence||Hidden)&&HandleMenu(k))return;
             if(InSequence)return;

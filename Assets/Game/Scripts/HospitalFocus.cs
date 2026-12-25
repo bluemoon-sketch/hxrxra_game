@@ -179,6 +179,7 @@ namespace Ponyeo {
             if(TryBloodChip(false))Offer(FocusKind.Chip,floatingChip.transform);
             if(TryMapPickup(false))Offer(FocusKind.Map,MapTarget);
             FindWallet();
+            FindDressingKey();
             if(TryStaffBadge(false))Offer(FocusKind.Badge,deskBadge.transform);
             FindGuardKeys();
             FindThoracicItems();
