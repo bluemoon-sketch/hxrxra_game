@@ -67,7 +67,7 @@ namespace Ponyeo {
         static Rect PowerButton(int i)=>TerminalRect(123+266*(i%3),517+224*(i/3),244,202);
 
         void UpdatePowerPad(Keyboard k){
-            if(k.escapeKey.wasPressedThisFrame){ClosePowerPad();return;}
+            if(BackPressed(k)){ClosePowerPad();return;}
             char key=ReadPadKey(k,PowerButton);
             if(key==' ')return;
             PressPowerKey(key);

@@ -283,21 +283,7 @@ public static class HaewolBuilder {
                 box.size=new Vector3(w,h,.096f);box.center=new Vector3(sign*w*.5f,h*.5f,0);
             }
         }
-        if(i==1){
-            // Static landing only. Reuse the Rodin steel panels from the motor door.
-            var landing=Node("Elevator 02F",f).transform;
-            landing.localPosition=new Vector3(16,.026f,16.75f);
-            landing.localRotation=Quaternion.Euler(0,90,0);
-            var slider=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Game/Resources/WardClutter/Models/PowerSlider.fbx");
-            var steel=AssetDatabase.LoadAssetAtPath<Material>("Assets/Game/Resources/WardClutter/PowerSlider.mat");
-            for(int side=-1;side<=1;side+=2){
-                var pivot=Node("Steel panel",landing).transform;
-                pivot.localPosition=Vector3.right*(side*.518f);
-                pivot.localScale=new Vector3(side*1.036f/.784f,1,1);
-                var panel=(GameObject)PrefabUtility.InstantiatePrefab(slider,pivot);
-                foreach(var r in panel.GetComponentsInChildren<Renderer>())r.sharedMaterial=steel;
-            }
-        }else{
+        if(i!=1){
             var chair=new Vector3(.78f,1,.98f);
             var monitor=new Vector3(.62f,1.44f,.55f);
             Place(f,"Wheelchair",new Vector3(-2.35f,0,4.8f),138,1,chair);

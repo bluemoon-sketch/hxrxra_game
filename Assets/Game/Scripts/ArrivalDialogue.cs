@@ -19,7 +19,7 @@ namespace Ponyeo {
         static readonly int[] faces={Curious,Smile,Smile,Serious,Serious};
         public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys, LinenCheese, MatronEscape, InspectFuseLock, CutFuseLock, BothFuses,
             DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint, NeuroSpider, OxygenDefeated, CrawlerEscaped, ScopeReset, Luminol, WatcherChallenge, WatcherStone, WatcherBravado, WatcherStartled, WatcherDoubt, InspectChain, FilmChallenge, Crescent, MarkDoors, ScopeBarricade,
-            MusicBox, ChildEscaped, FlowerGame }
+            MusicBox, ChildEscaped, FlowerGame, Mannequins, LeeDraft, MedicineFigures, LandingBeds, Elevator }
         // 한 감정으로 이어지는 독백은 표정을 한 번만 정한다.
         static (string speaker,string text,int face)[] HororaLines(int face,params string[] texts)
             =>System.Array.ConvertAll(texts,text=>(Hero,text,face));
@@ -37,18 +37,28 @@ namespace Ponyeo {
             "손전등이 왜 꺼진거람?",
             "일단 손전등을 다시 켜자.");
         static readonly (string speaker,string text,int face)[] neuroHint=HororaLines(Serious,
-            "이 물건들, 원래 위치 기억나...? 일단 나는 기억 안 나.",
-            "손전등을 껐다 켜볼까?");
+            "물건들을 원래대로 돌려놓으라구?\n저기, 이 물건들, 원래 위치 기억나...?",
+            "손전등을 다시 껐다 켜볼까...?");
         static readonly (string speaker,string text,int face)[] scopeReset=HororaLines(Serious,
             "그냥 부서버릴까...",
             "아냐아냐, 비밀번호를 찾아보자.");
         static readonly (string speaker,string text,int face)[] missingSuhyeon=HororaLines(Worried,
             "실종자라니... 역시 이 병원, 뭔가 있어.",
             "포녀가 걱정 돼. 제발 무사해 줘...");
+        static readonly (string speaker,string text,int face)[] leeDraft={
+            (Hero,"변이...? 게다가 미성년자도 있어?",Worried),
+            (Hero,"그리고, 또 남궁후 이사장이라는 사람이야.",Worried),
+            (Hero,"이 사람들, 병원에서 무슨 짓을 벌인거야, 대체!",Angry)
+        };
         static readonly (string speaker,string text,int face)[] trialRecruitment={
             (Hero,"임상시험 사례비를 480만원이나?",Curious),
             (Hero,"너무 수상하잖아.",Serious),
             (Hero,"아까 불법 임상시험 글을 읽어서 그런가?",Serious)
+        };
+        static readonly (string speaker,string text,int face)[] landingBeds={
+            (Hero,"저기요, 선생님들? 다들 고정되신 거죠?\n못 움직이시는 거 맞죠?",Worried),
+            (Hero,"지나갑니다...?",Worried),
+            (Hero,"일단 2층의 지도가 필요해.\n근처를 찾아보자.",Serious)
         };
         static readonly (string speaker,string text,int face)[] stairCollapse={
             (Hero,"막혔네... 한 번에 보내주는 꼴을 못봤어.",Serious),
@@ -388,14 +398,17 @@ namespace Ponyeo {
         }
 #endif
         int Count=>Current switch{
+            Scene.LandingBeds=>landingBeds.Length,
             Scene.StairCollapse=>stairCollapse.Length,
             Scene.KnightPickup=>1,
             Scene.DutyLog=>dutyLog.Length,
             Scene.TrialRecruitment=>trialRecruitment.Length,
+            Scene.LeeDraft=>leeDraft.Length,
             Scene.MissingSuhyeon=>missingSuhyeon.Length,
             Scene.WatcherStartled or Scene.WatcherChallenge or Scene.WatcherDoubt=>1,
-            Scene.ScopeBarricade or Scene.MusicBox=>2,
-            Scene.ChildEscaped or Scene.FlowerGame=>1,
+            Scene.ScopeBarricade or Scene.MusicBox or Scene.Elevator=>2,
+            Scene.ChildEscaped or Scene.FlowerGame or Scene.Mannequins=>1,
+            Scene.MedicineFigures=>1,
             Scene.WatcherStone=>watcherStone.Length,
             Scene.FilmChallenge=>filmChallenge.Length,
             Scene.WatcherBravado=>watcherBravado.Length,
@@ -459,16 +472,22 @@ namespace Ponyeo {
         }
         void Display(){
             var (name,text,cell)=Current switch{
+                Scene.LandingBeds=>landingBeds[Line],
+                Scene.Elevator=>Line==0?(Hero,"3층까지 바하로 올라가서 구출한다!",Smile)
+                    :(Hero,"라는 엔딩은 역시 없겠죠?",Worried),
                 Scene.StairCollapse=>stairCollapse[Line],
                 Scene.KnightPickup=>(Hero,"이건 대체 어디 쓰는걸까...",Curious),
                 Scene.DutyLog=>dutyLog[Line],
                 Scene.TrialRecruitment=>trialRecruitment[Line],
+                Scene.LeeDraft=>leeDraft[Line],
                 Scene.MissingSuhyeon=>missingSuhyeon[Line],
                 Scene.FilmChallenge=>filmChallenge[Line],
                 Scene.WatcherStartled=>(Hero,"깜짝 놀랐잖아요, 개야!",Angry),
                 Scene.WatcherChallenge=>(Hero,"오늘도 한명 더 올라갑니다, 주님! 하이얍~!",Angry),
                 Scene.ScopeBarricade=>Line==0?(Hero,"어휴, 이제 완벽해!",Smile):(Hero,"어디 보자, 내가 어디서 왔더라...",Curious),
-                Scene.MusicBox=>Line==0?(Hero,"오르골 너무 소름끼쳐!",Worried):(Hero,"당장 꺼야겠어.",Serious),
+                Scene.MusicBox=>Line==0?(Hero,"오르골 소리가 너무 소름끼쳐...!",Worried):(Hero,"당장 꺼버리자.",Serious),
+                Scene.MedicineFigures=>(Hero,"잠깐, 여기에 이런 것들이 있었던가?",Curious),
+                Scene.Mannequins=>(Hero,"웬 마네킹들이... 여기 병원이잖아.\n불안불안한데...",Worried),
                 Scene.ChildEscaped=>(Hero,"우서?? 너 잡히면 한번 봐!",Angry),
                 Scene.FlowerGame=>(Hero,"아라... 저 자세는?!",Curious),
                 Scene.WatcherStone=>watcherStone[Line],

@@ -85,6 +85,40 @@ namespace Ponyeo {
             return sketches[glyph]=p.Finish("Map - room sketch "+glyph);
         }
 
+        static readonly Texture2D[] numbers=new Texture2D[10];
+        public static Texture2D Number(int digit){
+            if(numbers[digit])return numbers[digit];
+            var pen=new Pen(32,44);
+            TraceNumber(pen,digit);
+            return numbers[digit]=pen.Finish("Map - number "+digit);
+        }
+        static void TraceNumber(Pen p,int digit){
+            switch(digit){
+                case 1:
+                    p.Line(ink,4, 6,14, 12,10, 19,5, 17,22, 16,39);
+                    break;
+                case 2:
+                    p.Line(ink,4, 5,13, 8,8, 14,5, 21,5, 26,10, 25,17, 20,24, 5,38, 17,36, 28,36);
+                    break;
+                case 4:
+                    p.Line(ink,4, 18,4, 11,14, 4,25, 15,24, 29,23);
+                    p.Line(ink,4, 23,11, 22,24, 21,40);
+                    break;
+                case 7:
+                    p.Line(ink,4, 4,8, 15,6, 28,5, 19,18, 13,29, 9,40);
+                    p.Line(ink,3, 10,23, 23,21);
+                    break;
+                case 8:
+                    p.Line(ink,4, 17,20, 9,15, 8,10, 13,5, 20,4, 25,8, 24,14, 17,20,
+                        8,26, 5,32, 8,37, 15,39, 23,37, 26,32, 24,26, 16,20);
+                    break;
+                case 9:
+                    p.Line(ink,4, 25,13, 21,6, 16,5, 9,7, 5,14, 6,20, 11,24, 18,23, 24,16, 25,11, 23,22, 17,33, 10,40);
+                    break;
+                default: throw new System.ArgumentOutOfRangeException(nameof(digit));
+            }
+        }
+
         // Replay the actual stroke order. Only the active drawing needs a writable texture.
         public sealed class Sketch {
             public readonly int glyph;
@@ -92,12 +126,13 @@ namespace Ponyeo {
             readonly System.Collections.Generic.List<int> trail=new();
             readonly Color32[] pixels;
             int drawn;
-            public Sketch(int glyph){
+            public Sketch(int glyph,bool number=false){
                 this.glyph=glyph;
-                var pen=new Pen(52,54,trail);
+                var pen=number?new Pen(32,44,trail):new Pen(52,54,trail);
                 texture=pen.Finish("Map - drawing",true);
                 pixels=new Color32[texture.width*texture.height];
-                Trace(pen,glyph);
+                if(number)TraceNumber(pen,glyph);
+                else Trace(pen,glyph);
             }
             public void Advance(float progress){
                 int end=Mathf.RoundToInt(Mathf.Clamp01(progress)*trail.Count);

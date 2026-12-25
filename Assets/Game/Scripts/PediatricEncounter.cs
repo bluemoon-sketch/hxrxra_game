@@ -10,12 +10,12 @@ namespace Ponyeo {
 
         void CheckPediatricScare(){
             if(pediatricScare>=PediatricStage.Escaped||!musicBox||!musicBox.isActiveAndEnabled)return;
-            if(!musicBox.Winding)musicBox.WindUp();
             if(player.Busy||EatingCheese)return;
             if(pediatricScare==PediatricStage.Fresh){
                 StartCoroutine(HearMusicBox());
                 return;
             }
+            if(!musicBox.Winding)musicBox.WindUp();
             var delta=player.transform.position-musicBox.transform.position;
             if(delta.z<0&&delta.x*delta.x+delta.z*delta.z<1.82f*1.82f)
                 StartCoroutine(ChildAmbush());
@@ -32,14 +32,32 @@ namespace Ponyeo {
             var lamp=player.flashlight;
             float power=lamp.intensity;
             try{
-                // Let the glass hit the floor before cutting to the moving horses.
-                yield return Shot(.83f,u=>body.rotation=Quaternion.Slerp(start,face,Soft(u)));
+                player.SetCrouch(false);
+                player.SetPlayerVisible(true);
+                player.Flinch();
+                var wide=new Vector3(-11.39f,1.55f,35.24f);
+                var ceiling=new Vector3(-12.13f,2.04f,38.68f);
+                lamp.enabled=true;
+                lamp.intensity=2.7f;
+                yield return ChildReaction(Resources.Load<Texture2D>("HororaArarak"),.5f,u=>{
+                    flinch=Soft(u*5)*(1-Soft((u-.42f)/.58f));
+                    FilmShot(wide,ceiling,61,1.8f*(1-Soft(u*2)));
+                });
+                flinch=0;
+                musicBox.WindUp();
+                player.Animate("Idle",.12f);
+                yield return Shot(2,u=>body.rotation=Quaternion.Slerp(start,face,Soft((u-.28f)/.72f)));
                 player.yaw=face.eulerAngles.y;
                 player.pitch=12;
-                lamp.enabled=true;
-                lamp.intensity=.78f;
-                void Close(float u)=>FilmShot(box+new Vector3(-.38f+.13f*u,.18f,-.62f+.11f*u),box,34);
-                yield return Shot(.86f,Close);
+                // Clear the pigtails, then settle at the height of the carousel.
+                var close=box+new Vector3(-.25f,.18f,-.51f);
+                yield return Shot(5,u=>{
+                    float dolly=Soft(u);
+                    var eye=Vector3.Lerp(wide,close,dolly)+new Vector3(.55f,.86f,0)*Sin(PI*dolly);
+                    var look=Vector3.Lerp(ceiling,box,Soft(u*1.48f));
+                    lamp.intensity=Lerp(2.7f,.78f,Soft((dolly-.68f)/.32f));
+                    FilmShot(eye,look,Lerp(61,34,dolly));
+                });
                 opening.Begin(player,ArrivalDialogue.Scene.MusicBox);
                 while(opening.BlocksInput){
                     if(opening.Line==1){
@@ -51,6 +69,7 @@ namespace Ponyeo {
                 }
                 pediatricScare=PediatricStage.Wound;
             }finally{
+                flinch=0;
                 view.fieldOfView=lens;
                 lamp.intensity=power;
                 lamp.enabled=player.lightOn;
@@ -60,7 +79,8 @@ namespace Ponyeo {
         }
 
         // Screen-space marks follow the head, independent of the room's light level.
-        IEnumerator ChildReaction(bool question,float duration,System.Action<float> pose){
+        IEnumerator ChildReaction(Texture2D sticker,float duration,System.Action<float> pose){
+            bool question=!sticker;
             var overlay=new GameObject("Reaction",typeof(Canvas)).GetComponent<Canvas>();
             overlay.transform.SetParent(transform,false);
             overlay.renderMode=RenderMode.ScreenSpaceOverlay;
@@ -82,8 +102,8 @@ namespace Ponyeo {
                 rect.sizeDelta=Vector2.one*166;
             }else{
                 var bubble=rect.gameObject.AddComponent<RawImage>();
-                bubble.texture=yelpBubble;
-                aspect=(float)yelpBubble.width/yelpBubble.height;
+                bubble.texture=sticker;
+                aspect=(float)sticker.width/sticker.height;
                 rect.sizeDelta=new Vector2(178,178/aspect);
             }
             try{
@@ -138,7 +158,7 @@ namespace Ponyeo {
                 player.Animate("Idle",.09f);
                 musicBox.Jam();
                 lamp.intensity=1.55f;
-                yield return ChildReaction(true,.5f,u=>{
+                yield return ChildReaction(null,.5f,u=>{
                     body.rotation=aim*Quaternion.Euler(0,-24*Soft(u),0);
                     FilmShot(stand+new Vector3(1.31f,1.45f,1.45f),stand+Vector3.up*1.44f,43-4*u);
                 });
@@ -151,50 +171,68 @@ namespace Ponyeo {
                 var initial=body.rotation;
                 var recoil=Quaternion.LookRotation(-rush);
                 player.SetPlayerVisible(false);
-                lamp.enabled=false;
-                yield return Shot(.43f,u=>{
-                    float drive=Pow(Clamp01((u-.28f)/.72f),1.45f);
+                var lunge=girl.clips["Lunge"];
+                lunge.speed=0;
+                FilmSound("Foley/NeuroFigureSting",.38f);
+                // Snap out of the dark, then hold on the animated face for half a second.
+                yield return Shot(.64f,u=>{
+                    float t=u*.64f;
+                    float drive=Soft(t/.14f);
                     girl.transform.position=Vector3.Lerp(dark,hit,drive);
-                    body.rotation=Quaternion.Slerp(initial,recoil,Soft(u));
-                    FilmShot(stand+new Vector3(.32f,1.04f,.28f),
-                        Vector3.Lerp(dark,hit,drive)+Vector3.up*(1-.1f*Sin(PI*u)),49);
-                    lamp.enabled=u>.38f;
-                    lamp.intensity=.15f+.72f*Sin(PI*u);
+                    body.rotation=Quaternion.Slerp(initial,recoil,drive);
+                    lunge.time=.18f+.18f*drive+.14f*Soft((t-.14f)/.5f);
+                    girl.clips.Sample();
+                    var skull=girl.head;
+                    var center=skull.TransformPoint(0,.072f,.09f);
+                    float distance=Lerp(2.25f,.31f,drive)-.042f*Soft((t-.14f)/.5f);
+                    // The child's head hangs down at the start of Lunge. Follow the
+                    // approach axis until she raises her face, keeping the lens above the floor.
+                    var axis=Vector3.Slerp(rush,skull.forward,Soft((drive-.62f)/.38f));
+                    var eye=center+axis*distance+Vector3.up*.016f;
+                    lamp.intensity=distance*distance*(.09f+1.55f*drive);
+                    FilmShot(eye,center,48,2.6f*drive*(1-Soft((t-.14f)/.22f)));
                 });
                 player.SetPlayerVisible(true);
-                player.Flinch();
+                player.Animate("Idle",.04f);
+                tumble=new HororaTumble(player,holdingTool:player.Tool!=0);
                 FilmSound("Foley/PunchHitB",.47f);
-                lamp.enabled=true;
                 lamp.intensity=2.65f;
-                var bend=At(-11.91f,37.18f);
-                bool running=false;
+                bool running=false,landed=false;
                 if(!door.Open)PushDoor(door,1,cues,.34f);
-                yield return ChildReaction(false,.67f,u=>{
-                    float kick=1-Soft(u*2);
-                    flinch=Soft(u*6)*(1-Soft((u-.31f)/.69f));
-                    body.position=Vector3.Lerp(stand,back,1-Pow(1-Clamp01(u*1.27f),3));
-                    if(u>.34f&&!running){girl.Act("Rush",1.82f,.10f);running=true;}
-                    if(running)girl.RunTo(Vector3.Lerp(hit,bend,Pow((u-.34f)/.66f,1.55f)));
-                    FilmShot(At(-12.98f,36.79f)+Vector3.up*1.14f,
-                        Vector3.Lerp(body.position,girl.transform.position,.40f)+Vector3.up*1.05f,52+6*u,3*kick);
+                var threshold=At(-11.6f,35.21f);
+                yield return ChildReaction(yelpBubble,1.05f,u=>{
+                    float t=tumbleTime=u*1.05f;
+                    float down=Soft(t/.5f);
+                    body.position=Vector3.Lerp(stand,back,1-Pow(1-Clamp01(t/.52f),2));
+                    if(!landed&&t>=.44f){
+                        landed=true;
+                        FilmSound("Foley/HororaTumble",.78f);
+                    }
+                    if(t>.15f&&!running){girl.Act("Rush",1.82f,.075f);running=true;}
+                    if(running){
+                        float run=(t-.15f)/.90f;
+                        girl.RunTo(Vector3.Lerp(hit,threshold,run)-Vector3.right*(.46f*Sin(PI*run)));
+                    }
+                    float jolt=2*(1-Soft(t/.17f))+2.4f*Exp(-12*Abs(t-.45f));
+                    var target=body.position+Vector3.up*(1.08f-.53f*down)+rush*(.30f*down);
+                    // Cut inside the child's escape path so she cannot obscure the landing.
+                    if(t<.23f)FilmShot(At(-12.86f,36.91f)+Vector3.up*1.23f,target,54,jolt);
+                    else FilmShot(At(-11.40f,36.28f)+Vector3.up*(1.42f-.23f*down),target,59-9*down,jolt);
                 });
-                flinch=0;
-                player.Animate("Idle",.09f);
-                var threshold=At(-11.6f,35.33f);
                 var corner=At(-11.54f,33.93f);
                 var gone=At(-9.48f,33.71f);
                 void ExitShot(float u){
-                    FilmShot(At(-11.82f,38.65f-u*.6f)+Vector3.up*1.27f,
-                        At(-11.61f+.36f*u,35.22f)+Vector3.up*.92f,48-8*u);
+                    FilmShot(At(-11.82f,38.15f-u*.28f)+Vector3.up*.91f,
+                        At(-11.61f+.53f*u,35.22f)+Vector3.up*.83f,40-5*u);
                 }
-                yield return Shot(1.13f,u=>{
-                    body.rotation=Quaternion.Slerp(recoil,Quaternion.Euler(0,198,0),Soft(u*2.1f));
-                    girl.RunTo(u<.35f?Vector3.Lerp(bend,threshold,u/.35f):
-                        u<.61f?Vector3.Lerp(threshold,corner,(u-.35f)/.26f):Vector3.Lerp(corner,gone,(u-.61f)/.39f));
+                // By the reverse cut she is already through the door. Horora gets up off-camera.
+                yield return Shot(.73f,u=>{
+                    tumbleTime=1.05f+.73f*u;
+                    girl.RunTo(u<.39f?Vector3.Lerp(threshold,corner,u/.39f):Vector3.Lerp(corner,gone,(u-.39f)/.61f));
                     ExitShot(u);
                 });
                 girl.gameObject.SetActive(false);
-                yield return new WaitForSeconds(.5f);
+                yield return Shot(.5f,u=>tumbleTime=1.78f+.5f*u);
                 var echo=new GameObject("Child beyond the door");
                 echo.transform.SetParent(floor,false);
                 echo.transform.position=gone+Vector3.up;
@@ -205,17 +243,24 @@ namespace Ponyeo {
                 sound.rolloffMode=AudioRolloffMode.Linear;
                 sound.PlayOneShot(laugh,.78f);
                 Destroy(echo,laugh.length+.2f);
-                yield return Shot(1.22f,u=>ExitShot(1+u*.25f));
+                yield return Shot(1.22f,u=>{
+                    tumbleTime=2.28f+1.22f*u;
+                    body.rotation=Quaternion.Slerp(recoil,Quaternion.Euler(0,198,0),Soft((u-.28f)/.72f));
+                    ExitShot(1+u*.25f);
+                });
+                tumble=null;
                 player.yaw=198;
                 player.pitch=6;
                 FilmShot(At(-11.59f,35.92f)+Vector3.up*1.36f,back+Vector3.up*1.29f,42);
                 opening.Begin(player,ArrivalDialogue.Scene.ChildEscaped);
                 while(opening.BlocksInput)yield return null;
                 pediatricScare=PediatricStage.Escaped;
+                progress.pediatricScare=(int)pediatricScare;
+                MarkProgressChanged();
             }finally{
                 if(girl)Destroy(girl.gameObject);
                 player.SetPlayerVisible(true);
-                flinch=0;
+                tumble=null;
                 cam.fieldOfView=lens;
                 lamp.intensity=power;
                 lamp.enabled=player.lightOn;

@@ -24,11 +24,14 @@ namespace Ponyeo {
         public int map,staffBadge,parkBadge,cheese,linenCheese,ultrasoundCheese,rustyExamKey,lab;
         public string records;
         public int pharmacy,storageRoute,clinicPeek,clinicCross,knownHallBlocks,roomMarks,washrooms;
+        public int numberedMarks; // Same glyph bits as roomMarks. Older saves start with no answers.
         public int sujin,badgeBeforeSujin,mirror,clinicSafe,trialSafe;
         public int fuseCase,generatorFuse,fuses,installedFuses,main;
         public int bowlFilled,bloodChip,knight,corridorGrip,landingBeds,patientGimmick,wardenGone;
         public int neurology,neuroSpider,thoracic,burstTubes,filmDoor,watcher,defeatedUpper,lounge,recoveryDoors;
-        public int pediatricScare;
+        public int pediatricScare,mannequinRounds;
+        public int mannequinPair; // 0 before entry, 1-8 matching slot, -1 solved.
+        public bool childDrawing,secondFloorMap,secondFloorMapOpened;
         public DoorId[] knownLocks,releasedDoors,inspectedTerminals;
         public bool hasTerminalHistory;
         public Patient[] patients;

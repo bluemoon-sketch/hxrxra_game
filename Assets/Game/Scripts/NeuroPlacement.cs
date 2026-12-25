@@ -158,7 +158,7 @@ namespace Ponyeo {
 
         void NeuroChoiceInput(Keyboard k){
             if(BlockInput)return;
-            if(!player.lightOn||k.escapeKey.wasPressedThisFrame||Mouse.current?.rightButton.wasPressedThisFrame==true){
+            if(!player.lightOn||BackPressed(k)){
                 EndChoice(false);
                 return;
             }

@@ -1047,17 +1047,18 @@ def blend_mobile_knuckles(root,tailor):
     raw[changed]+=shift[changed]@frame.T*.001
     write(key,'Vertices',raw)
 
-def relaxed_hand(root,tailor):
+def free_hand(root,tailor,running=False):
     # These five digits are skinned to Hand.L as a rigid grip. Reuse the
     # smartphone morph's vertex ranges, leaving that pose and the grip intact.
     from copy import deepcopy
     objects=child(root,'Objects').elems
     links=child(root,'Connections').elems
+    source,target=(b'RelaxedHand',b'RunningHand') if running else (b'MobileGrip',b'RelaxedHand')
     def copy_key(kind):
-        src=next(o for o in objects if o.props[2]==kind and o.props[1].startswith(b'MobileGrip\0'))
+        src=next(o for o in objects if o.props[2]==kind and o.props[1].startswith(source+b'\0'))
         obj=deepcopy(src)
         obj.props[0]=max(o.props[0] for o in objects)+1
-        obj.props[1]=obj.props[1].replace(b'MobileGrip',b'RelaxedHand')
+        obj.props[1]=obj.props[1].replace(source,target)
         objects.append(obj)
         return obj,deepcopy(next(c for c in links if c.props[1]==src.props[0] and c.props[0]==b'OO'))
     shape,geometry=copy_key(b'Shape')
@@ -1079,15 +1080,19 @@ def relaxed_hand(root,tailor):
     v=np.array([0.,-1.,0.])
     axes=np.array([u,v,np.cross(v,u)])
     wrist=np.array([381,-10,874])
-    # Centre the knuckles and relax the bulge of the thumb pad.
-    palm=groups[0]
-    local=(p[palm]-wrist)@axes.T
-    local[:,1]-=np.linspace(0,9,8).repeat(28)
-    local[:,2]*=.86
-    # The torch is carried in a reverse grip. Turn the fingers in the
-    # morph, so the lowered forearm and its sleeve stay near bind roll.
-    local[:,2]-=np.linspace(0,6,8).repeat(28)
-    p[palm]=wrist+local@axes
+    if running:
+        # Keep the relaxed wrist and knuckle surface during the crossfade.
+        p[ids]+=coords(shape)
+    else:
+        # Centre the knuckles and relax the bulge of the thumb pad.
+        palm=groups[0]
+        local=(p[palm]-wrist)@axes.T
+        local[:,1]-=np.linspace(0,9,8).repeat(28)
+        local[:,2]*=.86
+        # The torch is carried in a reverse grip. Turn the fingers in the
+        # morph, so the lowered forearm and its sleeve stay near bind roll.
+        local[:,2]-=np.linspace(0,6,8).repeat(28)
+        p[palm]=wrist+local@axes
     axes[1:]*=-1
     def digit(indices,path,radii,basis):
         for j,pt in enumerate(path):
@@ -1109,9 +1114,20 @@ def relaxed_hand(root,tailor):
         inside=2+np.cumsum(np.sin(bend))*length/20
         offset=(j-1.5)*(15.6+1.6*t)+1.5
         radii=np.interp(t,[0,.12,.32,.48,.69,.82,.91,.97,1],[6,8,7.7,7.65,7,6.7,6.4,5,2])
+        if running:
+            # A loose fist. Progressively tuck the last two fingers toward
+            # the palm and keep the first phalanges together.
+            along,inside=spline([(47,2),(55,2),(62,3),(68,6),(73,12),
+                                 (77,20),(78,26),(76,32),(71,37),(63,40),(56,40)],2).T
+            along=47+(along-47)*[1,1.06,.99,.83][j]
+            inside*=np.array([1,1.04,.98,.87])[j]
+            offset=(j-1.5)*(15.3-1.9*t)+1.1
         digit(indices,np.stack([along,offset,inside],axis=1),radii*[1,1,.94,.84][j],np.array([0.,1.,0.]))
     thumb=spline([(15,-4,6),(23,-13,10),(30,-20,13),(39,-26,17),
                   (48,-30,20),(57,-32,23),(65,-32,26),(71,-31,28),(74,-30,29)],2)
+    if running:
+        thumb=spline([(15,-4,6),(22,-12,11),(29,-18,16),(36,-23,22),
+                      (44,-26,28),(51,-27,35),(56,-26,41),(60,-22,47),(62,-18,51)],2)
     digit(groups[5],thumb,np.interp(range(17),[0,3,6,10,13,15,16],[9,12,11,9,8,6,3]),np.array([1.,0.,0.]))
     write(shape,'Vertices',(p[ids]-rest)*.001)
 
@@ -1416,7 +1432,8 @@ def finish(source,dest):
     bangs=slice(len(head)-2-len(portrait.p)+portrait.brow_end,-2)
     head[bangs]=.60-.46*np.clip((coords(body)[bangs,2]-1560)/45,0,1)
     edge_colour(body,head)
-    relaxed_hand(root,tailor)
+    free_hand(root,tailor)
+    free_hand(root,tailor,running=True)
     tail_follow(root)
     fit_wrists(tailor)
     blend_mobile_knuckles(root,tailor)

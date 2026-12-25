@@ -171,7 +171,7 @@ namespace Ponyeo {
         void TitleInput(Keyboard k){
             if(startRequested)return;
             if(page!=0){
-                if(k.escapeKey.wasPressedThisFrame)Back();
+                if(BackPressed(k))Back();
                 else if(MenuPromptOpen)MenuPromptKeys(k);
                 else if(page==3)SettingKeys(k);
                 return;

@@ -67,7 +67,7 @@ namespace Ponyeo {
         }
         void UpdateSurvivalGuide(Keyboard k){
             if(k==null)return;
-            if(k.escapeKey.wasPressedThisFrame)CloseSurvivalGuide();
+            if(BackPressed(k))CloseSurvivalGuide();
             else if(k.leftArrowKey.wasPressedThisFrame)ChangeGuidePage(-1);
             else if(k.rightArrowKey.wasPressedThisFrame)ChangeGuidePage(1);
         }

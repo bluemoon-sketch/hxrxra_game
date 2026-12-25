@@ -44,7 +44,8 @@ namespace Ponyeo {
         void PlayItemPickup(ItemView view,int amount=0){
             var item=InventoryItem(view);
             PlayPickupSound();
-            NotifyAcquisition(amount>0?$"{item.name} {amount}개":item.name,item.icon,item.uv,view==ItemView.Pawn);
+            string unit=view==ItemView.Cheese?"알":"개";
+            NotifyAcquisition(amount>0?$"{item.name} {amount}{unit}":item.name,item.icon,item.uv,view==ItemView.Pawn);
         }
 
         void NotifyAcquisition(string itemName,Texture2D icon,Rect uv,bool pawn=false,RecordId? record=null){
@@ -176,7 +177,7 @@ namespace Ponyeo {
                 ItemView.Badge=>(badgeName,badgeArt,badgeFront,view),
                 ItemView.ParkBadge=>(parkBadgeName,parkArt,badgeFront,view),
                 ItemView.Fuse=>("퓨즈",Resources.Load<Texture2D>("Doors/FuseIcon"),full,view),
-                ItemView.Map=>(firstFloorMapName,floorPlan?floorPlan:floorPlan=Resources.Load<Texture2D>("HospitalPlan"),full,view),
+                ItemView.Map=>(level==1?"명숙 병원 2F 약도":firstFloorMapName,CurrentPlan,full,view),
                 ItemView.Torch=>(torchName,player.toolbelt,new Rect(0,0,1f/3,1),view),
                 ItemView.Crowbar=>(crowbarName,player.toolbelt,new Rect(1f/3,0,1f/3,1),view),
                 ItemView.Cutters=>(cuttersName,player.toolbelt,new Rect(2f/3,0,1f/3,1),view),
@@ -205,7 +206,7 @@ namespace Ponyeo {
             if(HasStaffBadge)inventory.Add(InventoryItem(ItemView.Badge));
             if(HasParkBadge)inventory.Add(InventoryItem(ItemView.ParkBadge));
             if(fuseCount>0)inventory.Add(InventoryItem(ItemView.Fuse));
-            if(HasMap)inventory.Add(InventoryItem(ItemView.Map));
+            if(CanViewMap)inventory.Add(InventoryItem(ItemView.Map));
             if(HasSlot(0))inventory.Add(InventoryItem(ItemView.Torch));
             if(HasSlot(1))inventory.Add(InventoryItem(ItemView.Crowbar));
             if(HasSlot(2))inventory.Add(InventoryItem(ItemView.Cutters));
@@ -220,7 +221,7 @@ namespace Ponyeo {
                 UseReader(kind);
                 return;
             }
-            if(kind==ItemView.Map)inventoryMapOpen=true;
+            if(kind==ItemView.Map)OpenFloorMap();
             else BeginItemView(kind);
         }
 
@@ -249,7 +250,7 @@ namespace Ponyeo {
                 return true;
             }
             if(Time.frameCount==resumeFrame)return true;
-            bool back=k.escapeKey.wasPressedThisFrame;
+            bool back=BackPressed(k);
             if(photoOpen&&back){photoOpen=false;return true;}
             if(recordLetterOpen){
                 if(back||k.eKey.wasPressedThisFrame||Down(Key.E)){
@@ -258,7 +259,7 @@ namespace Ponyeo {
                 }
                 if(!toggle)return true;
             }
-            if(inventoryMapOpen&&(back||Down(Key.M))){
+            if(inventoryMapOpen&&HandleMapInput(k)){
                 inventoryMapOpen=false;
                 return true;
             }
@@ -338,7 +339,7 @@ namespace Ponyeo {
                 ItemView.Cheese=>"내 삶의 원동력, 인생의 동반자! 치즈야.\n가장 좋아하는 음식 중 하나라구.",
                 ItemView.CleanExamKey=>"두꺼운 녹이 벗겨진 열쇠야.\n숫자 2가 선명하게 보여.",
                 ItemView.RustyExamKey=>"\"2\" 라고 적힌걸 보니, 제2 진료실의 열쇠 같다.\n녹이 많이 슬어서 그냥 사용했다간\n부러질 것 같아.",
-                ItemView.Map=>"1층의 약도야.\n특이사항이 있으면 직접 마커로 표시할게.",
+                ItemView.Map=>$"{level+1}층의 약도야.\n특이사항이 있으면 직접 마커로 표시할게.",
                 ItemView.Chip when chipState==ChipState.Identified=>"체스 게임의 룩 문양이 그려져 있어.\n사실 체스 잘 몰라, 헤헷.",
                 ItemView.Chip=>"피가 묻어있어.\n어디에 쓰는걸까?",
                 ItemView.Knight=>"체스의 나이트 문양이 새겨진 칩이야.\n계단 잔해에서 주웠어.",
@@ -357,8 +358,7 @@ namespace Ponyeo {
             GUI.Label(new Rect(left,252,width,54),item.name,itemTitle);
             if(item.view is ItemView.Cheese or ItemView.Fuse)
                 SafeText(new Rect(left+width-72,252,72,54),$"× {(item.view==ItemView.Fuse?fuseCount:cheeseCount)}",23,Color.white);
-            SafeRect(new Rect(left+3,321,width-6,1),new Color(.69f,.76f,.81f,.38f));
-            SafeRect(new Rect(left+3,320,52,3),rose);
+            SafeRect(new Rect(left+3,321,width-6,1),new Color(1,1,1,.55f));
             if(description==null)return;
             var body=new Rect(left,348,width,170);
             GUI.color=new Color(0,0,0,.85f);
@@ -370,6 +370,46 @@ namespace Ponyeo {
 
         void DrawEmptyInventory(string message){
             SafeText(new Rect(86,182,1108,456),message,23,new Color(.69f,.76f,.81f));
+        }
+
+        Texture2D hospitalSnapshot,friendsSnapshot,citySnapshot,forestSnapshot;
+        Material printInk;
+        void DrawInventoryBackdrop(){
+            if(Event.current.type!=EventType.Repaint)return;
+            // Use the unprinted left side of the menu art as the desk.
+            GUI.DrawTextureWithTexCoords(uiBounds,pauseArt,new Rect(0,0,.39f,.82f));
+            if(!hospitalSnapshot)hospitalSnapshot=Resources.Load<Texture2D>("InventoryPhotoHospital");
+            if(!friendsSnapshot)friendsSnapshot=Resources.Load<Texture2D>("InventoryPhotoFriends");
+            if(!citySnapshot)citySnapshot=Resources.Load<Texture2D>("InventoryPhotoCity");
+            if(!forestSnapshot)forestSnapshot=Resources.Load<Texture2D>("InventoryPhotoForest");
+            if(!printInk)printInk=sceneAssets.Own(new Material(Resources.Load<Shader>("InventoryPrint")));
+            float right=uiBounds.xMax,bottom=uiBounds.yMax;
+            DrawSnapshot(forestSnapshot,right-88,bottom-95,241,-4,2.6f);
+            DrawSnapshot(hospitalSnapshot,right-195,bottom-188,221,11,1.7f);
+            DrawSnapshot(citySnapshot,right-400,bottom-158,215,-6,.82f);
+            DrawSnapshot(friendsSnapshot,right-332,bottom-76,247,6,1,taped:true);
+            if(!usingReader&&inventoryTab==InventoryTab.Records&&records.Count>0)
+                SafeRect(uiBounds,new Color(.03f,.04f,.06f,.59f));
+        }
+
+        void DrawSnapshot(Texture2D photo,float x,float y,float width,float angle,float exposure,bool taped=false){
+            var saved=GUI.matrix;
+            GUI.matrix=saved*Matrix4x4.TRS(new Vector3(x,y,0),Quaternion.Euler(0,0,angle),Vector3.one);
+            const float border=5;
+            float height=(width-2*border)*photo.height/photo.width;
+            var paper=new Rect(-width/2,-height/2-9,width,height+18);
+            SafeRect(new Rect(paper.x+3,paper.y+4,width,paper.height),new Color(0,0,0,.5f));
+            SafeRect(paper,new Color(.19f,.216f,.234f));
+            var print=new Rect(paper.x+border,paper.y+border,width-2*border,height);
+            printInk.SetFloat("_Exposure",exposure);
+            Graphics.DrawTexture(print,photo,printInk);
+            if(taped){
+                GUI.matrix*=Matrix4x4.TRS(new Vector3(44,paper.y,0),Quaternion.Euler(0,0,-13),Vector3.one);
+                GUI.color=new Color(.21f,.34f,.36f,.7f);
+                DrawMenuTape(new Rect(-42,-8,84,16));
+            }
+            GUI.color=Color.white;
+            GUI.matrix=saved;
         }
 
         void DrawInventory(){

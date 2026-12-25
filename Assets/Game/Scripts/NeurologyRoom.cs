@@ -24,7 +24,7 @@ namespace Ponyeo {
             var recorder=group.Find("EEGRecorder");
             printer=Effect(recorder,"EEGPrint",.72f);
             slip=recorder.Find("EEGSlip").GetComponent<MeshFilter>();
-            if(tour.PrepareNeurology(transform)){
+            if(tour.PrepareNeurology(transform)&&!tour.HasSecondFloorMap){
                 Print(false);
                 elapsed=Feed+Fall+Settle;
                 Advance(elapsed);
@@ -95,8 +95,19 @@ namespace Ponyeo {
             bent=new Vector3[flat.Length];
             // Flattened original EEG print, in recorder space. +Z is the feed direction.
             var t=slip.transform;
-            for(int i=0;i<flat.Length;i++)
-                flat[i]=t.localRotation*Vector3.Scale(t.localScale,flat[i]);
+            // The recorder atlas has fragmented UVs. Fit the plan to the unfolded
+            // sheet before curling it, with the title nearest the printer.
+            var uv=new Vector2[flat.Length];
+            const float length=.30772f,width=length*1127f/1396f;
+            for(int i=0;i<flat.Length;i++){
+                var p=t.localRotation*Vector3.Scale(t.localScale,flat[i]);
+                float across=p.x/.526f;
+                uv[i]=new Vector2(.5f-across,1-p.z/length);
+                p.x=across*width;
+                flat[i]=p;
+            }
+            paper.uv=uv;
+            tour.BindPrintedMap(slip.GetComponent<Renderer>());
             t.localRotation=Quaternion.identity;
             t.localScale=Vector3.one;
             Advance(0);
@@ -140,7 +151,10 @@ namespace Ponyeo {
             paper.RecalculateBounds();
             paper.RecalculateNormals();
             paper.RecalculateTangents();
-            if(land>=1)flat=bent=null;
+            if(seconds>=Feed+Fall+Settle){
+                flat=bent=null;
+                tour.RevealPrintedMap();
+            }
         }
         void OnDestroy(){
             if(paper)Destroy(paper);

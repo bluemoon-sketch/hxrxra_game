@@ -37,7 +37,7 @@ namespace Ponyeo {
             labView=LabView.Sheet;
         }
         void UpdateLabView(Keyboard k){
-            if(k.escapeKey.wasPressedThisFrame){CloseLabView();return;}
+            if(BackPressed(k)){CloseLabView();return;}
             if(labView==LabView.Sheet){
                 ScrollReadingPage(k);
                 return;
@@ -159,23 +159,28 @@ namespace Ponyeo {
         float DrawPageScroll(Rect hit,float offset,float contentHeight){
             if(contentHeight<=hit.height)return 0;
             if(!labScrollArt)labScrollArt=Resources.Load<Texture2D>("Dispensary/LabScroll");
-            // Only the input area uses IMGUI. Both visible parts come from the 1024 x 1536 atlas.
+            offset=PageSlider(hit,offset,contentHeight,out var handle);
+            GUI.DrawTextureWithTexCoords(new Rect(hit.center.x-7,hit.y,14,hit.height),labScrollArt,
+                new Rect(297f/1024,83f/1536,58f/1024,1370f/1536));
+            GUI.DrawTextureWithTexCoords(new Rect(hit.center.x-6,handle.y,12,handle.height),labScrollArt,
+                new Rect(669f/1024,83f/1536,58f/1024,1370f/1536));
+            return offset;
+        }
+        float PageSlider(Rect hit,float offset,float contentHeight,out Rect handle){
             float limit=contentHeight-hit.height;
             float handleHeight=Mathf.Max(32,hit.height*hit.height/contentHeight);
             scrollHandle??=new GUIStyle();
             scrollHandle.fixedHeight=handleHeight;
             offset=GUI.VerticalSlider(hit,Mathf.Clamp(offset,0,limit),0,limit,GUIStyle.none,scrollHandle);
             float y=hit.y+(hit.height-handleHeight)*offset/limit;
-            GUI.DrawTextureWithTexCoords(new Rect(hit.center.x-7,hit.y,14,hit.height),labScrollArt,
-                new Rect(297f/1024,83f/1536,58f/1024,1370f/1536));
-            GUI.DrawTextureWithTexCoords(new Rect(hit.center.x-6,y,12,handleHeight),labScrollArt,
-                new Rect(669f/1024,83f/1536,58f/1024,1370f/1536));
+            handle=new Rect(hit.x,y,hit.width,handleHeight);
             return offset;
         }
 
         static float ReadingHeight(Texture2D sheet)=>sheet?800f*sheet.height/sheet.width:pageHeight;
-        void ScrollReadingPage(Keyboard k,Texture2D sheet=null){
-            float limit=Mathf.Max(0,ReadingHeight(sheet)-windowHeight);
+        void ScrollReadingPage(Keyboard k,Texture2D sheet=null)=>
+            ScrollText(k,Mathf.Max(0,ReadingHeight(sheet)-windowHeight));
+        void ScrollText(Keyboard k,float limit){
             float step=(k.downArrowKey.isPressed?1:0)-(k.upArrowKey.isPressed?1:0);
             pageScroll+=step*Time.unscaledDeltaTime*440;
             if(k.pageDownKey.wasPressedThisFrame)pageScroll+=440;
@@ -194,7 +199,7 @@ namespace Ponyeo {
             pageScroll=DrawPageScroll(new Rect(1050,36,30,windowHeight),pageScroll,height);
             GUI.BeginGroup(new Rect(240,36,800,windowHeight));
             if(sheet)GUI.DrawTexture(new Rect(0,-pageScroll,800,height),sheet);
-            else if(openSheet==RecordId.RoomOrder)DrawOrderNote(pageScroll);
+            else if(openSheet is RecordId.RoomOrder or RecordId.LeeDraft)DrawClinicNote(openSheet.Value,pageScroll);
             else if(openSheet==RecordId.ParkJournal)DrawParkJournal(pageScroll);
             else DrawLabPage(labSlot,pageScroll);
             GUI.EndGroup();

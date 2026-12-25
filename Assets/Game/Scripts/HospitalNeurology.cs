@@ -302,12 +302,8 @@ namespace Ponyeo {
         Transform intruder;
         NeuroSpiderScare ambush;
         IEnumerator NeuroSpider(){
+            bool nested=InSequence;
             InSequence=true;
-            neuroSeen=true;
-            if(ReadControls){
-                progress.neuroSpider=1;
-                MarkProgressChanged();
-            }
             var view=player.view;
             var lamp=player.flashlight;
             float lens=view.fieldOfView,beam=lamp.intensity,range=lamp.range;
@@ -361,9 +357,13 @@ namespace Ponyeo {
                 player.SetPlayerVisible(true);
                 player.ShowEquipment(true);
                 player.PlaceCamera(1);
-                InSequence=false;
+                InSequence=nested;
                 resumeFrame=Time.frameCount;
             }
+            neuroSeen=true;
+            progress.neuroSpider=1;
+            MarkProgressChanged();
+            RevealPrintedMap();
         }
         void PoseNeuroSpider(){
             if(ambush==null)return;
@@ -379,6 +379,8 @@ namespace Ponyeo {
         IEnumerator OpenNeuroDoor(){
             neuroPhase=NeuroPhase.Opening;
             InSequence=true;
+            // Solving without cycling the torch bypasses the usual three-object trigger.
+            if(!neuroSeen)yield return NeuroSpider();
             player.Animate("Idle");
             CutTorch(false);
             bloodNote.gameObject.SetActive(false);

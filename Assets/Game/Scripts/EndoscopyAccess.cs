@@ -151,7 +151,7 @@ namespace Ponyeo {
         }
 
         void UpdateScopePin(Keyboard k){
-            if(k.escapeKey.wasPressedThisFrame){PressClinicKey('\u001b');return;}
+            if(BackPressed(k)){PressClinicKey('\u001b');return;}
             char key=ReadPadKey(k,ScopeButton);
             if(key!=' '){PressClinicKey(key);return;}
             if(k.gKey.wasPressedThisFrame)BrowsePin(InventoryTab.Gallery);

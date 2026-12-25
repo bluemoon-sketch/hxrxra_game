@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         enum FocusKind { None, Board, Neuro, Chip, Pawn, Map, Badge, GuardKey, PediatricKey, CrawlerReward, ExamKey, Lab, Medicine,
-            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push, MusicBox, RoomMark }
+            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push, MusicBox, RoomMark, Mannequins, MedicineFigure, Elevator }
 
         struct Focus {
             public FocusKind kind;
@@ -64,11 +64,19 @@ namespace Ponyeo {
             bool large=kind is FocusKind.Door or FocusKind.Locker;
             float limit=large ? .21f : kind==FocusKind.RoomMark ? .065f : kind==FocusKind.Board ? .10f : .145f;
             float aimDistance=miss;
-            if(miss>limit&&IsPickup(kind)&&bounds.min.y>head.position.y+.18f){
-                // Stretch only the upper half of the pickup area. Rank by the original miss.
+            if(miss>limit&&IsPickup(kind)){
+                // Relax vertical aim only. Keep the original miss for ranking nearby items.
                 var up=cam.transform.up;
                 float above=Vector3.Dot(gap,up);
-                if(above>0)aimDistance=(gap-up*(above*(1-limit/.30f))).magnitude;
+                if(above>0&&bounds.min.y>head.position.y+.18f)
+                    aimDistance=(gap-up*(above*(1-limit/.30f))).magnitude;
+                else if(above<0&&ray.direction.y<-.35f){
+                    // At the pitch limit the reticle still lands well beyond the player's feet.
+                    var offset=bounds.center-player.transform.position;
+                    if(Mathf.Abs(offset.y)<.25f&&offset.sqrMagnitude<=1.15f*1.15f&&
+                       Vector3.Dot(delta,up)>=-.5f*height)
+                        aimDistance=(gap-up*above).magnitude;
+                }
             }
             if(aimDistance>limit+.06f)return;
             showAim=true;
@@ -78,6 +86,73 @@ namespace Ponyeo {
             if(root==previousFocus)score-=hit ? .0008f : .006f;
             if(focus.root&&score>=focus.score)return;
             focus=new Focus{kind=kind,root=root,index=index,mesh=mesh,score=score};
+        }
+
+        BoxCollider mannequins;
+        enum MannequinReaction { None, Inspected, Passed }
+        MannequinReaction mannequinReaction;
+        bool approachingPair;
+        void ClearMannequinPassage(){
+            // Walking from internal medicine toward pediatrics, the left wall is at -Z.
+            foreach(Transform figure in mannequins.transform)
+                figure.gameObject.SetActive(figure.name is "Severed" or "Signal");
+
+            // Keep collision only around the two figures. The outstretched arm is gone too.
+            foreach(var box in mannequins.GetComponents<BoxCollider>())
+                if(box!=mannequins)box.enabled=false;
+            mannequins.center=new Vector3(.04f,.97f,-1.33f);
+            mannequins.size=new Vector3(.8f,1.96f,1.02f);
+        }
+
+        void CheckMannequinPass(){
+            if(level!=1||!progress.childDrawing||mannequinReaction==MannequinReaction.Passed||!mannequins)return;
+            // Cross the row from internal medicine toward pediatrics, even without inspecting it.
+            var pos=player.transform.position;
+            if(pos.z<31.8f||pos.z>=35.5f){approachingPair=false;return;}
+            var row=mannequins.bounds;
+            if(pos.x>=row.max.x)approachingPair=true;
+            if(approachingPair&&pos.x<row.min.x)StartCoroutine(WatchMannequins(MannequinReaction.Passed));
+        }
+
+        System.Collections.IEnumerator WatchMannequins(MannequinReaction reaction){
+            mannequinReaction=reaction;
+            while(opening.Active)yield return null;
+
+            var planes=new Plane[6];
+            var parts=mannequins.GetComponentsInChildren<MeshRenderer>();
+            var heads=new System.Collections.Generic.List<Transform>();
+            foreach(Transform figure in mannequins.transform)
+                if(figure.gameObject.activeInHierarchy)heads.Add(figure.Find("Head"));
+
+            // Check the gameplay camera, not Renderer.isVisible (which includes editor cameras).
+            bool turned=false;
+            while(mannequinReaction==reaction&&mannequins&&level==1&&mannequins.gameObject.activeInHierarchy){
+                GeometryUtility.CalculateFrustumPlanes(player.view,planes);
+                bool visible=false;
+                foreach(var part in parts){
+                    if(!part.gameObject.activeInHierarchy||!GeometryUtility.TestPlanesAABB(planes,part.bounds))continue;
+                    visible=true;
+                    break;
+                }
+                if(!visible){
+                    // Keep aiming while hidden, then freeze the pose on the first look back.
+                    var eyes=player.transform.position+Vector3.up*1.5f;
+                    foreach(var head in heads)head.LookAt(eyes-Vector3.up*.12f);
+                    turned=true;
+                }else if(turned)yield break;
+                yield return null;
+            }
+        }
+
+        void FindMannequins(){
+            if(level!=1||!Entered||progress.childDrawing||!mannequins||!mannequins.enabled||!mannequins.gameObject.activeInHierarchy)return;
+            // Use the full row, including the figures at either end.
+            var from=player.transform.position+Vector3.up*1.35f;
+            var area=mannequins.bounds;
+            var near=area.ClosestPoint(from);
+            if((near-from).sqrMagnitude>1.65f*1.65f||Vector3.Dot(player.view.transform.forward,near-from)<=0)return;
+            if(Physics.Linecast(from,near,out var hit,1,QueryTriggerInteraction.Ignore)&&hit.transform!=mannequins.transform)return;
+            Offer(FocusKind.Mannequins,mannequins.transform,area:area);
         }
 
         void FindMusicBox(){
@@ -95,18 +170,23 @@ namespace Ponyeo {
             showAim=false;
             canOpen=canClose=false;
             nearLocker=null;
+            CheckMannequinPass();
             if(CheckClinicPeek(player.transform.position)||CheckInjectionRoom(player.transform.position)||
                CheckWashrooms()||CheckSujin()||CheckMensMirror())return;
             if(BlockInput||player.Busy||EatingCheese)return;
             if(SelectNeuroItem(false))Offer(FocusKind.Neuro,neuroTarget.root,area:neuroTarget.renderer.bounds,mesh:neuroTarget.mesh);
             FindClinicBoard();
             if(TryBloodChip(false))Offer(FocusKind.Chip,floatingChip.transform);
-            if(TryMapPickup(false))Offer(FocusKind.Map,mapPickup.transform);
+            if(TryMapPickup(false))Offer(FocusKind.Map,MapTarget);
             if(TryStaffBadge(false))Offer(FocusKind.Badge,deskBadge.transform);
             FindGuardKeys();
             FindThoracicItems();
+            FindMannequins();
+            FindMedicineFigures();
+            FindElevator();
             FindMusicBox();
-            FindOrderNote();
+            FindClinicNote(orderNote,RecordId.RoomOrder);
+            FindClinicNote(leeDraft,RecordId.LeeDraft);
             if(TryRustyExamKey(false))Offer(FocusKind.ExamKey,cartKey.transform);
             FindLabItems();
             FindMedicines();
@@ -172,6 +252,12 @@ namespace Ponyeo {
                     break;
                 case FocusKind.Schedule: TryGuardSchedule(true);break;
                 case FocusKind.MusicBox: musicBox.Toggle();break;
+                case FocusKind.Elevator: StartCoroutine(InspectElevator());break;
+                case FocusKind.MedicineFigure: StartCoroutine(InspectMedicineFigure(focus.index));break;
+                case FocusKind.Mannequins:
+                    opening.Begin(player,ArrivalDialogue.Scene.Mannequins);
+                    if(mannequinReaction==MannequinReaction.None)StartCoroutine(WatchMannequins(MannequinReaction.Inspected));
+                    break;
                 case FocusKind.Reader:
                     if(focus.root==scopePadOne)AccessClinicReader(scopeOne);
                     else if(focus.root==scopePadTwo)AccessClinicReader(scopeTwo);
@@ -213,7 +299,7 @@ namespace Ponyeo {
                     if(Chained(lastDoor))chains[lastDoor].loop.GetComponentsInChildren(false,focusParts);
                     else foreach(var hinge in lastDoor.hinges)
                         focusParts.Add(hinge.GetComponentInChildren<MeshFilter>());
-                }else if(focus.kind==FocusKind.MusicBox){
+                }else if(focus.kind is FocusKind.MusicBox or FocusKind.Mannequins or FocusKind.MedicineFigure){
                     focus.root.GetComponentsInChildren(false,focusParts);
                 }else if(focus.kind==FocusKind.Cheese){
                     for(int i=0;i<CheesePerPickup;i++)

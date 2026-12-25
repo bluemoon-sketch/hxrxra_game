@@ -271,7 +271,7 @@ Shader "Horora/Character" {
             }
             #endif
 
-            half4 CharacterForward(CharacterData i) : SV_Target {
+            half4 CharacterForward(CharacterData i, FRONT_FACE_TYPE garmentFace : FRONT_FACE_SEMANTIC) : SV_Target {
                 ClipPlayer(i.positionCS);
                 float3 view = GetWorldSpaceNormalizeViewDir(i.world);
                 float3 n = normalize(i.normal);
@@ -279,12 +279,81 @@ Shader "Horora/Character" {
                 half3 base = SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).rgb;
                 half cool = 1-smoothstep(.14,.67,_BaseColor.g);
                 #ifdef _GARMENT
+                bool cape = i.strandUV.y > 6;
                 // Independent garment UVs have no hair, hand or skin atlas regions.
                 base *= _FabricTint.rgb;
                 // Forest puff sleeves include baked shadows from the original
                 // closed cape. Restore the linen colour when the arm lifts.
                 if(abs(i.strandUV.y-1.75) < .001)
-                    base = lerp(base,max(base,half3(.49h,.425h,.397h)),saturate(i.strandUV.x));
+                    base = lerp(base,max(base,half3(.49h,.425h,.397h)),saturate(i.strandUV.x))
+                         * (1-saturate(i.strandUV.x-1));
+                // Antique brass on the detective belt. UV0 is the casting's
+                // front elevation in mm, UV2.x is the polish on each bevel.
+                bool buckle = abs(i.strandUV.y-1.53125) < .001;
+                if(buckle) {
+                    float2 p = i.uv;
+                    half polish = saturate(i.strandUV.x);
+                    half3 reflected = reflect(-view,n);
+                    half sky = smoothstep(-.24h,.54h,reflected.y);
+                    half glint = pow(saturate(dot(n,normalize(view+PortraitKey()))),34);
+                    half sweep = 1-smoothstep(.04,.38,abs(reflected.y-.31+.013*p.x));
+                    half facet = .92h+.13h*sin(.26*p.x+.13*p.y)+.12h*sin(.46*p.y-.19*p.x);
+                    half3 bronze = lerp(half3(.35,.135,.044),half3(.79,.46,.175),polish);
+                    base = bronze*i.strandUV.x*facet*(.66h+.57h*sky)
+                         + half3(.99,.78,.44)*(glint+.59h*sweep)*polish*polish;
+                }
+                // Turned brass on the detective cuffs and cape fastening.
+                if(abs(i.strandUV.y-1.5625) < .001 && i.strandUV.x > 0) {
+                    half spec = pow(saturate(dot(n,normalize(view+PortraitKey()))),28);
+                    base = half3(.71h,.405h,.135h)*i.strandUV.x+half3(.46h,.36h,.21h)*spec;
+                }
+                bool waistBelt = abs(i.strandUV.y-1.71875)<.001;
+                if(waistBelt || abs(i.strandUV.y-1.6875)<.001) {
+                    float edgeDist = abs(abs(i.uv.y-976.5)-13.0);
+                    half stitch = (1-smoothstep(.24,.55,edgeDist))*smoothstep(.2,.42,abs(frac(i.uv.x/3)-.5));
+                    stitch *= 1-smoothstep(.75,1.9,fwidth(i.uv.y));
+                    // Pick up the mottling of the dyed leather rather than
+                    // repeating fine parallel lines across the belt.
+                    float2 grainUV = .5-abs(frac(i.uv*float2(.012,.016))-.5);
+                    half grain = SAMPLE_TEXTURE2D_LOD(_BaseMap,sampler_BaseMap,
+                        float2(.566,.527)+grainUV*float2(.052,.092),0).r;
+                    half fade = 1-smoothstep(.38,1.75,fwidth(i.uv.x));
+                    half worn = 1+clamp(grain-.354h,-.14h,.14h)*fade;
+                    base=half3(.225h,.107h,.078h)*i.strandUV.x*(worn+.46h*stitch);
+                    if(waistBelt) {
+                        // Contact shadows on the leather under the frame,
+                        // pin and keeper. Only the main belt uses this UV range.
+                        float2 p = float2(-1.19*i.uv.x,i.uv.y-976.5);
+                        float2 edge = abs(p+float2(0,1))-float2(21,16);
+                        float corner = length(max(edge,0))+min(max(edge.x,edge.y),0);
+                        half shadow = 1-smoothstep(1.4,6.4,abs(corner-5));
+                        half pin = (1-smoothstep(.45,3.5,abs(p.y+1.25)))*smoothstep(-5,1,p.x)*(1-smoothstep(25,30,p.x));
+                        half loopShade = 1-smoothstep(6,10,abs(p.x+40));
+                        base *= (1-.61*shadow)*(1-.53*pin)*(1-.5*loopShade);
+                        float2 hole = p - float2(p.x>20 ? 48 : -2,0);
+                        if(p.x>20) hole.x -= 12*clamp(round(hole.x/12),-1,1);
+                        float radius = p.x>20 ? 1.44 : 2.72;
+                        float dist = length(hole)-radius;
+                        float aa = clamp(fwidth(dist)*.5,.12,1.4);
+                        base *= max(.12,1+(.33-.16*clamp(hole.y,-2,2))*(1-smoothstep(.64-aa,.64+aa,dist))
+                                 -1.15*(1-smoothstep(-aa,aa,dist)));
+                    }
+                }
+                // Raincoat toggles. Local coordinates are in millimetres.
+                if(abs(i.strandUV.y-1.125) < .001) {
+                    half grain = sin(3.4*i.uv.y+sin(.21*i.uv.x+.44*i.uv.y)+.04*i.uv.x);
+                    grain *= 1-smoothstep(.4,1.2,fwidth(i.uv.y));
+                    base = half3(.63h,.354h,.187h)*i.strandUV.x*(1+.035h*grain);
+                }
+                if(abs(i.strandUV.y-1.25) < .001) {
+                    float seam = abs(i.uv.y-13.5);
+                    half stitch = 1-abs(2*frac(i.uv.x*.5)-1);
+                    half thread = (1-smoothstep(.3,.72,seam))*smoothstep(.25,.52,stitch);
+                    thread *= 1-smoothstep(1.1,3.,fwidth(i.uv.y));
+                    base = lerp(half3(.32h,.136h,.079h),half3(.73h,.425h,.229h),thread)*i.strandUV.x;
+                }
+                if(abs(i.strandUV.y-1.375) < .001)
+                    base = half3(.282h,.105h,.046h)*i.strandUV.x;
                 // UV2.y identifies the raincoat tape, enamel pull and silver slide.
                 if(abs(i.strandUV.y-1.8125) < .001)
                     base = lerp(base,half3(.023h,.014h,.043h),saturate(i.strandUV.x));
@@ -294,7 +363,7 @@ Shader "Horora/Character" {
                     half glint = pow(saturate(dot(n,normalize(view+PortraitKey()))),24);
                     base = half3(.52h,.48h,.46h)*i.strandUV.x+.63h*glint;
                 }
-                if(i.strandUV.y >= 2) {
+                if(!cape && i.strandUV.y >= 2) {
                     half web = abs(i.strandUV.x-.5h);
                     half trim = smoothstep(.32h,.39h,web)-smoothstep(.39h,.46h,web);
                     base *= .72h + .50h*trim + .23h*(1-2*web);
@@ -320,9 +389,12 @@ Shader "Horora/Character" {
                     half ridge = exp2(-3.2h*(k-1.24h)*(k-1.24h));
                     base *= 1 + (.15h*ridge-.48h*groove)*saturate(-1-i.strandUV.y);
                 }
+                // Decode after the raincoat tags. Continuous embroidery UVs
+                // otherwise cross those tag values in thin horizontal bands.
+                if(cape)i.strandUV.y -= 8;
                 // Mirror the oak sprig across the back seam, excluding the gold piping.
                 float2 sprig = float2(abs(i.strandUV.x)-.13, i.strandUV.y);
-                if (sprig.x > .03 && sprig.x < min(.95,.661+.392*sprig.y) &&
+                if (cape && dot(i.normal,view)>0 && sprig.x > .03 && sprig.x < min(.95,.661+.392*sprig.y) &&
                     sprig.y < .94 && sprig.y > max(.095,.365-.46*sprig.x)) {
                     half3 thread = SAMPLE_TEXTURE2D_LOD(_Embroidery,sampler_Embroidery,sprig,0).rgb;
                     base = lerp(base,thread*.84h,smoothstep(.08h,.30h,thread.r-thread.b));
@@ -330,7 +402,13 @@ Shader "Horora/Character" {
                 half3 shade = LightRamp(ROW_CLOTH,.60h+.34h*dot(n,PortraitKey()),cool).rgb;
                 // On a lifted shoulder, grazing normals inside a gathered
                 // fold would ink the whole fold as if it were a silhouette.
-                half inkStrength = .69h;
+                half inkStrength = buckle ? .24h : .69h;
+                // The recessed scan behind a toggle should read as flat tape.
+                if(abs(i.strandUV.y-1.8125) < .001 && i.strandUV.x > 1) {
+                    half flatTape = saturate(i.strandUV.x-1);
+                    inkStrength *= 1-flatTape;
+                    shade = lerp(shade,LightRamp(ROW_CLOTH,.72h,cool).rgb,flatTape);
+                }
                 if(abs(i.strandUV.y-1.625) < .001) {
                     half shoulder = saturate(i.strandUV.x);
                     inkStrength = lerp(inkStrength,.16h,shoulder);
@@ -338,6 +416,14 @@ Shader "Horora/Character" {
                     // do not produce disconnected, nearly black patches.
                     shade = lerp(shade,LightRamp(ROW_CLOTH,.64h,cool).rgb,.82h*shoulder);
                     base = lerp(base,max(base,half3(.034h,.046h,.038h)),shoulder);
+                }
+                // The reverse face is a plain lining, without the gold embroidery.
+                if(cape) {
+                    half fold = abs(i.strandUV.y-1.625)<.001 ? saturate(i.strandUV.x-1) : 0;
+                    half lining = IS_FRONT_VFACE(garmentFace,fold,1.0h);
+                    base=lerp(base,half3(.022h,.034h,.030h),lining);
+                    shade=lerp(shade,LightRamp(ROW_CLOTH,.56h,cool).rgb,lining);
+                    inkStrength*=1-lining;
                 }
                 half3 color = InkContour(base * shade,dot(n,view),inkStrength) * CostumeGradient(i.world.y-GetObjectToWorldMatrix()._m13);
                 #else

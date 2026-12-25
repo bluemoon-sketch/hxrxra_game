@@ -164,7 +164,7 @@ namespace Ponyeo {
                 CloseInventory();
                 return;
             }
-            if(keyboard.escapeKey.wasPressedThisFrame){CloseItemView();return;}
+            if(BackPressed(keyboard)){CloseItemView();return;}
             if(rotatingItem==ItemView.Cheese&&InventoryOpen&&(keyboard.eKey.wasPressedThisFrame||Down(Key.E)||Down(Key.C))){
                 EatCheese();
                 return;

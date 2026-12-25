@@ -91,6 +91,7 @@ namespace Ponyeo {
             PrepareGuardOffice();
             PrepareElectricalRoom();
             PrepareStairwell();
+            PrepareElevators();
             PreparePharmacy();
             PreparePharmacyNote();
             StartEntry();
@@ -208,7 +209,7 @@ namespace Ponyeo {
             CheckLoungeToys();
             PoseHospitalInteraction();
             // The cutscene owns the rig. Fit the held item after the flinch or fall moves the wrist.
-            if((sujinActive||crawlerScene)&&player.Tool!=0)player.FitToolToHand();
+            if((sujinActive||crawlerScene||(tumble!=null&&!wardenKnockback))&&player.Tool!=0)player.FitToolToHand();
             if(crawlerScene){player.DrawBedImpact();PoseWindowTaunt();}
         }
         void PoseHospitalInteraction(){
@@ -352,7 +353,7 @@ namespace Ponyeo {
             Restart(!clearedDemo&&saveStore.HasSave?EntryMode.Load:EntryMode.NewGame);
         }
         void Update(){
-            if(sketch!=null)return;
+            if(sketch!=null||matching!=null)return;
             if(level==1)UpdateUpperLights(lightsSinceEntry+=Time.deltaTime);
             var k=Keyboard.current;
 #if !HORORA_DEMO
@@ -361,7 +362,7 @@ namespace Ponyeo {
                 if(!InSequence)CheckGrip();
                 if(level==1&&!InSequence)CheckBarricade();
                 if(level==1&&!InSequence)CheckFilmRoom();
-                if(level==1&&!InSequence)CheckFlowerHall();
+                if(level==1&&!InSequence)CheckChildSearch();
             }
 #endif
             if(guidePage!=0){UpdateSurvivalGuide(k);return;}
@@ -441,6 +442,7 @@ namespace Ponyeo {
 
         // Cutscene effects are drawn in screen coordinates before the scaled UI.
         bool DrawSceneOverlay(){
+            if(matching!=null){if(hud.Begin())DrawFloorMap();return true;}
             if(sketch!=null){DrawFloorMap();return true;}
             if(printingPhoto){DrawPrint();return true;}
             if(gripped&&!ending){

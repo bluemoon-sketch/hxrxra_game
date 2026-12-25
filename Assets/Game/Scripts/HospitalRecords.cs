@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         // Save stable IDs in discovery order, independently of puzzle completion.
-        enum RecordId { Letter, Reagents, Study, Appeal, DutyLog, PharmacyNote, TrialReport, GuardPhoto, MedicineMemo, SurgeonNotice, TrialRecruitment, VisitingNotice, MissingSuhyeon, ParkJournal, RoomOrder }
+        enum RecordId { Letter, Reagents, Study, Appeal, DutyLog, PharmacyNote, TrialReport, GuardPhoto, MedicineMemo, SurgeonNotice, TrialRecruitment, VisitingNotice, MissingSuhyeon, ParkJournal, RoomOrder, LeeDraft, ChildDrawing }
         Transform clinicBoard;
         readonly List<(RecordId id,MeshFilter paper,GameObject glow)> clinicNotices=new();
         Texture2D surgeonNotice,surgeonProfile;
@@ -36,6 +36,7 @@ namespace Ponyeo {
             return id switch{
                 RecordId.DutyLog=>ArrivalDialogue.Scene.DutyLog,
                 RecordId.TrialRecruitment=>ArrivalDialogue.Scene.TrialRecruitment,
+                RecordId.LeeDraft=>ArrivalDialogue.Scene.LeeDraft,
                 RecordId.MissingSuhyeon=>ArrivalDialogue.Scene.MissingSuhyeon,
                 RecordId.PharmacyNote when inspectedTerminals.Contains(DoorId.StorageLink)=>ArrivalDialogue.Scene.PharmacyAfterKeypad,
                 RecordId.PharmacyNote=>tagged?ArrivalDialogue.Scene.PharmacyAfterBadge:ArrivalDialogue.Scene.PharmacyShapes,
@@ -103,6 +104,7 @@ namespace Ponyeo {
             RecordId.MissingSuhyeon=>"김수현 실종 전단지",
             RecordId.ParkJournal=>"박정호의 수기",
             RecordId.RoomOrder=>"서형철의 수기",
+            RecordId.LeeDraft=>"이승민의 편지 초안",
             RecordId.Letter=>"박정호의 편지",
             RecordId.Reagents=>labTitles[0],
             RecordId.Study=>labTitles[1],
@@ -239,7 +241,7 @@ namespace Ponyeo {
         }
 
         void UpdateBoard(Keyboard k){
-            if(k.escapeKey.wasPressedThisFrame){CloseBoard();return;}
+            if(BackPressed(k)){CloseBoard();return;}
             float u=Mathf.SmoothStep(0,1,(Time.unscaledTime-boardStart)/.23f);
             var cam=player.view;
             var lamp=player.flashlight;
@@ -259,6 +261,7 @@ namespace Ponyeo {
             if(u<1||mouse==null)return;
             hoveredPaper=PaperAt(cam.ScreenPointToRay(mouse.position.ReadValue()),out var id);
             if(hoveredPaper&&Down(Key.E)){
+                pageScroll=0;
                 openSheet=id;
                 hoveredPaper=null;
             }
@@ -282,23 +285,41 @@ namespace Ponyeo {
             RecordId.Appeal=>appealArt,
             _=>null
         };
-        Transform orderNote;
+        Transform orderNote,leeDraft;
         internal void PrepareOrderNote(Transform room){
             PrepareFilmRoom(room);
-            orderNote=room.Find("Film review/LabPapers");
-            orderNote.gameObject.SetActive(!records.Contains(RecordId.RoomOrder));
-            var glow=PickupSparkle(orderNote,orderNote.position,true);
-            glow.transform.localScale*=.64f;
-            glow.transform.localPosition=Vector3.up*.055f;
+            orderNote=PrepareClinicNote(room.Find("Film review/LabPapers"),RecordId.RoomOrder);
         }
 
-        void FindOrderNote(){
-            if(level!=1||!orderNote||!orderNote.gameObject.activeInHierarchy)return;
-            var from=player.transform.position+Vector3.up*1.36f;
-            var to=orderNote.position+Vector3.up*.04f;
-            if((to-from).sqrMagnitude<1.55f*1.55f&&!Physics.Linecast(from,to,1,QueryTriggerInteraction.Ignore))
-                Offer(FocusKind.Sheet,orderNote,(int)RecordId.RoomOrder);
+        Transform PrepareClinicNote(Transform paper,RecordId id){
+            paper.gameObject.SetActive(!records.Contains(id));
+            var glow=PickupSparkle(paper,paper.position,true);
+            glow.transform.localScale*=.64f;
+            glow.transform.localPosition=Vector3.up*.055f;
+            return paper;
         }
+
+        void FindClinicNote(Transform paper,RecordId id){
+            if(level!=1||!paper||!paper.gameObject.activeInHierarchy)return;
+            var from=player.transform.position+Vector3.up*1.36f;
+            var to=paper.position+Vector3.up*.04f;
+            if((to-from).sqrMagnitude<1.55f*1.55f&&!Physics.Linecast(from,to,1,QueryTriggerInteraction.Ignore))
+                Offer(FocusKind.Sheet,paper,(int)id);
+        }
+
+        static readonly string[] leeDraftLines={
+            "<b>외과 강현석 과장님께</b>",
+            "",
+            "남궁후 이사장님의 지시에 따라 이번 임상시험에서",
+            "유의미한 변이가 확인된 대상자 명단을 전달드립니다.",
+            "",
+            "해당 부위의 조직 적출을 부탁드립니다.",
+            "수술 일정이 정해지면 제게 알려 주십시오.",
+            "이사장님께는 제가 보고드리겠습니다.",
+            "",
+            "추신 : 명단에는 미성년 대상자도 몇 명 포함되어 있습니다.",
+            "이 아이들만이라도 수술을 보류할 수 없겠습니까?"
+        };
 
         static readonly string[] orderRooms={"내시경 회복실","제2내시경실","신경과","흉부외과","초음파실","특수촬영실"};
         static readonly string[] orderLines={
@@ -323,7 +344,7 @@ namespace Ponyeo {
             "더 깊이 들어가려면 아래 순서대로 방을 찾으십시오."
         };
         GUIStyle orderInk;
-        void DrawOrderNote(float scroll){
+        void DrawClinicNote(RecordId id,float scroll){
             orderInk??=new GUIStyle(style){
                 alignment=TextAnchor.MiddleLeft,wordWrap=false,richText=true,padding=new RectOffset()
             };
@@ -337,15 +358,16 @@ namespace Ponyeo {
             var green=new Color(.07f,.24f,.22f);
             Line(86,21,"<b>명숙 종합병원</b>",19,green);
             Line(484,21,"<b>작성자</b>",19,green);
-            Line(564,21,"내과 전문의  서형철",19,ink);
+            bool draft=id==RecordId.LeeDraft;
+            Line(564,21,draft?"내과 전문의  이승민":"내과 전문의  서형철",19,ink);
             float top=104;
-            foreach(var line in orderLines){
-                if(line.Length==0){top+=20;continue;}
+            foreach(var line in draft?leeDraftLines:orderLines){
+                if(line.Length==0){top+=draft?27:20;continue;}
                 Line(62,top,line,23,ink);
-                top+=36;
+                top+=draft?40:36;
             }
             top+=18;
-            for(int i=0;i<orderRooms.Length;i++){
+            for(int i=0;!draft&&i<orderRooms.Length;i++){
                 Line(82,top,$"{i+1}.",21,ink);
                 Line(126,top,$"<b>{orderRooms[i]}</b>",25,ink);
                 top+=40;
@@ -367,14 +389,20 @@ namespace Ponyeo {
             openSheet=null;
             resumeFrame=Time.frameCount;
             if(InventoryOpen)return;
+            // The framed picture uses the sheet viewer but belongs only in the gallery.
+            if(id==RecordId.ChildDrawing){
+                Resume(false);
+                CollectChildDrawing();
+                return;
+            }
             if(id==RecordId.GuardPhoto){
                 Resume(false);
                 return;
             }
             var reaction=records.Contains(id)?null:SheetReaction(id);
             RegisterRecord(id);
-            if(id==RecordId.RoomOrder){
-                orderNote.gameObject.SetActive(false);
+            if(id is RecordId.RoomOrder or RecordId.LeeDraft){
+                (id==RecordId.LeeDraft?leeDraft:orderNote).gameObject.SetActive(false);
                 PlayPickupSound();
             }else if(id==RecordId.ParkJournal){
                 journalGlow.SetActive(false);
@@ -389,6 +417,7 @@ namespace Ponyeo {
             if(!ViewingBoard)Resume(false);
             if(reaction.HasValue){
                 opening.Begin(player,reaction.Value);
+                if(id==RecordId.LeeDraft)StartCoroutine(RevealChildDrawing());
                 if(ViewingBoard)player.SetPlayerVisible(false);
             }
         }
@@ -397,7 +426,7 @@ namespace Ponyeo {
             if(records.Count==0)return;
             var id=RecordAt(selectedRecord);
             if(id==RecordId.Letter)recordLetterOpen=true;
-            else if((id is RecordId.ParkJournal or RecordId.RoomOrder)||SheetArt(id)){
+            else if((id is RecordId.ParkJournal or RecordId.RoomOrder or RecordId.LeeDraft)||SheetArt(id)){
                 pageScroll=0;
                 openSheet=id;
             }
@@ -422,17 +451,30 @@ namespace Ponyeo {
             if(k.eKey.wasPressedThisFrame||Down(Key.E))OpenRecord();
         }
 
+        [System.NonSerialized] Texture2D inventoryTabIcons;
+        [System.NonSerialized] GUIStyle inventoryTabLabel;
         void DrawInventoryTabs(){
+            if(!inventoryTabIcons)inventoryTabIcons=Resources.Load<Texture2D>("InventoryTabIcons");
+            const float iconSize=32,labelScale=.85f;
+            inventoryTabLabel??=new GUIStyle(title){fontSize=Mathf.RoundToInt(title.fontSize*labelScale)};
+            float labelOffset=inventoryTabIcons?iconSize+9:0;
             float x=86;
             void Tab(InventoryTab tab,string label){
                 float width=tab==InventoryTab.Gallery?130:86;
-                var rect=new Rect(x,103,width,58);
-                x+=122;
+                var rect=new Rect(x,103,width+labelOffset,58);
+                x=rect.xMax+40;
                 bool active=inventoryTab==tab;
-                GUI.color=active?Color.white:rect.Contains(Event.current.mousePosition)?rose:new Color(.59f,.66f,.69f);
-                GUI.Label(rect,label,title);
+                Color tint=active||rect.Contains(Event.current.mousePosition)?rose:new Color(.59f,.66f,.69f);
+                if(inventoryTabIcons){
+                    // Four equal cells in InventoryTab order.
+                    GUI.color=tint;
+                    var icon=new Rect(rect.x,rect.center.y-iconSize*.5f,iconSize,iconSize);
+                    GUI.DrawTextureWithTexCoords(icon,inventoryTabIcons,new Rect((int)tab*.25f,0,.25f,1));
+                }
+                GUI.color=active?Color.white:tint;
+                GUI.Label(new Rect(rect.x+labelOffset,rect.y,width,rect.height),label,inventoryTabLabel);
                 GUI.color=Color.white;
-                if(active)SafeRect(new Rect(rect.x+3,rect.yMax+1,rect.width-6,3),rose);
+                if(active)DrawMenuBrush(new Rect(rect.x-3,rect.yMax-3.5f,labelOffset+width*labelScale+6,12));
                 if(GUI.Button(rect,GUIContent.none,GUIStyle.none))SelectInventoryTab(tab);
             }
             if(scopeView!=ScopeView.Pin)Tab(InventoryTab.Items,"물품");
@@ -442,19 +484,72 @@ namespace Ponyeo {
         }
 
         void UpdateOpenSheet(Keyboard k){
-            if(k.escapeKey.wasPressedThisFrame)CloseSheet();
+            if(BackPressed(k))CloseSheet();
+            else if(openSheet==RecordId.MissingSuhyeon)ScrollText(k,FlyerHeight-FlyerWindow);
             else if(openSheet==RecordId.TrialReport)ScrollReadingPage(k,trialReport);
-            else if(openSheet is RecordId.ParkJournal or RecordId.RoomOrder)ScrollReadingPage(k);
+            else if(openSheet is RecordId.ParkJournal or RecordId.RoomOrder or RecordId.LeeDraft)ScrollReadingPage(k);
         }
 
         void DrawOpenSheet(){
             SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
             if(openSheet==RecordId.TrialReport)DrawReadingPage(trialReport);
-            else if(openSheet is RecordId.ParkJournal or RecordId.RoomOrder)DrawReadingPage();
+            else if(openSheet is RecordId.ParkJournal or RecordId.RoomOrder or RecordId.LeeDraft)DrawReadingPage();
             else if(openSheet==RecordId.SurgeonNotice)DrawSurgeonNotice();
+            else if(openSheet==RecordId.ChildDrawing)GUI.DrawTexture(new Rect(160,40,960,640),ChildDrawing,ScaleMode.ScaleToFit);
             else if(openSheet==RecordId.GuardPhoto)GUI.DrawTexture(new Rect(160,44,960,640),rosterArt,ScaleMode.ScaleToFit);
             else GUI.DrawTexture(new Rect(350,12,580,696),SheetArt(openSheet.Value),ScaleMode.ScaleToFit);
-            DrawSafeExit();
+            var exit=DrawSafeExit();
+            if(openSheet==RecordId.MissingSuhyeon)DrawMissingFlyerText(exit);
+        }
+
+        static readonly string[] flyerLines={
+            "김수현 (여, 24세)", "",
+            "10월 8일 오전 11시경", "본원에서 검사를 받기 위해", "방문한 이후 연락이", "두절되었습니다.", "",
+            "마지막으로 확인된 장소는", "2층 채혈실 앞입니다.", "",
+            "회색 후드티와 검은색 바지를", "입고 있었으며 왼쪽 손목에", "작은 화상 자국이 있습니다.", "",
+            "사소한 정보라도 좋습니다.", "목격하신 분은 꼭", "연락 부탁드립니다.", "",
+            "원내 무단 게시물 금지.", "즉시 철거 바랍니다."
+        };
+        const float FlyerWindow=420,FlyerLine=32,FlyerGap=18;
+        static float FlyerHeight{
+            get{
+                float height=0;
+                foreach(var line in flyerLines)height+=line.Length==0?FlyerGap:FlyerLine;
+                return height;
+            }
+        }
+        [System.NonSerialized] GUIStyle flyerHeading,flyerText;
+        void DrawMissingFlyerText(Rect exit){
+            flyerText??=new GUIStyle(style){
+                font=Resources.Load<Font>("Pretendard-Medium"),fontSize=21,padding=new RectOffset(),
+                alignment=TextAnchor.MiddleLeft,wordWrap=false
+            };
+            flyerHeading??=new GUIStyle(flyerText){fontSize=25,fontStyle=FontStyle.Bold};
+            // The centered A4 sheet ends at x = 886 in the 1280-wide reference layout.
+            float left=Mathf.Max(916,exit.xMax-388);
+            var view=new Rect(left,exit.yMax+100,exit.xMax-left-30,FlyerWindow);
+            OptionText(new Rect(left,view.y-74,view.width,40),"제 동생을 찾습니다.",flyerHeading,Color.white);
+            SafeRect(new Rect(left,view.y-20,exit.xMax-left,1),new Color(1,1,1,.55f));
+            var e=Event.current;
+            if(e.type==EventType.ScrollWheel){
+                pageScroll+=e.delta.y*FlyerLine;
+                e.Use();
+            }
+            var track=new Rect(exit.xMax-24,view.y,24,view.height);
+            pageScroll=PageSlider(track,pageScroll,FlyerHeight,out var handle);
+            float x=track.center.x;
+            SafeRect(new Rect(x-1,track.y,2,track.height),silverRule);
+            SafeRect(new Rect(x-3,handle.y,6,handle.height),track.Contains(e.mousePosition)?Color.white:rose);
+            for(int i=-1;i<=1;i++)SafeRect(new Rect(x-3,handle.center.y+i*4,6,1),new Color(.2f,.1f,.12f));
+            GUI.BeginGroup(view);
+            float y=-pageScroll;
+            for(int i=0;i<flyerLines.Length;i++){
+                if(flyerLines[i].Length==0){y+=FlyerGap;continue;}
+                var color=i>=flyerLines.Length-2?rose:Color.white;
+                OptionText(new Rect(0,y,view.width,FlyerLine),flyerLines[i],i==0?flyerHeading:flyerText,color);
+                y+=FlyerLine;
+            }
+            GUI.EndGroup();
         }
 
         void DrawBoardOverlay(){
@@ -508,7 +603,7 @@ namespace Ponyeo {
             else{
                 var previous=GUI.matrix;
                 GUI.matrix=previous*Matrix4x4.TRS(preview.position,Quaternion.identity,Vector3.one*(preview.width/800));
-                if(id==RecordId.RoomOrder)DrawOrderNote(0);
+                if(id is RecordId.RoomOrder or RecordId.LeeDraft)DrawClinicNote(id,0);
                 else if(id==RecordId.ParkJournal)DrawParkJournal(0);
                 else DrawLabPage(id==RecordId.Reagents?0:1,0);
                 GUI.matrix=previous;

@@ -189,7 +189,7 @@ namespace Ponyeo {
                         yield return null;
                         if(paused||Time.frameCount==resumeFrame||Keyboard.current==null)continue;
                         Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
-                        if(Keyboard.current.escapeKey.wasPressedThisFrame)yield break;
+                        if(BackPressed(Keyboard.current))yield break;
                         var keyboard=Keyboard.current;
                         PressSafeKey(inTrialSafe?ReadTrialKey(keyboard):ReadPadKey(keyboard,PowerButton));
                     }
@@ -218,7 +218,7 @@ namespace Ponyeo {
                 while(true){
                     yield return null;
                     if(paused||Time.frameCount==resumeFrame||Keyboard.current==null)continue;
-                    bool back=Keyboard.current.escapeKey.wasPressedThisFrame;
+                    bool back=BackPressed(Keyboard.current);
                     bool use=Keyboard.current.eKey.wasPressedThisFrame||Down(Key.E);
                     if(safeView==SafeView.Letter){
                         if(back||use){

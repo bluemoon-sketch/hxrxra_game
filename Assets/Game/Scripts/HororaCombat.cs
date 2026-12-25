@@ -6,24 +6,7 @@ namespace Ponyeo {
         void Hit(int damage,Vector3 point,int hitUnits=1);
     }
 
-    public sealed partial class HospitalTour {
-        internal AudioSource linenVoice;
-    }
-
     public partial class HororaPlayer {
-        void PlayLinenVoice(Vector3 contact){
-            var voice=tour.linenVoice;
-            if(tour.level!=0||!voice||!voice.isActiveAndEnabled)return;
-            // The stencil sits 6 mm in front of the wall. Test the actual contact
-            // in the rotated sprite's coordinates, allowing for that surface gap.
-            var mark=voice.transform;
-            if(Mathf.Abs(Vector3.Dot(contact-mark.position,mark.forward))>.02f)return;
-            var local=mark.InverseTransformPoint(contact);
-            var bounds=voice.GetComponent<SpriteRenderer>().sprite.bounds;
-            local.z=bounds.center.z;
-            if(bounds.Contains(local))voice.Play();
-        }
-
         public Texture2D toolbelt;
         public Renderer[] torchParts;
         public Transform leftShoulder,leftElbow,leftPalm,leftIndex,leftLittle;
@@ -212,8 +195,8 @@ namespace Ponyeo {
             palm.rotation=hand;
         }
         SkinnedMeshRenderer freeHandSkin;
-        int freeHandKey=-1;
-        internal void RelaxLeftHand(bool relaxed){
+        int freeHandKey=-1,runHandKey=-1;
+        internal void RelaxLeftHand(bool relaxed,float run=0){
             if(!freeHandSkin && relaxed && visual){
                 foreach(var skin in visual.GetComponentsInChildren<SkinnedMeshRenderer>(true)){
                     if(!skin.sharedMesh)continue;
@@ -221,14 +204,18 @@ namespace Ponyeo {
                     if(key<0)continue;
                     freeHandSkin=skin;
                     freeHandKey=key;
+                    runHandKey=skin.sharedMesh.GetBlendShapeIndex("RunningHand");
                     break;
                 }
             }
-            if(freeHandSkin)freeHandSkin.SetBlendShapeWeight(freeHandKey,relaxed?100:0);
+            if(!freeHandSkin)return;
+            float curl=relaxed&&runHandKey>=0?Mathf.Clamp01(run):0;
+            freeHandSkin.SetBlendShapeWeight(freeHandKey,relaxed?100*(1-curl):0);
+            if(runHandKey>=0)freeHandSkin.SetBlendShapeWeight(runHandKey,100*curl);
         }
         internal void PoseFreeArm(){
             if(!leftPalm)return;
-            RelaxLeftHand(true);
+            float runWeight=0;
             // Blend the actual sampled phases. This follows reverse playback,
             // scripted walks and the fade to idle even when travel input stops.
             float upper=-.055f,fore=.295f,lateral=-.19f;
@@ -240,13 +227,17 @@ namespace Ponyeo {
                 float phase=state.normalizedTime*(2*Mathf.PI)+Mathf.PI+lead;
                 upper+=state.weight*(lift+pump*Mathf.Cos(phase-.17f));
                 fore+=state.weight*(reach+curl*Mathf.Cos(phase-.41f));
-                if(clip=="Run")lateral+=state.weight*(.24f+.20f*Mathf.Cos(phase-.07f));
+                if(clip=="Run"){
+                    runWeight=state.weight;
+                    lateral+=state.weight*(.24f+.20f*Mathf.Cos(phase-.07f));
+                }
             }
             if(animationPlayer){
                 Swing("Walk",.026f,.055f,.28f,.26f);
                 Swing("Run",-.138f,1.105f,.595f,.78f,.24f);
                 Swing("Sneak",.07f,.36f,.17f,.21f);
             }
+            RelaxLeftHand(true,runWeight);
             var arm=transform.TransformDirection(-.32f,-Mathf.Cos(upper),Mathf.Sin(upper));
             var lower=transform.TransformDirection(lateral,-Mathf.Cos(fore),Mathf.Sin(fore)).normalized;
             leftShoulder.rotation=Quaternion.FromToRotation(leftElbow.position-leftShoulder.position,arm)*leftShoulder.rotation;
@@ -260,7 +251,7 @@ namespace Ponyeo {
             Vector3 outside=Vector3.Cross(lower,front);
             var basis=Quaternion.LookRotation(axis,offset);
             var target=Quaternion.LookRotation(front,.060f*lower+.027f*outside);
-            leftPalm.rotation=target*Quaternion.Inverse(basis)*leftPalm.rotation;
+            leftPalm.rotation=Quaternion.AngleAxis(-23*runWeight,lower)*target*Quaternion.Inverse(basis)*leftPalm.rotation;
             AlignLeftWrist(true);
         }
         internal float webGrip;
@@ -421,13 +412,10 @@ namespace Ponyeo {
                         nearestBody=hit.distance;
                         point=contact;
                     }
-                }else{
-                    PlayLinenVoice(contact);
-                    if(hit.distance<nearestProp){
-                        nearestProp=hit.distance;
-                        propNormal=hit.distance>0?hit.normal:-direction;
-                        if(struckTargets.Count==0)point=contact;
-                    }
+                }else if(hit.distance<nearestProp){
+                    nearestProp=hit.distance;
+                    propNormal=hit.distance>0?hit.normal:-direction;
+                    if(struckTargets.Count==0)point=contact;
                 }
                 if(body&&!body.isKinematic&&pushedBodies.Add(body))
                     body.AddForceAtPosition(direction*(damage*.06f),contact,ForceMode.Impulse);

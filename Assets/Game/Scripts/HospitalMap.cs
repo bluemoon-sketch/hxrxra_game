@@ -6,6 +6,8 @@ namespace Ponyeo {
     public sealed partial class HospitalTour {
         public GameObject mapPickup,mapSparkle;
         public bool HasMap {get;private set;}
+        internal bool HasSecondFloorMap=>progress.secondFloorMap;
+        bool CanViewMap=>level==1?HasSecondFloorMap:HasMap;
         bool mapOpen;
         const string firstFloorMapName="명숙 병원 1F 약도";
 
@@ -24,8 +26,44 @@ namespace Ponyeo {
             mapSparkle.SetActive(Entered&&!HasMap);
         }
 
+        Renderer printedMap;
+        GameObject printedMapSparkle;
+        Transform MapTarget=>level==1?printedMap.transform:mapPickup.transform;
+
+        internal void BindPrintedMap(Renderer sheet){
+            printedMap=sheet;
+            sheet.sharedMaterial=badgePrint;
+            var ink=new MaterialPropertyBlock();
+            ink.SetTexture("_BaseMap",SecondFloorPlan);
+            ink.SetFloat("_Smoothness",.07f);
+            sheet.SetPropertyBlock(ink);
+        }
+
+        internal void RevealPrintedMap(){
+            // Old saves may have cleared neurology without triggering the spider.
+            if(!printedMap||printedMapSparkle||(!neuroSeen&&neuroSave>=0))return;
+            printedMapSparkle=PickupSparkle(printedMap.transform,printedMap.bounds.center);
+        }
+
+        bool TryPrintedMap(bool use){
+            if(!printedMapSparkle||!printedMapSparkle.activeInHierarchy||!player.lightOn)return false;
+            var target=printedMap.bounds.center+Vector3.up*.04f;
+            var from=player.transform.position;
+            if((target-from).sqrMagnitude>1.55f*1.55f||
+                Physics.Linecast(from+Vector3.up*1.2f,target,1,QueryTriggerInteraction.Ignore))return false;
+            if(use){
+                progress.secondFloorMap=true;
+                printedMap.gameObject.SetActive(false);
+                PlayItemPickup(ItemView.Map);
+                MarkProgressChanged();
+            }
+            return true;
+        }
+
         public bool TryMapPickup(bool use){
-            if(!Entered||HasMap||level!=0||BlockInput||player.Busy||!mapPickup.activeInHierarchy)return false;
+            if(!Entered||CanViewMap||BlockInput||player.Busy)return false;
+            if(level==1)return TryPrintedMap(use);
+            if(level!=0||!mapPickup.activeInHierarchy)return false;
             var from=player.transform.position+Vector3.up*1.25f;
             var to=mapPickup.transform.position+Vector3.up*.055f;
             var delta=to-from;
@@ -159,6 +197,8 @@ namespace Ponyeo {
         }
 
         Texture2D floorPlan,outpatientMap,mapElevator;
+        Texture2D SecondFloorPlan=>outpatientMap??=Resources.Load<Texture2D>("HospitalPlan2");
+        Texture2D CurrentPlan=>level==1?SecondFloorPlan:(floorPlan??=Resources.Load<Texture2D>("HospitalPlan"));
         public TextAsset outpatientPlan;
         [System.Serializable] class ClinicPlan {public ClinicRoom[] rooms;public ClinicPortal[] doors;}
         [System.Serializable] class ClinicPortal {public float x,z,width;}
@@ -376,14 +416,14 @@ namespace Ponyeo {
         }
 
         void FindRoomMark(){
-            if(level!=1||!Entered||BlockInput||(!symbolsPhoto&&!records.Contains(RecordId.RoomOrder)))return;
+            if(level!=1||!CanViewMap||!Entered||BlockInput||(!symbolsPhoto&&!records.Contains(RecordId.RoomOrder)))return;
             var cam=player.view;
             var eye=cam.transform.position;
             var reach=player.transform.position+Vector3.up*1.2f;
             foreach(var entry in roomMarks){
                 var mark=entry.mark;
                 if((knownRoomMarks&entry.bit)!=0||!mark||!mark.gameObject.activeInHierarchy)continue;
-                // Only pre-existing saves can have the photo without the crescent.
+                // The photograph can precede the map. Allow recording the crescent on return.
                 if(entry.glyph==7&&!symbolsPhoto)continue;
                 // Either leaf and the opening share one target. A detached mark still needs direct aim.
                 bool selectedDoor=focus.kind==FocusKind.Door&&mark.IsChildOf(focus.root);
@@ -410,7 +450,7 @@ namespace Ponyeo {
         MapInk.Sketch sketch;
         IEnumerator SketchRoomMark(int glyph){
             int bit=1<<glyph;
-            if(sketch!=null||(knownRoomMarks&bit)!=0)yield break;
+            if(!CanViewMap||sketch!=null||(knownRoomMarks&bit)!=0)yield break;
             // The crescent is nested inside the phone scene. Later sketches start from gameplay.
             bool nested=InSequence;
             float speed=Time.timeScale;
@@ -433,6 +473,7 @@ namespace Ponyeo {
                     progress.roomMarks=knownRoomMarks;
                     MarkProgressChanged();
                 }
+                if(CanMatchNumbers)yield return MatchRoomNumbers();
             }finally{
                 Destroy(sketch.texture);
                 sketch=null;
@@ -518,14 +559,27 @@ namespace Ponyeo {
                 Stamp(mark,center,52,54);
             }
             if(level==1){
+                // Point at the east wall landing, leaving the printed lift symbol visible.
+                Stamp(MapInk.Destination,PlanPoint(16,16.75f)+new Vector2(0,-35),56,72);
                 foreach(var entry in roomMarks){
                     bool drawing=sketch?.glyph==entry.glyph;
                     if(!drawing&&(knownRoomMarks&entry.bit)==0)continue;
                     var center=entry.label+entry.offset;
-                    if((center-here).sqrMagnitude<48*48)center=entry.label-entry.offset;
+                    bool numbered=(progress.numberedMarks&entry.bit)!=0;
+                    // Keep the number and symbol together when avoiding the player arrow.
+                    bool star=entry.glyph==1;
+                    var offset=star?new Vector2(10,-32):new Vector2(entry.glyph==9?44:37,0);
+                    if((center-here).sqrMagnitude<48*48||numbered&&(center+offset-here).sqrMagnitude<38*38)
+                        center=entry.label-entry.offset;
                     // The short ultrasound room only has space beside its label.
                     float size=entry.offset.x==0?50:41;
                     Stamp(drawing?sketch.texture:MapInk.RoomMark(entry.glyph),center,size,size*1.04f);
+                    if(numbered){
+                        // The ultrasound label fills the middle row. Write just above the star.
+                        var writing=matching?.number;
+                        var digit=writing?.glyph==entry.glyph?writing.texture:MapInk.Number(entry.glyph);
+                        Stamp(digit,center+offset,star?22:28,star?29:38);
+                    }
                 }
                 if(FlowerGame){
                     foreach(var door in doors)
@@ -595,26 +649,64 @@ namespace Ponyeo {
             SafeText(new Rect(row.x+38,row.y,106,row.height),"현재 위치",20,Color.white);
         }
 
+        static readonly string[] secondFloorIntro={
+            "2층의 지도야.\n의료 기계에서 출력된 게\n뭔가 수상하지만...\n어쨌든 획득했죠?",
+            "3층으로 가는 길이 막혔으니깐...",
+            "엘리베이터가 동작하는지\n체크해 봐야 해.",
+            "엘리베이터 쪽으로 가보자!"
+        };
+        int mapIntroLine=-1;
+        bool ShowingMapIntro=>(mapOpen||inventoryMapOpen)&&mapIntroLine>=0;
+        Rect mapCloseButton;
+
+        // Only opening the map by hand counts. Automatic sketches leave the intro pending.
+        void OpenFloorMap(){
+            if(!CanViewMap)return;
+            mapIntroLine=-1;
+            if(level==1&&!progress.secondFloorMapOpened){
+                mapIntroLine=0;
+                progress.secondFloorMapOpened=true;
+                MarkProgressChanged();
+            }else if(CanMatchNumbers){
+                StartCoroutine(MatchRoomNumbers());
+                return;
+            }
+            if(InventoryOpen)inventoryMapOpen=true;
+            else{mapOpen=true;Resume(true);}
+        }
+
+        bool HandleMapInput(Keyboard k){
+            bool click=Mouse.current?.leftButton.wasPressedThisFrame==true;
+            if(BackPressed(k)||Down(Key.M)||(click&&mapCloseButton.Contains(PadPointer())))return true;
+            if(ShowingMapIntro&&(Down(Key.E)||k.enterKey.wasPressedThisFrame||k.spaceKey.wasPressedThisFrame||click)){
+                if(++mapIntroLine==secondFloorIntro.Length){
+                    mapIntroLine=-1;
+                    if(CanMatchNumbers)StartCoroutine(MatchRoomNumbers());
+                }
+            }
+            return false;
+        }
+
         void DrawFloorMap(){
-            if(Event.current.type!=EventType.Repaint)return;
-            if(level==1){
-                if(!outpatientMap)outpatientMap=Resources.Load<Texture2D>("HospitalPlan2");
-            }else if(!floorPlan)floorPlan=Resources.Load<Texture2D>("HospitalPlan");
+            if(!CanViewMap||Event.current.type!=EventType.Repaint)return;
             if(level!=1)mapText??=new GUIStyle(style){
                 fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,
                 padding=new RectOffset(),wordWrap=false,clipping=TextClipping.Overflow
             };
             GUI.color=new Color(.012f,.025f,.038f,.87f);
-            GUI.DrawTexture(sketch==null?uiBounds:new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
+            bool drawingOnly=sketch!=null&&matching==null;
+            GUI.DrawTexture(drawingOnly?new Rect(0,0,Screen.width,Screen.height):uiBounds,Texture2D.whiteTexture);
             GUI.color=Color.white;
-            var close=sketch==null?DrawSafeExit(Binding(Key.M),"닫기"):default;
+            var close=drawingOnly?default:DrawSafeExit(Binding(Key.M),"닫기");
+            if(!drawingOnly&&matching==null)mapCloseButton=close;
             var previous=GUI.matrix;
             // On narrow displays keep the plan clear of the controls and legend.
-            float right=sketch==null?(close.xMin-uiBounds.xMin-12)*Screen.width/uiBounds.width:Screen.width;
+            float right=drawingOnly||matching!=null?Screen.width:(close.xMin-uiBounds.xMin-12)*Screen.width/uiBounds.width;
             float scale=Mathf.Min(right/1127f,Screen.height/1396f)*.96f;
+            if(matching!=null||ShowingMapIntro)scale=Mathf.Min(scale,Screen.width/1280f*720f*.96f/1396f);
             var start=new Vector2(Mathf.Min((Screen.width-1127*scale)*.5f,right-1127*scale),(Screen.height-1396*scale)*.5f);
             GUI.matrix=Matrix4x4.identity;
-            GUI.DrawTexture(new Rect(start.x,start.y,1127*scale,1396*scale),level==1?outpatientMap:floorPlan);
+            GUI.DrawTexture(new Rect(start.x,start.y,1127*scale,1396*scale),CurrentPlan);
             Color ink=new Color32(16,48,51,255),teal=new Color32(29,91,84,255),rust=new Color32(145,49,24,255);
             void Print(string text,Vector2 point,int size,Color color){
                 mapText.fontSize=Mathf.RoundToInt(size*scale);
@@ -660,7 +752,11 @@ namespace Ponyeo {
             }
             GUI.matrix=previous;
             GUI.contentColor=Color.white;
-            if(sketch==null)DrawLocationLegend(close,outside);
+            if(matching!=null)DrawNumberMatch(close);
+            else if(sketch==null){
+                DrawLocationLegend(close,outside);
+                if(ShowingMapIntro)DrawMapSpeaker(secondFloorIntro[mapIntroLine],mapIntroLine==0?MapFace.Smile:MapFace.Serious);
+            }
         }
     }
 }

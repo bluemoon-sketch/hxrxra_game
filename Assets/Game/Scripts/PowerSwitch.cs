@@ -311,8 +311,10 @@ namespace Ponyeo {
             // The northbound approach to the T junction, then the west turn by pediatrics.
             int bit=p.z>=30.6f&&p.z<35.5f&&p.x>=-8.5f&&p.x< -5f?MedicineTube:
                 p.z>=31.8f&&p.z<35.5f&&p.x<=-9.5f&&p.x>=-16f?PediatricTube:
-                p.z>=35.9f&&p.z<42f&&p.x>=-16f&&p.x< -9f?PediatricRoomTube:0;
+                p.z>=36.75f&&p.z<42f&&p.x>=-16f&&p.x< -9f?PediatricRoomTube:0;
             if(bit==0)return;
+            // Fire the tube and Horora's reaction together, two strides past the doorway.
+            if(bit==PediatricRoomTube&&pediatricScare==PediatricStage.Fresh&&(player.Busy||EatingCheese))return;
             if((burstTubes&bit)==0){
                 foreach(var tube in burstFixtures){
                     if(tube.bit!=bit)continue;

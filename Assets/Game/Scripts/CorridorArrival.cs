@@ -197,6 +197,7 @@ namespace Ponyeo {
                 resumeFrame=Time.frameCount;
                 InSequence=false;
             }
+            if(!progress.secondFloorMap)opening.Begin(player,ArrivalDialogue.Scene.LandingBeds);
         }
     }
 

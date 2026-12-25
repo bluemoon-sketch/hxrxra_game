@@ -64,7 +64,8 @@ namespace Ponyeo {
         // Clearance limits damage and impact effects.
         // The warning itself draws the full shape underneath furniture.
         void SampleFloor(float radiusOverride=0){
-            ranges??=new float[SamplesAround];
+            // Unity can restore a non-null, empty array after a script reload.
+            if(ranges?.Length!=SamplesAround)ranges=new float[SamplesAround];
             bool arc=SweepingArm;
             float radius=radiusOverride>0?radiusOverride:arc?SwipeReach:Radius;
             bool lane=pattern is Pattern.Lane or Pattern.Feint;
@@ -405,8 +406,9 @@ namespace Ponyeo {
             warning.SetFloat("_Contact",reach);
             if(!fragment)fragment=Resources.Load<GameObject>("PatientEscape/Splinter").GetComponentInChildren<MeshFilter>().sharedMesh;
             fragmentMaterial=new Material(Resources.Load<Shader>("WardenTile")){enableInstancing=true};
-            chips??=new TileChip[108];
-            chipMatrices??=new Matrix4x4[chips.Length];
+            const int chipCount=108;
+            if(chips?.Length!=chipCount)chips=new TileChip[chipCount];
+            if(chipMatrices?.Length!=chips.Length)chipMatrices=new Matrix4x4[chips.Length];
             var rng=new System.Random(Time.frameCount);
             float Pick(float low,float high)=>Mathf.Lerp(low,high,(float)rng.NextDouble());
             var size=fragment.bounds.size;

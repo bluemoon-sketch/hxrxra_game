@@ -27,6 +27,11 @@ namespace Ponyeo {
             new(93,585,386,346),new(602,567,330,377),new(1084,590,341,348)
         };
         Texture2D pauseIcons,guideIcon;
+        [NonSerialized] Texture2D promptPaper,promptRing;
+        [NonSerialized] GUIStyle promptQuestion,promptSelection;
+        static readonly Color promptInk=new Color32(23,41,40,255);
+        static readonly Color promptMuted=new Color32(64,82,76,255);
+        static readonly Color promptRule=new Color32(49,69,61,112);
         [NonSerialized] GUIStyle pauseLabel,controlLabel,controlHeading,controlKey;
         int pauseChoice;
         Vector2? pausePointer;
@@ -130,56 +135,67 @@ namespace Ponyeo {
             }
         }
         void DrawQuickSaveSlot(Rect slot){
-            SafeRect(slot,new Color(.65f,.75f,.8f,.07f));
-            SafeRect(new Rect(slot.x,slot.y,2,slot.height),rose);
-            SafeRect(new Rect(slot.x+98,slot.y+16,1,slot.height-32),silverRule);
-            OptionText(new Rect(slot.x,slot.y,98,slot.height),"1회차",optionValue,rose);
+            SafeRect(slot,new Color(.11f,.21f,.18f,.06f));
+            SafeRect(new Rect(slot.x+86,slot.y+9,1,slot.height-18),promptRule);
+            OptionText(new Rect(slot.x,slot.y,86,slot.height),"1회차",optionValue,promptInk);
             void Row(float y,string label,string value){
-                OptionText(new Rect(slot.x+119,y,60,32),label,controlLabel,quietText);
-                OptionText(new Rect(slot.x+185,y,slot.width-194,32),value,controlLabel,Color.white);
+                OptionText(new Rect(slot.x+104,y,50,30),label,controlHeading,promptMuted);
+                OptionText(new Rect(slot.x+160,y,slot.width-166,30),value,controlLabel,promptInk);
             }
-            Row(slot.y+11,"위치 :",saveLocation);
-            Row(slot.y+45,"시간 :",saveTime);
+            Row(slot.y+4,"위치",saveLocation);
+            Row(slot.y+34,"시간",saveTime);
         }
         void DrawMenuPrompt(){
             PreparePauseArt();
             bool canConfirm=page!=LoadPrompt||saveStore.HasSave;
-            bool warning=page==NewGamePrompt||(page==LoadPrompt&&canConfirm&&!onTitle);
-            var (icon,question)=page switch{
-                NewGamePrompt=>(0,"처음부터 시작할까요?"),
-                TitlePrompt=>(3,"타이틀 화면으로 돌아가시겠습니까?"),
-                QuitPrompt=>(4,"게임을 종료하시겠습니까?"),
-                _=>(0,canConfirm?"저장된 데이터를 불러올까요?":"저장된 데이터가 없습니다.")
+            var (heading,question)=page switch{
+                NewGamePrompt=>("퀵 세이브가 존재합니다.","처음부터 시작할까요?"),
+                TitlePrompt=>("타이틀","타이틀 화면으로 돌아가시겠습니까?"),
+                QuitPrompt=>("게임 종료","게임을 종료하시겠습니까?"),
+                _=>((canConfirm&&!onTitle)?"저장하지 않은 진행 내용이 사라집니다.":"불러오기",
+                    canConfirm?"저장된 데이터를 불러올까요?":"저장된 데이터가 없습니다.")
             };
-            var mouse=Event.current.mousePosition;
-            SafeRect(uiBounds,new Color(.002f,.006f,.012f,.71f));
-            float slotSpace=page==LoadPrompt&&canConfirm?104:0;
-            var panel=new Rect(396,0,488,(warning?244:212)+slotSpace){center=new Vector2(640,360)};
-            SafeRect(panel,new Color(.047f,.071f,.09f,.99f));
-            SafeRect(new Rect(panel.x,panel.y,panel.width,1),silverRule);
-            SafeRect(new Rect(panel.x,panel.yMax-1,panel.width,1),silverRule);
-            SafeRect(new Rect(608,panel.y-1,64,3),rose);
-            PauseIcon(icon,640,panel.y+47,36,Color.white);
-            if(slotSpace>0)DrawQuickSaveSlot(new Rect(panel.x+50,panel.y+79,panel.width-100,88));
-            if(warning)OptionText(new Rect(panel.x,panel.y+79+slotSpace,panel.width,32),
-                page==NewGamePrompt?"퀵 세이브가 존재합니다.":"저장하지 않은 진행 내용이 사라집니다.",optionChoice,rose);
-            OptionText(new Rect(panel.x,panel.yMax-135,panel.width,40),question,optionValue,Color.white);
+            SafeRect(uiBounds,new Color(.016f,.009f,.024f,.76f));
+            if(!promptPaper)promptPaper=Resources.Load<Texture2D>("MenuPromptPaper");
+            if(!promptRing)promptRing=Resources.Load<Texture2D>("MenuPromptRing");
+            promptQuestion??=new GUIStyle(optionValue){fontSize=22};
+            promptSelection??=new GUIStyle(optionChoice){fontStyle=FontStyle.Bold};
+            float extra=page==LoadPrompt&&canConfirm?86:0;
+            var saved=GUI.matrix;
+            GUIUtility.RotateAroundPivot(-.65f,new Vector2(640,360));
+            GUI.BeginGroup(new Rect(392,245-extra/2,496,230+extra));
+            // Stretch only the blank section between the printed rules of the 496 x 230 folder.
+            void PaperStrip(float sourceY,float height,float y,float stretch=0){
+                GUI.DrawTextureWithTexCoords(new Rect(0,y,496,height+stretch),
+                    promptPaper,new Rect(0,1-(sourceY+height)/230,1,height/230));
+            }
+            PaperStrip(0,90,0);
+            PaperStrip(89,72,89,extra);
+            PaperStrip(160,70,160+extra);
+            OptionText(new Rect(41,43,312,34),heading,controlHeading,promptMuted);
+            if(extra>0)DrawQuickSaveSlot(new Rect(41,99,414,68));
+            OptionText(new Rect(41,101+extra,414,44),question,promptQuestion,promptInk);
 
-            var cancel=new Rect(446,panel.yMax-74,186,44);
-            var ok=new Rect(canConfirm?648:547,panel.yMax-74,186,44);
+            float top=164+extra;
+            if(canConfirm)SafeRect(new Rect(248,top,1,46),promptRule);
+            var cancel=new Rect(41,top,207,46);
+            var ok=new Rect(canConfirm?248:41,top,canConfirm?207:414,46);
+            var mouse=Event.current.mousePosition;
             if(promptPointer.HasValue&&promptPointer.Value!=mouse){
-                if(cancel.Contains(mouse))confirmSelected=false;
+                if(canConfirm&&cancel.Contains(mouse))confirmSelected=false;
                 if(ok.Contains(mouse))confirmSelected=true;
             }
             promptPointer=mouse;
             bool Choice(Rect r,string text,bool selected){
-                if(selected)DrawMenuFocus(r);
-                else SafeRect(r,new Color(.65f,.75f,.8f,.07f));
-                OptionText(r,text,optionChoice,selected?Color.white:quietText);
+                if(selected)GUI.DrawTexture(new Rect(r.center.x-45,r.center.y-25,90,50),promptRing);
+                OptionText(r,text,selected?promptSelection:optionChoice,selected?new Color32(159,48,46,255):promptInk);
                 return GUI.Button(r,GUIContent.none,GUIStyle.none);
             }
-            if(canConfirm&&Choice(cancel,"취소",!confirmSelected))FinishMenuPrompt(false);
-            else if(Choice(ok,"확인",!canConfirm||confirmSelected))FinishMenuPrompt(canConfirm);
+            bool cancelled=canConfirm&&Choice(cancel,"취소",!confirmSelected);
+            bool accepted=Choice(ok,"확인",!canConfirm||confirmSelected);
+            GUI.EndGroup();
+            GUI.matrix=saved;
+            if(cancelled||accepted)FinishMenuPrompt(accepted&&canConfirm);
         }
 
         static readonly Key[] moveArrows={Key.UpArrow,Key.DownArrow,Key.LeftArrow,Key.RightArrow};

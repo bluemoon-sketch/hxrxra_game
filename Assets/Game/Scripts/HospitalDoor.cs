@@ -316,6 +316,15 @@ namespace Ponyeo {
             }
             if(focus.kind!=FocusKind.Door||player.Busy)return;
             lastDoor=selected;
+            // The whole doorway targets the picture once. Its lock state never changes.
+            if(selected==medicineDoor&&drawingFrame&&drawingFrame.gameObject.activeInHierarchy&&!Chained(selected)){
+                focus.kind=FocusKind.Sheet;
+                focus.root=drawingFrame;
+                focus.mesh=drawingFrame.GetComponentInChildren<MeshFilter>();
+                focus.index=(int)RecordId.ChildDrawing;
+                if(use)UseFocus();
+                return;
+            }
             HandleDoor(lastDoor,use);
         }
         void HandleDoor(HospitalDoor choice,bool use){
@@ -353,8 +362,8 @@ namespace Ponyeo {
                 if(use)AccessClinicReader(choice);
                 return;
             }
-            // Both treatment room thresholds face inward (+X west, +Z south).
-            if((key==DoorId.TreatmentWest||key==DoorId.TreatmentSouth)
+            // Local +Z is the emergency-side corridor at reception and the inside at treatment.
+            if((key is DoorId.Reception or DoorId.TreatmentWest or DoorId.TreatmentSouth)
                 &&choice.transform.InverseTransformPoint(pos).z>0){
                 if(use)ReleaseDoor(key);
                 key=DoorId.None;

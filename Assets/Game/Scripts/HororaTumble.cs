@@ -226,8 +226,11 @@ namespace Ponyeo {
 
             // Let one heel skid, then draw both feet underneath her before pushing off.
             float slide=Ease(.14f,.5f)*(1-tuck);
-            leftLeg.Reach(root,new Vector3(-.15f,.086f+.088f*impact+1.58f*lift,.1f+.21f*slide+lift),new Vector3(-.32f,.5f,1),weight,true);
-            rightLeg.Reach(root,new Vector3(.15f,.086f+lift,-.08f+.17f*slide+.82f*lift),new Vector3(.43f,.5f,1),weight,true);
+            // Leave room for the closed raincoat across the lap. Keep the
+            // heels staggered and draw them back under the hips on the rise.
+            float covered=hero.InRaincoat&&!thrown?(1-rise)*(1-recline):0;
+            leftLeg.Reach(root,new Vector3(-.15f,.086f+.088f*impact+1.58f*lift,.1f+.21f*slide+lift+covered*(.14f-.08f*slide)),new Vector3(-.32f+.25f*covered,.5f,1),weight,true);
+            rightLeg.Reach(root,new Vector3(.15f,.086f+lift,-.08f+.17f*slide+.82f*lift+covered*(.25f-.023f*slide)),new Vector3(.43f-.29f*covered,.5f,1),weight,true);
             var brace=holdingTool?new Vector3(.36f,.09f,-.59f):new Vector3(.30f,.038f,-.58f);
             var hand=Vector3.Lerp(new Vector3(.42f,1.4f,.19f),brace,Ease(.12f,.49f));
             hand=Vector3.Lerp(hand,new Vector3(.32f,.19f,.13f),Ease(1.46f,1.99f));

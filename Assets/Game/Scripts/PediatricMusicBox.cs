@@ -30,7 +30,6 @@ namespace Ponyeo {
             source.dopplerLevel=0;
             source.rolloffMode=AudioRolloffMode.Linear;
             source.minDistance=1.5f;
-            source.maxDistance=8;
             source.volume=.38f;
         }
 
@@ -42,14 +41,16 @@ namespace Ponyeo {
             StartTune(melody,false);
         }
 
+        internal void PlayFromHall()=>StartTune(melody,false,18f);
         internal void WindUp()=>StartTune(Resources.Load<AudioClip>("Foley/PediatricWarp"),true);
         internal void Jam(){
             Stop();
             source.PlayOneShot(Resources.Load<AudioClip>("Foley/PediatricCatch"),1.2f);
         }
 
-        void StartTune(AudioClip clip,bool loop){
+        void StartTune(AudioClip clip,bool loop,float range=8f){
             startRotation=carousel.localRotation;
+            source.maxDistance=range;
             source.clip=clip;
             source.loop=loop;
             source.Play();
@@ -75,14 +76,17 @@ namespace Ponyeo {
                 float angle=1440*t/source.clip.length;
                 angle-=11*Mathf.SmoothStep(0,1,(t-1.48f)/.7f)+19*Mathf.SmoothStep(0,1,(t-4.74f)/1.1f);
                 angle+=30*Mathf.SmoothStep(0,1,(t-6f)/10f);
-                carousel.localRotation=startRotation*Quaternion.AngleAxis(angle,Vector3.up);
+                Turn(angle);
                 return;
             }
             const float slowDown=1.6f;
             float tail=Mathf.Max(0,t-(melody.length-slowDown));
             float degrees=54f*(t-tail*tail/(2*slowDown));
-            carousel.localRotation=startRotation*Quaternion.AngleAxis(degrees,Vector3.up);
+            Turn(degrees);
         }
+
+        // The ponies face counterclockwise when viewed from above.
+        void Turn(float degrees)=>carousel.localRotation=startRotation*Quaternion.AngleAxis(degrees,Vector3.down);
 
         void Stop(){
             if(source)source.Stop();

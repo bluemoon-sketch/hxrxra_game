@@ -75,6 +75,7 @@ namespace Ponyeo {
             return alt!=Key.None&&Array.IndexOf(keys,alt)<0&&k[alt].isPressed;
         }
         public bool Down(Key action)=>Keyboard.current[keys[Array.IndexOf(defaults,action)]].wasPressedThisFrame;
+        static bool BackPressed(Keyboard k)=>k.escapeKey.wasPressedThisFrame||Mouse.current?.rightButton.wasPressedThisFrame==true;
         void Back(){
             if(page==3&&resolutionOpen){resolutionOpen=false;return;}
             if(page==3)LeaveSettings();
@@ -87,7 +88,7 @@ namespace Ponyeo {
         bool HandleCheats(Keyboard k){
             if(paused&&!cheatsOpen)return false;
             int requested=k.altKey.isPressed?0:k.f1Key.wasPressedThisFrame?1:k.f2Key.wasPressedThisFrame?2:0;
-            if(requested==0&&!(cheatsOpen&&k.escapeKey.wasPressedThisFrame))return cheatsOpen;
+            if(requested==0&&!(cheatsOpen&&BackPressed(k)))return cheatsOpen;
             bool wasOpen=cheatsOpen;
             cheatFloor=requested==cheatFloor?0:requested;
             cheatScroll=0;
@@ -121,15 +122,17 @@ namespace Ponyeo {
 #endif
         bool HandleMenu(Keyboard k){
             if(mapOpen){
-                if(k.escapeKey.wasPressedThisFrame||Down(Key.M)){
+                if(HandleMapInput(k)){
                     mapOpen=false;Resume(false);resumeFrame=Time.frameCount;
                 }
                 return true;
             }
-            if(!paused&&HasMap&&Down(Key.M)){
-                mapOpen=true;Resume(true);return true;
+            if(!paused&&CanViewMap&&Down(Key.M)){
+                OpenFloorMap();
+                return true;
             }
-            if(k.escapeKey.wasPressedThisFrame){
+            // Right click is sprint during gameplay. Only ESC can open the pause menu.
+            if(paused?BackPressed(k):k.escapeKey.wasPressedThisFrame){
                 if(!paused){
                     pauseChoice=0;
                     pausePointer=null;
@@ -151,9 +154,19 @@ namespace Ponyeo {
             }
             return true;
         }
-        [NonSerialized] GUIStyle title,caption,menuText,hospitalName;
-        [NonSerialized] Texture2D hospitalMark;
+        [NonSerialized] GUIStyle title,caption,menuText,hospitalName,floorStamp;
+        [NonSerialized] Texture2D hospitalMark,hospitalFloorTape,hospitalHeaderStroke,menuBrush;
         static readonly Color rose=new(1,.671f,.657f);
+        void DrawMenuBrush(Rect area){
+            if(!menuBrush)menuBrush=Resources.Load<Texture2D>("InventoryTabBrush");
+            GUI.color=rose;
+            GUI.DrawTexture(area,menuBrush);
+            GUI.color=Color.white;
+        }
+        void DrawMenuTape(Rect area){
+            if(!hospitalFloorTape)hospitalFloorTape=Resources.Load<Texture2D>("HospitalFloorTape");
+            GUI.DrawTexture(area,hospitalFloorTape);
+        }
         void DrawHospitalBackdrop(){
             // The original artwork includes its own cross and rule. Keep them outside
             // the crop so the header follows the menu grid at every aspect ratio.
@@ -163,29 +176,26 @@ namespace Ponyeo {
         }
 
         void DrawHospitalHeader(){
-            DrawHospitalBackdrop();
+            if(InventoryOpen)DrawInventoryBackdrop();
+            else DrawHospitalBackdrop();
             hospitalName??=new GUIStyle(caption){
-                font=Resources.Load<Font>("Pretendard-Medium"),fontSize=20,fontStyle=FontStyle.Bold,
+                font=Resources.Load<Font>("Pretendard-Medium"),fontSize=22,fontStyle=FontStyle.Bold,
                 padding=new RectOffset(),wordWrap=false
             };
             if(!hospitalMark)hospitalMark=Resources.Load<Texture2D>("HospitalMark");
-            GUI.DrawTexture(new Rect(86,27,44,44),hospitalMark);
-            OptionText(new Rect(145,29,153,40),"명숙 종합병원",hospitalName,new Color(.91f,.94f,.95f));
+            GUI.DrawTexture(new Rect(83,26,46,46),hospitalMark);
+            OptionText(new Rect(140,29,153,40),"명숙 종합병원",hospitalName,new Color(.91f,.94f,.95f));
             if(!onTitle&&!cheatsOpen){
-                SafeRect(new Rect(280,39,1,20),silverRule);
-                OptionText(new Rect(301,29,80,40),(level+1)+"F",hospitalName,rose);
+                floorStamp??=new GUIStyle(hospitalName){fontSize=18,alignment=TextAnchor.MiddleCenter};
+                var saved=GUI.matrix;
+                GUI.matrix=saved*Matrix4x4.TRS(new Vector3(317,49,0),Quaternion.Euler(0,0,-4),Vector3.one);
+                DrawMenuTape(new Rect(-24,-13,48,26));
+                OptionText(new Rect(-24,-14,48,28),(level+1)+"F",floorStamp,new Color(.14f,.09f,.1f));
+                GUI.matrix=saved;
             }
-            SafeRect(new Rect(87,86,533,1),silverRule);
-            SafeRect(new Rect(661,86,532,1),silverRule);
-            var saved=GUI.matrix;
-            for(int i=2;i<endingTrace.Length-1;i++){
-                var a=endingTrace[i-1]*.5f;
-                var d=endingTrace[i]*.5f-a;
-                GUI.matrix=saved*Matrix4x4.TRS(new Vector3(640+a.x,86.5f+a.y,0),
-                    Quaternion.Euler(0,0,Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg),Vector3.one);
-                SafeRect(new Rect(-.45f,-.8f,d.magnitude+.9f,1.6f),rose);
-            }
-            GUI.matrix=saved;
+            if(!hospitalHeaderStroke)hospitalHeaderStroke=Resources.Load<Texture2D>("HospitalHeaderStroke");
+            SafeRect(new Rect(87,86,1106,1),silverRule);
+            GUI.DrawTexture(new Rect(85,82.5f,425,8),hospitalHeaderStroke);
         }
         void DrawMenuBackground(string heading){
             title??=new GUIStyle(style){fontSize=37,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft};

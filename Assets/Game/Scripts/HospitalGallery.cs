@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -8,6 +9,44 @@ namespace Ponyeo {
         bool photoOpen;
         float photoZoom;
         Vector2 photoPan;
+
+        HospitalDoor medicineDoor;
+        Transform drawingFrame;
+        Texture2D childDrawingArt;
+        Texture2D ChildDrawing=>childDrawingArt??=Resources.Load<Texture2D>("WardClutter/ChildCheckup");
+        const string drawingTitle="아이의 그림";
+
+        IEnumerator RevealChildDrawing(){
+            while(opening.Active)yield return null;
+            // Snap shut off camera, bypassing the normal door animation and its audio.
+            medicineDoor.Swing(0,1);
+            HangChildDrawing();
+        }
+
+        void HangChildDrawing(){
+            if(drawingFrame||progress.childDrawing)return;
+            drawingFrame=PlaceSheet(medicineDoor.hinges[0],"Child's drawing",ChildDrawing,0);
+            drawingFrame.localPosition=new Vector3(.354f,1.29f,.038f);
+            drawingFrame.localRotation=Quaternion.Euler(0,180,0);
+            drawingFrame.localScale=new Vector3(.63f/.084f,.42f/.126f,1);
+        }
+
+        void CollectChildDrawing(){
+            if(progress.childDrawing)return;
+            progress.childDrawing=true;
+            drawingFrame.gameObject.SetActive(false);
+            ClearMannequinPassage();
+            MarkProgressChanged();
+            NotifyAcquisition(drawingTitle,ChildDrawing,new Rect(0,0,1,1));
+            cues.PlayOneShot(Resources.Load<AudioClip>("Foley/ChildLaughD"),.78f);
+            StartCoroutine(HearDrawingMelody());
+        }
+
+        IEnumerator HearDrawingMelody(){
+            yield return new WaitForSeconds(2f);
+            if(level==1&&musicBox&&musicBox.isActiveAndEnabled&&!musicBox.Winding)
+                musicBox.PlayFromHall();
+        }
 
         void RestoreGallery(bool load,bool seedSymbols){
             if(!seedSymbols&&!load)return;
@@ -27,8 +66,11 @@ namespace Ponyeo {
             MarkProgressChanged();
         }
 
-        int PhotoCount=>(symbolsPhoto?1:0)+(records.Contains(RecordId.GuardPhoto)?1:0);
-        Texture2D Photo(int index)=>index==0&&symbolsPhoto?symbolsPhoto:rosterArt;
+        int PhotoCount=>(progress.childDrawing?1:0)+(symbolsPhoto?1:0)+(records.Contains(RecordId.GuardPhoto)?1:0);
+        Texture2D Photo(int index){
+            if(progress.childDrawing&&index--==0)return ChildDrawing;
+            return index==0&&symbolsPhoto?symbolsPhoto:rosterArt;
+        }
 
         void ViewPhoto(int index){
             selectedItem=index;
@@ -98,7 +140,8 @@ namespace Ponyeo {
             OptionText(new Rect(left+47,top-20,85,40),"갤러리",pauseLabel,Color.white);
             SafeRect(new Rect(left+132,top-10,1,20),silverRule);
             var photo=Photo(selectedItem);
-            OptionText(new Rect(left+152,top-20,360,40),photo==symbolsPhoto?"벽에 남은 문양":"경비실 당직표",controlLabel,quietText);
+            var label=photo==childDrawingArt?drawingTitle:photo==symbolsPhoto?"벽에 남은 문양":"경비실 당직표";
+            OptionText(new Rect(left+152,top-20,360,40),label,controlLabel,quietText);
             var exit=new Rect(right-113,top-23,113,46);
             DrawEscapeKey(new Rect(exit.x,top-18,60,36));
             OptionText(new Rect(exit.x+73,top-20,50,40),"닫기",optionLabel,exit.Contains(mouse)?rose:Color.white);

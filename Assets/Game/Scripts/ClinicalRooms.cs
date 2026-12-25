@@ -56,7 +56,7 @@ namespace Ponyeo {
             upper.localScale = new Vector3(-1.246f, 1.29f, 1);
         }
 
-        static void FurnishLinen(Transform floor, HospitalTour tour) {
+        static void FurnishLinen(Transform floor) {
             // Original archive racks and cart have separate collision in Ward1.
             bool Replaced(Vector3 p) => At(p, -6.27f, 41.49f) || At(p, -4.07f, 41.49f)
                 || At(p, -7.681f, 36.59f) || At(p, -6.97f, 35.43f);
@@ -90,22 +90,6 @@ namespace Ponyeo {
             Prop(loads, "LinenBasket", new Vector3(-6.41f, 0, 37.03f), 27);
             Prop(loads, "LinenBundle", new Vector3(-6.39f, 0, 39.83f), -12, .85f);
             Prop(loads, "LinenSack", new Vector3(-2.65f, 0, 35.18f), 37);
-
-            var mark = new GameObject("Spray stencil").AddComponent<SpriteRenderer>();
-            mark.gameObject.layer = 11;
-            mark.transform.SetParent(room, false);
-            mark.transform.localPosition = new Vector3(-4.87f, 2.15f, 41.904f);
-            mark.transform.localRotation = Quaternion.Euler(0, 0, -5);
-            mark.sprite = Resources.Load<Sprite>("WardClutter/LinenGraffiti");
-            mark.transform.localScale = Vector3.one * (1.48f / mark.sprite.bounds.size.x);
-            mark.color = new Color(0, 0, 0, .91f);
-            tour.linenVoice = mark.gameObject.AddGameAudio();
-            tour.linenVoice.playOnAwake = false;
-            tour.linenVoice.clip = Resources.Load<AudioClip>("Foley/Ayayaya");
-            tour.linenVoice.volume = .48f;
-            tour.linenVoice.spatialBlend = .65f;
-            tour.linenVoice.minDistance = 3;
-            tour.linenVoice.dopplerLevel = 0;
         }
 
         public static void Furnish(HospitalTour tour) {
@@ -123,7 +107,7 @@ namespace Ponyeo {
             }
             ClearOldFurniture(floor);
             StackRecords(floor);
-            FurnishLinen(floor, tour);
+            FurnishLinen(floor);
             var group = new GameObject("Clinical furnishings").transform;
             group.SetParent(floor, false);
 

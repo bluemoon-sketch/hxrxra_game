@@ -54,7 +54,8 @@ namespace Ponyeo {
             LightSecondFloor();
             // Keep each entrance independently discoverable on the 2F map.
             clinicLocks.Add(ClinicDoor(-8.5f,28.5f),DoorId.CT);
-            ChainDoor(ClinicDoor(-5.5f,35.5f),DoorId.MedicineChain);
+            medicineDoor=ClinicDoor(-5.5f,35.5f);
+            ChainDoor(medicineDoor,DoorId.MedicineChain);
             ChainDoor(ClinicDoor(-11.6f,35.5f),DoorId.PediatricChain,DoorId.Pediatrics);
             clinicLocks.Add(ClinicDoor(8.5f,27.7f),DoorId.OrthoNorth);
             clinicLocks.Add(ClinicDoor(8.5f,22.2f),DoorId.OrthoSouth);
@@ -130,6 +131,7 @@ namespace Ponyeo {
             if(entry.ScopeTwo){
                 neuroSave=-1;
                 neuroSeen=true;
+                progress.secondFloorMap=true;
                 defeatedUpper|=OxygenBit;
                 crawlerLoot=CrawlerLoot.Escaped|CrawlerLoot.Ring;
                 releasedDoors.UnionWith(new[]{DoorId.ThoracicBoards,DoorId.Pediatrics,DoorId.Endoscopy2Hall});
@@ -212,8 +214,11 @@ namespace Ponyeo {
                 pediatrics=Instantiate(Resources.Load<GameObject>("Pediatrics"),floors[1].transform,false);
                 musicBox=pediatrics.GetComponentInChildren<PediatricMusicBox>(true);
             }
-            if(!internalMedicine)
+            if(!internalMedicine){
                 internalMedicine=Instantiate(Resources.Load<GameObject>("InternalMedicine"),floors[1].transform,false);
+                leeDraft=PrepareClinicNote(internalMedicine.transform.Find("Examination supplies/LabPapers"),RecordId.LeeDraft);
+                if(records.Contains(RecordId.LeeDraft)&&!progress.childDrawing)HangChildDrawing();
+            }
             if(!neurology){
                 neurology=Instantiate(Resources.Load<GameObject>("Neurology"),floors[1].transform,false);
                 neurology.AddComponent<NeurologyRoom>().Bind(this);
@@ -246,6 +251,8 @@ namespace Ponyeo {
                 southSuite=Instantiate(Resources.Load<GameObject>("SouthSuite"),floors[1].transform,false);
             if(!hallWaiting){
                 hallWaiting=Instantiate(Resources.Load<GameObject>("HallWaiting"),floors[1].transform,false);
+                mannequins=hallWaiting.transform.Find("Pediatrics and internal medicine/Mannequin Barrier").GetComponent<BoxCollider>();
+                if(progress.childDrawing)ClearMannequinPassage();
                 PrepareClinicBoard();
             }
             if(upperActors==null){

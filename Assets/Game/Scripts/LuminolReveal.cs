@@ -165,6 +165,7 @@ namespace Ponyeo {
                 opening.Begin(player,ArrivalDialogue.Scene.Crescent);
                 while(opening.BlocksInput)yield return null;
                 yield return GlanceAtCrescent(heading);
+                if(!CanViewMap)yield break;
                 opening.Begin(player,ArrivalDialogue.Scene.MarkDoors);
                 while(opening.BlocksInput)yield return null;
                 yield return SketchRoomMark(7);

@@ -12,7 +12,7 @@ namespace Ponyeo {
         Light strikeLight;
 
         void PrepareStrikeFX(Vector3 floor,bool lane){
-            clawPath??=new Vector4[TrailSamples*2];
+            if(clawPath?.Length!=TrailSamples*2)clawPath=new Vector4[TrailSamples*2];
             pathCount=0;
             strikeFX=new Material(Resources.Load<Shader>("WardenStrike"));
             strikeFX.SetTexture("_Clearance",clearance);
