@@ -13,7 +13,7 @@ namespace Ponyeo {
         HospitalDoor medicineDoor;
         Transform drawingFrame;
         Texture2D childDrawingArt;
-        Texture2D ChildDrawing=>childDrawingArt??=Resources.Load<Texture2D>("WardClutter/ChildCheckup");
+        Texture2D ChildDrawing=>WardArt(ref childDrawingArt,"ChildCheckup");
         const string drawingTitle="아이의 그림";
 
         IEnumerator RevealChildDrawing(){

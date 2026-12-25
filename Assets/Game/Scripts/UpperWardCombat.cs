@@ -121,7 +121,10 @@ namespace Ponyeo {
             if(nest)ResetSpider();
             if(upperKind==UpperKind.Oxygen)hose=new OxygenHose(transform,patientHead.Find("Hose"));
         }
-        internal bool FatalUpper=>Upper&&(!RegularPatient||upperKind==UpperKind.Oxygen&&tour&&tour.FreedOxygen(this));
+        // The IV guard still uses the patient gait and flinch cadence, but never gets back up.
+        internal bool FatalUpper=>Upper&&(!RegularPatient||upperKind==UpperKind.IV||
+            upperKind==UpperKind.Oxygen&&tour&&tour.FreedOxygen(this));
+        bool HasPatientFall=>upperKind is UpperKind.Oxygen or UpperKind.IV;
         void UpperHit(int units,int damage,bool flinch){
             HP=Mathf.Max(0,HP-units);
             if(HP>0){
@@ -143,7 +146,7 @@ namespace Ponyeo {
                 Pursuing=attacking=false;
                 body.enabled=false;
                 collapse=0;
-                Play(upperKind==UpperKind.Oxygen?"Fall":"HitHeavy",.04f,true);
+                Play(HasPatientFall?"Fall":"HitHeavy",.04f,true);
                 return;
             }
             // The doctors commit to the wind-up.
@@ -156,7 +159,7 @@ namespace Ponyeo {
         }
         void CollapseUpper(){
             collapse+=Time.deltaTime;
-            if(upperKind==UpperKind.Oxygen){
+            if(HasPatientFall){
                 BurnAfterFall(clips["Fall"].length);
                 return;
             }
@@ -338,12 +341,15 @@ namespace Ponyeo {
         internal bool IVShove(Vector3 source,AudioClip sound,float damage){
             if(Dodging||Time.time<staggerUntil||tour.BlockMonsters||tour.Hidden||hp<=0)return false;
             WardDamage(sound,damage);
+            ShoveBack(source);
+            return true;
+        }
+        internal void ShoveBack(Vector3 source){
             if(!ultimate&&!tour.InSequence){
                 WardRecoil(source,ShoveDuration);
                 shoveTime=ShoveDuration;
                 movement=Vector3.zero;
             }
-            return true;
         }
         // Integrate a 2 m ease-out and a low airborne arc through the normal collision controller.
         Vector3 ShoveStep(float dt){

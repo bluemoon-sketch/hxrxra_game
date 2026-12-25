@@ -10,7 +10,7 @@ namespace Ponyeo {
         const int inventoryColumns=6,itemsPerPage=inventoryColumns*4;
         enum InventoryTab { Items, Records, Keys, Gallery }
         InventoryTab inventoryTab;
-        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge, PharmacyKey, StorageKey, InjectionKey, Medicine, GeneratorKey, Fuse, Knight, PediatricKey, EndoscopyKey, DiamondRing, CTKey, Wallet, DressingKey }
+        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge, PharmacyKey, StorageKey, InjectionKey, Medicine, GeneratorKey, Fuse, Knight, PediatricKey, EndoscopyKey, DiamondRing, CTKey, Wallet, DressingKey, BloodDrawKey }
         const int startingCheese=20,cheeseHealing=50;
         int cheeseCount=startingCheese;
         Texture2D cheeseIcon;
@@ -166,6 +166,7 @@ namespace Ponyeo {
                 ItemView.PediatricKey=>(pediatricKeyName,Resources.Load<Texture2D>("WardClutter/PediatricKeyIcon"),full,view),
                 ItemView.EndoscopyKey=>(scopeKeyName,Resources.Load<Texture2D>("WardClutter/ScopeKeyIcon"),full,view),
                 ItemView.DressingKey=>(dressingKeyName,Resources.Load<Texture2D>("WardClutter/DressingKeyIcon"),full,view),
+                ItemView.BloodDrawKey=>(bloodDrawKeyName,Resources.Load<Texture2D>("WardClutter/BloodDrawKeyIcon"),full,view),
                 ItemView.CTKey=>(ctKeyName,Resources.Load<Texture2D>("WardClutter/EndoscopyKeyIcon"),full,view),
                 ItemView.RustyExamKey=>(rustyKeyName,RustyKeyIcon,full,view),
                 ItemView.CleanExamKey=>(cleanKeyName,Resources.Load<Texture2D>("ExamKey/InventoryClean"),full,view),
@@ -195,6 +196,7 @@ namespace Ponyeo {
             if(releasedDoors.Contains(DoorId.Endoscopy2Hall))inventory.Add(InventoryItem(ItemView.EndoscopyKey));
             if(releasedDoors.Contains(DoorId.CT))inventory.Add(InventoryItem(ItemView.CTKey));
             if(releasedDoors.Contains(DoorId.DressingNorth))inventory.Add(InventoryItem(ItemView.DressingKey));
+            if(releasedDoors.Contains(DoorId.BloodDraw))inventory.Add(InventoryItem(ItemView.BloodDrawKey));
             if(HasRustyExamKey)inventory.Add(InventoryItem(ItemView.RustyExamKey));
             if(lab.Complete)inventory.Add(InventoryItem(ItemView.CleanExamKey));
             if(safeState>=SafeState.CarryingKey)inventory.Add(InventoryItem(ItemView.EmergencyKey));
@@ -333,6 +335,7 @@ namespace Ponyeo {
             string description=item.view switch{
                 ItemView.EndoscopyKey=>"제2 내시경실 문을 여는 열쇠야.",
                 ItemView.DressingKey=>"CT 조작실에 있던 탈의실 열쇠야.",
+                ItemView.BloodDrawKey=>"폐기능검사실에서 주운 채혈실 열쇠야.",
                 ItemView.CTKey=>"소아청소년과 문 앞에 놓여 있던 CT실 열쇠야.",
                 ItemView.Wallet=>"제1내시경실 침상에서 찾은 포녀의 지갑이야.",
                 ItemView.DiamondRing=>"금색 반지 안쪽에 뭔가 새겨져 있어.",

@@ -200,8 +200,13 @@ namespace Ponyeo {
         }
 
         Texture2D floorPlan,outpatientMap,mapElevator;
-        Texture2D SecondFloorPlan=>outpatientMap??=Resources.Load<Texture2D>("HospitalPlan2");
-        Texture2D CurrentPlan=>level==1?SecondFloorPlan:(floorPlan??=Resources.Load<Texture2D>("HospitalPlan"));
+        // A cached Unity texture can lose its native object while the C# reference survives.
+        static Texture2D LoadPlan(ref Texture2D plan,string path){
+            if(!plan)plan=Resources.Load<Texture2D>(path);
+            return plan;
+        }
+        Texture2D SecondFloorPlan=>LoadPlan(ref outpatientMap,"HospitalPlan2");
+        Texture2D CurrentPlan=>level==1?SecondFloorPlan:LoadPlan(ref floorPlan,"HospitalPlan");
         public TextAsset outpatientPlan;
         [System.Serializable] class ClinicPlan {public ClinicRoom[] rooms;public ClinicPortal[] doors;}
         [System.Serializable] class ClinicPortal {public float x,z,width;}
@@ -209,7 +214,8 @@ namespace Ponyeo {
             public string name;
             public float left,bottom,right,top;
         }
-        ClinicPlan clinics;
+        // Rebuild from outpatientPlan instead of restoring an empty plan on script reload.
+        [System.NonSerialized] ClinicPlan clinics;
         [System.NonSerialized] GUIStyle mapText;
 
         // Indices are persisted in hallKey. Keep existing bits in place.
@@ -599,8 +605,8 @@ namespace Ponyeo {
                     return;
                 }
                 foreach(var entry in clinicLocks){
-                    if(entry.Key==scopeOne&&entry.Key.Braced){
-                        if(!BlinkScopeCross)DoorMark(entry.Key,MapInk.Cross);
+                    if((entry.Key==scopeOne||entry.Key==dressingNorth)&&entry.Key.Braced){
+                        if(entry.Key!=scopeOne||!BlinkScopeCross)DoorMark(entry.Key,MapInk.Cross);
                     }else if(knownLocks.Contains(entry.Value)||chains.TryGetValue(entry.Key,out var chain)&&knownLocks.Contains(chain.id))DoorMark(entry.Key,MapInk.Padlock);
                 }
                 return;
@@ -637,7 +643,10 @@ namespace Ponyeo {
             "신경과"=>neuroSave<0,
             "흉부외과"=>(crawlerLoot&CrawlerLoot.Escaped)!=0,
             "특수촬영실"=>filmProgress==FilmStage.Broken,
-            "제1내시경실"=>exitedScopeOne&&!progress.dressingRouteShown&&!BlinkScopeCross,
+            "폐기능검사실"=>progress.lungCleared,
+            "초음파실"=>collectedUltrasound==(1<<ultrasoundSpots.Length)-1&&(knownRoomMarks&(1<<1))!=0,
+            "CT실"=>progress.dressingRouteShown||DressingRoutePending&&!CTGlass.InRoom(player.transform.position),
+            "제1내시경실"=>exitedScopeOne&&(!scopeOne.Braced||!progress.dressingRouteShown&&!BlinkScopeCross),
             "제2내시경실"=>(defeatedUpper&ScopePatientBit)!=0,
             "내시경 회복실"=>watcherAwake,
             "내과"=>progress.mannequinPair<0,
@@ -658,6 +667,7 @@ namespace Ponyeo {
             9=>HasParkBadge&&records.Contains(RecordId.Appeal),
             10=>releasedDoors.Contains(DoorId.TreatmentWest)&&releasedDoors.Contains(DoorId.TreatmentSouth),
             11=>LoungeSeen,
+            13=>collectedLinen==(1<<linenSpots.Length)-1,
             15=>releasedDoors.Contains(DoorId.StorageLink),
             _=>false
         };
@@ -739,7 +749,7 @@ namespace Ponyeo {
             bool drawingOnly=sketch!=null&&matching==null;
             GUI.DrawTexture(drawingOnly?new Rect(0,0,Screen.width,Screen.height):uiBounds,Texture2D.whiteTexture);
             GUI.color=Color.white;
-            bool speaking=matching!=null||ShowingMapIntro||dressingLine>=0;
+            bool speaking=matching!=null||ShowingMapIntro||dressingLine>0||dressingLine==0&&DressingLineTime>=0;
             // The moving phone passes behind the text while sliding into place.
             if(matching!=null&&matching.lift>0)DrawMapPhone(matching.lift);
             if(speaking)opening.DrawMapShade(uiBounds);

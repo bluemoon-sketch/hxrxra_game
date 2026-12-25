@@ -10,7 +10,12 @@ namespace Ponyeo {
         readonly List<(RecordId id,MeshFilter paper,GameObject glow)> clinicNotices=new();
         Texture2D surgeonNotice,surgeonProfile;
         Texture2D trialRecruitment,visitingNotice,missingSuhyeon;
-        Texture2D SurgeonProfile=>surgeonProfile??=Resources.Load<Texture2D>("WardClutter/KangProfile");
+        // After a Unity script reload a missing texture can still have a managed wrapper.
+        static Texture2D WardArt(ref Texture2D art,string name){
+            if(!art)art=Resources.Load<Texture2D>("WardClutter/"+name);
+            return art;
+        }
+        Texture2D SurgeonProfile=>WardArt(ref surgeonProfile,"KangProfile");
         Transform pharmacyNote;
         Texture2D pharmacyNoteArt;
         RecordId? openSheet;
@@ -153,8 +158,12 @@ namespace Ponyeo {
             clinicBoard=hallWaiting.transform.Find("Neurology and chest clinic/WardNotices");
             if(!clinicBoard)return;
             // WardNotices pivots at its bottom rail. Local +X points left from the aisle.
-            void Post(RecordId id,float x,float y,float width,float tilt,Texture2D art=null){
-                art??=SheetArt(id);
+            void Post(RecordId id,float x,float y,float width,float tilt,bool profile=false){
+                var art=profile?SurgeonProfile:SheetArt(id);
+                if(!art){
+                    Debug.LogWarning($"Missing 2F notice artwork for {id}",this);
+                    return;
+                }
                 var sheet=PlaceSheet(clinicBoard,art.name,art,0);
                 sheet.localPosition=new Vector3(x,y,.044f);
                 sheet.localRotation=Quaternion.Euler(0,180,tilt);
@@ -173,7 +182,7 @@ namespace Ponyeo {
                 clinicNotices.Add((id,paper,glow));
             }
             Post(RecordId.SurgeonNotice,.423f,.39f,.278f,1.4f);
-            Post(RecordId.SurgeonNotice,.125f,.39f,.278f,-1,SurgeonProfile);
+            Post(RecordId.SurgeonNotice,.125f,.39f,.278f,-1,profile:true);
             Post(RecordId.TrialRecruitment,-.177f,.531f,.212f,-1.5f);
             Post(RecordId.VisitingNotice,-.438f,.525f,.21f,2);
             Post(RecordId.MissingSuhyeon,-.295f,.20f,.219f,-4);
@@ -275,10 +284,10 @@ namespace Ponyeo {
         }
 
         Texture2D SheetArt(RecordId id)=>id switch{
-            RecordId.SurgeonNotice=>surgeonNotice??=Resources.Load<Texture2D>("WardClutter/KangNotice"),
-            RecordId.TrialRecruitment=>trialRecruitment??=Resources.Load<Texture2D>("WardClutter/TrialRecruitment"),
-            RecordId.VisitingNotice=>visitingNotice??=Resources.Load<Texture2D>("WardClutter/VisitingNotice"),
-            RecordId.MissingSuhyeon=>missingSuhyeon??=Resources.Load<Texture2D>("WardClutter/MissingSuhyeon"),
+            RecordId.SurgeonNotice=>WardArt(ref surgeonNotice,"KangNotice"),
+            RecordId.TrialRecruitment=>WardArt(ref trialRecruitment,"TrialRecruitment"),
+            RecordId.VisitingNotice=>WardArt(ref visitingNotice,"VisitingNotice"),
+            RecordId.MissingSuhyeon=>WardArt(ref missingSuhyeon,"MissingSuhyeon"),
             RecordId.DutyLog=>dutyArt,
             RecordId.GuardPhoto=>rosterArt,
             RecordId.MedicineMemo=>medicineMemo,

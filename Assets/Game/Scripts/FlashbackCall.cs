@@ -52,10 +52,12 @@ namespace Ponyeo {
         void PhoneCloseup(float u){
             var cell=mobile.transform;
             var cam=player.view;
-            // Stay ahead of the face, just over the wrist. Keep the OLED readable during vibration.
-            cam.transform.position=cell.TransformPoint(.026f,.013f,Mathf.Lerp(-.296f,-.224f,u));
+            // The bedroom grip is closer to the face. Zoom from a fixed point
+            // in front of the fringe instead of starting inside the head.
+            float distance=InFlashback?.20f:.224f;
+            cam.transform.position=cell.TransformPoint(.026f,.013f,-distance);
             cam.transform.LookAt(cell.position+cell.right*.003f);
-            cam.fieldOfView=51;
+            cam.fieldOfView=InFlashback?Mathf.Lerp(70,56,u):51;
         }
         IEnumerator TouchScreen(Vector3 button,System.Action pressed,string sound){
             touchPoint=mobile.transform.InverseTransformPoint(button);

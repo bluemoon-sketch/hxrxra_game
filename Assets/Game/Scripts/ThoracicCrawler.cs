@@ -63,6 +63,7 @@ namespace Ponyeo {
                 Offer(FocusKind.CrawlerReward,drop,(int)view,bounds,mesh);
             }
             OfferDrop(ctDrop,ItemView.CTKey);
+            if(bloodDrawDrop)OfferDrop(bloodDrawDrop,ItemView.BloodDrawKey);
             if((crawlerLoot&CrawlerLoot.Escaped)==0)return;
             OfferDrop(scopeDrop,ItemView.EndoscopyKey);
             OfferDrop(ringDrop,ItemView.DiamondRing);

@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         enum FocusKind { None, Board, Neuro, Chip, Pawn, Map, Badge, GuardKey, PediatricKey, CrawlerReward, ExamKey, Lab, Medicine,
-            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push, MusicBox, RoomMark, Mannequins, MedicineFigure, Elevator, Wallet }
+            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push, MusicBox, RoomMark, Mannequins, MedicineFigure, Elevator, Wallet, ScopeBarricade, LungBooth }
 
         struct Focus {
             public FocusKind kind;
@@ -180,6 +180,8 @@ namespace Ponyeo {
             if(TryMapPickup(false))Offer(FocusKind.Map,MapTarget);
             FindWallet();
             FindDressingKey();
+            FindLungBooth();
+            FindScopeBarricade();
             if(TryStaffBadge(false))Offer(FocusKind.Badge,deskBadge.transform);
             FindGuardKeys();
             FindThoracicItems();
@@ -220,6 +222,8 @@ namespace Ponyeo {
 
         void UseFocus(){
             switch(focus.kind){
+                case FocusKind.ScopeBarricade: StartCoroutine(MoveBarricade(BarricadeAction.ClearScope));break;
+                case FocusKind.LungBooth: StartCoroutine(LungScene(true));break;
                 case FocusKind.Push: StartCoroutine(PushWatcher());break;
                 case FocusKind.RoomMark: StartCoroutine(SketchRoomMark(focus.index));break;
                 case FocusKind.Board: OpenBoard();break;
@@ -292,6 +296,7 @@ namespace Ponyeo {
             FocusKind.Switch when aimingFuses=>PromptAction.UseFuse,
             FocusKind.Pawn or FocusKind.Cheese=>PromptAction.Pickup,
             FocusKind.Locker=>PromptAction.Hide,
+            FocusKind.LungBooth=>PromptAction.Open,
             FocusKind.Door when !Boarded(lastDoor)=>knownLock?PromptAction.Locked:canClose?PromptAction.Close:
                 lastDoor==clinicEntrance&&clinicCross?PromptAction.Blocked:PromptAction.Open,
             _=>PromptAction.Inspect
@@ -307,6 +312,9 @@ namespace Ponyeo {
                     if(Chained(lastDoor))chains[lastDoor].loop.GetComponentsInChildren(false,focusParts);
                     else foreach(var hinge in lastDoor.hinges)
                         focusParts.Add(hinge.GetComponentInChildren<MeshFilter>());
+                }else if(focus.kind==FocusKind.ScopeBarricade){
+                    focusParts.Add(scopeCabinet.GetComponentInChildren<MeshFilter>());
+                    focusParts.Add(scopeDrawers.GetComponentInChildren<MeshFilter>());
                 }else if(focus.kind is FocusKind.MusicBox or FocusKind.Mannequins or FocusKind.MedicineFigure){
                     focus.root.GetComponentsInChildren(false,focusParts);
                 }else if(focus.kind==FocusKind.Cheese){

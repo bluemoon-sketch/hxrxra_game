@@ -11,7 +11,8 @@ namespace Ponyeo {
         Generator=10, Electrical=11, StorageLink=12, Storage=13, Upstairs=14,
         OrthoNorth=15, OrthoSouth=16, Endoscopy2Hall=17,
         NeurologyBoards=19, ThoracicBoards=20, Pediatrics=21, DressingNorth=22,
-        ScopeOne=23, ScopeTwo=24, Theatre=25, CT=26, MedicineChain=27, PediatricChain=28
+        ScopeOne=23, ScopeTwo=24, Theatre=25, CT=26, MedicineChain=27, PediatricChain=28,
+        BloodDraw=29, Treatment2F=30
     }
 
     // A checkpoint plus only the discoveries that persist across retries.
@@ -34,6 +35,7 @@ namespace Ponyeo {
         public int mannequinOdd; // 0 unassigned, 1-16 across both rooms, -1 after the traitor.
         public int mannequinMistakes;
         public bool dressingKeySeen;
+        public bool lungHeard,lungCleared;
         public bool dressingRouteShown;
         public int ctFrontHits,ctSideHits;
         public float ctFrontImpact,ctSideImpact;

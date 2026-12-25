@@ -64,6 +64,7 @@ namespace Ponyeo {
         public AudioClip wind,swish,blow;
         DoorAudio doorAudio;
         void OnEnable(){
+            RemoveBreachLights();
             UnityEngine.Rendering.RenderPipelineManager.endCameraRendering+=RenderRoomOutline;
             entrance=Resources.Load<AudioClip>("Foley/Entrance");
             doorAudio??=new DoorAudio();
@@ -130,6 +131,15 @@ namespace Ponyeo {
             settings?.Release();
             if(paused)Time.timeScale=1;
             Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
+        }
+        void ChangeOutfit(){
+            // Register the new renderers with the room lighting and outline
+            // cache once, even when the first change happens inside the flat.
+            if(player.OutfitBody){player.ToggleOutfit();return;}
+            outlineOccluders=null;
+            room?.RestoreCharacter();
+            try{player.ToggleOutfit();}
+            finally{room?.LightCharacter(player.visual);}
         }
         public void SetAtmosphere(bool dark){
             inside=dark;Brightness();
@@ -371,6 +381,7 @@ namespace Ponyeo {
                 if(!InSequence)CheckGrip();
                 if(level==1&&!InSequence)CheckBarricade();
                 if(level==1&&!InSequence)CheckFilmRoom();
+                if(level==1&&!InSequence)CheckLungRoom();
                 if(level==1&&!InSequence)CheckChildSearch();
                 if(level==1&&!InSequence)CheckFlowerHall();
             }
@@ -422,7 +433,7 @@ namespace Ponyeo {
                 if(opening.BlocksInput)opening.Frame(ReadControls);
                 else if(exploring&&ReadControls){
                     if((InventoryOpen||!paused)&&HandleInventory(k))return;
-                    if(!paused&&!InventoryOpen&&Time.frameCount!=resumeFrame&&Down(Key.T))player.ToggleOutfit();
+                    if(!paused&&!InventoryOpen&&Time.frameCount!=resumeFrame&&Down(Key.T))ChangeOutfit();
                     HandleMenu(k);
                 }
                 return;
@@ -436,7 +447,7 @@ namespace Ponyeo {
             if(InSequence)return;
             if(!BlockInput&&Down(Key.C))EatCheese();
             if(FlowerGame)return;
-            if(!BlockInput&&!InventoryOpen&&Down(Key.T))player.ToggleOutfit();
+            if(!BlockInput&&!InventoryOpen&&Down(Key.T))ChangeOutfit();
             if(!BlockInput&&ResumeCrawlerEncounter())return;
             if(level==0&&inside!=(z>.35f))SetAtmosphere(z>.35f);
             CheckHallBlocks();
@@ -454,6 +465,10 @@ namespace Ponyeo {
 
         // Cutscene effects are drawn in screen coordinates before the scaled UI.
         bool DrawSceneOverlay(){
+            if(lungBound&&!ending){
+                GripGauge.Draw((float)lungClicks/lungTaps,lungPull);
+                return true;
+            }
             if(showDressingKey){
                 if(hud.Begin())SafeText(new Rect(370,590,540,46),dressingKeyName,26,Color.white);
                 return true;
@@ -498,7 +513,7 @@ namespace Ponyeo {
 
         void DrawGameplayHud(){
             health.DrawPulse(player.hp,hud,sceneAssets);
-            health.DrawPatientHealth(player.view,uiBounds,CurrentWardActors,filmLeft,filmRight);
+            health.DrawPatientHealth(player,uiBounds,CurrentWardActors,filmLeft,filmRight,lungSpiders);
             DrawBossHealth();
             if(wardenKnockback)return;
             DrawCheeseBubble();

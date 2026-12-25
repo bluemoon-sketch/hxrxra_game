@@ -54,7 +54,7 @@ namespace Ponyeo {
             player.ShowEquipment(false);
             InSequence=true;
             try{
-                var skin=player.visual.GetComponentsInChildren<SkinnedMeshRenderer>().First(s=>s.name=="Twins_Body");
+                var skin=player.OutfitBody??player.visual.GetComponentsInChildren<SkinnedMeshRenderer>().First(s=>s.name=="Twins_Body");
                 mirror.PrepareFace(head,skin);
                 Play(focus);
                 float distance=Vector3.Distance(origin,stand);

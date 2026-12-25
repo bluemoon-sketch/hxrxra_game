@@ -23,6 +23,8 @@ namespace Ponyeo {
             Checkpoint.ScopeTwo=>"2F 제2내시경실",
             Checkpoint.Film=>"2F 특수촬영실",
             Checkpoint.ScopeExit=>"2F 제1내시경실 앞 복도",
+            Checkpoint.ScopeCleared=>"2F 제1내시경실",
+            Checkpoint.DressingBlocked=>"2F 탈의실",
             Checkpoint.FiguresMedicine=>"2F 내과",
             Checkpoint.FiguresPediatrics or Checkpoint.Flowers=>"2F 소아청소년과",
             2 or 3 or Checkpoint.KnightLanding=>"2F 계단",
@@ -144,7 +146,9 @@ namespace Ponyeo {
             RestoreBurstTubes(entry.FiguresCleared?MedicineTube|PediatricTube|PediatricRoomTube:entry.Value(progress.burstTubes));
             pediatricScare=entry.AfterFlowers?PediatricStage.Won:entry.FiguresCleared?PediatricStage.Escaped:(PediatricStage)entry.Value(progress.pediatricScare);
             if(entry.FiguresCleared){
-                progress.childDrawing=progress.mannequinClueRead=true;
+                progress.ponyeoWallet=true;
+                progress.childDrawing=true;
+                progress.mannequinClueRead=entry.AfterFlowers;
                 progress.mannequinPair=progress.mannequinOdd=-1;
                 progress.secondFloorMapOpened=true;
             }

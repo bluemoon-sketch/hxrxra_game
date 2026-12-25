@@ -119,7 +119,7 @@ namespace Ponyeo {
             var target=p.transform.position;
             if(!tour.Entered||!p.RunningAudibly||!InAlertRange(target)||!Clear(target,1f))return false;
             foreach(var door in tour.doors)
-                if(door&&door.BlocksSound(transform.position,target))return false;
+                if(door&&door.BlocksThreshold(transform.position,target))return false;
             return tour.SoundPathOpen(transform.position);
         }
         bool TouchingPlayer(){

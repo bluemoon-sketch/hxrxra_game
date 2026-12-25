@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        GUIStyle matchLabel;
+        [System.NonSerialized] GUIStyle matchLabel;
         Texture2D mapPhone;
 
         void DrawMapPhone(float lift){

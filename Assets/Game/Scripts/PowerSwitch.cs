@@ -354,18 +354,26 @@ namespace Ponyeo {
             }
         }
 
+        // Unity can reload the ceiling mesh while keeping the old scene hierarchy.
+        // OnEnable also runs after a script reload, when Start won't run again.
+        void RemoveBreachLights(){
+            if(floors==null||floors.Length<2||!floors[1])return;
+            foreach(Transform child in floors[1].transform){
+                if(child.name is not ("TwinLight" or "Light"))continue;
+                var p=child.localPosition;
+                bool Over(float x,float z)=>Mathf.Abs(p.x-x)<1.5f&&Mathf.Abs(p.z-z)<1.5f;
+                if(!Over(breach.x,breach.z)&&!Over(-12.25f,19.25f)&&!Over(-12.25f,13.25f))continue;
+                child.gameObject.SetActive(false);
+                Destroy(child.gameObject);
+            }
+        }
+
         void LightSecondFloor(){
             shatteredTubes=Resources.Load<GameObject>("BrokenTwinLight").GetComponentInChildren<MeshFilter>(true).sharedMesh;
             tubeGlow=new MaterialPropertyBlock();
             foreach(var (fixture,lens,pool) in Fluorescents(floors[1].transform)){
                 pool.color=FluorescentWhite;
                 var at=fixture.localPosition;
-                // Previously loaded scenes can retain fixtures across the two ceiling openings.
-                if((at.x==breach.x&&at.z==breach.z)||(at.x== -12.25f&&at.z==19.25f)){
-                    fixture.gameObject.SetActive(false);
-                    pool.gameObject.SetActive(false);
-                    continue;
-                }
                 // Already broken on arrival: stairs, CT / Scope I, CT scan bay, fluoroscopy corridor, medicine room.
                 if((at.x,at.z) is (0f,33.65f) or (-6.25f,29f) or (-12.25f,28.9f) or (-6.25f,18f) or (-5.75f,38.75f)){
                     BreakTubes(lens,pool);

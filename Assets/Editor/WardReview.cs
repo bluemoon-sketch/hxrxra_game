@@ -104,6 +104,10 @@ public static class WardReview {
             !Physics.OverlapSphere(m.transform.position+Vector3.up,.45f).Contains(m.GetComponent<CharacterController>()));
         t.SetLevel(1,false);yield return null;
         Check("Patient still inactive upstairs",!m.gameObject.activeSelf);
+        var landing=t.floors[1].transform.Find("2F - Stair landing beds");
+        Check("First ascent places five patients in the six landing beds",landing&&
+            landing.Cast<Transform>().Count(x=>x.name.StartsWith("Mattress "))==6&&
+            landing.GetComponentsInChildren<Transform>().Count(x=>x.name.StartsWith("Bedridden "))==5);
         t.SetLevel(0,true);
         p.Teleport(reception);
         yield return new WaitForSeconds(.2f);
@@ -308,8 +312,8 @@ public static class WardReview {
         check("Warden holds position throughout first opening",held);
         var at=exit.transform.InverseTransformPoint(p.transform.position);
         bool Blocked()=>Physics.Linecast(exit.transform.TransformPoint(0,1,-.64f),exit.transform.TransformPoint(0,1,.64f),1);
-        check($"Warden jams storage, seals power door (player {at}, guard {guard.transform.position})",
-            Mathf.Abs(at.x)<.65f&&at.z>.33f&&at.z<1.48f&&!link.Open&&!exit.Open&&Blocked()&&t.WardenBattle&&hp==p.hp);
+        check($"Warden jams storage, power door stays open (player {at}, guard {guard.transform.position})",
+            Mathf.Abs(at.x)<.65f&&at.z>.33f&&at.z<1.48f&&link.Open&&link.heldOpen&&!exit.Open&&Blocked()&&t.WardenBattle&&hp==p.hp);
         for(int i=0;i<20&&!guard.Pursuing;i++)yield return null;
         check("Warden sees Horora across the open threshold",guard.Pursuing);
         guard.Hit(0,mark);
@@ -394,7 +398,7 @@ public static class WardReview {
         check($"Warden lifts, throws and lands Horora ({peak:F2}/{low:F2} m, travel {distance:F2} m)",peak>1.33f&&low<.38f&&distance>1);
         float outside=exit.transform.InverseTransformPoint(guard.transform.position).z;
         check($"Warden retreats through storage ({retreat:F2} m, exit {outside:F2} m)",!fell&&ran&&outside<-.9f&&!guard.gameObject.activeSelf);
-        check("Both doors open after breakthrough",link.Open&&exit.Open&&!Blocked()&&!t.WardenBattle);
+        check("Both doors open after breakthrough",link.Open&&link.heldOpen&&exit.Open&&!Blocked()&&!t.WardenBattle);
         var expected=new[]{"와나 깜짝이야... 무섭습니다.","문 앞에서 기다리고 있는 건 반칙이라구.",
             "일단 괴물이 튀었으니깐 전원 스위치를 가동해볼까..."};
         for(int i=0;i<expected.Length;i++){

@@ -453,7 +453,7 @@ def outpatient_floor(openings):
    lamp(x,21.55)
    sign(8.5,27.7,'정형외과',-1)
    lamp(12.25,28.2)
-  elif name not in ('중앙수술실','신경과','특수촬영실'):lamp(x,z)
+  elif name not in ('중앙수술실','신경과','특수촬영실','폐기능검사실'):lamp(x,z)
  join_wall_ends()
  save()
 
@@ -463,14 +463,19 @@ def pillar(x,z):
  letters(str(deck+1)+'F',x,1.87,z-.314,.265,0,accent)
 
 def outpatient_ceiling():
- # Walk west to east, leaving space for each broken ceiling bay.
+ # Walk west to east, cutting each strip south to north. Pulmonary and
+ # fluoroscopy share the western strip with intact plaster between them.
+ def slab(a,b,c,e):
+  block((a+b)/2,3.76,(c+e)/2,b-a,.2,e-c,'Ivory',True)
  edge=-16
- for x,z in [(-12.25,19.25),(7.5,38.75),(12.25,25.15)]:
-  def slab(a,b,c,e):
-   block((a+b)/2,3.76,(c+e)/2,b-a,.2,e-c,'Ivory',True)
+ for x,openings in [(-12.25,(13.25,19.25)),(7.5,(38.75,)),(12.25,(25.15,))]:
   slab(edge,x-1.8,0,42)
-  slab(x-1.8,x+1.8,0,z-1.8);slab(x-1.8,x+1.8,z+1.8,42)
-  ceiling_breach(x,z)
+  start=0
+  for z in openings:
+   slab(x-1.8,x+1.8,start,z-1.8)
+   start=z+1.8
+  slab(x-1.8,x+1.8,start,42)
+  for z in openings:ceiling_breach(x,z)
   edge=x+1.8
  slab(edge,16,0,42)
 

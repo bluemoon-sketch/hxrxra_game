@@ -10,6 +10,7 @@ namespace Ponyeo {
         AudioSource voice;
         WardPath path;
         FluoroSpider sibling;
+        bool lung;
         AudioClip foot,nip,call;
         int hits;
         float wait,windup,clock,step,flinch;
@@ -17,12 +18,13 @@ namespace Ponyeo {
         internal const int MaxHits=5;
         internal int Remaining=>MaxHits-hits;
         internal bool Dead=>Remaining<=0;
-        internal void Bind(HospitalTour owner,int index){
+        internal void Bind(HospitalTour owner,int index,bool lungRoom=false){
             tour=owner;
+            lung=lungRoom;
             gameObject.layer=10;
             var skin=GetComponent<SkinnedMeshRenderer>();
             skin.updateWhenOffscreen=true;
-            transform.localScale=Vector3.one*2.22f;
+            transform.localScale=Vector3.one*BodyScale;
             young=new SpiderNest.Hatchling{root=transform,bones=skin.bones,stride=index*1.93f};
             const float radius=.32f,height=.98f;
             path=new WardPath(radius,height);
@@ -37,11 +39,12 @@ namespace Ponyeo {
             voice.dopplerLevel=0;
             voice.minDistance=2.4f;
             AudioClip Sound(string key)=>Resources.Load<AudioClip>("WardAudio/Spider"+key);
-            foot=Sound("Scuttle"+index);
-            nip=Sound("Nip"+index);
-            call=Sound("Chirp"+index);
+            foot=Sound("Scuttle"+(index%2));
+            nip=Sound("Nip"+(index%2));
+            call=Sound("Chirp"+(index%2));
             wait=.34f+.31f*index;
         }
+        float BodyScale=>lung?1.62f:2.22f;
         internal void Lower(float dt,float progress)=>young.Crawl(dt,.54f*(1-progress));
         internal void Engage(FluoroSpider other){
             sibling=other;
@@ -67,11 +70,12 @@ namespace Ponyeo {
                 pos.y=MoveTowards(pos.y,.025f,dt*2.5f);
                 transform.position=pos;
                 young.Crawl(0,SmoothStep(0,1,clock/.14f));
-                float size=2.22f*(1-SmoothStep(0,1,(clock-.14f)/.25f));
+                float size=BodyScale*(1-SmoothStep(0,1,(clock-.14f)/.25f));
                 transform.localScale=new Vector3(size,size*(1-.77f*SmoothStep(0,1,clock/.15f)),size);
                 return;
             }
-            if(!target.enabled||tour.BlockMonsters||dt<=0||tour.player.hp<=0)return;
+            bool snared=lung&&tour.LungBound;
+            if(!target.enabled||(tour.BlockMonsters&&!snared)||dt<=0||tour.player.hp<=0)return;
             var hero=tour.player;
             var here=transform.position;
             var end=hero.transform.position;
@@ -88,8 +92,10 @@ namespace Ponyeo {
                 windup-=dt;
                 if(windup<=.2f&&!struck){
                     struck=true;
-                    if(close&&Vector3.Dot(transform.forward,delta.normalized)>.31f)
-                        hero.BileContact(5,nip);
+                    if(close&&Vector3.Dot(transform.forward,delta.normalized)>.31f){
+                        if(snared)hero.WardDamage(nip,1,.34f);
+                        else hero.BileContact(lung?1:5,nip);
+                    }
                 }
                 float lift=Sin(PI*Clamp01(1-windup/.43f));
                 young.Crawl(dt,lift);

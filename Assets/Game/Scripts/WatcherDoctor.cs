@@ -23,7 +23,7 @@ namespace Ponyeo {
             internist=actor.AddComponent<WatcherDoctor>();
             watcherSkin=actor.GetComponent<SkinnedMeshRenderer>();
             internist.Bind(this,DoorAt(0,18.5f),scopeTwo,scopeHall,
-                neuroDoor,thoracicDoor,DoorAt(-8.5f,24),DoorAt(-8.5f,17.9f));
+                neuroDoor,thoracicDoor,DoorAt(-8.5f,24),DoorAt(-8.5f,17.9f),scopeOne,scopeExit);
         }
 
 #if !HORORA_DEMO
@@ -493,9 +493,16 @@ namespace Ponyeo {
         // Each zone except West has one entrance, stored at gates[zone-1].
         // The larger zone number identifies the door on either side of each branch.
         const int Outside=-1,West=0,Recovery=1,Scope=2,East=3,Neurology=4,Thoracic=5,Ultrasound=6,Fluoroscopy=7;
+        const int FirstScope=8,CTHall=9;
         const float ImagingThreshold=-8.5f;
 
         static int NextZone(int from,int to){
+            if(from==CTHall)return FirstScope;
+            if(from==FirstScope)return to==CTHall?CTHall:Recovery;
+            if(to==FirstScope||to==CTHall){
+                if(from==Recovery)return FirstScope;
+                to=Recovery;
+            }
             if(from==Ultrasound||from==Fluoroscopy)return West;
             if(to==Ultrasound||to==Fluoroscopy){
                 if(from==West)return to;
@@ -506,8 +513,12 @@ namespace Ponyeo {
             return from+(from<to?1:-1);
         }
 
-        internal static int Zone(Vector3 p){
+        int Zone(Vector3 p){
             float x=p.x,z=p.z;
+            if(tour.ScopeReturnChase){
+                if(x>=-5&&x<0&&z>=24.5f&&z<31.8f)return FirstScope;
+                if(x>=-8.5f&&x< -5&&z>=25.45f&&z<31.8f)return CTHall;
+            }
             if(x>=4.5f&&x<=16&&z>=35.5f&&z<=42)return x<10.5f?Neurology:Thoracic;
             if(x>=-5&&x<=5&&z>=18.5f&&z<24.5f)return Recovery;
             if(x>=0&&x<=5&&z>=24.5f&&z<31.8f)return Scope;
@@ -521,7 +532,7 @@ namespace Ponyeo {
         }
 
         // Keep the entire navigation capsule in the corridor, including during a shove.
-        static bool CanStand(Vector3 p)=>Zone(p)!=Outside;
+        bool CanStand(Vector3 p)=>Zone(p)!=Outside;
 
         bool Visible(Camera cam){
             bool Seen(Vector3 p){
@@ -746,7 +757,7 @@ namespace Ponyeo {
         const float KeypadRange=2f, KeypadLimit=KeypadRange+Radius+.015f;
         Transform keypad;
         bool NearKeypad(Vector3 point,float range){
-            if(!keypad)return false;
+            if(!keypad||tour.ScopeReturnChase)return false;
             var delta=point-keypad.position;
             return delta.x*delta.x+delta.z*delta.z<=range*range;
         }
@@ -755,7 +766,7 @@ namespace Ponyeo {
             tour.UsingWatcherKeypad||NearKeypad(playerPosition,KeypadRange);
 
         bool CrossesKeypad(Vector3 from,Vector3 to){
-            if(!keypad)return false;
+            if(!keypad||tour.ScopeReturnChase)return false;
             var step=to-from;
             var offset=keypad.position-from;
             step.y=offset.y=0;
@@ -766,7 +777,7 @@ namespace Ponyeo {
         }
 
         internal bool CanPush(){
-            if(!isActiveAndEnabled||attacking||tour.player.TurningBack||tour.player.hp<=0)return false;
+            if(!isActiveAndEnabled||attacking||tour.WatcherHeld||tour.player.TurningBack||tour.player.hp<=0)return false;
             var p=tour.player;
             var start=p.transform.position;
             var delta=transform.position-start;
@@ -896,7 +907,7 @@ namespace Ponyeo {
             }
             var pos=p.transform.position;
             int to=Zone(pos);
-            if(tour.level!=1||!tour.Entered||tour.BlockMonsters||tour.Hidden||Time.deltaTime<=0||p.hp<=0||to==Outside){
+            if(tour.level!=1||!tour.Entered||tour.WatcherHeld||tour.BlockMonsters||tour.Hidden||Time.deltaTime<=0||p.hp<=0||to==Outside){
                 Hold();return;
             }
             if(to==Recovery)tour.watcherAwake=true;
@@ -981,6 +992,28 @@ namespace Ponyeo {
         internal WatcherFace Portrait=>face??=new WatcherFace(transform);
 
         bool rushing;
+        internal IEnumerator RecedingSteps(){
+            // The sound fades away while the doctor stays behind the barricade.
+            rushing=true;
+            const int count=7;
+            const float interval=.46f;
+            int next=0;
+            try{
+                Stance();
+                for(float t=0;t<count*interval;t+=Time.deltaTime){
+                    if(next<count&&t>=next*interval){
+                        steps.pitch=next%2==0?.94f:1.01f;
+                        steps.PlayOneShot(shoes[next%shoes.Length],.57f*Mathf.Pow(.74f,next));
+                        next++;
+                    }
+                    yield return null;
+                }
+            }finally{
+                steps.pitch=1;
+                rushing=false;
+            }
+        }
+
         internal IEnumerator FirstSteps(Vector3 toward){
             rushing=true;
             try{

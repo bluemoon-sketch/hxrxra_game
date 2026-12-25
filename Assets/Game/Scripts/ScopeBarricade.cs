@@ -6,15 +6,27 @@ namespace Ponyeo {
     public sealed partial class HospitalTour {
         static readonly Vector3 drawersAtDoor=new(-2.94f,0,24.89f);
         static readonly Vector3 scopesAtDoor=new(-1.865f,0,24.88f);
+        static readonly Vector3 scopeClearStand=new(-2.5f,.025f,25.64f);
+        static readonly Vector3 dressingStand=new(-2.49f,.015f,12.99f);
+        static readonly Vector3 hamperAtDoor=new(-1.64f,0,14.49f);
+        static readonly Vector3 lockersAtDoor=new(-2.91f,0,14.56f);
         Transform scopeDrawers,scopeCabinet;
+        Pose drawersHome,cabinetHome;
+        internal bool ScopeReturnChase {get;private set;}
+        bool waitingAtScope;
+        internal bool WatcherHeld=>waitingAtScope||scopeOne&&scopeOne.Braced||dressingNorth&&dressingNorth.Braced;
         BarricadePose barricade;
-        bool crossingIntoScope;
+        HospitalDoor dressingNorth;
+        enum BarricadeAction { BlockScope, ClearScope, BlockDressing }
+        bool crossingIntoScope,crossingIntoDressing;
 
         void PrepareBarricade(){
             if(scopeDrawers)return;
             var prep=endoscopy.transform.Find("Scope Room I - Prep");
             scopeDrawers=prep.Find("SupplyStation");
             scopeCabinet=endoscopy.transform.Find("Scope Room I - Video endoscopy/ScopeCabinet");
+            drawersHome=new Pose(scopeDrawers.position,scopeDrawers.rotation);
+            cabinetHome=new Pose(scopeCabinet.position,scopeCabinet.rotation);
             // These are separate props in the furnished room. Preserve their world poses.
             foreach(string item in new[]{"ScopeKit","SharpsBin","AmberJar"})
                 prep.Find(item).SetParent(scopeDrawers,true);
@@ -30,18 +42,61 @@ namespace Ponyeo {
             Physics.SyncTransforms();
         }
 
-        void CheckBarricade(){
-            if(!scopeOne||!scopeOne.Open||scopeOne.Side>=0||scopeOne.OpeningByMonster){
-                crossingIntoScope=false;
-                return;
+        void SealDressingRoom(){
+            dressingNorth.Swing(0,1);
+            dressingNorth.Braced=true;
+            internist.StageAtDoor(dressingNorth.transform.position+new Vector3(.21f,-.01f,.79f));
+            internist.transform.rotation=Quaternion.LookRotation(Vector3.back);
+            var changing=southSuite.transform.Find("Changing");
+            var facing=Quaternion.Euler(0,180,0);
+            changing.Find("LinenHamper").SetPositionAndRotation(hamperAtDoor,facing);
+            changing.Find("GownLockers").SetPositionAndRotation(lockersAtDoor,facing);
+            Physics.SyncTransforms();
+        }
+
+        void FindScopeBarricade(){
+            if(level!=1||!progress.dressingRouteShown||!scopeOne.Braced)return;
+            var p=player.transform.position;
+            if(p.z<25||p.z>26.8f||Abs(p.x+2.5f)>1.85f)return;
+            var bounds=scopeDrawers.GetComponent<Collider>().bounds;
+            bounds.Encapsulate(scopeCabinet.GetComponent<Collider>().bounds);
+            if(bounds.SqrDistance(p)<=1.65f*1.65f)
+                Offer(FocusKind.ScopeBarricade,scopeCabinet,area:bounds);
+        }
+
+        void FinishScopeClear(){
+            PrepareBarricade();
+            scopeCabinet.SetPositionAndRotation(cabinetHome.position,cabinetHome.rotation);
+            scopeDrawers.SetPositionAndRotation(drawersHome.position,drawersHome.rotation);
+            scopeOne.Braced=false;
+            scopeOne.Swing(0,1);
+            knownLocks.Remove(DoorId.ScopeOne);
+            releasedDoors.Add(DoorId.ScopeOne);
+            waitingAtScope=true;
+            Physics.SyncTransforms();
+        }
+
+        bool CrossedEntrance(HospitalDoor door,int inward,ref bool crossing){
+            if(!door||!door.Open||door.OpeningByMonster){
+                crossing=false;
+                return false;
             }
-            var p=player.transform.position-scopeOne.transform.position;
-            if(p.z<0)crossingIntoScope=Abs(p.x)<scopeOne.span*.5f+.45f&&p.z>-2f;
-            if(p.z>1.9f||Abs(p.x)>1.5f)crossingIntoScope=false;
-            if(!crossingIntoScope||p.z<.24f||Abs(p.x)>scopeOne.span*.5f||player.hp<=0||
-                player.Busy||BlockInput||Hidden)return;
-            crossingIntoScope=false;
-            StartCoroutine(BarricadeScopeRoom());
+            var p=player.transform.position-door.transform.position;
+            float depth=inward*p.z;
+            if(depth<0)crossing=Abs(p.x)<door.span*.5f+.45f&&depth>-2f;
+            if(depth>1.9f||Abs(p.x)>1.5f)crossing=false;
+            if(!crossing||depth<.24f||Abs(p.x)>door.span*.5f||player.hp<=0||
+                player.Busy||BlockInput||Hidden)return false;
+            crossing=false;
+            return true;
+        }
+
+        void CheckBarricade(){
+            if(CrossedEntrance(dressingNorth,-1,ref crossingIntoDressing))
+                StartCoroutine(MoveBarricade(BarricadeAction.BlockDressing));
+            else if(!waitingAtScope&&!ScopeReturnChase&&scopeOne&&scopeOne.Side<0&&
+                CrossedEntrance(scopeOne,1,ref crossingIntoScope))
+                StartCoroutine(MoveBarricade(BarricadeAction.BlockScope));
         }
 
         sealed class BarricadePose {
@@ -54,7 +109,7 @@ namespace Ponyeo {
             public HospitalDoor door;
             public bool tall;
             public float weight,drive,look,nod;
-            public int leaf;
+            public int leaf,armSide;
 
             public BarricadePose(HororaPlayer actor){
                 hero=actor;
@@ -88,7 +143,7 @@ namespace Ponyeo {
                 spine.rotation=Quaternion.AngleAxis(bend*weight,root.right)*spine.rotation;
                 head.rotation=Quaternion.AngleAxis((door?-5:tall?4-14*drive:8-19*drive)*weight,root.right)*head.rotation;
                 if(door){
-                    float reach=(leaf==0?1:-1)*weight;
+                    float reach=armSide*weight;
                     spine.rotation=Quaternion.AngleAxis(reach*(27-49*drive),root.up)*spine.rotation;
                     head.rotation=Quaternion.AngleAxis(11*reach,root.up)*head.rotation;
                 }
@@ -99,7 +154,7 @@ namespace Ponyeo {
             }
 
             void Palm(int side,Transform arm,Transform elbow,Transform wrist,Transform index,Transform little){
-                if(door&&side!=(leaf==0?1:-1))return;
+                if(door&&side!=armSide)return;
                 var axis=(index.position+little.position)*.5f-wrist.position;
                 var normal=Vector3.Cross(axis,index.position-little.position)*side;
                 var fingers=Vector3.up;
@@ -107,8 +162,8 @@ namespace Ponyeo {
                 Vector3 contact;
                 if(door){
                     var hinge=door.hinges[leaf];
-                    contact=hinge.TransformPoint(side*(door.span*.5f-.009f),1.19f,.035f);
-                    facing=-hinge.forward;
+                    contact=hinge.TransformPoint((leaf==0?1:-1)*(door.span*.5f-.009f),1.19f,-door.Side*.035f);
+                    facing=door.Side*hinge.forward;
                 }else{
                     float grip=tall?1.307f:.89f;
                     contact=unit.position+root.right*(side*(tall?.208f:.223f))+Vector3.up*grip-root.forward*(tall?.218f:.25f);
@@ -136,8 +191,9 @@ namespace Ponyeo {
             }
         }
 
-        IEnumerator BarricadeScopeRoom(){
-            PrepareBarricade();
+        IEnumerator MoveBarricade(BarricadeAction action){
+            bool dressing=action==BarricadeAction.BlockDressing;
+            if(!dressing)PrepareBarricade();
             InSequence=true;
             if(selectionOutline)ReleaseSelectionOutline();
             var body=player.transform;
@@ -151,45 +207,90 @@ namespace Ponyeo {
                 beam.intensity=5.2f;
                 beam.spotAngle=96;
                 barricade=new BarricadePose(player);
+                if(action==BarricadeAction.ClearScope){
+                    player.Animate("Idle",.08f);
+                    yield return BarricadeCuts(scopeCabinet,cabinetHome.position,true,action);
+                    yield return BarricadeCuts(scopeDrawers,drawersHome.position,false,action);
+                    FinishScopeClear();
+                    body.SetPositionAndRotation(scopeClearStand,Quaternion.Euler(0,180,0));
+                    player.yaw=180;
+                    player.pitch=6;
+                    yield return Shot(.54f,u=>FilmShot(new(-3.36f,1.74f,27.92f-.18f*u),new(-2.48f,1.12f,24.56f),46));
+                    SaveEntry(Checkpoint.ScopeCleared);
+                    yield break;
+                }
                 var start=body.position;
                 var turn=body.rotation;
-                var sill=new Vector3(-2.5f,start.y,25.55f);
+                var door=dressing?dressingNorth:scopeOne;
+                var inward=dressing?Vector3.back:Vector3.forward;
+                var right=dressing?Vector3.left:Vector3.right;
+                var facing=Quaternion.LookRotation(-inward);
+                var sill=door.transform.position+inward*1.05f;
+                sill.y=start.y;
+                void Frame(float offset,float kick=0){
+                    var point=door.transform.position+inward*.60f;
+                    point.y=1.18f;
+                    FilmShot(point+inward*2.68f+right*offset+Vector3.up*.46f,point,46,kick);
+                }
                 player.UpdateGait(1.6f,false);
                 yield return Shot(.62f,u=>{
                     var entry=Vector3.Lerp(start,sill,Soft(u*1.25f));
-                    entry.x-=.39f*Soft((u-.36f)/.64f);
-                    body.SetPositionAndRotation(entry,Quaternion.Slerp(turn,Quaternion.Euler(0,180,0),Soft((u-.15f)/.76f)));
-                    FilmShot(new(-3.45f+.37f*u,1.64f,27.78f),new(-2.5f,1.18f,25.1f),46);
+                    entry-=right*(.39f*Soft((u-.36f)/.64f));
+                    body.SetPositionAndRotation(entry,Quaternion.Slerp(turn,facing,Soft((u-.15f)/.76f)));
+                    Frame(-.95f+.37f*u);
                 });
                 // Each arm catches one leaf. Retreat from its arc and let momentum
                 // carry it the rest of the way to the jamb.
-                barricade.door=scopeOne;
+                barricade.door=door;
+                float swingSide=door.Side;
                 for(int i=0;i<2;i++){
-                    barricade.leaf=i;
+                    barricade.leaf=swingSide>0?1-i:i;
                     player.Animate("Idle",.10f);
                     int side=i==0?1:-1;
-                    if(i==1)doorAudio.Interior(cues,scopeOne,true);
+                    barricade.armSide=side;
+                    if(i==1)doorAudio.Interior(cues,door,true);
                     yield return Shot(.68f,u=>{
                         float swing=Clamp01((u-.30f)/.61f);
-                        scopeOne.SwingLeaf(i,1-swing,-1);
+                        door.SwingLeaf(barricade.leaf,1-swing,swingSide);
                         barricade.weight=Soft(u/.28f)*(1-Soft((swing-.42f)/.44f));
                         barricade.drive=Sin(PI*Soft(swing));
-                        body.position=sill+new Vector3(-side*(.39f-.16f*Soft(swing)),0,.19f*Soft(swing));
-                        FilmShot(new(-3.08f+.58f*(i+u),1.64f,27.78f),new(-2.5f,1.18f,25.1f),46,
-                            .56f*Max(0,1-Abs(u-.9f)*7));
+                        body.position=sill-right*(side*(.39f-.16f*Soft(swing)))+inward*(.19f*Soft(swing));
+                        Frame(-.58f+.58f*(i+u),.56f*Max(0,1-Abs(u-.9f)*7));
                     });
                     if(i==0){
                         FilmSound("Foley/WallHitB",.26f);
                         var from=body.position;
                         player.UpdateGait(1.48f,false);
                         yield return Shot(.37f,u=>{
-                            body.position=Vector3.Lerp(from,sill+Vector3.right*.39f,Soft(u));
-                            FilmShot(new(-2.5f,1.64f,27.78f),new(-2.5f,1.18f,25.1f),46);
+                            body.position=Vector3.Lerp(from,sill+right*.39f,Soft(u));
+                            Frame(0);
                         });
                     }
                 }
-                scopeOne.Swing(0,-1);
+                door.Swing(0,swingSide);
                 barricade.door=null;
+                if(dressing){
+                    door.Braced=true;
+                    var changing=southSuite.transform.Find("Changing");
+                    var basket=changing.Find("LinenHamper");
+                    var lockers=changing.Find("GownLockers");
+                    yield return BarricadeCuts(basket,hamperAtDoor,false,action);
+                    yield return BarricadeCuts(lockers,lockersAtDoor,true,action);
+                    SealDressingRoom();
+                    var end=body.position;
+                    player.UpdateGait(1.32f,false,true);
+                    yield return Shot(.65f,u=>{
+                        body.position=Vector3.Lerp(end,dressingStand,Soft(u));
+                        FilmShot(new(-3.87f,1.67f,11.32f),new(-2.36f,1.08f,14.15f),49);
+                    });
+                    player.yaw=0;
+                    player.pitch=6;
+                    player.Animate("Idle",.12f);
+                    yield return KnockOnBarricade(door);
+                    yield return internist.RecedingSteps();
+                    SaveEntry(Checkpoint.DressingBlocked);
+                    yield break;
+                }
                 yield return SpotScopeFurniture();
                 yield return BarricadeCuts(scopeDrawers,drawersAtDoor,false);
                 yield return BarricadeCuts(scopeCabinet,scopesAtDoor,true);
@@ -203,7 +304,7 @@ namespace Ponyeo {
                 player.Animate("Idle",.12f);
                 yield return Shot(.42f,u=>Reveal(1+u*.68f));
                 void Reveal(float u)=>FilmShot(new(-3.30f-.08f*u,1.78f,28.02f+.12f*u),new(-2.5f,1.05f,25.11f),48);
-                yield return KnockOnScopeDoor();
+                yield return KnockOnBarricade(scopeOne);
                 yield return AfterBarricade();
             }finally{
                 barricade=null;
@@ -275,20 +376,24 @@ namespace Ponyeo {
             }
         }
 
-        IEnumerator KnockOnScopeDoor(){
+        IEnumerator KnockOnBarricade(HospitalDoor door){
+            bool dressing=door==dressingNorth;
+            var unit=dressing?southSuite.transform.Find("Changing/GownLockers"):scopeCabinet;
+            var inward=dressing?Vector3.back:Vector3.forward;
             var doctor=internist.transform;
             var previous=new Pose(doctor.position,doctor.rotation);
             var hand=doctor.Find("Hip/Chest/ArmR/ArmRMid/ArmRTip");
             var elbow=hand.parent;
             var shoulder=elbow.parent;
-            var left=scopeOne.hinges[0];
-            var right=scopeOne.hinges[1];
+            var left=door.hinges[0];
+            var right=door.hinges[1];
             var leftRest=left.localPosition;
             var rightRest=right.localPosition;
-            var stand=new Vector3(-2.71f,previous.position.y,23.71f);
+            var stand=door.transform.position-inward*.79f-Vector3.Cross(Vector3.up,inward)*.21f;
+            stand.y=previous.position.y;
             // Keep the reader's exclusion zone intact for normal navigation.
             internist.StageAtDoor(stand);
-            doctor.rotation=Quaternion.identity;
+            doctor.rotation=Quaternion.LookRotation(inward);
             var torso=shoulder.parent;
             var rest=torso.localRotation;
             var upper=shoulder.localRotation;
@@ -296,12 +401,13 @@ namespace Ponyeo {
             var wrist=hand.localRotation;
             void Swing(float strike){
                 torso.localRotation=rest;
-                torso.rotation=Quaternion.AngleAxis(10*strike-2,Vector3.right)*torso.rotation;
+                torso.rotation=Quaternion.AngleAxis(10*strike-2,doctor.right)*torso.rotation;
                 shoulder.localRotation=upper;
                 elbow.localRotation=fore;
                 hand.localRotation=wrist;
-                var target=new Vector3(-2.23f,1.73f-.31f*strike,23.96f+.33f*strike);
-                SolveArm(shoulder,elbow,hand,target,hand.rotation,new Vector3(.90f,-1,-.34f));
+                var target=stand+doctor.right*.48f+inward*(.25f+.33f*strike);
+                target.y=1.73f-.31f*strike;
+                SolveArm(shoulder,elbow,hand,target,hand.rotation,doctor.TransformDirection(.90f,-1,-.34f));
             }
             void Outside(float u){
                 FilmShot(new(-1.06f,1.69f,23.36f+.42f*u),new(-2.52f,1.63f,24.02f),51);
@@ -312,23 +418,35 @@ namespace Ponyeo {
             try{
                 yield return Shot(.46f,u=>{
                     Swing(.42f*(1-Soft(u/.80f))+Hit((u-1)*.46f-.10f));
-                    Outside(u);
+                    if(!dressing)Outside(u);
                 });
-                FilmSound("Foley/ScopeDoctorPounds",.53f);
-                yield return Shot(1.86f,u=>{
-                    float t=u*1.86f;
+                FilmSound("Foley/ScopeDoctorPounds",dressing?.47f:.53f);
+                float duration=dressing?3.28f:1.86f;
+                bool secondBurst=false;
+                yield return Shot(duration,u=>{
+                    float t=u*duration;
+                    if(dressing&&t>=1.89f){
+                        if(!secondBurst)FilmSound("Foley/ScopeDoctorPounds",.39f);
+                        secondBurst=true;
+                        t-=1.89f;
+                    }
                     float a=t-.10f,b=t-.53f,c=t-1.01f;
                     Swing(Hit(a)+Hit(b)+Hit(c));
                     float kick=Pulse(a)+.88f*Pulse(b)+1.36f*Pulse(c);
                     float rock=Pulse(a-.024f)+.88f*Pulse(b-.024f)+1.36f*Pulse(c-.024f);
-                    left.localPosition=leftRest+Vector3.forward*(.016f*kick);
-                    right.localPosition=rightRest+Vector3.forward*(.023f*kick);
+                    left.localPosition=leftRest+inward*(.016f*kick);
+                    right.localPosition=rightRest+inward*(.023f*kick);
+                    barricade.nod=-6*Abs(rock);
+                    if(dressing){
+                        unit.SetPositionAndRotation(lockersAtDoor+inward*(.013f*rock),Quaternion.Euler(-.85f*rock,180,0));
+                        FilmShot(new(-3.87f,1.67f,11.32f),new(-2.36f,1.08f,14.15f),49,.35f*kick);
+                        return;
+                    }
                     // Rock about the feet so the tray and jars ride the counter.
                     scopeDrawers.SetPositionAndRotation(drawersAtDoor+new Vector3(-.007f*rock,0,.015f*rock),
                         Quaternion.Euler(.85f*rock,0,0)*Quaternion.Euler(0,90,0));
-                    scopeCabinet.SetPositionAndRotation(scopesAtDoor+new Vector3(.007f*kick,0,.011f*kick),
+                    unit.SetPositionAndRotation(scopesAtDoor+new Vector3(.007f*kick,0,.011f*kick),
                         Quaternion.Euler(1.06f*rock,-.45f*kick,0));
-                    barricade.nod=-6*Abs(rock);
                     if(t<.12f)Outside(1);
                     else FilmShot(new(-3.26f,1.59f,27.64f),new(-2.12f,1.21f,24.94f),43,.37f*kick);
                 });
@@ -336,9 +454,12 @@ namespace Ponyeo {
                 barricade.nod=0;
                 left.localPosition=leftRest;
                 right.localPosition=rightRest;
-                internist.StageAtDoor(previous.position);
-                doctor.rotation=previous.rotation;
-                SealScopeRoom();
+                if(dressing)SealDressingRoom();
+                else{
+                    internist.StageAtDoor(previous.position);
+                    doctor.rotation=previous.rotation;
+                    SealScopeRoom();
+                }
             }
         }
 
@@ -362,21 +483,27 @@ namespace Ponyeo {
 
         // Skip the haul. Match the hand placement across the cut and let the
         // scrape run continuously from first contact to the hit on the door.
-        IEnumerator BarricadeCuts(Transform unit,Vector3 end,bool tall){
+        IEnumerator BarricadeCuts(Transform unit,Vector3 end,bool tall,BarricadeAction action=BarricadeAction.BlockScope){
+            bool clearing=action==BarricadeAction.ClearScope;
+            bool dressing=action==BarricadeAction.BlockDressing;
             var body=player.transform;
             var pose=barricade;
             pose.unit=unit;
             pose.tall=tall;
             pose.drive=0;
-            var grip=unit.position+Vector3.up*(tall?1.31f:.89f)-Vector3.right*.23f;
+            var start=unit.position;
+            var approach=clearing?Vector3.back:dressing&&!tall?Vector3.back:Vector3.right;
+            var grip=start+Vector3.up*(tall?1.31f:.89f)-approach*.23f;
             float floor=body.position.y;
             float stand=tall?.648f:.69f;
-            body.SetPositionAndRotation(unit.position+new Vector3(-stand,floor,0),Quaternion.Euler(0,90,0));
+            body.SetPositionAndRotation(start-approach*stand+Vector3.up*floor,Quaternion.LookRotation(approach));
             float reach=tall?.32f:.36f;
             yield return Shot(reach,u=>{
                 pose.weight=Soft(u);
                 var eye=grip+(tall?new Vector3(-.69f,.13f,-1.02f):new Vector3(-.68f,.36f,-1.12f));
-                FilmShot(eye+Vector3.right*(.06f*u),grip-Vector3.right*.14f,tall?32:36);
+                if(clearing)eye=grip+new Vector3(tall?-1.13f:1.13f,.33f,.83f);
+                if(dressing)eye=grip+(tall?new Vector3(-1.02f,.25f,-.94f):new Vector3(1.23f,.49f,.92f));
+                FilmShot(eye+approach*(.06f*u),grip-approach*.14f,tall?32:36);
             });
             FilmSound(tall?"Foley/ScopeCabinetBrace":"Foley/ScopeDrawerBrace",tall?.52f:.55f);
             float impact=tall?.70f:.56f;
@@ -386,6 +513,23 @@ namespace Ponyeo {
             var rotation=tall?Quaternion.identity:Quaternion.Euler(0,90,0);
             yield return Shot(impact+tail,u=>{
                 float t=u*(impact+tail);
+                if(clearing){
+                    // Pull away from the door, then cut to the last push against the east wall.
+                    if(t<cut){
+                        var pull=Vector3.forward*(.32f*Soft(t/cut));
+                        unit.position=start+pull;
+                        body.position=unit.position+new Vector3(0,floor,stand);
+                        FilmShot(new(-3.46f,1.73f,27.38f),unit.position+Vector3.up*1.09f,43);
+                        return;
+                    }
+                    float move=Soft(InverseLerp(cut,impact,t));
+                    pose.drive=.82f+.18f*move;
+                    pose.weight=1-Soft(InverseLerp(impact,impact+tail,t));
+                    unit.SetPositionAndRotation(end-Vector3.right*(.38f*(1-move)),tall?cabinetHome.rotation:drawersHome.rotation);
+                    body.SetPositionAndRotation(unit.position+new Vector3(-stand,floor,0),Quaternion.Euler(0,90,0));
+                    FilmShot(end+new Vector3(-2.18f,1.61f,-1.55f),unit.position+new Vector3(-.35f,tall?1.21f:.95f,0),44);
+                    return;
+                }
                 if(t<cut)return;
                 // Show only the final few centimetres. The shoes stay put while
                 // the shoulders follow through and the elbows absorb the stop.
@@ -393,6 +537,15 @@ namespace Ponyeo {
                 float settle=InverseLerp(impact,impact+tail,t);
                 float recoil=Sin(PI*settle)*(1-settle);
                 float gap=(tall?.17f:.14f)*(1-push*push)+.014f*recoil;
+                if(dressing){
+                    unit.SetPositionAndRotation(end-Vector3.forward*gap,Quaternion.Euler(0,180,0));
+                    body.SetPositionAndRotation(end+new Vector3(0,floor,-stand-.04f),Quaternion.identity);
+                    pose.drive=.74f+.26f*push-.11f*recoil;
+                    pose.weight=1-Soft((settle-.30f)/.70f);
+                    FilmShot(end+new Vector3(tall?1.35f:-1.36f,1.53f,-1.89f),
+                        end+new Vector3(0,tall?1.26f:.91f,-.29f),43,.55f*recoil);
+                    return;
+                }
                 unit.SetPositionAndRotation(end+Vector3.forward*gap,rotation);
                 body.SetPositionAndRotation(end+new Vector3(0,floor,stand+.04f),facing);
                 pose.drive=.74f+.26f*push-.11f*recoil;

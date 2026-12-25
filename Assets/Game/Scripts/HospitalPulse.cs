@@ -43,24 +43,45 @@ namespace Ponyeo {
             Graphics.DrawTexture(uiBounds,Texture2D.whiteTexture,lowHealthInk);
         }
 
-        internal void DrawPatientHealth(Camera camera,Rect uiBounds,WardMonster[] actors,FluoroSpider filmLeft,FluoroSpider filmRight){
+        internal void DrawPatientHealth(HororaPlayer player,Rect uiBounds,WardMonster[] actors,FluoroSpider filmLeft,FluoroSpider filmRight,FluoroSpider[] swarm){
             if(Event.current.type!=EventType.Repaint)return;
             void SpiderBar(FluoroSpider spider){
-                if(spider&&spider.isActiveAndEnabled&&!spider.Dead)
-                    DrawHealthBar(camera,uiBounds,spider.transform.position+Vector3.up*.85f,spider.Remaining,FluoroSpider.MaxHits,FluoroSpider.MaxHits);
+                if(!spider||!spider.isActiveAndEnabled||spider.Dead)return;
+                var root=spider.transform.position;
+                DrawHealthBar(player,uiBounds,root,root+Vector3.up*.85f,spider.Remaining,FluoroSpider.MaxHits,FluoroSpider.MaxHits);
             }
             SpiderBar(filmLeft);
             SpiderBar(filmRight);
+            if(swarm!=null)foreach(var spider in swarm)SpiderBar(spider);
             if(actors==null)return;
             foreach(var patient in actors){
                 if(!patient||!patient.HasPatientHealthBar)continue;
-                DrawHealthBar(camera,uiBounds,patient.PatientHealthAnchor,patient.HP,patient.maxHP,patient.HealthDivisions);
+                DrawHealthBar(player,uiBounds,patient.transform.position,patient.PatientHealthAnchor,patient.HP,patient.maxHP,patient.HealthDivisions);
             }
         }
-        static void DrawHealthBar(Camera camera,Rect uiBounds,Vector3 anchor,float hp,float maximum,int divisions){
-            var point=camera.WorldToViewportPoint(anchor);
+        static bool HealthBarVisible(HororaPlayer player,Vector3 root,Vector3 anchor){
+            var camera=player.view.transform.position;
+            if(Physics.Linecast(camera,anchor,1,QueryTriggerInteraction.Ignore))return false;
+
+            // Keep the sight target over the body's centre even if the animated head leans around a corner.
+            var chest=root+Vector3.up*((anchor.y-root.y)*.6f);
+            var sight=chest-camera;
+            const float clearance=.08f;
+            // SphereCast alone misses an obstruction overlapping the camera at the start.
+            if(Physics.CheckSphere(camera,clearance,1,QueryTriggerInteraction.Ignore)||
+               Physics.SphereCast(camera,clearance,sight.normalized,out _,sight.magnitude,1,QueryTriggerInteraction.Ignore))return false;
+            var eye=player.transform.position+Vector3.up*(player.Crouched?1.07f:1.42f);
+            if(Physics.Linecast(eye,chest,1,QueryTriggerInteraction.Ignore))return false;
+
+            // Door transforms can move between physics steps. Cover the full opening until the door is open.
+            foreach(var door in player.tour.doors)
+                if(door&&door.BlocksThreshold(camera,chest))return false;
+            return true;
+        }
+        static void DrawHealthBar(HororaPlayer player,Rect uiBounds,Vector3 root,Vector3 anchor,float hp,float maximum,int divisions){
+            var point=player.view.WorldToViewportPoint(anchor);
             if(point.z<=0||point.x<0||point.x>1||point.y<0||point.y>1||
-                Physics.Linecast(camera.transform.position,anchor,1,QueryTriggerInteraction.Ignore))return;
+                !HealthBarVisible(player,root,anchor))return;
             float x=uiBounds.xMin+uiBounds.width*point.x-48;
             float y=uiBounds.yMax-uiBounds.height*point.y-4;
             float fill=96f*hp/maximum;

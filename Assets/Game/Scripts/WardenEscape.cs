@@ -129,6 +129,10 @@ namespace Ponyeo {
 
         void RestoreWarden(bool gone){
             wardenGone=gone;
+            if(gone){
+                storageLink.heldOpen=true;
+                storageLink.Swing(1,1);
+            }
             ShowMedicineSparkles(gone);
             electricalWarden=floors[0].GetComponentsInChildren<WardMonster>(true)
                 .FirstOrDefault(m=>m.voice==WardVoice.Warden&&!m.showcase);
@@ -141,7 +145,6 @@ namespace Ponyeo {
             storageWreck=new BreachedDoor(storageDoor);
             storageWreck.SetBroken(true);
             storageWreck.PoseStorage(3,true);
-            storageLink.Swing(1,1);
         }
         bool StageWarden(){
             if(wardenGone||wardenStaged||!electricalWarden||!electricalWarden.gameObject.activeInHierarchy)return false;
@@ -221,14 +224,12 @@ namespace Ponyeo {
                 cues.PlayOneShot(Resources.Load<AudioClip>("Foley/WardenDoorBreak"));
                 for(float t=0;t<1.56f;t+=Time.deltaTime){
                     storageWreck.PoseStorage(t,true);
-                    storageLink.Swing(Phase(t,.22f,1.46f),1);
                     if(frame.InverseTransformPoint(actor.position).z> -1.92f)guard.RunToDoor(through,true);
                     guard.FadeWarden((t-.79f)/.62f);
                     Frame(t);
                     yield return null;
                 }
                 storageWreck.PoseStorage(3,true);
-                storageLink.Swing(1,1);
             }finally{
                 Physics.IgnoreCollision(controller,victim,false);
             }
@@ -303,7 +304,6 @@ namespace Ponyeo {
                             if(elapsed>.32f&&entry.InverseTransformPoint(enemy.position).z<1.43f)
                                 guard.RunToDoor(entry.TransformPoint(0,0,1.54f),true);
                             else if(elapsed>1.06f)guard.RoarAtDoor();
-                            storageLink.Swing(1-Phase(elapsed,1.27f,2.42f),1);
                         }
                     }
                     // Cut from the side of the lift to the floor, looking past Horora at the retreat.
@@ -333,7 +333,6 @@ namespace Ponyeo {
                     yield return null;
                 }
                 if(first){
-                    storageLink.Swing(0,1);
                     guard.StartBattle();
                     StartBattleMusic();
                 }else if(final){

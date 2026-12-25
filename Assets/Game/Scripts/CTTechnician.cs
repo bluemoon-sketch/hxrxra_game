@@ -188,6 +188,7 @@ namespace Ponyeo {
                         float before=p.hp;
                         p.WardDamage(hitSound,Damage,.38f);
                         if(p.hp<before){
+                            p.ShoveBack(optic.position);
                             Expose(p.view);
                             laugh.PlayDelayed(.18f);
                         }

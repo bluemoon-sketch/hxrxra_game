@@ -46,7 +46,9 @@ namespace Ponyeo {
             (EntryMode.BraceFilm,"특수촬영실  ·  각목 설치 직후"),
             (EntryMode.ExitScopeOne,"제1내시경실  ·  복도로 나온 직후"),
             (EntryMode.AfterFigures,"희생양을 찾아!  ·  점프스케어 직후"),
-            (EntryMode.AfterFlowers,"소아청소년과  ·  무궁화 놀이 직후")
+            (EntryMode.AfterFlowers,"소아청소년과  ·  무궁화 놀이 직후"),
+            (EntryMode.ClearScope,"제1내시경실  ·  장애물 제거 직후"),
+            (EntryMode.BlockDressing,"탈의실  ·  문을 막은 직후")
         };
         const string prefix="Myeongsuk.controls.";
 #endif

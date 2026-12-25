@@ -97,6 +97,7 @@ namespace Ponyeo {
         }
 
         float pawnReach,pawnBend,pawnLift;
+        internal float PawnCrouch=>knightRestRotation.HasValue?0:pawnBend;
         Vector3 pawnRest;
         Transform liftedChip;
         Quaternion? knightRestRotation;
@@ -120,7 +121,10 @@ namespace Ponyeo {
             var basis=Quaternion.LookRotation((index.position+little.position)*.5f-hand.position,index.position-little.position);
             var offset=tilt*new Vector3(.02f,.017f,-.115f);
             float arc=Mathf.Sin(Mathf.PI*pawnReach);
-            PoseRightArm(Vector3.Lerp(hand.position,grip+offset,pawnReach)+Vector3.up*(.12f*arc),
+            // Clear the folded raincoat on the way down, keeping the pickup point fixed.
+            var path=Vector3.up*.12f;
+            if(player.InRaincoat)path+=body.right*.105f;
+            PoseRightArm(Vector3.Lerp(hand.position,grip+offset,pawnReach)+path*arc,
                 Quaternion.Slerp(hand.rotation,palm*Quaternion.Inverse(basis)*hand.rotation,pawnReach),
                 body.TransformDirection(.85f,-.35f,-.7f));
             AlignRightWrist(arc,pawnReach);

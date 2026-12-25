@@ -5,13 +5,14 @@ namespace Ponyeo {
     // Local-space blocking for the recoil, seated landing, brace and rise.
     // Sample over Idle each LateUpdate, leaving the controller upright on the tiles.
     internal sealed class HororaTumble {
-        readonly Transform root,hips,spine,head;
+        readonly Transform root,hips,spine,chest,head;
         readonly Limb leftLeg,rightLeg,leftArm,rightArm;
         readonly bool thrown,holdingTool;
         readonly HororaPlayer hero;
 
         internal readonly struct Limb {
             readonly Transform top,joint,end;
+            public void Roll(Transform root,float angle)=>end.rotation=Quaternion.AngleAxis(angle,root.right)*end.rotation;
             public Vector3 FootPosition(Transform root)=>root.InverseTransformPoint(end.position);
             public Limb(Transform a,Transform b,Transform c){top=a;joint=b;end=c;}
             public void Reach(Transform root,Vector3 goal,Vector3 pole,float weight,bool plantFoot=false){
@@ -41,7 +42,7 @@ namespace Ponyeo {
             root=player.transform;
             var rig=player.visual.GetComponentsInChildren<Transform>();
             Transform Bone(string name)=>rig.First(b=>b.name==name);
-            hips=Bone("Hips");spine=Bone("Spine");head=Bone("Head");
+            hips=Bone("Hips");spine=Bone("Spine");chest=Bone("Chest");head=Bone("Head");
             Limb Leg(string s)=>new(Bone("Thigh."+s),Bone("Shin."+s),Bone("Foot."+s));
             Limb Arm(string s)=>new(Bone("UpperArm."+s),Bone("Forearm."+s),Bone("Hand."+s));
             leftLeg=Leg("L");rightLeg=Leg("R");leftArm=Arm("L");rightArm=Arm("R");
@@ -122,6 +123,30 @@ namespace Ponyeo {
         }
         // Hold the soles on the tiles while she folds down over her right hand.
         public void BendForChip(float bend,float gaze){
+            // The long raincoat needs room above both knees. Share the bend
+            // with the hips and let the heels rise as the shins fold back.
+            if(hero.RainPickupBend>0){
+                float roll=61*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.16f,1,bend));
+                float angle=roll*Mathf.Deg2Rad;
+                // Height change about the toe of the boot, in metres.
+                float heel=.086f*Mathf.Cos(angle)+.162f*Mathf.Sin(angle)-.086f;
+                var ankleL=Vector3.Lerp(leftLeg.FootPosition(root),new Vector3(-.139f,.086f,-.185f),bend);
+                var ankleR=Vector3.Lerp(rightLeg.FootPosition(root),new Vector3(.118f,.086f,-.215f),bend);
+                ankleL.y+=heel;
+                ankleR.y+=heel;
+                hips.position=Vector3.Lerp(hips.position,root.TransformPoint(.015f,.304f,-.066f),bend);
+                float hipPitch=36*bend;
+                hips.rotation=Quaternion.AngleAxis(hipPitch,root.right)*hips.rotation;
+                spine.rotation=Quaternion.AngleAxis(19*bend,root.right)*spine.rotation;
+                chest.rotation=Quaternion.AngleAxis(13*bend,root.right)*chest.rotation;
+                head.rotation=Quaternion.AngleAxis(24*gaze-20*bend,root.right)*head.rotation;
+                leftLeg.Reach(root,ankleL,new Vector3(-.14f,0,1),1,true);
+                rightLeg.Reach(root,ankleR,new Vector3(.04f,0,1),1,true);
+                leftLeg.Roll(root,roll-hipPitch);
+                rightLeg.Roll(root,roll-hipPitch);
+                leftArm.Reach(root,new Vector3(-.355f,.37f,.39f),new Vector3(-.76f,-.4f,-.3f),bend);
+                return;
+            }
             var left=Vector3.Lerp(leftLeg.FootPosition(root),new Vector3(-.14f,.086f,.08f),bend);
             var right=Vector3.Lerp(rightLeg.FootPosition(root),new Vector3(.14f,.086f,-.065f),bend);
             hips.position=Vector3.Lerp(hips.position,root.TransformPoint(.015f,.31f,-.09f),bend);

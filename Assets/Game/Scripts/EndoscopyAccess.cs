@@ -47,13 +47,20 @@ namespace Ponyeo {
                 if(route[i].Open)state|=(route[i].Side>0?1:2)<<(2*i);
             progress.recoveryDoors=state;
         }
-        void RestoreScopeDoors(bool skip,bool atFilm){
+        void RestoreScopeDoors(bool skip,int checkpoint){
+            bool atFilm=checkpoint==Checkpoint.Film;
+            bool inDressing=checkpoint==Checkpoint.DressingBlocked;
             var route=ScopeRoute();
             int state=progress.recoveryDoors;
             for(int i=0;i<route.Length;i++){
-                if(exitedScopeOne&&route[i]==scopeOne){SealScopeRoom();continue;}
+                // Past the chase, restore the actual door swing without rearming the ambush.
+                if(exitedScopeOne&&!inDressing&&route[i]==scopeOne){
+                    if(checkpoint==Checkpoint.ScopeCleared)FinishScopeClear();
+                    else SealScopeRoom();
+                    continue;
+                }
                 int swing=(state>>(2*i))&3;
-                bool atRespawn=!atFilm&&route[i]==(exitedScopeOne?scopeExit:scopeHall);
+                bool atRespawn=!atFilm&&!inDressing&&route[i]==(exitedScopeOne?scopeExit:scopeHall);
                 bool opened=skip?(exitedScopeOne||i<4||(atFilm&&i<7)):swing!=0;
                 bool fromSouth=skip?route[i]==scopeOne:swing==2;
                 if(opened||atRespawn)route[i].Swing(1,fromSouth?-1:1);

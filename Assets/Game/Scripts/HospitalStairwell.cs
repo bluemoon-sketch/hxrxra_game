@@ -28,11 +28,19 @@ namespace Ponyeo {
         WardMonster[] upperActors;
         int defeatedUpper;
         // Older checkpoints also marked repeatable patients as permanently defeated.
-        const int PermanentUpper=(1<<(int)UpperKind.Surgeon)|(1<<(int)UpperKind.Internist)|(1<<(int)UpperKind.Spider)|OxygenBit|ScopePatientBit;
-        internal void MarkDefeated(UpperKind kind)=>defeatedUpper|=1<<(int)kind;
+        const int PermanentUpper=(1<<(int)UpperKind.Surgeon)|(1<<(int)UpperKind.Internist)|(1<<(int)UpperKind.Spider)|
+            OxygenBit|ScopePatientBit|(1<<(int)UpperKind.IV);
+        internal void MarkDefeated(UpperKind kind){
+            int bit=1<<(int)kind;
+            defeatedUpper|=bit;
+            if(kind==UpperKind.IV&&ReadControls){
+                progress.defeatedUpper|=bit;
+                MarkProgressChanged();
+            }
+        }
 
         // One patrol per kind. None is the first-floor patient, still gated by the escape event.
-        static readonly UpperKind[] patientKinds={UpperKind.None,UpperKind.Oxygen,UpperKind.Cast,UpperKind.IV};
+        static readonly UpperKind[] patientKinds={UpperKind.None,UpperKind.Oxygen,UpperKind.Cast};
         readonly float[] patientWakeAt=new float[(int)UpperKind.IV+1];
         readonly Vector4?[] patientSpots=new Vector4?[(int)UpperKind.IV+1];
         internal void StartPatientRecovery(UpperKind kind,Transform actor){
@@ -62,7 +70,10 @@ namespace Ponyeo {
             scopeHall=ClinicDoor(5,27.7f);
             scopeExit=ClinicDoor(-5,27.7f);
             clinicLocks.Add(scopeHall,DoorId.Endoscopy2Hall);
-            clinicLocks.Add(ClinicDoor(-2.5f,15),DoorId.DressingNorth);
+            dressingNorth=ClinicDoor(-2.5f,15);
+            clinicLocks.Add(dressingNorth,DoorId.DressingNorth);
+            clinicLocks.Add(ClinicDoor(-4.5f,7.65f),DoorId.BloodDraw);
+            clinicLocks.Add(ClinicDoor(-4.5f,2.95f),DoorId.Treatment2F);
             PrepareScopeAccess(ClinicDoor(-2.5f,24.5f),ClinicDoor(2.5f,24.5f));
             theatreDoor=ClinicDoor(10.5f,15);
             clinicLocks.Add(theatreDoor,DoorId.Theatre);
@@ -138,6 +149,11 @@ namespace Ponyeo {
             }
             if(entry.ReachedFilm)releasedDoors.Add(DoorId.ScopeTwo);
             if(entry.ExitScope)releasedDoors.Add(DoorId.ScopeOne);
+            if(entry.ClearedScope){
+                progress.ctFrontHits=24;
+                progress.dressingKeySeen=progress.dressingRouteShown=true;
+                releasedDoors.UnionWith(new[]{DoorId.CT,DoorId.DressingNorth});
+            }
             if(entry.FiguresCleared){
                 releasedDoors.UnionWith(new[]{DoorId.MedicineChain,DoorId.PediatricChain});
                 defeatedUpper|=ScopePatientBit;
@@ -154,7 +170,15 @@ namespace Ponyeo {
             ActivateLevel(dest);
             bool northLanding=descending||dest!=0;
             var entry=northLanding?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f);
-            if(checkpoint is Checkpoint.FiguresMedicine or Checkpoint.FiguresPediatrics){
+            if(checkpoint==Checkpoint.DressingBlocked){
+                SealDressingRoom();
+                entry=dressingStand;
+                northLanding=false;
+                if(player.Tool!=1)player.ToggleEquipment(1);
+            }else if(checkpoint==Checkpoint.ScopeCleared){
+                entry=scopeClearStand;
+                if(player.Tool!=1)player.ToggleEquipment(1);
+            }else if(checkpoint is Checkpoint.FiguresMedicine or Checkpoint.FiguresPediatrics){
                 float x=checkpoint==Checkpoint.FiguresMedicine?-5.5f:-11.6f;
                 entry=new Vector3(x,.015f,37.5f);
                 ClinicDoor(x,35.5f).Swing(1,1);
@@ -183,6 +207,7 @@ namespace Ponyeo {
                 entry=new Vector3(door.transform.position.x,.03f,door.transform.position.z+1.1f);
             }
             player.Teleport(entry);
+            if(checkpoint==Checkpoint.DressingBlocked)player.pitch=6;
             if(checkpoint==Checkpoint.Flowers)player.pitch=flowerReturnPitch;
             if(northLanding){
                 player.yaw=checkpoint switch{Checkpoint.Film=>90,Checkpoint.ScopeTwo or Checkpoint.ScopeExit=>270,_=>180};
@@ -196,14 +221,15 @@ namespace Ponyeo {
             open=true;SealEntrance();
             if(Checkpoint.HasScopeRoute(id)){
                 enteredScopeTwo=true;
-                exitedScopeOne=id is Checkpoint.ScopeExit or Checkpoint.Flowers or Checkpoint.FiguresMedicine or Checkpoint.FiguresPediatrics;
+                exitedScopeOne=id is Checkpoint.ScopeExit or Checkpoint.Flowers or Checkpoint.FiguresMedicine or Checkpoint.FiguresPediatrics or Checkpoint.ScopeCleared or Checkpoint.DressingBlocked;
+                ScopeReturnChase=id==Checkpoint.DressingBlocked;
                 bool atFilm=id==Checkpoint.Film;
                 EnterLevel(1,false,id);
                 if(entry.ReachedFilm){
                     if(entry.ExitScope)foreach(var mark in roomMarks)knownRoomMarks|=mark.bit;
                     knownHallBlocks|=(1<<northRecords)|(1<<westScreen)|(1<<southBed)|(1<<orthoBlock)|(1<<lungBlock);
                 }
-                RestoreScopeDoors(entry.ScopeTwo,atFilm);
+                RestoreScopeDoors(entry.ScopeTwo,id);
                 if(id==Checkpoint.Flowers)ClinicDoor(-11.6f,35.5f).Swing(0,1);
                 if(atFilm&&filmProgress==FilmStage.Sheltered)SecureFilmDoor();
                 if(atFilm&&filmProgress==FilmStage.Broken)GuardFilmExit();
@@ -267,8 +293,10 @@ namespace Ponyeo {
                 MountRoomMark(ClinicDoor(-8.5f,17.9f),fluoroscopy,7,new(238,748),new(0,-38));
                 fluoroscopy.transform.Find("Luminol").gameObject.AddComponent<LuminolReveal>().Bind(this);
             }
-            if(!pulmonary)
+            if(!pulmonary){
                 pulmonary=Instantiate(Resources.Load<GameObject>("Pulmonary"),floors[1].transform,false);
+                PrepareLungBooth();
+            }
             if(!southSuite)
                 southSuite=Instantiate(Resources.Load<GameObject>("SouthSuite"),floors[1].transform,false);
             if(!hallWaiting){
@@ -277,10 +305,10 @@ namespace Ponyeo {
                 if(progress.childDrawing)ClearMannequinPassage();
                 PrepareClinicBoard();
             }
-            if(upperActors==null){
+            // A script reload can restore an uninitialized array as empty.
+            if(upperActors==null||upperActors.Length==0)
                 upperActors=Resources.Load<UpperWardRoster>("UpperWardRoster").Place(this);
-                PrepareCorridor();
-            }
+            if(corridorPatients==null)PrepareCorridor();
             foreach(var actor in upperActors)
                 if((defeatedUpper&(1<<(int)actor.upperKind))!=0){
                     actor.gameObject.SetActive(false);

@@ -71,7 +71,7 @@ namespace Ponyeo {
             float angle=side*89f*Mathf.SmoothStep(0,1,t);
             hinges[i].localRotation=Quaternion.Euler(0,i==0?angle:-angle,0);
         }
-        internal bool BlocksSound(Vector3 from,Vector3 to){
+        internal bool BlocksThreshold(Vector3 from,Vector3 to){
             if(Open||heldOpen||!isActiveAndEnabled)return false;
             var a=transform.InverseTransformPoint(from);
             var b=transform.InverseTransformPoint(to);
@@ -405,6 +405,7 @@ namespace Ponyeo {
             ||(door==clinicEntrance&&!PharmacyBroken)
             ||(door==emergencyLink?safeState!=SafeState.DoorUnlocked:RemainingLock(door)!=DoorId.None);
         internal bool CanMonsterOpen(HospitalDoor door)=>door&&door!=PlayerDoor&&door.isActiveAndEnabled&&!door.Open
+            &&!(door==scopeOne&&waitingAtScope)
             &&door.stair==0&&!door.heldOpen&&!DoorLocked(door)
             &&(door!=emergencyLink||PatientGimmickCleared)
             &&(door!=secondStall||BowlFilled);
@@ -440,6 +441,12 @@ namespace Ponyeo {
             float travelTime=door.Sliding?1.08f:.65f;
 #if !HORORA_DEMO
             bool revealWatcher=!closing&&door==scopeTwo&&side>0&&!watcherAwake&&internist;
+            bool returnWatcher=!closing&&door==scopeOne&&waitingAtScope&&internist;
+            if(returnWatcher){
+                internist.StageAtDoor(new Vector3(-2.66f,.015f,23.60f));
+                internist.transform.rotation=Quaternion.identity;
+                Physics.SyncTransforms();
+            }
             if(revealWatcher)travelTime=.25f;
 #endif
             for(float t=0;t<.214f+travelTime;t+=Time.deltaTime*speed){
@@ -450,6 +457,7 @@ namespace Ponyeo {
                 player.PlaceCamera(Time.deltaTime);
                 yield return null;
             }
+            if(!closing&&door==storageLink)door.heldOpen=true;
             door.Swing(closing?0:1,swingSide);
             interact.speed=priorSpeed;
             movingDoor=false;
@@ -461,6 +469,10 @@ namespace Ponyeo {
 #if !HORORA_DEMO
             if(revealWatcher)
                 yield return MeetWatcher();
+            if(returnWatcher){
+                waitingAtScope=false;
+                watcherAwake=ScopeReturnChase=true;
+            }
 #endif
             // Only a completed player close can put a door on the pursuit route.
             if(closing&&CanMonsterOpen(door)){

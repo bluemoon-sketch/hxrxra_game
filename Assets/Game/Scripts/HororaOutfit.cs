@@ -6,10 +6,10 @@ namespace Ponyeo {
         // Keep the live skeleton, animation state, hand controllers, renderer
         // property blocks and the mirror's portrait material slot intact.
         sealed class Outfit {
-            readonly SkinnedMeshRenderer body,trim;
-            readonly Mesh uniform,uniformTrim,forest,casualTrim,rain;
-            readonly Material[] normal,detective,raincoat;
-            readonly float[] grips;
+            SkinnedMeshRenderer body;
+            readonly SkinnedMeshRenderer uniform,detective,raincoat,trim,casualHands;
+            readonly MaterialPropertyBlock properties=new MaterialPropertyBlock();
+            readonly int gripCount;
             readonly Transform leftElbow,rightElbow,root;
             readonly int liftL,liftR,stepL,stepR,strideL,strideR,rainFoldL,rainFoldR,rainLap,kneeFoldL,kneeFoldR;
             readonly Transform hipL,hipR,kneeL,kneeR;
@@ -238,7 +238,7 @@ namespace Ponyeo {
             // Each pleat follows the angular span of both legs. The fold at
             // the centre is shared, even when the knees cross the midline.
             const int Panels=24;
-            readonly Transform[] liveBones,skirtBones;
+            readonly Transform[] liveBones;
             readonly Transform[] panels=new Transform[Panels];
             readonly Quaternion[] panelRest=new Quaternion[Panels];
             readonly Vector3[] axes=new Vector3[Panels],radial=new Vector3[Panels];
@@ -349,15 +349,36 @@ namespace Ponyeo {
                 }
             }
 
-            public bool WearingRaincoat=>body.sharedMesh==rain;
-            public void Fit(float dt=0){
+            public bool WearingRaincoat=>body==raincoat;
+            public void Fit(float dt=0,float pickup=0){
+                // The hand controllers retain the original Skin_L as their
+                // target, including the phone shading set after arm IK.
+                if(casualHands.enabled){
+                    for(int i=0;i<gripCount;i++)casualHands.SetBlendShapeWeight(i,trim.GetBlendShapeWeight(i));
+                    trim.GetPropertyBlock(properties);
+                    casualHands.SetPropertyBlock(properties);
+                }
                 if(!WearingRaincoat){
-                    if(body.sharedMesh==forest){
+                    if(body==detective){
                         Drape(leftElbow,wristL,sleeveL,liftL,trailL,flareL,archL,dt);
                         Drape(rightElbow,wristR,sleeveR,liftR,trailR,flareR,archR,dt);
                         FitSkirt();
                         SwingCape(dt);
                     }
+                    return;
+                }
+                // Both knees support the same panel while reaching down.
+                // Don't stack walking and high-kick folds on this low crouch.
+                if(pickup>0){
+                    body.SetBlendShapeWeight(rainLap,57*pickup);
+                    body.SetBlendShapeWeight(stepL,0);
+                    body.SetBlendShapeWeight(stepR,0);
+                    body.SetBlendShapeWeight(strideL,0);
+                    body.SetBlendShapeWeight(strideR,0);
+                    body.SetBlendShapeWeight(rainFoldL,0);
+                    body.SetBlendShapeWeight(rainFoldR,0);
+                    body.SetBlendShapeWeight(kneeFoldL,28*pickup);
+                    body.SetBlendShapeWeight(kneeFoldR,6*pickup);
                     return;
                 }
                 float Elevation(Transform hip,Transform knee)=>
@@ -388,23 +409,21 @@ namespace Ponyeo {
             }
 
             public Outfit(Transform visual,Transform model,Transform rainModel){
-                body=visual.Find("Twins_Body").GetComponent<SkinnedMeshRenderer>();
+                uniform=body=visual.Find("Twins_Body").GetComponent<SkinnedMeshRenderer>();
                 trim=visual.Find("Skin_L").GetComponent<SkinnedMeshRenderer>();
-                uniform=body.sharedMesh;
-                uniformTrim=trim.sharedMesh;
-                forest=model.Find("Twins_Body").GetComponent<SkinnedMeshRenderer>().sharedMesh;
+                var forest=model.Find("Twins_Body").GetComponent<SkinnedMeshRenderer>().sharedMesh;
                 // Both costumes export the same hands. Use the copy with the original rig.
-                casualTrim=Match(rainModel,trim);
-                rain=Match(rainModel,body);
+                var casualTrim=Match(rainModel,trim);
+                var rain=Match(rainModel,body);
                 var bones=liveBones=body.bones;
                 Transform Bone(string name)=>Array.Find(bones,b=>b.name==name);
                 footL=Bone("Foot.L");footR=Bone("Foot.R");
                 chest=Bone("Chest");hips=Bone("Hips");
                 wristL=Bone("Hand.L");wristR=Bone("Hand.R");
-                var bind=uniform.bindposes;
+                var bind=uniform.sharedMesh.bindposes;
                 chestSpace=Matrix4x4.Scale(Vector3.one*100)*bind[Array.IndexOf(bones,chest)].inverse;
                 hipSpace=Matrix4x4.Scale(Vector3.one*100)*bind[Array.IndexOf(bones,hips)].inverse;
-                skirtBones=BindPanels(model);
+                var skirtBones=BindPanels(model);
                 leftElbow=Bone("Forearm.L");rightElbow=Bone("Forearm.R");
                 hipL=Bone("Thigh.L");hipR=Bone("Thigh.R");
                 kneeL=Bone("Shin.L");kneeR=Bone("Shin.R");
@@ -431,19 +450,41 @@ namespace Ponyeo {
                 archL=forest.GetBlendShapeIndex("ArchL");
                 archR=forest.GetBlendShapeIndex("ArchR");
                 if(archL<0||archR<0||liftL<0||liftR<0||trailL<0||trailR<0||flareL<0||flareR<0)throw new InvalidOperationException("Missing cape folds");
-                grips=new float[uniformTrim.blendShapeCount];
-                normal=body.sharedMaterials;
-                detective=new Material[]{normal[0],normal[1],
+                gripCount=trim.sharedMesh.blendShapeCount;
+                var normal=body.sharedMaterials;
+                var forestMaterials=new Material[]{normal[0],normal[1],
                     Resources.Load<Material>("Forest/Blouse"),Resources.Load<Material>("Forest/Cape"),
                     Resources.Load<Material>("Forest/Skirt"),Resources.Load<Material>("Forest/Boot")};
-                raincoat=new Material[]{normal[0],normal[1],
+                var rainMaterials=new Material[]{normal[0],normal[1],
                     Resources.Load<Material>("Rain/Hosiery"),Resources.Load<Material>("Rain/Coat"),
                     Resources.Load<Material>("Rain/Pleats"),Resources.Load<Material>("Rain/Wellie"),
                     Resources.Load<Material>("Rain/CameraBag")};
-                if(rain.subMeshCount!=raincoat.Length || Array.Exists(raincoat,m=>!m))
+                if(rain.subMeshCount!=rainMaterials.Length || Array.Exists(rainMaterials,m=>!m))
                     throw new InvalidOperationException("Raincoat material mismatch");
-                if(forest.subMeshCount!=detective.Length || Array.Exists(detective,m=>!m))
+                if(forest.subMeshCount!=forestMaterials.Length || Array.Exists(forestMaterials,m=>!m))
                     throw new InvalidOperationException("Forest clothing material mismatch");
+
+                // Bind each vertex layout only once, before its first render.
+                // A second camera can still be using the previous skinning buffer.
+                var variants=new GameObject("Outfits");
+                variants.SetActive(false);
+                variants.transform.SetParent(visual,false);
+                SkinnedMeshRenderer Bind(SkinnedMeshRenderer source,string label,Mesh mesh,Transform[] rig,Material[] materials){
+                    var skin=UnityEngine.Object.Instantiate(source,variants.transform,false);
+                    skin.name=label;
+                    skin.enabled=false;
+                    skin.sharedMesh=mesh;
+                    skin.bones=rig;
+                    skin.sharedMaterials=materials;
+                    skin.localBounds=source.localBounds;
+                    source.GetPropertyBlock(properties);
+                    skin.SetPropertyBlock(properties);
+                    return skin;
+                }
+                detective=Bind(body,"Forest",forest,skirtBones,forestMaterials);
+                raincoat=Bind(body,"Rain",rain,liveBones,rainMaterials);
+                casualHands=Bind(trim,"Casual hands",casualTrim,trim.bones,trim.sharedMaterials);
+                variants.SetActive(true);
             }
 
             static Mesh Match(Transform model,SkinnedMeshRenderer target){
@@ -461,24 +502,24 @@ namespace Ponyeo {
                 return mesh;
             }
 
+            public SkinnedMeshRenderer ActiveBody=>body;
             public void Toggle(){
                 capeReady=false;
-                var current=body.sharedMesh;
-                bool wearForest=current==uniform;
-                bool wearRain=current==forest;
-                for(int i=0;i<grips.Length;i++)grips[i]=trim.GetBlendShapeWeight(i);
-                body.bones=wearForest?skirtBones:liveBones;
-                body.sharedMesh=wearForest?forest:wearRain?rain:uniform;
-                body.sharedMaterials=wearForest?detective:wearRain?raincoat:normal;
-                trim.sharedMesh=wearForest||wearRain?casualTrim:uniformTrim;
-                for(int i=0;i<grips.Length;i++)trim.SetBlendShapeWeight(i,grips[i]);
+                var next=body==uniform?detective:body==detective?raincoat:uniform;
+                body.enabled=false;
+                body=next;
+                trim.enabled=body==uniform;
+                casualHands.enabled=body!=uniform;
+                body.enabled=true;
                 Fit();
             }
         }
 
         Outfit outfit;
+        internal SkinnedMeshRenderer OutfitBody=>outfit?.ActiveBody;
         internal bool InRaincoat=>outfit!=null&&outfit.WearingRaincoat;
-        internal void FitOutfit()=>outfit?.Fit(Time.deltaTime);
+        internal float RainPickupBend=>InRaincoat&&tour?tour.PawnCrouch:0;
+        internal void FitOutfit()=>outfit?.Fit(Time.deltaTime,RainPickupBend);
 
         internal void ToggleOutfit(){
             if(outfit==null){

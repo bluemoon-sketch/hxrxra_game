@@ -70,13 +70,15 @@ namespace Ponyeo {
             float lens=cam.fieldOfView;
             var beam=player.flashlight;
             float power=beam.intensity;
-            var hall=BuildFlowerCorridor();
-            var scareChord=Resources.Load<AudioClip>("Foley/FlowerScare");
-            var childShriek=Resources.Load<AudioClip>("Foley/NeuroSpiderScream");
-            counter=PediatricChild.Spawn(hall.transform,flowerSpot,Quaternion.identity);
+            GameObject hall=null;
             try{
+                FigureLights(false);
+                yield return WaitForTorch();
+                hall=BuildFlowerCorridor();
+                var scareChord=Resources.Load<AudioClip>("Foley/FlowerScare");
+                var childShriek=Resources.Load<AudioClip>("Foley/NeuroSpiderScream");
+                counter=PediatricChild.Spawn(hall.transform,flowerSpot,Quaternion.identity);
                 counter.Act("Count",1,0);
-                beam.enabled=player.lightOn=true;
                 Physics.SyncTransforms();
                 FaceCounter();
                 // The cut lands on the far wall, then reveals the full distance to the child.

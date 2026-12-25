@@ -3,8 +3,9 @@ using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        const float mapGrace=3f, mapDelay=2f;
-        float ctStay,ctAway;
+        const float mapDelay=2.5f;
+        float ctStay;
+        double ctAway;
         bool ctReminded,autoDressingMap;
         bool DressingRoutePending=>level==1&&!progress.dressingRouteShown&&releasedDoors.Contains(DoorId.DressingNorth);
 
@@ -22,7 +23,7 @@ namespace Ponyeo {
             }
             ctReminded=true;
             ctAway+=Time.deltaTime;
-            if(ctAway<mapGrace+mapDelay||player.Busy||EatingCheese||Down(Key.M))return false;
+            if(ctAway<mapDelay||EatingCheese||Down(Key.M))return false;
             TakePrintedMap();
             OpenFloorMap(true);
             return true;
@@ -46,7 +47,7 @@ namespace Ponyeo {
             forcedClinicMap=true;
             autoDressingMap=automatic;
             dressingLine=0;
-            dressingAt=Time.unscaledTime+(automatic?dressingLines[0].delay:0);
+            dressingAt=Time.unscaledTime+dressingLines[0].delay;
         }
 
         void AdvanceDressingRoute(){

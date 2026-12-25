@@ -53,11 +53,11 @@ namespace Ponyeo {
             medicineFigures=new MedicineFigure[figureSpots.Length];
             for(int i=0;i<figureSpots.Length;i++)
                 medicineFigures[i]=PlaceFigure(internalMedicine.transform,-5.5f,i,i);
-            ShowFigureBook();
+            ShowFigureBook(FindingTraitor?"TraitorSketch":"ScapegoatSketch");
         }
 
-        void ShowFigureBook(){
-            figurePage=Resources.Load<Texture2D>(FindingTraitor?"WardClutter/TraitorSketch":"WardClutter/ScapegoatSketch");
+        void ShowFigureBook(string sketchName){
+            figurePage=Resources.Load<Texture2D>("WardClutter/"+sketchName);
             if(figureBook){
                 var paper=figureBook.GetComponentInChildren<MeshRenderer>();
                 var print=new MaterialPropertyBlock();
@@ -76,9 +76,9 @@ namespace Ponyeo {
         }
 
         void CheckChildSearch(){
-            if(pediatricScare==PediatricStage.Won)return;
-            if(progress.mannequinPair<0&&progress.mannequinClueRead&&!figureBook)ShowFigureBook();
-            if(pediatricScare!=PediatricStage.Escaped||!FigureSearchPending)return;
+            if(pediatricScare!=PediatricStage.Escaped)return;
+            if(progress.mannequinPair<0&&!figureBook)ShowFigureBook("FindMeSketch");
+            if(!FigureSearchPending)return;
             int count=figureSpots.Length;
             // A checkpoint can resume between the ambush and the first visit.
             if(medicineFigures==null)PlaceInternalMedicineFigures();
@@ -193,13 +193,13 @@ namespace Ponyeo {
                     Destroy(f.collider.gameObject);
                 }
                 medicineFigures=null;
+                progress.mannequinClueRead=false;
                 if(first){
                     progress.mannequinOdd=-1;
-                    progress.mannequinClueRead=false;
                     PlaceInternalMedicineFigures();
                     PopulatePediatrics();
                     MarkProgressChanged();
-                }
+                }else ShowFigureBook("FindMeSketch");
                 yield return WaitForTorch();
                 if(!first){
                     yield return FigureChildEscape(left?-11.6f:-5.5f);

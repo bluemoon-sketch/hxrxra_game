@@ -66,13 +66,14 @@ namespace Ponyeo {
             int key=System.Array.FindIndex(guardKeys,k=>k.view==kind);
             if(kind==ItemView.Wallet){
                 PrepareWalletView();
-            }else if(medicine||key>=0||kind is ItemView.DiamondRing or ItemView.EndoscopyKey or ItemView.CTKey or ItemView.DressingKey or ItemView.PediatricKey or ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.Fuse or ItemView.RustyExamKey or ItemView.CleanExamKey or ItemView.Cheese){
+            }else if(medicine||key>=0||kind is ItemView.DiamondRing or ItemView.EndoscopyKey or ItemView.CTKey or ItemView.DressingKey or ItemView.BloodDrawKey or ItemView.PediatricKey or ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.Fuse or ItemView.RustyExamKey or ItemView.CleanExamKey or ItemView.Cheese){
                 // Read the imported mesh even when unequipped. Ignore the player's hand pose.
                 var part=medicine?medicine:key>=0?hangingKeys[key]:kind switch{
                     ItemView.Cheese=>Resources.Load<GameObject>("Cheese/Wedge").GetComponentInChildren<MeshRenderer>(),
                     ItemView.DiamondRing=>ringDrop.GetComponentInChildren<MeshRenderer>(true),
                     ItemView.EndoscopyKey=>scopeDrop.GetComponentInChildren<MeshRenderer>(true),
                     ItemView.DressingKey=>dressingDrop.GetComponentInChildren<MeshRenderer>(true),
+                    ItemView.BloodDrawKey=>bloodDrawDrop.GetComponentInChildren<MeshRenderer>(true),
                     ItemView.CTKey=>ctDrop.GetComponentInChildren<MeshRenderer>(true),
                     ItemView.PediatricKey=>pediatricKey.GetComponentInChildren<MeshRenderer>(true),
                     ItemView.EmergencyKey=>keyMesh.GetComponent<MeshRenderer>(),
@@ -90,7 +91,7 @@ namespace Ponyeo {
                     ItemView.Cheese=>Quaternion.Euler(0,0,-9)*Quaternion.Euler(-35,0,0)*Quaternion.Euler(0,208,0),
                     ItemView.DiamondRing=>Quaternion.Euler(-31,-26,12),
                     ItemView.PharmacyKey or ItemView.StorageKey or ItemView.InjectionKey or
-                    ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.EndoscopyKey or ItemView.CTKey or ItemView.DressingKey or
+                    ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.EndoscopyKey or ItemView.CTKey or ItemView.DressingKey or ItemView.BloodDrawKey or
                     ItemView.RustyExamKey or ItemView.CleanExamKey=>Quaternion.AngleAxis(180,Vector3.up)*Quaternion.AngleAxis(-24,Vector3.forward),
                     ItemView.Fuse=>Quaternion.AngleAxis(-24,Vector3.forward),
                     ItemView.PediatricKey=>Quaternion.Euler(0,180,0),
@@ -139,6 +140,9 @@ namespace Ponyeo {
                 BeginCrawlerEncounter();
             }else if(rotatingItem==ItemView.DressingKey){
                 ReleaseDoor(DoorId.DressingNorth);
+                PlayItemPickup(rotatingItem);
+            }else if(rotatingItem==ItemView.BloodDrawKey){
+                ReleaseDoor(DoorId.BloodDraw);
                 PlayItemPickup(rotatingItem);
             }else if(rotatingItem==ItemView.CTKey){
                 ReleaseDoor(DoorId.CT);
@@ -251,6 +255,7 @@ namespace Ponyeo {
                 if(rotatingItem==ItemView.DiamondRing)SafeText(new Rect(370,30,540,46),ringName,26,Color.white);
                 if(rotatingItem==ItemView.EndoscopyKey)SafeText(new Rect(370,30,540,46),scopeKeyName,26,Color.white);
                 if(rotatingItem==ItemView.DressingKey)SafeText(new Rect(370,30,540,46),dressingKeyName,26,Color.white);
+                if(rotatingItem==ItemView.BloodDrawKey)SafeText(new Rect(370,30,540,46),bloodDrawKeyName,26,Color.white);
                 if(rotatingItem==ItemView.CTKey)SafeText(new Rect(370,30,540,46),ctKeyName,26,Color.white);
                 if(rotatingItem==ItemView.PediatricKey)SafeText(new Rect(370,30,540,46),pediatricKeyName,26,Color.white);
                 foreach(var key in guardKeys)

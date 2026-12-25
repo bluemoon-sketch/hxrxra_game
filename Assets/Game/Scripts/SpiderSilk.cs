@@ -320,6 +320,9 @@ namespace Ponyeo {
                 room.Thread(a,b,sag*Pick(.63f,1.54f),Pick(.0014f,.0031f),Pearl(Pick(.54f,.86f)),12);
         }
         internal void Wrap(Transform victim,float age,float loosen){
+            DrawWrap(binding,victim,age,loosen);
+        }
+        internal static void DrawWrap(SilkLayer binding,Transform victim,float age,float loosen){
             binding.Begin();
             float progress=Clamp01(age/.36f);
             for(int band=0;band<27;band++){

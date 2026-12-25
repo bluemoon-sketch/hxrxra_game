@@ -65,7 +65,7 @@ Shader "Hidden/Horora/CTAfterimage" {
                 float2 dir=normalize(p+.0001);
                 q=float2(dot(q,dir)*.66,dot(q,float2(-dir.y,dir.x)));
                 float size=(.024+.128*h.z*h.z)*smoothstep(.09*h.y,.09*h.y+.06,t);
-                float aa=max(.003,fwidth(q.y));
+                float aa=max(.003,fwidth(grid.y));
                 float bead=(1-smoothstep(size-aa,size+aa,length(q)))*step(.42,h.x)*step(.001,size);
                 float shine=1-smoothstep(.01,.055,length(q+size*float2(.43,.38)));
                 return float2(bead,bead*shine);

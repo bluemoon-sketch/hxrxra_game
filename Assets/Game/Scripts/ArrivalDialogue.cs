@@ -20,7 +20,8 @@ namespace Ponyeo {
         public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys, LinenCheese, MatronEscape, InspectFuseLock, CutFuseLock, BothFuses,
             DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint, NeuroSpider, OxygenDefeated, CrawlerEscaped, ScopeReset, Luminol, WatcherChallenge, WatcherStone, WatcherBravado, WatcherStartled, WatcherDoubt, InspectChain, FilmChallenge, Crescent, MarkDoors, ScopeBarricade,
             MusicBox, ChildEscaped, FlowerGame, Mannequins, LeeDraft, MedicineFigures, LandingBeds, Elevator, WatcherGlance, RoomOrder,
-            FlowerFarewell, WalletMemory, WalletFound, TraitorHint, TraitorRooms, ScapegoatHint, ScapegoatRooms, LeaveCT }
+            FlowerFarewell, WalletMemory, WalletFound, TraitorHint, TraitorRooms, ScapegoatHint, ScapegoatRooms, LeaveCT,
+            LungKnocks, LungVictory }
         // 한 감정으로 이어지는 독백은 표정을 한 번만 정한다.
         static (string speaker,string text,int face)[] HororaLines(int face,params string[] texts)
             =>System.Array.ConvertAll(texts,text=>(Hero,text,face));
@@ -426,7 +427,7 @@ namespace Ponyeo {
             Scene.MissingSuhyeon=>missingSuhyeon.Length,
             Scene.WatcherStartled or Scene.WatcherChallenge or Scene.WatcherDoubt=>1,
             Scene.ScopeBarricade or Scene.MusicBox or Scene.Elevator or Scene.FlowerFarewell=>2,
-            Scene.ChildEscaped or Scene.FlowerGame or Scene.Mannequins or Scene.LeaveCT=>1,
+            Scene.ChildEscaped or Scene.FlowerGame or Scene.Mannequins or Scene.LeaveCT or Scene.LungKnocks or Scene.LungVictory=>1,
             Scene.MedicineFigures or Scene.TraitorHint or Scene.TraitorRooms or Scene.ScapegoatHint or Scene.ScapegoatRooms=>1,
             Scene.WatcherStone=>watcherStone.Length,
             Scene.WatcherGlance=>watcherGlance.Length,
@@ -514,13 +515,15 @@ namespace Ponyeo {
                 Scene.TraitorRooms=>(Hero,"소아청소년과와 내과에서, 자세가 다른 마네킹을 찾아야 해.",Serious),
                 Scene.ScapegoatHint=>(Hero,"한 마네킹만 자세가 같다는 뜻이 아닐까?",Curious),
                 Scene.ScapegoatRooms=>(Hero,"양쪽 방에서 똑같은 모양의 마네킹을 찾아야 해!",Serious),
+                Scene.LungKnocks=>(Hero,"저기 안에 누군가 갇혀있는것 같은데?",Worried),
+                Scene.LungVictory=>(Hero,"벌괴녀 너는 지인짜....!!\n만나기만 해봐. 아주 그냥 주겨!",Angry),
                 Scene.LeaveCT=>(Hero,"일단 열쇠를 얻었으니 사진사 아저씨는 촬영하게 두고,\n빠져나가자!",Smile),
                 Scene.Mannequins=>(Hero,"웬 마네킹들이... 여기 병원이잖아.\n불안불안한데...",Worried),
                 Scene.ChildEscaped=>(Hero,"우서?? 너 잡히면 한번 봐!",Angry),
                 Scene.FlowerGame=>(Hero,"아라... 저 자세는?!",Curious),
                 Scene.WalletMemory=>operatingTable,
                 Scene.WalletFound=>walletFound[Line],
-                Scene.FlowerFarewell=>Line==0?(Hero,"아냐... 언니가 널 또 보면 꿀밤이 마렵거든?",Angry):(Hero,"사양할게.",Serious),
+                Scene.FlowerFarewell=>Line==0?(Hero,"아냐... 언니가 널 또 보면 꿀밤이 마려울 것 같거든?",Angry):(Hero,"사양할게.",Serious),
                 Scene.WatcherStone=>watcherStone[Line],
                 Scene.WatcherGlance=>watcherGlance[Line],
                 Scene.WatcherBravado=>watcherBravado[Line],
@@ -633,10 +636,11 @@ namespace Ponyeo {
         // The paused map owns input and paints in OnGUI. Read the same baked panel
         // without activating its canvas or advancing the gameplay dialogue.
         RawImage mapShade;
-        Image[] mapRules;
+        // Hot reload can turn uninitialized caches into an empty array and a black, fontless style.
+        [System.NonSerialized] Image[] mapRules;
         Texture2D mapWorried;
         Material mapSheetMaterial;
-        GUIStyle mapCaption;
+        [System.NonSerialized] GUIStyle mapCaption;
         internal void DrawMapShade(Rect bounds){
             if(!mapShade)mapShade=canvas.transform.Find("Night").GetComponent<RawImage>();
             float height=mapShade.rectTransform.sizeDelta.y*.8f;
