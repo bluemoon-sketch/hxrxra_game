@@ -78,7 +78,7 @@ public sealed partial class UpperWardRig
         return old;
     }
 
-    void BakeClip(string name,float duration)
+    void BakeClip(string name,float duration,Action<string,float> pose=null,string output=null)
     {
         bool loop = name is "Walk" or "Run" or "Idle";
         int steps = RoundToInt(duration*30);
@@ -91,7 +91,8 @@ public sealed partial class UpperWardRig
         {
             Reset();
             float phase=frame==steps && loop ? 0 : (float)frame/steps;
-            Pose(name,phase);
+            if(pose==null)Pose(name,phase);
+            else pose(name,phase);
             hose?.Pose(name,phase,0,true);
             offsets[frame] = joints[0].localPosition;
             for(int k=0;k<joints.Count;++k)
@@ -128,7 +129,7 @@ public sealed partial class UpperWardRig
         var settings = AnimationUtility.GetAnimationClipSettings(clip);
         settings.loopTime = loop;
         AnimationUtility.SetAnimationClipSettings(clip,settings);
-        clips.Add(Save(clip,Folder+"/"+name+".anim"));
+        clips.Add(Save(clip,(output??Folder)+"/"+name+".anim"));
     }
 
     static readonly (string,float)[][] Moves = {
@@ -160,6 +161,7 @@ public sealed partial class UpperWardRig
             foreach(var move in Moves[id]) BakeClip(move.Item1,move.Item2);
 
             BindModel();
+            if(Spider)root.AddComponent<Ponyeo.SpiderEyes>();
             if(kind is Kind.OxygenPatient or Kind.CastPatient or Kind.IVPatient)
                 PatientRecoveryClips.Append(root,Folder,clips);
             var anim = root.AddComponent<Animation>();

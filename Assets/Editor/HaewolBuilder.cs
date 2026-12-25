@@ -192,7 +192,8 @@ public static class HaewolBuilder {
         }
         materials["Marquee"].SetColor("_BaseColor",new Color(.91f,.94f,.92f));
         Age("HW_Seal",2);
-        foreach(var name in new[]{"HW_Letter","HW_Porcelain"})Age(name,2);
+        Age("HW_Porcelain",2);
+        Age("HW_Letter",5);
         foreach(var name in new[]{"ScreenPanel","Stall","WashPanel","Privacy","ClinicLeaf","TallUrinal"})Age(name,1);
         var paints=new[]{new Color(0.84f,0.96f,0.94f),new Color(0.98f,0.956f,0.85f),new Color(0.78f,0.87f,0.77f),new Color(0.88f,0.915f,0.986f)};
         for(int variant=0;variant<paints.Length;variant++){

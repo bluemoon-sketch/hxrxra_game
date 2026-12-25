@@ -1,5 +1,8 @@
 Shader "Horora/Portrait" {
- Properties { [PerRendererData] _MainTex("Faces",2D)="white"{} }
+ Properties {
+   [PerRendererData] _MainTex("Faces",2D)="white"{}
+   [HideInInspector] _MapGUI("Map GUI", Float)=0
+ }
  SubShader {
    Tags { "Queue"="Transparent" "RenderType"="Transparent" "RenderPipeline"="UniversalPipeline" }
    Cull Off ZTest [unity_GUIZTestMode] ZWrite Off Blend SrcAlpha OneMinusSrcAlpha
@@ -8,7 +11,9 @@ Shader "Horora/Portrait" {
     #pragma vertex vert
     #pragma fragment frag
     #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+    #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
     TEXTURE2D(_MainTex);SAMPLER(sampler_MainTex);
+    half _MapGUI;
     struct V {float4 cs:SV_POSITION;float2 uv:TEXCOORD0;half4 color:COLOR;};
     V vert(float4 p:POSITION,float2 uv:TEXCOORD0,half4 color:COLOR){
         V o;o.cs=TransformObjectToHClip(p.xyz);o.uv=uv;o.color=color;return o;
@@ -21,7 +26,12 @@ Shader "Horora/Portrait" {
         half4 body=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,baseUV);
         half4 face=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,baseUV+offset);
         float mask=1-smoothstep(.88,1,length((xy-float2(397,202))/float2(100,100)));
-        return lerp(body,face,mask)*i.color;
+        half4 portrait=lerp(body,face,mask);
+        // The map's IMGUI target expects display RGB. Canvas handles conversion itself.
+        #ifndef UNITY_COLORSPACE_GAMMA
+        if (_MapGUI > .5h) portrait.rgb=LinearToSRGB(portrait.rgb);
+        #endif
+        return portrait*i.color;
     }
     ENDHLSL
    }

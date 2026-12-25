@@ -31,6 +31,8 @@ namespace Ponyeo {
         public int neurology,neuroSpider,thoracic,burstTubes,filmDoor,watcher,defeatedUpper,lounge,recoveryDoors;
         public int pediatricScare,mannequinRounds;
         public int mannequinPair; // 0 before entry, 1-8 matching slot, -1 solved.
+        public int mannequinOdd; // 0 unassigned, 1-16 across both rooms, -1 after the traitor.
+        public bool mannequinClueRead;
         public bool childDrawing,secondFloorMap,secondFloorMapOpened;
         public DoorId[] knownLocks,releasedDoors,inspectedTerminals;
         public bool hasTerminalHistory;

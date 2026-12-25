@@ -23,7 +23,7 @@ namespace Ponyeo {
             internist=actor.AddComponent<WatcherDoctor>();
             watcherSkin=actor.GetComponent<SkinnedMeshRenderer>();
             internist.Bind(this,DoorAt(0,18.5f),scopeTwo,scopeHall,
-                neuroDoor,thoracicDoor);
+                neuroDoor,thoracicDoor,DoorAt(-8.5f,24),DoorAt(-8.5f,17.9f));
         }
 
 #if !HORORA_DEMO
@@ -132,9 +132,63 @@ namespace Ponyeo {
                 var around=Quaternion.LookRotation(beside-target);
                 var away=Quaternion.LookRotation(exit-beside);
                 const float pass=.78f,walk=2.80f;
+                // Split by distance so the two legs still follow the original path around the bed.
+                float halfway=pass+(walk-pass)*.5f*(1-Vector3.Distance(target,beside)/Vector3.Distance(beside,exit));
+                var pause=Vector3.Lerp(beside,exit,(halfway-pass)/(walk-pass));
+                void FollowAisle(){
+                    var follow=body.position+new Vector3(.20f,1.63f,1.19f);
+                    Shot(follow,body.position+new Vector3(-.55f,1.30f,-1.28f),55);
+                }
+                IEnumerator FirstGlance(){
+                    body.SetPositionAndRotation(pause,away);
+                    player.Animate("Idle",.09f);
+                    FollowAisle();
+                    yield return internist.FirstSteps(pause);
+                    var glance=Quaternion.LookRotation(Vector3.ProjectOnPlane(doctor.position-pause,Vector3.up));
+                    var reactionEye=pause+new Vector3(.18f,1.49f,1.06f);
+                    for(float t=0;t<.32f;t+=Time.deltaTime){
+                        body.rotation=Quaternion.Slerp(away,glance,Ease(t/.32f));
+                        player.yaw=body.eulerAngles.y;
+                        beam.transform.SetPositionAndRotation(player.torchLens.position,body.rotation);
+                        if(t>.16f)Shot(reactionEye,pause+Vector3.up*1.4f,51);
+                        yield return null;
+                    }
+                    body.rotation=glance;
+                    player.yaw=glance.eulerAngles.y;
+                    player.Flinch();
+                    for(float t=0;t<.64f;t+=Time.deltaTime){
+                        flinch=.7f*Ease(t/.10f)*(1-Ease((t-.18f)/.42f));
+                        Shot(reactionEye,pause+Vector3.up*1.4f,51-3*flinch,1.5f*flinch);
+                        LightFace();
+                        yield return null;
+                    }
+                    flinch=0;
+                    player.Animate("Idle",.1f);
+                    // Keep both figures in frame. Save the face close-up for the second turn.
+                    var shoulder=pause+glance*new Vector3(1.32f,1.54f,-1.33f);
+                    Shot(shoulder,Vector3.Lerp(pause+Vector3.up*1.38f,face.Center,.53f),47);
+                    CloseLight(.72f);
+                    yield return Lines(ArrivalDialogue.Scene.WatcherGlance);
+                    for(float t=0;t<.48f;t+=Time.deltaTime){
+                        float u=Ease(t/.48f);
+                        body.rotation=Quaternion.Slerp(glance,away,u);
+                        player.yaw=body.eulerAngles.y;
+                        CloseLight(.72f*(1-u));
+                        if(t>.25f)FollowAisle();
+                        yield return null;
+                    }
+                    CloseLight(0);
+                    body.rotation=away;
+                    player.UpdateGait(1.72f,false);
+                }
                 Coroutine rush=null;
+                bool glanced=false;
                 player.UpdateGait(1.72f,false);
                 for(float t=0;t<walk;t+=Time.deltaTime){
+                    if(!glanced&&t>=halfway){
+                        glanced=true;
+                        yield return FirstGlance();
+                    }
                     if(rush==null&&t>=walk-.42f)rush=StartCoroutine(internist.RushBehind(exit));
                     float turn=Ease(t/.28f);
                     body.position=t<pass?Vector3.Lerp(target,beside,t/pass):
@@ -144,10 +198,7 @@ namespace Ponyeo {
                     if(t<1.20f){
                         Shot(sideEye-Vector3.forward*(.99f*t),Vector3.Lerp(twoShot,
                             body.position+Vector3.up*1.31f,Ease(t/1.1f)),46+8*turn);
-                    }else{
-                        var follow=body.position+new Vector3(.20f,1.63f,1.19f);
-                        Shot(follow,body.position+new Vector3(-.55f,1.30f,-1.28f),55);
-                    }
+                    }else FollowAisle();
                     if(internist.torchSpread>0)CloseLight(1-turn);
                     beam.transform.SetPositionAndRotation(player.torchLens.position,body.rotation);
                     yield return null;
@@ -440,11 +491,16 @@ namespace Ponyeo {
         }
 
         // Each zone except West has one entrance, stored at gates[zone-1].
-        // Only the east corridor leads into chaseable side rooms.
-        const int Outside=-1,West=0,Recovery=1,Scope=2,East=3,Neurology=4,Thoracic=5;
+        // The larger zone number identifies the door on either side of each branch.
+        const int Outside=-1,West=0,Recovery=1,Scope=2,East=3,Neurology=4,Thoracic=5,Ultrasound=6,Fluoroscopy=7;
         const float ImagingThreshold=-8.5f;
 
         static int NextZone(int from,int to){
+            if(from==Ultrasound||from==Fluoroscopy)return West;
+            if(to==Ultrasound||to==Fluoroscopy){
+                if(from==West)return to;
+                to=West;
+            }
             if(from>East)return East;
             if(from==East&&to>East)return to;
             return from+(from<to?1:-1);
@@ -457,13 +513,15 @@ namespace Ponyeo {
             if(x>=0&&x<=5&&z>=24.5f&&z<31.8f)return Scope;
             if((x>=5&&x<=8.5f&&z>=25.1f&&z<31.8f)||
                (x>=4.5f&&x<=16&&z>=31.8f&&z<35.5f))return East;
+            if(x>=-16&&x<ImagingThreshold&&z>=16.5f&&z<26)
+                return z<22?Fluoroscopy:Ultrasound;
             if((x>=ImagingThreshold&&x< -5&&z>=16.5f&&z<25.45f)||
                (x>=-8&&x<=1.95f&&z>=15&&z<18.5f))return West;
             return Outside;
         }
 
         // Keep the entire navigation capsule in the corridor, including during a shove.
-        static bool CanStand(Vector3 p)=>p.x>=ImagingThreshold+Radius&&Zone(p)!=Outside;
+        static bool CanStand(Vector3 p)=>Zone(p)!=Outside;
 
         bool Visible(Camera cam){
             bool Seen(Vector3 p){
@@ -508,7 +566,7 @@ namespace Ponyeo {
             if(steps.isPlaying)steps.Stop();
         }
 
-        const float Radius=.32f, DoorDelay=.5f, Ramp=1f;
+        const float Radius=.32f, DoorDelay=.35f, DoorClearance=3f, Ramp=1f/1.35f;
         const float RunMultiplier=2f, CycleLength=1.52f;
         float walkWeight;
         int stance;
@@ -520,7 +578,13 @@ namespace Ponyeo {
 
         // Time only the uninterrupted wait at this closed door, not its swing.
         bool ReadyToOpen(HospitalDoor door,float now){
-            if(door.Open||door.OpeningByMonster||door.Sealed||!door.isActiveAndEnabled||
+            // Measure from the nearest point across the full doorway, even for double doors.
+            var frame=door.transform;
+            var delta=tour.player.transform.position-frame.position;
+            delta.y=0;
+            delta-=frame.right*Mathf.Clamp(Vector3.Dot(delta,frame.right),-door.span*.5f,door.span*.5f);
+            if(door==tour.PlayerDoor||door.Open||door.OpeningByMonster||door.Sealed||!door.isActiveAndEnabled||
+                delta.sqrMagnitude<DoorClearance*DoorClearance||
                 (door!=gates[Scope-1]&&!tour.CanMonsterOpen(door))){
                 waitingDoor=null;
                 return false;
@@ -832,7 +896,7 @@ namespace Ponyeo {
             }
             var pos=p.transform.position;
             int to=Zone(pos);
-            if(tour.level!=1||!tour.Entered||tour.BlockInput||tour.Hidden||Time.deltaTime<=0||p.hp<=0||to==Outside){
+            if(tour.level!=1||!tour.Entered||tour.BlockMonsters||tour.Hidden||Time.deltaTime<=0||p.hp<=0||to==Outside){
                 Hold();return;
             }
             if(to==Recovery)tour.watcherAwake=true;
@@ -853,7 +917,7 @@ namespace Ponyeo {
             float travel=(speed+previousSpeed)*.5f*Time.deltaTime;
             bool clear=distance<=reach+travel&&
                 !Physics.Linecast(here+Vector3.up*1.32f,pos+Vector3.up*1.18f,1,QueryTriggerInteraction.Ignore);
-            if(clear&&cooldown<=0&&distance<reach&&distance>.001f&&!p.Dodging){
+            if(clear&&cooldown<=0&&distance<reach&&distance>.001f&&!p.Dodging&&!tour.InSequence){
                 Hold();
                 attacking=true;
                 sting.Play();
@@ -917,6 +981,33 @@ namespace Ponyeo {
         internal WatcherFace Portrait=>face??=new WatcherFace(transform);
 
         bool rushing;
+        internal IEnumerator FirstSteps(Vector3 toward){
+            rushing=true;
+            try{
+                var start=transform.position;
+                var end=start+new Vector3(-.43f,0,-.02f);
+                var initial=transform.rotation;
+                var facing=Quaternion.LookRotation(Vector3.ProjectOnPlane(toward-end,Vector3.up));
+                steps.pitch=1.02f;
+                steps.PlayOneShot(shoes[0],.46f);
+                bool second=false;
+                for(float t=0;t<.55f;t+=Time.deltaTime){
+                    float u=Mathf.SmoothStep(0,1,t/.39f);
+                    transform.SetPositionAndRotation(Vector3.Lerp(start,end,u),Quaternion.Slerp(initial,facing,u));
+                    if(!second&&t>=.23f){
+                        second=true;
+                        steps.pitch=.97f;
+                        steps.PlayOneShot(shoes[1],.56f);
+                    }
+                    yield return null;
+                }
+                transform.SetPositionAndRotation(end,facing);
+                Stance();
+            }finally{
+                steps.pitch=1;
+                rushing=false;
+            }
+        }
         internal IEnumerator RushBehind(Vector3 exit){
             rushing=true;
             var start=transform.position;

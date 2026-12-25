@@ -19,26 +19,38 @@ namespace Ponyeo {
         static readonly int[] faces={Curious,Smile,Smile,Serious,Serious};
         public enum Scene { Entrance, TurnBack, Ring, Call, MapPickup, BrokenHandle, LockedDoor, MensRoomFirst, MensRoomAfterWomens, Barricade, ClinicBlocked, ClinicRetry, StaffBadge, PatientReaction, InspectBoards, PryBoards, RustyExamKey, LabNotes, LabRetry, Sujin, MobileCall, GetReady, PackBar, DisplayOnly, PackCutters, PackCheese, PackTorch, PetMochi, Broadcast, PawnPickup, BadgeAfterSujin, PawnAfterBadge, WindowCrawler, ParkBadge, Matron, WindowFall, ReaderOffline, FuseTrip, WardenEscape, CallContinued, GuardSchedule, ReaderBeforeGuardKeys, LinenCheese, MatronEscape, InspectFuseLock, CutFuseLock, BothFuses,
             DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint, NeuroSpider, OxygenDefeated, CrawlerEscaped, ScopeReset, Luminol, WatcherChallenge, WatcherStone, WatcherBravado, WatcherStartled, WatcherDoubt, InspectChain, FilmChallenge, Crescent, MarkDoors, ScopeBarricade,
-            MusicBox, ChildEscaped, FlowerGame, Mannequins, LeeDraft, MedicineFigures, LandingBeds, Elevator }
+            MusicBox, ChildEscaped, FlowerGame, Mannequins, LeeDraft, MedicineFigures, LandingBeds, Elevator, WatcherGlance, RoomOrder,
+            ScapegoatSketch, TraitorSketch, FlowerFarewell }
         // 한 감정으로 이어지는 독백은 표정을 한 번만 정한다.
         static (string speaker,string text,int face)[] HororaLines(int face,params string[] texts)
             =>System.Array.ConvertAll(texts,text=>(Hero,text,face));
 
+        static readonly (string speaker,string text,int face)[] roomOrder=HororaLines(Serious,
+            "서형철...? 저기 복도에 있는 미친 의사잖아...!",
+            "실험체라니 무슨 소릴까...",
+            "일단 내시경실 출입문 비번에 대한 힌트가 적혀있는 것 같아.");
         static readonly (string speaker,string text,int face)[] filmChallenge=HororaLines(Angry,
             "야, 너! 신경과에서 놀래켰던 벌레괴물녀잖아!\n줄여서 벌괴녀!",
             "머리 딱 대, 아주 매콤할거야!");
         static readonly (string speaker,string text,int face)[] watcherStone=HororaLines(Curious,
             "아라라... 돌덩이를 때린것 같아.",
             "그냥 무시하고 가면 되는걸까? 움직이지도 않잖아.");
+        static readonly (string speaker,string text,int face)[] watcherGlance=HororaLines(Worried,
+            ".......",
+            "기분탓인가? 움직인것 같은데...");
         static readonly (string speaker,string text,int face)[] watcherBravado=HororaLines(Smile,
             "에이 우는 천사잖아, 질릴만큼 본 패턴.",
             "하나도 안무섭다구!");
         static readonly (string speaker,string text,int face)[] neuroDark=HororaLines(Serious,
             "손전등이 왜 꺼진거람?",
             "일단 손전등을 다시 켜자.");
+        static readonly (string speaker,string text,int face)[] neuroLocked=HororaLines(Serious,
+            "아니, 안열리잖아.\n역시 이런 전개구나.",
+            "그래서, 내가 뭘 해야 할까?");
         static readonly (string speaker,string text,int face)[] neuroHint=HororaLines(Serious,
-            "물건들을 원래대로 돌려놓으라구?\n저기, 이 물건들, 원래 위치 기억나...?",
-            "손전등을 다시 껐다 켜볼까...?");
+            "원래대로 돌려놓으라구?\n그러구 보니, 방 안의 물건들의 위치가 달라진것 같기도...",
+            "저기, 이 물건들, 원래 위치 기억나...?",
+            "혹시 손전등을 다시 껐다 키면 어떻게 될까?");
         static readonly (string speaker,string text,int face)[] scopeReset=HororaLines(Serious,
             "그냥 부서버릴까...",
             "아냐아냐, 비밀번호를 찾아보자.");
@@ -129,9 +141,9 @@ namespace Ponyeo {
         const string Hero="호로라";
         // The first four expressions share a sheet. Additional portraits use a full texture.
         // Keep the same face across a thought. Change it when Horora's reaction shifts.
-        const int Curious=0,Laugh=1,Serious=2,Smile=3;
+        internal const int Curious=0,Serious=2,Smile=3,Worried=6;
         // Contempt는 남자 화장실 악취처럼 강한 혐오감이나 경멸을 드러내는 대사에만 사용한다.
-        const int Contempt=4,Angry=5,Worried=6,Shy=7;
+        const int Laugh=1,Contempt=4,Angry=5,Shy=7;
         const int CallerCalm=8,CallerSmile=9,CallerWorried=10,CallerSurprised=11;
         static readonly (string speaker,string text,int face)[] mobileCall={
             (Hero,"여보세요? 포녀야?",Curious),
@@ -346,8 +358,7 @@ namespace Ponyeo {
             // Dialogue freezes the gameplay camera, including any previous wall fade.
             hero.SetPlayerVisible(true);
             if(scene is Scene.Entrance or Scene.TurnBack)hero.flashlight.enabled=false;
-            if(!font)font=Font.CreateDynamicFontFromOSFont(new[]{"Malgun Gothic","Noto Sans CJK KR","Apple SD Gothic Neo","Arial"},36);
-            foreach(var caption in canvas.GetComponentsInChildren<Text>(true))caption.font=font;
+            foreach(var caption in canvas.GetComponentsInChildren<Text>(true))caption.font=DialogueFont;
             Line=0;canvas.gameObject.SetActive(true);
             Display();Frame(false);
         }
@@ -406,16 +417,19 @@ namespace Ponyeo {
             Scene.LeeDraft=>leeDraft.Length,
             Scene.MissingSuhyeon=>missingSuhyeon.Length,
             Scene.WatcherStartled or Scene.WatcherChallenge or Scene.WatcherDoubt=>1,
-            Scene.ScopeBarricade or Scene.MusicBox or Scene.Elevator=>2,
+            Scene.ScopeBarricade or Scene.MusicBox or Scene.Elevator or Scene.FlowerFarewell=>2,
             Scene.ChildEscaped or Scene.FlowerGame or Scene.Mannequins=>1,
-            Scene.MedicineFigures=>1,
+            Scene.MedicineFigures or Scene.ScapegoatSketch or Scene.TraitorSketch=>1,
             Scene.WatcherStone=>watcherStone.Length,
+            Scene.WatcherGlance=>watcherGlance.Length,
+            Scene.RoomOrder=>roomOrder.Length,
             Scene.FilmChallenge=>filmChallenge.Length,
             Scene.WatcherBravado=>watcherBravado.Length,
             Scene.NeuroDark=>neuroDark.Length,
+            Scene.NeuroLocked=>neuroLocked.Length,
             Scene.NeuroHint=>neuroHint.Length,
             Scene.ScopeReset=>scopeReset.Length,
-            Scene.NeuroUnease or Scene.NeuroLeave or Scene.NeuroLocked or Scene.NeuroSpider or Scene.OxygenDefeated or Scene.CrawlerEscaped=>1,
+            Scene.NeuroUnease or Scene.NeuroLeave or Scene.NeuroSpider or Scene.OxygenDefeated or Scene.CrawlerEscaped=>1,
             Scene.PharmacyShapes=>pharmacyShapes.Length,
             Scene.PharmacyAfterBadge=>pharmacyAfterBadge.Length,
             Scene.PharmacyAfterKeypad=>pharmacyAfterKeypad.Length,
@@ -481,26 +495,31 @@ namespace Ponyeo {
                 Scene.TrialRecruitment=>trialRecruitment[Line],
                 Scene.LeeDraft=>leeDraft[Line],
                 Scene.MissingSuhyeon=>missingSuhyeon[Line],
+                Scene.RoomOrder=>roomOrder[Line],
                 Scene.FilmChallenge=>filmChallenge[Line],
                 Scene.WatcherStartled=>(Hero,"깜짝 놀랐잖아요, 개야!",Angry),
                 Scene.WatcherChallenge=>(Hero,"오늘도 한명 더 올라갑니다, 주님! 하이얍~!",Angry),
                 Scene.ScopeBarricade=>Line==0?(Hero,"어휴, 이제 완벽해!",Smile):(Hero,"어디 보자, 내가 어디서 왔더라...",Curious),
                 Scene.MusicBox=>Line==0?(Hero,"오르골 소리가 너무 소름끼쳐...!",Worried):(Hero,"당장 꺼버리자.",Serious),
                 Scene.MedicineFigures=>(Hero,"잠깐, 여기에 이런 것들이 있었던가?",Curious),
+                Scene.TraitorSketch=>(Hero,"그래, 어디 놀아보자 이거지?",Curious),
+                Scene.ScapegoatSketch=>(Hero,"희생양을 찾아!",Curious),
                 Scene.Mannequins=>(Hero,"웬 마네킹들이... 여기 병원이잖아.\n불안불안한데...",Worried),
                 Scene.ChildEscaped=>(Hero,"우서?? 너 잡히면 한번 봐!",Angry),
                 Scene.FlowerGame=>(Hero,"아라... 저 자세는?!",Curious),
+                Scene.FlowerFarewell=>Line==0?(Hero,"아냐... 언니가 널 또 보면 꿀밤이 마렵거든?",Angry):(Hero,"사양할게.",Serious),
                 Scene.WatcherStone=>watcherStone[Line],
+                Scene.WatcherGlance=>watcherGlance[Line],
                 Scene.WatcherBravado=>watcherBravado[Line],
                 Scene.WatcherDoubt=>(Hero,"바라보면서 가면 안쫓아오는거... 맞지?",Worried),
                 Scene.NeuroDark=>neuroDark[Line],
-                Scene.NeuroUnease=>(Hero,"음... 뭔가 위화감이 느껴지는데...",Serious),
+                Scene.NeuroUnease=>(Hero,"음... 잠깐, 뭔가 위화감이 느껴지는데...",Serious),
                 Scene.CrawlerEscaped=>(Hero,"비겁하게 도망가는거야, 개야?",Angry),
                 Scene.ScopeReset=>scopeReset[Line],
                 Scene.OxygenDefeated=>(Hero,"호로라한테 까불어? 쯧, 별것도 아닌 게.",Contempt),
                 Scene.NeuroSpider=>(Hero,"아씨... 깜짝이야, 대체 뭐냐구!!",Angry),
-                Scene.NeuroLeave=>(Hero,"으으 불길해, 여기서 나가야겠어.",Worried),
-                Scene.NeuroLocked=>(Hero,"역시 이럴 줄 알았어. 내가 뭘 하면 될까?",Serious),
+                Scene.NeuroLeave=>(Hero,"아오, 깜짝이야! 불길해, 여기서 나가야겠어.",Worried),
+                Scene.NeuroLocked=>neuroLocked[Line],
                 Scene.NeuroHint=>neuroHint[Line],
                 Scene.PharmacyShapes=>pharmacyShapes[Line],
                 Scene.PharmacyAfterBadge=>pharmacyAfterBadge[Line],
@@ -578,7 +597,7 @@ namespace Ponyeo {
             if(!sheetMaterial)sheetMaterial=portrait.material;
             portrait.material=expression?null:sheetMaterial;
             portrait.texture=expression?expression:sheet;
-            portrait.uvRect=expression?new Rect(0,0,1,1):new Rect(cell%2*.5f+.002f,cell<2?.506f:.006f,.496f,.492f);
+            portrait.uvRect=expression?new Rect(0,0,1,1):SheetUV(cell);
             dialogue.text=text;
             if(!advanceKey){
                 // Reuse the baked caption's right edge and the interaction HUD's E key.
@@ -595,6 +614,75 @@ namespace Ponyeo {
             }
             advanceKey.enabled=!Timed;
         }
+        Font DialogueFont=>font?font:(font=Font.CreateDynamicFontFromOSFont(new[]{"Malgun Gothic","Noto Sans CJK KR","Apple SD Gothic Neo","Arial"},36));
+        static Rect SheetUV(int cell)=>new(cell%2*.5f+.002f,cell<2?.506f:.006f,.496f,.492f);
+
+        // The paused map owns input and paints in OnGUI. Read the same baked panel
+        // without activating its canvas or advancing the gameplay dialogue.
+        RawImage mapShade;
+        Image[] mapRules;
+        Texture2D mapWorried;
+        Material mapSheetMaterial;
+        GUIStyle mapCaption;
+        internal void DrawMapShade(Rect bounds){
+            if(!mapShade)mapShade=canvas.transform.Find("Night").GetComponent<RawImage>();
+            float height=mapShade.rectTransform.sizeDelta.y*.8f;
+            GUI.DrawTexture(new Rect(bounds.xMin,bounds.yMax-height,bounds.width,height),mapShade.texture);
+        }
+
+        internal void DrawMapCaption(HospitalTour tour,string line,int face,bool advance){
+            var prior=GUI.matrix;
+            GUI.matrix=Matrix4x4.identity;
+            float unit=Mathf.Min(Screen.width/1600f,Screen.height/900f);
+            float left=(Screen.width-1600*unit)*.5f;
+            Rect Area(RectTransform item){
+                var pos=item.anchoredPosition;
+                var size=item.sizeDelta;
+                return new Rect(left+pos.x*unit,Screen.height-(pos.y+size.y)*unit,size.x*unit,size.y*unit);
+            }
+            try{
+                var area=Area(portrait.rectTransform);
+                if(face==Worried){
+                    if(!mapWorried)mapWorried=Resources.Load<Texture2D>("HororaWorried");
+                    GUI.DrawTexture(area,mapWorried);
+                }else{
+                    if(!mapSheetMaterial){
+                        if(!sheetMaterial)sheetMaterial=portrait.material;
+                        mapSheetMaterial=new Material(sheetMaterial);
+                        mapSheetMaterial.SetFloat("_MapGUI",1);
+                    }
+                    Graphics.DrawTexture(area,sheet,SheetUV(face),0,0,0,0,Color.white,mapSheetMaterial);
+                }
+                mapRules??=speaker.transform.parent.GetComponentsInChildren<Image>(true);
+                foreach(var rule in mapRules){
+                    if(rule.name!="Rule")continue;
+                    var t=rule.rectTransform;
+                    var bar=Area(t);
+                    bar.height=Mathf.Max(1,bar.height);
+                    // The two short strokes beside the advance key are hidden during choices.
+                    if(!advance&&t.anchoredPosition.y<prompt.rectTransform.anchoredPosition.y+prompt.rectTransform.sizeDelta.y)continue;
+                    GUIUtility.RotateAroundPivot(-t.localEulerAngles.z,new Vector2(bar.x,bar.yMax));
+                    HospitalHud.Fill(bar,rule.color.a<1?RoseRule:Rose);
+                    GUI.matrix=Matrix4x4.identity;
+                }
+                mapCaption??=new GUIStyle(GUI.skin.label){
+                    font=DialogueFont,alignment=TextAnchor.MiddleLeft,wordWrap=false,
+                    padding=new RectOffset(),normal={textColor=Color.white},hover={textColor=Color.white}
+                };
+                void Label(Text field,string value,Color color){
+                    mapCaption.fontStyle=field.fontStyle;
+                    mapCaption.fontSize=Mathf.RoundToInt(field.fontSize*unit);
+                    HospitalHud.OptionText(Area(field.rectTransform),value,mapCaption,color);
+                }
+                Label(speaker,Hero,Rose);
+                Label(dialogue,line,Color.white);
+                if(advance){
+                    var hint=Area(prompt.rectTransform);
+                    tour.DrawInteractionKey(new Rect(hint.xMax-38*unit,hint.center.y-18*unit,38*unit,38*unit),true);
+                }
+            }finally{GUI.matrix=prior;}
+        }
+
         public void Next(){
             if(!Active)return;
             if(++Line<Count){Display();return;}
@@ -617,6 +705,7 @@ namespace Ponyeo {
             if(advance||m!=null&&m.leftButton.wasPressedThisFrame)Next();
         }
         void OnDestroy(){
+            if(mapSheetMaterial)Destroy(mapSheetMaterial);
             if(font)Destroy(font);
         }
     }

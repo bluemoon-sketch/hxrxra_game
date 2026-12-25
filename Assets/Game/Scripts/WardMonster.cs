@@ -10,7 +10,9 @@ namespace Ponyeo {
         [Min(1)] public int maxHP=180;
         [Min(0)] public float stunSeconds=5;
         public int HP {get;private set;}
-        internal float HealthVisibleUntil {get;private set;}
+        // Keep damageable patients identifiable through wind-ups and temporary guards.
+        internal bool HasPatientHealthBar=>isActiveAndEnabled&&!showcase&&HP>0&&!Stunned&&
+            (Upper?!UpperBoss:voice==WardVoice.WardPatient);
         Transform patientHead;
         internal Vector3 PatientHealthAnchor=>patientHead?patientHead.position+Vector3.up*.41f:transform.position+Vector3.up*(standingHeight+.18f);
         public bool Stunned=>Motion=="Fall"||Motion=="GetUp"||(Upper&&HP==0);
@@ -50,7 +52,7 @@ namespace Ponyeo {
             if(Upper)ResetUpper();
             PrepareVoice();
             HP=maxHP;
-            HealthVisibleUntil=0;
+            if(!Upper&&RegularPatient&&!patientHead)patientHead=transform.Find("Hip/Chest/Head");
             matronHits=receivedHits=patientContacts=0;
             lastPattern=lastHeavy=Pattern.None;
             lastChargeWasFeint=false;
@@ -126,11 +128,6 @@ namespace Ponyeo {
                     if(receivedHits>=limit)tour.StartCoroutine(tour.WardenThrow(this,WardenThrowKind.Exit));
                     else if(!Pursuing)Track(tour.player.transform.position);
                     return;
-                }
-                if(tour&&!showcase){
-                    if(!patientHead)patientHead=transform.Find("Hip/Chest/Head");
-                    HealthVisibleUntil=Time.time+3f;
-                    tour.ShowPatientHealth(this);
                 }
                 if(receivedHits>=limit){
                     KnockDown();
@@ -253,7 +250,7 @@ namespace Ponyeo {
                     BeginSweep(Sweep.Return);
                 }
                 // Keep walking the return route without reacquiring through the open gate.
-                if(tour.BlockInput){Play("Idle");return;}
+                if(tour.BlockMonsters){Play("Idle");return;}
                 if(sweep!=Sweep.None)SweepRoom(dt);
                 else if(!Resting)FollowRoute(dt);
                 else Play("Idle");
@@ -267,25 +264,23 @@ namespace Ponyeo {
                 if(lastPattern is (Pattern.Circle or Pattern.Lane or Pattern.Feint)&&TryCloseAttack())return;
             }
             if(pattern!=Pattern.None){
-                if(tour.InSequence||tour.Hidden||tour.PlayerDoor)StopPattern();
+                if(tour.MonsterSequence||tour.Hidden)StopPattern();
                 else{
-                    if(!tour.BlockInput)AdvancePattern(dt);
+                    if(!tour.BlockMonsters)AdvancePattern(dt);
                     return;
                 }
             }
             if(Biting||draining||tour&&tour.LockerHunter==this)return;
             bool matron=voice==WardVoice.Matron;
-            if(upperKind==UpperKind.IV&&tour&&!tour.BlockInput&&!tour.Hidden&&!tour.PlayerDoor&&GuardBed(dt))return;
-            if(tour&&closedDoors.Count>0){
+            if(upperKind==UpperKind.IV&&tour&&!tour.BlockMonsters&&!tour.Hidden&&GuardBed(dt))return;
+            // Finish the current volley against the moving door before switching to pursuit.
+            if(tour&&closedDoors.Count>0&&!(attacking&&upperKind==UpperKind.IV&&strike.clip=="AttackRetch")){
                 if(tour.PlayerDoor==closedDoors[0].door)StopPounding();
-                else if(!tour.BlockInput||tour.Sheltering||tour.PlayerDoor){
+                else if(!tour.BlockMonsters||tour.Sheltering){
                     if(FollowClosedDoors(dt))return;
                 }else StopPounding();
             }
-            if(tour&&tour.PlayerDoor){
-                attacking=false;recover=pushTime=0;CancelRush();Play("Idle");return;
-            }
-            if(tour&&sweep!=Sweep.None&&(!tour.BlockInput||tour.Sheltering)&&SweepRoom(dt))return;
+            if(tour&&sweep!=Sweep.None&&(!tour.BlockMonsters||tour.Sheltering)&&SweepRoom(dt))return;
             if(tour&&tour.Hidden&&!tour.LockerHunter){
                 if(Pursuing&&!Resting&&HuntsByRoom){
                     // A witness is handled by InspectLocker. Otherwise search the last
@@ -300,12 +295,12 @@ namespace Ponyeo {
                 else Play("Idle");
                 return;
             }
-            if(tour&&(tour.InSequence||tour.Hidden)){
+            if(tour&&(tour.MonsterSequence||tour.Hidden)){
                 if(matron){CancelRush();pushTime=0;}
                 if(tour.InSequence&&tour.FramingBreakout(this))return;
                 attacking=false;recover=0;path.Reset();Play("Idle");return;
             }
-            if(tour&&tour.BlockInput)return;
+            if(tour&&tour.BlockMonsters)return;
             cooldown-=dt;
             if(pushTime>0)PushBack(dt);
             if(matron&&tour&&tour.Entered)UpdateAlert(dt);

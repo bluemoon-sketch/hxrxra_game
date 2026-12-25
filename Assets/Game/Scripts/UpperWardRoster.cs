@@ -56,8 +56,13 @@ namespace Ponyeo {
                 Spawn(cast,UpperKind.Cast,24,.34f,1.82f,
                     new(6.3f,21.2f),new(6.3f,23.3f),new(6.3f,18.6f)),
                 // Face the abandoned transport. An empty route guards home between encounters.
-                Spawn(iv,UpperKind.IV,12,.31f,1.86f,new(-5.79f,13.04f))
+                Spawn(iv,UpperKind.IV,12,.31f,1.86f,new(-5.79f,13.04f)),
+                Spawn(Resources.Load<GameObject>("LandingPatients/ScopeHunter"),UpperKind.Scope,12,.29f,1.67f,new(2.96f,28.18f))
             };
+            var hunter=System.Array.Find(monsters,m=>m.upperKind==UpperKind.Scope);
+            hunter.transform.localScale=Vector3.one*.97f;
+            hunter.transform.localRotation=Quaternion.Euler(0,180,0);
+            hunter.gameObject.SetActive(false);
             var spiderActor=System.Array.Find(monsters,m=>m.upperKind==UpperKind.Spider);
             spiderActor.nest=nest;
             nest.ArmAmbush(spiderActor);

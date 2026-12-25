@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Ponyeo {
     // Stable bit indices in the checkpoint's defeated-monster mask.
-    internal enum UpperKind { None=0, Surgeon=1, Internist=2, Spider=3, Oxygen=4, Cast=5, IV=6 }
+    internal enum UpperKind { None=0, Surgeon=1, Internist=2, Spider=3, Oxygen=4, Cast=5, IV=6, Scope=7 }
 
     public sealed partial class WardMonster {
         [SerializeField] internal UpperKind upperKind;
@@ -13,7 +13,7 @@ namespace Ponyeo {
         float ChaseSpeed=>upperKind switch {
             UpperKind.Surgeon=>2.24f, UpperKind.Spider=>3.18f,
             UpperKind.Oxygen when ChargingFromBed=>BreakoutSpeed,
-            UpperKind.Cast=>2.05f, UpperKind.IV=>2.78f, _=>RunSpeed
+            UpperKind.Cast=>2.05f, UpperKind.Scope=>3.25f, UpperKind.IV=>2.78f, _=>RunSpeed
         };
 
         // Contact windows are fractions of the baked clip. Range includes the player's capsule.
@@ -47,13 +47,15 @@ namespace Ponyeo {
         }, plaster={
             new("AttackSweep",.4f,.56f,2f,79,28),
             new("AttackHammer",2.70f/3.6f,2.87f/3.6f,1.76f,38,34)
+        }, claws={
+            new("AttackClaws",.27f,.36f,1.37f,56,4)
         }, drip={
             new("AttackIV",.42f,.56f,2f,63,16),
             new("AttackRetch",.55f,.69f,WardBile.Range,0,18)
         };
         Strike[] Moves=>upperKind switch {
             UpperKind.Surgeon=>surgery,UpperKind.Internist=>medicine,UpperKind.Spider=>arachnid,
-            UpperKind.Oxygen=>oxygen,UpperKind.Cast=>plaster,UpperKind.IV=>drip,
+            UpperKind.Oxygen=>oxygen,UpperKind.Cast=>plaster,UpperKind.IV=>drip,UpperKind.Scope=>claws,
             _=>throw new System.InvalidOperationException("Missing 2F moves")
         };
         Strike strike;
@@ -122,10 +124,6 @@ namespace Ponyeo {
         internal bool FatalUpper=>Upper&&(!RegularPatient||upperKind==UpperKind.Oxygen&&tour&&tour.FreedOxygen(this));
         void UpperHit(int units,int damage,bool flinch){
             HP=Mathf.Max(0,HP-units);
-            if(!UpperBoss){
-                HealthVisibleUntil=Time.time+3;
-                tour.ShowPatientHealth(this);
-            }
             if(HP>0){
                 Track(tour.player.transform.position);
                 if(upperKind==UpperKind.Spider){
@@ -159,12 +157,7 @@ namespace Ponyeo {
         void CollapseUpper(){
             collapse+=Time.deltaTime;
             if(upperKind==UpperKind.Oxygen){
-                // Let the existing full-body fall settle before taking a surface sample.
-                const float burnSeconds=5;
-                float age=collapse-clips["Fall"].length;
-                if(age<=0)return;
-                if(age>=burnSeconds)gameObject.SetActive(false);
-                else if(partitions)partitions.Burn(age/burnSeconds);
+                BurnAfterFall(clips["Fall"].length);
                 return;
             }
             float fall=Mathf.SmoothStep(0,1,(collapse-.12f)/.65f);
@@ -172,8 +165,20 @@ namespace Ponyeo {
             var tilt=Quaternion.Euler(-87*fall,0,0);
             hip.localPosition=tilt*hipRest+Vector3.up*(.20f*fall);
             hip.localRotation=tilt;
+            if(upperKind==UpperKind.Scope){
+                BurnAfterFall(.91f);
+                return;
+            }
             if(partitions)partitions.SetFade(Mathf.SmoothStep(0,1,(collapse-.91f)/.49f));
             if(collapse>=1.4f)gameObject.SetActive(false);
+        }
+        // Sample the settled pose once so the ash lifts off the burnt edges.
+        void BurnAfterFall(float settledAt){
+            const float burnSeconds=5;
+            float age=collapse-settledAt;
+            if(age<=0)return;
+            if(age>=burnSeconds)gameObject.SetActive(false);
+            else if(partitions)partitions.Burn(age/burnSeconds);
         }
         void StartUpperStrike(Strike move,float distance){
             breakoutDistance=0;
@@ -251,7 +256,8 @@ namespace Ponyeo {
                     body.Move(transform.forward*(Jump(phase)-Jump(before)));
                 }
                 // Sweeping across the contact window also catches a skipped frame.
-                if(!contact&&before<=strike.end&&phase>=strike.start){
+                if(upperKind==UpperKind.Scope)AdvanceClaws(before,phase,dt,delta);
+                else if(!contact&&before<=strike.end&&phase>=strike.start){
                     if(strike.clip=="AttackRetch"){
                         contact=true;
                         WardBile.Launch(this,patientHead,strike.damage,contactSound,retchBed,retchDistance);
@@ -274,7 +280,7 @@ namespace Ponyeo {
             if(upperKind==UpperKind.IV)next=drip[!retchBed&&distance<=drip[0].reach?0:1];
             if(upperKind==UpperKind.Cast)next=plaster[distance>=2?1:0];
             float range=next.clip switch {
-                "AttackPounce" or "AttackLatch"=>3.65f,"AttackHammer"=>7.03f,
+                "AttackClaws"=>3.8f,"AttackPounce" or "AttackLatch"=>3.65f,"AttackHammer"=>7.03f,
                 "AttackSweep" or "AttackIV" or "AttackRetch" or "AttackHose"=>next.reach,_=>next.reach-.16f
             };
             if(!visible||distance>range||(!retchBed&&!Clear(tour.player.transform.position,.73f))){
@@ -293,7 +299,7 @@ namespace Ponyeo {
             var target=p.transform.position;
             var d=Flat(target-transform.position);
             if(strike.clip=="AttackHose"&&Mathf.Abs(Vector3.Dot(d,transform.right))>.37f)return;
-            if(tour.Hidden||tour.BlockInput||p.hp<=0||Mathf.Abs(target.y-transform.position.y)>1.05f||
+            if(tour.Hidden||tour.BlockMonsters||p.hp<=0||Mathf.Abs(target.y-transform.position.y)>1.05f||
                 d.magnitude>strike.reach||Vector3.Dot(transform.forward,d.normalized)<strike.cosine||
                 !Clear(target,.73f)||!Clear(target,p.Crouched?.75f:1.06f)||!tour.SoundPathOpen(transform.position))return;
             contact=true;
@@ -301,7 +307,9 @@ namespace Ponyeo {
                 if(p.CanBeDrained)tour.StartCoroutine(tour.OxygenDrain(this,strike.damage,contactSound));
                 return;
             }
-            if(strike.clip=="AttackIV"){
+            if(upperKind==UpperKind.Scope){
+                contact=p.UpperImpact(this,contactSound,strike.damage,false);
+            }else if(strike.clip=="AttackIV"){
                 contact=p.IVShove(transform.position,contactSound,strike.damage);
                 if(contact)backDirection=-d.normalized;
             }else if(p.UpperImpact(this,contactSound,strike.damage,strike.clip=="AttackGrab")
@@ -315,9 +323,9 @@ namespace Ponyeo {
         float grabbedAt;
         internal bool CanBeDrained=>!captor&&!Dodging&&!ultimate&&Time.time>=staggerUntil;
         internal bool UpperImpact(WardMonster attacker,AudioClip sound,float damage,bool grab){
-            if(Dodging||Time.time<staggerUntil||tour.BlockInput||tour.Hidden||hp<=0)return false;
+            if(Dodging||Time.time<staggerUntil||tour.BlockMonsters||tour.Hidden||hp<=0)return false;
             WardDamage(sound,damage);
-            grab=grab&&hp>0&&!ultimate;
+            grab=grab&&hp>0&&!ultimate&&!tour.InSequence;
             WardRecoil(attacker.transform.position,grab?1.1f:damage>=20?.55f:.38f);
             if(!grab)return true;
             captor=attacker;
@@ -328,9 +336,9 @@ namespace Ponyeo {
         const float ShoveDuration=.48f;
         float shoveTime;
         internal bool IVShove(Vector3 source,AudioClip sound,float damage){
-            if(Dodging||Time.time<staggerUntil||tour.BlockInput||tour.Hidden||hp<=0)return false;
+            if(Dodging||Time.time<staggerUntil||tour.BlockMonsters||tour.Hidden||hp<=0)return false;
             WardDamage(sound,damage);
-            if(!ultimate){
+            if(!ultimate&&!tour.InSequence){
                 WardRecoil(source,ShoveDuration);
                 shoveTime=ShoveDuration;
                 movement=Vector3.zero;

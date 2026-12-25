@@ -95,6 +95,7 @@ namespace Ponyeo {
         HospitalDoor treatmentWest,treatmentSouth,examWest,examNorth,injectionWest;
         HospitalDoor generatorDoor,electricalDoor,storageLink,storageDoor;
         internal HospitalDoor PlayerDoor {get;private set;}
+        bool movingDoor;
         readonly System.Collections.Generic.HashSet<DoorId> knownLocks=new(),releasedDoors=new(),inspectedTerminals=new();
         void SaveKnownLocks(){
             if(!ReadControls)return;
@@ -200,7 +201,7 @@ namespace Ponyeo {
             return new Rect(left+keyWidth+gap-4,center.y-height*.5f,width+8,height);
         }
         internal static readonly Rect InteractionKeyUV=new Rect(.303f,.243f,.158f,.457f);
-        void DrawInteractionKey(Rect rect,bool useBinding){
+        internal void DrawInteractionKey(Rect rect,bool useBinding){
             string key=useBinding?Binding(Key.E):"E";
             if(key=="E"){
                 GUI.DrawTextureWithTexCoords(rect,hidePrompt,InteractionKeyUV);
@@ -220,7 +221,7 @@ namespace Ponyeo {
             return !escape&&GUI.Button(button,GUIContent.none,GUIStyle.none);
         }
         // Interaction prompts take only the action. Never reveal the target before inspection.
-        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pet, Broadcast, Pose, UseItem, UseFuse, Use, Move, Place, Push, Record }
+        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pet, Broadcast, Pose, UseItem, UseFuse, Use, Move, Place, Push, Record, Choose }
         void KeyPrompt(PromptAction action,float centerY=546f){
             string label=action switch{
                 PromptAction.Push=>"밀기",
@@ -228,6 +229,7 @@ namespace Ponyeo {
                 PromptAction.Move=>"이동한다",
                 PromptAction.Place=>"배치한다",
                 PromptAction.Inspect=>"조사",
+                PromptAction.Choose=>"선택",
                 PromptAction.UseItem=>"아이템 사용",
                 PromptAction.UseFuse=>"퓨즈 사용",
                 PromptAction.Use=>"사용",
@@ -402,7 +404,7 @@ namespace Ponyeo {
         internal bool DoorLocked(HospitalDoor door)=>FlowerGame||NeuroLocked(door)||door.Sealed||SealedForWarden(door)||door==pharmacy||Boarded(door)
             ||(door==clinicEntrance&&!PharmacyBroken)
             ||(door==emergencyLink?safeState!=SafeState.DoorUnlocked:RemainingLock(door)!=DoorId.None);
-        internal bool CanMonsterOpen(HospitalDoor door)=>door&&door.isActiveAndEnabled&&!door.Open
+        internal bool CanMonsterOpen(HospitalDoor door)=>door&&door!=PlayerDoor&&door.isActiveAndEnabled&&!door.Open
             &&door.stair==0&&!door.heldOpen&&!DoorLocked(door)
             &&(door!=emergencyLink||PatientGimmickCleared)
             &&(door!=secondStall||BowlFilled);
@@ -411,7 +413,7 @@ namespace Ponyeo {
             door.StartCoroutine(door.PushOpen(side,duration));
         }
         IEnumerator OpenDoor(HospitalDoor door){
-            PlayerDoor=door;InSequence=true;canOpen=false;
+            PlayerDoor=door;movingDoor=true;InSequence=true;canOpen=false;
             var body=player.transform;
             float z=door.transform.InverseTransformPoint(body.position).z;
             bool closing=door.Open;
@@ -421,7 +423,7 @@ namespace Ponyeo {
                 if(Mathf.Abs(z)<needed){
                     var away=side*door.transform.forward;
                     yield return StepClear(away,needed-Mathf.Abs(z));
-                    if(!HasClearance(door.transform.position,away,needed)){PlayerDoor=null;yield break;}
+                    if(!HasClearance(door.transform.position,away,needed)){PlayerDoor=null;movingDoor=false;yield break;}
                 }
             }
             float swingSide=closing?door.Side:side;
@@ -429,14 +431,18 @@ namespace Ponyeo {
             var face=Quaternion.LookRotation(-side*door.transform.forward);
             var initial=body.rotation;
             player.ShowEquipment(false);
-            player.Animate("Interact",.07f);
+            float speed=closing?1f:1.3f;
+            player.Animate("Interact",.07f/speed);
+            var interact=player.animationPlayer["Interact"];
+            float priorSpeed=interact.speed;
+            interact.speed*=speed;
             doorAudio.Interior(cues,door,closing);
             float travelTime=door.Sliding?1.08f:.65f;
 #if !HORORA_DEMO
             bool revealWatcher=!closing&&door==scopeTwo&&side>0&&!watcherAwake&&internist;
             if(revealWatcher)travelTime=.25f;
 #endif
-            for(float t=0;t<.214f+travelTime;t+=Time.deltaTime){
+            for(float t=0;t<.214f+travelTime;t+=Time.deltaTime*speed){
                 float u=Mathf.SmoothStep(0,1,t/.26f);
                 body.rotation=Quaternion.Slerp(initial,face,u);
                 float progress=Mathf.Clamp01((t-.21f)/travelTime);
@@ -445,7 +451,10 @@ namespace Ponyeo {
                 yield return null;
             }
             door.Swing(closing?0:1,swingSide);
+            interact.speed=priorSpeed;
+            movingDoor=false;
             PlayerDoor=null;
+            if(player.hp<=0){InSequence=false;yield break;}
             if(!closing&&door==storageLink&&z>0&&StageWarden())
                 yield return WardenThrow(electricalWarden,WardenThrowKind.Entry);
             if(firstVisit)yield return LoungeEncounter();

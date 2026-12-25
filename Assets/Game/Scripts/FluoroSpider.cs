@@ -48,7 +48,7 @@ namespace Ponyeo {
             target.enabled=true;
         }
         public void Hit(int damage,Vector3 point,int hitUnits=1){
-            if(!target.enabled||Dead||tour.BlockInput)return;
+            if(!target.enabled||Dead||tour.BlockMonsters)return;
             // Count distinct swings, including a cutter strike, exactly once.
             hits++;
             if(Dead){
@@ -71,7 +71,7 @@ namespace Ponyeo {
                 transform.localScale=new Vector3(size,size*(1-.77f*SmoothStep(0,1,clock/.15f)),size);
                 return;
             }
-            if(!target.enabled||tour.BlockInput||dt<=0||tour.player.hp<=0)return;
+            if(!target.enabled||tour.BlockMonsters||dt<=0||tour.player.hp<=0)return;
             var hero=tour.player;
             var here=transform.position;
             var end=hero.transform.position;

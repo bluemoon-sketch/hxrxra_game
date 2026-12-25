@@ -127,14 +127,6 @@ namespace Ponyeo {
         float wardenTime,wardenRise;
         const float ReleaseTime=1.43f;
 
-        AudioSource wardenMusic;
-        void StartWardenMusic(){
-            StopMusic(ref chaseMusic);
-            chaseActive=false;
-            if(!wardenMusic)wardenMusic=MusicLoop(gameObject,"WardAudio/WardenBattle",.4f);
-        }
-        void StopWardenMusic()=>StopMusic(ref wardenMusic);
-
         void RestoreWarden(bool gone){
             wardenGone=gone;
             ShowMedicineSparkles(gone);
@@ -251,7 +243,7 @@ namespace Ponyeo {
             // shelves even when the last hit landed in a corner or beside the door.
             var exit=storageDoor.transform;
             if(final){
-                StopWardenMusic();
+                StopBattleMusic();
                 player.Teleport(exit.TransformPoint(0,0,2f));
                 player.transform.rotation=exit.rotation;
             }
@@ -343,7 +335,7 @@ namespace Ponyeo {
                 if(first){
                     storageLink.Swing(0,1);
                     guard.StartBattle();
-                    StartWardenMusic();
+                    StartBattleMusic();
                 }else if(final){
                     yield return BreakStorageExit(guard,view);
                     wardenGone=true;

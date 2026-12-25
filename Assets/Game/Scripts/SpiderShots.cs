@@ -97,7 +97,7 @@ namespace Ponyeo {
                 var p=player.transform.position;
                 var near=old+dir*Clamp(Vector3.Dot(p+Vector3.up*.91f-old,dir),0,step);
                 var body=p+Vector3.up*Clamp(near.y-p.y,.24f,player.Crouched?.92f:1.45f);
-                bool touch=(near-body).sqrMagnitude<.42f*.42f&&!tour.Hidden&&(wrapped||!tour.BlockInput)&&player.hp>0
+                bool touch=(near-body).sqrMagnitude<.42f*.42f&&!tour.Hidden&&(wrapped||!tour.BlockMonsters)&&player.hp>0
                     &&!Physics.Linecast(near,body,1,QueryTriggerInteraction.Ignore);
                 shot.distance+=step;
                 shot.tip=touch?near:old+dir*step;

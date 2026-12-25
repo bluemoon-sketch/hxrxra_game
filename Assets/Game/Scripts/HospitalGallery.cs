@@ -43,9 +43,26 @@ namespace Ponyeo {
         }
 
         IEnumerator HearDrawingMelody(){
-            yield return new WaitForSeconds(2f);
-            if(level==1&&musicBox&&musicBox.isActiveAndEnabled&&!musicBox.Winding)
-                musicBox.PlayFromHall();
+            // Count only walking time beyond the internal medicine threshold.
+            float walked=0;
+            var previous=player.transform.position;
+            while(walked<.5f){
+                yield return null;
+                if(level!=1||pediatricScare!=PediatricStage.Fresh)yield break;
+                var here=player.transform.position;
+                var travel=Vector3.ProjectOnPlane(here-previous,Vector3.up);
+                previous=here;
+                if(here.z>=medicineDoor.transform.position.z){walked=0;continue;}
+                if(BlockInput||travel.magnitude<=.12f*Time.deltaTime)continue;
+                walked+=Time.deltaTime;
+            }
+            ResumePediatricMusic();
+        }
+
+        void ResumePediatricMusic(){
+            if(level!=1||!musicBox||!musicBox.isActiveAndEnabled)return;
+            if(pediatricScare==PediatricStage.Wound&&!musicBox.Winding)musicBox.WindUp();
+            else if(pediatricScare==PediatricStage.Fresh&&progress.childDrawing)musicBox.PlayFromHall();
         }
 
         void RestoreGallery(bool load,bool seedSymbols){
@@ -82,7 +99,7 @@ namespace Ponyeo {
         void HandleGallery(Keyboard k){
             int count=PhotoCount;
             int dx=k.leftArrowKey.wasPressedThisFrame?-1:k.rightArrowKey.wasPressedThisFrame?1:0;
-            if(!photoOpen&&dx<0&&selectedItem==0){SelectInventoryTab(scopeView==ScopeView.Pin?InventoryTab.Records:InventoryTab.Keys);return;}
+            if(!photoOpen&&dx<0&&selectedItem==0){SelectInventoryTab(InventoryTab.Keys);return;}
             if(count==0)return;
             if(dx!=0){
                 int index=Mathf.Clamp(selectedItem+dx,0,count-1);

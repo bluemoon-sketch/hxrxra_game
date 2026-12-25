@@ -26,7 +26,7 @@ namespace Ponyeo {
         Vector3 recoil;
 
         public void WardImpact(Vector3 source,AudioClip impact){
-            if(Dodging||!tour||tour.BlockInput||Time.time<staggerUntil)return;
+            if(Dodging||!tour||tour.BlockMonsters||Time.time<staggerUntil)return;
             WardDamage(impact);
             WardRecoil(source);
         }
@@ -37,7 +37,7 @@ namespace Ponyeo {
             if(impact)tour.cues.PlayOneShot(impact,volume);
         }
         internal bool BileContact(float damage,AudioClip impact){
-            if(Dodging||tour.BlockInput||tour.Hidden||hp<=0||Time.time<staggerUntil)return false;
+            if(Dodging||tour.BlockMonsters||tour.Hidden||hp<=0||Time.time<staggerUntil)return false;
             // Do not force recoil or lock movement while the player is trying to sidestep.
             WardDamage(impact,damage);
             if(impact)shakeUntil=Time.time+.13f;

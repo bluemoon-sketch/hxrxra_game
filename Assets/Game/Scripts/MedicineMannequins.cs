@@ -1,5 +1,7 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
@@ -22,36 +24,74 @@ namespace Ponyeo {
         }
 
         MedicineFigure[] medicineFigures;
+        Transform figureBook;
+        GameObject figureGlint;
+        Texture2D figurePage;
+        bool figureBlackout;
+        bool FindingTraitor=>progress.mannequinOdd>0;
+
+        bool FigureSearchPending=>progress.mannequinPair>=0&&progress.mannequinRounds<3&&!releasedDoors.Contains(DoorId.CT);
+
+        void PlaceInternalMedicineFigures(){
+            if(medicineFigures!=null||!FigureSearchPending)return;
+            if(progress.mannequinOdd==0){
+                progress.mannequinOdd=Random.Range(1,2*figureSpots.Length+1);
+                MarkProgressChanged();
+            }
+            medicineFigures=new MedicineFigure[figureSpots.Length];
+            for(int i=0;i<figureSpots.Length;i++)
+                medicineFigures[i]=PlaceFigure(internalMedicine.transform,-5.5f,i,i);
+            ShowFigureBook();
+        }
+
+        void ShowFigureBook(){
+            figurePage=Resources.Load<Texture2D>(FindingTraitor?"WardClutter/TraitorSketch":"WardClutter/ScapegoatSketch");
+            if(figureBook){
+                var paper=figureBook.GetComponentInChildren<MeshRenderer>();
+                var print=new MaterialPropertyBlock();
+                paper.GetPropertyBlock(print);
+                print.SetTexture("_BaseMap",figurePage);
+                paper.SetPropertyBlock(print);
+                figureGlint.SetActive(!progress.mannequinClueRead);
+                return;
+            }
+            figureBook=PlaceSheet(internalMedicine.transform,"Child's sketchbook",figurePage,-8);
+            figureBook.localScale=new Vector3(.54f/.084f,.36f/.126f,1);
+            figureBook.localPosition=new Vector3(-5.5f,.035f,37.72f);
+            figureGlint=PickupSparkle(internalMedicine.transform,figureBook.position,!progress.mannequinClueRead);
+            figureGlint.transform.localScale*=.64f;
+            figureGlint.transform.position=figureBook.position+Vector3.up*.075f;
+        }
 
         void CheckChildSearch(){
-            if(pediatricScare!=PediatricStage.Escaped||releasedDoors.Contains(DoorId.CT))return;
-            // Keep completed saves from the former three-round game.
-            if(progress.mannequinPair<0||progress.mannequinRounds>=3)return;
-            if(medicineFigures!=null)return;
-            var p=player.transform.position;
+            if(progress.mannequinPair<0&&progress.mannequinClueRead&&!figureBook)ShowFigureBook();
+            if(pediatricScare!=PediatricStage.Escaped||!FigureSearchPending)return;
+            int count=figureSpots.Length;
+            // A checkpoint can resume between the ambush and the first visit.
+            if(medicineFigures==null)PlaceInternalMedicineFigures();
+            if(medicineFigures.Length>count)return;
             bool first=progress.mannequinPair==0;
             if(first){
-                if(p.z<=35.5f||p.z>=42||p.x<=-9||p.x>=-2.5f)return;
-                progress.mannequinPair=Random.Range(1,figureSpots.Length+1);
+                var p=player.transform.position;
+                if(p.z<=35.5f||p.z>=42||p.x<=-9||p.x>=-2.5f||player.Busy||EatingCheese||BlockInput)return;
+                progress.mannequinPair=Random.Range(1,count+1);
                 MarkProgressChanged();
             }
 
-            // Cycle the other seven arm poses, skipping the one matching pair.
-            int match=progress.mannequinPair-1;
+            // Populate pediatrics on the exact frame the line opens, or restore a saved pair.
+            PopulatePediatrics();
+            if(first)opening.Begin(player,ArrivalDialogue.Scene.MedicineFigures);
+        }
+
+        void PopulatePediatrics(){
             int count=figureSpots.Length;
-            medicineFigures=new MedicineFigure[count*2];
+            int match=progress.mannequinPair-1;
+            System.Array.Resize(ref medicineFigures,count*2);
             for(int i=0;i<count;i++){
                 int other=(i+count-1)%count;
                 if(other==match)other=(other+count-1)%count;
-                medicineFigures[i]=PlaceFigure(internalMedicine.transform,-5.5f,i,i);
                 medicineFigures[count+i]=PlaceFigure(pediatrics.transform,-11.6f,i,i==match?i:other);
             }
-            if(first)StartCoroutine(NoticeMedicineFigures());
-        }
-
-        IEnumerator NoticeMedicineFigures(){
-            while(player.Busy||EatingCheese||BlockInput)yield return null;
-            opening.Begin(player,ArrivalDialogue.Scene.MedicineFigures);
         }
 
         MedicineFigure PlaceFigure(Transform room,float doorX,int spotIndex,int modelIndex){
@@ -59,13 +99,20 @@ namespace Ponyeo {
             var anchor=new GameObject("Clinic mannequin "+(spotIndex+1)).transform;
             anchor.SetParent(room,false);
             anchor.localPosition=new Vector3(doorX+spot.x,0,35.5f+spot.z);
-            var body=Instantiate(mannequins.transform.Find(figureSpots[modelIndex].model),anchor,true);
+            int index=spotIndex+(room==pediatrics.transform?figureSpots.Length:0);
+            bool odd=index+1==progress.mannequinOdd;
+            string model=FindingTraitor?(odd?"Signal":"Folded"):figureSpots[modelIndex].model;
+            var body=Instantiate(mannequins.transform.Find(model),anchor,true);
             var head=body.Find("Head");
             bool different=spotIndex!=modelIndex;
             float yaw=different?spot.otherYaw:spot.yaw;
             body.localPosition=Vector3.zero;
             body.localRotation=Quaternion.Euler(-90,yaw,0);
             head.rotation=Quaternion.Euler(different?-23:12,yaw+(different?-22:18),different?-2*spot.tilt:spot.tilt);
+            if(FindingTraitor){
+                body.localRotation=Quaternion.Euler(-90,180,0);
+                head.rotation=Quaternion.Euler(0,180,odd?32:0);
+            }
             body.gameObject.SetActive(true);
             var capsule=anchor.gameObject.AddComponent<CapsuleCollider>();
             capsule.radius=.225f;
@@ -74,10 +121,21 @@ namespace Ponyeo {
             return new MedicineFigure{body=body,head=head,collider=capsule};
         }
 
+        void ReadFigureBook(){
+            if(progress.mannequinClueRead)return;
+            progress.mannequinClueRead=true;
+            figureGlint.SetActive(false);
+            MarkProgressChanged();
+            opening.Begin(player,FindingTraitor?ArrivalDialogue.Scene.TraitorSketch:ArrivalDialogue.Scene.ScapegoatSketch);
+        }
+
         void FindMedicineFigures(){
-            if(level!=1||medicineFigures==null)return;
+            if(level!=1)return;
             var from=player.transform.position+Vector3.up*1.29f;
             if(from.z<=35.5f||from.z>=42||from.x<=-16||from.x>=-2.5f)return;
+            if(figureBook&&progress.mannequinPair!=0&&(player.transform.position-figureBook.position).sqrMagnitude<2.25f*2.25f)
+                Offer(FocusKind.Sheet,figureBook,(int)RecordId.FigureBook);
+            if(medicineFigures==null||progress.mannequinPair<=0||!progress.mannequinClueRead)return;
             int first=from.x< -9?figureSpots.Length:0;
             for(int i=first;i<first+figureSpots.Length;i++){
                 var f=medicineFigures[i];
@@ -90,21 +148,144 @@ namespace Ponyeo {
         }
 
         IEnumerator InspectMedicineFigure(int index){
+            if(!progress.mannequinClueRead||medicineFigures==null||InSequence)yield break;
             focus=default;
             showAim=false;
-            if(index%figureSpots.Length==progress.mannequinPair-1){
-                progress.mannequinPair=-1;
-                MarkProgressChanged();
-                foreach(var f in medicineFigures)Destroy(f.collider.gameObject);
-                medicineFigures=null;
-                FilmSound("Foley/ChildLaughC",.58f);
-                yield break;
-            }
             InSequence=true;
             try{
-                yield return FigureStrike(medicineFigures[index]);
+                bool first=FindingTraitor;
+                bool correct=first?index+1==progress.mannequinOdd:index%figureSpots.Length==progress.mannequinPair-1;
+                if(!correct){
+                    yield return FigureStrike(medicineFigures[index]);
+                    yield break;
+                }
+                bool left=index>=figureSpots.Length;
+                yield return FigureParty();
+                FigureLights(false);
+                foreach(var f in medicineFigures){
+                    focusModels.Remove(f.body);
+                    Destroy(f.collider.gameObject);
+                }
+                medicineFigures=null;
+                if(first){
+                    progress.mannequinOdd=-1;
+                    progress.mannequinClueRead=false;
+                    PlaceInternalMedicineFigures();
+                    PopulatePediatrics();
+                    MarkProgressChanged();
+                }
+                yield return WaitForTorch();
+                if(!first){
+                    yield return FigureChildEscape(left?-11.6f:-5.5f);
+                    progress.mannequinPair=-1;
+                    MarkProgressChanged();
+                }
             }finally{
+                if(figureBlackout)FigureLights(true);
+                resumeFrame=Time.frameCount;
                 InSequence=false;
+            }
+        }
+
+        IEnumerator WaitForTorch(){
+            yield return null;
+            while(!ReadControls||paused||Keyboard.current==null||!(Down(Key.F)||Down(Key.Digit1)))yield return null;
+            FigureLights(true);
+        }
+
+        void FigureLights(bool on){
+            figureBlackout=!on;
+            player.flashlight.enabled=player.lightOn=on;
+            RoomLighting(DarkRoom.None);
+            cues.PlayOneShot(on?torchOn:torchOff,.62f);
+        }
+
+        IEnumerator FigureParty(){
+            var overlay=new GameObject("Party poppers",typeof(Canvas)).GetComponent<Canvas>();
+            overlay.transform.SetParent(transform,false);
+            overlay.renderMode=RenderMode.ScreenSpaceOverlay;
+            overlay.sortingOrder=opening.canvas.sortingOrder;
+            var pieces=new RectTransform[164];
+            var velocity=new Vector2[pieces.Length];
+            var spin=new float[pieces.Length];
+            var rng=new System.Random();
+            float Roll()=>(float)rng.NextDouble();
+            try{
+                for(int i=0;i<pieces.Length;i++){
+                    var paper=new GameObject("Confetti",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
+                    paper.raycastTarget=false;
+                    paper.color=Color.HSVToRGB(Roll(),.53f+.44f*Roll(),1);
+                    var rect=pieces[i]=paper.rectTransform;
+                    rect.SetParent(overlay.transform,false);
+                    rect.anchorMin=rect.anchorMax=new Vector2(i%2==0?.09f:.91f,.3f);
+                    rect.sizeDelta=new Vector2(4+Roll()*6,10+Roll()*17);
+                    velocity[i]=new Vector2((i%2==0?1:-1)*(Roll()*1.6f-.18f),.45f+Roll()*1.42f);
+                    spin[i]=(Roll()-.5f)*1450;
+                }
+                FilmSound("Foley/MannequinPrize",.75f);
+                FilmSound("Foley/MannequinPop",.72f);
+                yield return Shot(2.1f,u=>{
+                    float scale=Screen.height/900f;
+                    for(int i=0;i<pieces.Length;i++){
+                        var rect=pieces[i];
+                        float t=u*2.1f-(i%2)*.12f;
+                        var pos=velocity[i]*(1-Mathf.Exp(-2.1f*t))*.65f;
+                        pos.y-=.34f*t*t;
+                        pos.x+=.018f*t*Mathf.Sin(10*t+i);
+                        rect.anchoredPosition=new Vector2(pos.x*Screen.width,pos.y*Screen.height);
+                        rect.localRotation=Quaternion.Euler(0,0,i*71+t*spin[i]);
+                        float size=t<=0?0:scale*Mathf.Clamp01((1-u)*7);
+                        rect.localScale=new Vector3(size*(.12f+Mathf.Abs(Mathf.Cos(t*14+i))),size,1);
+                    }
+                });
+            }finally{
+                Destroy(overlay.gameObject);
+            }
+        }
+
+        IEnumerator FigureChildEscape(float x){
+            var lamp=player.flashlight;
+            float power=lamp.intensity,lens=player.view.fieldOfView;
+            var door=ClinicDoor(x,35.5f);
+            float floor=player.transform.position.y;
+            var start=new Vector3(x,floor,37.5f);
+            var girl=PediatricChild.Spawn(floors[1].transform,start,Quaternion.identity);
+            player.SetPlayerVisible(false);
+            try{
+                girl.eyes=1.65f;
+                girl.Act("Lunge",1,0);
+                var lunge=girl.clips["Lunge"];
+                lunge.speed=0;
+                FilmSound("Foley/PediatricAmbush",.37f);
+                girl.voice.PlayOneShot(Resources.Load<AudioClip>("Foley/NeuroSpiderScream"),.19f);
+                yield return Shot(.62f,u=>{
+                    float drive=Soft(u*5);
+                    lunge.time=.32f+.06f*drive+.14f*u;
+                    girl.clips.Sample();
+                    var skull=girl.head;
+                    var face=skull.TransformPoint(0,.072f,.09f);
+                    float distance=.73f-.42f*drive-.041f*u;
+                    lamp.intensity=distance*distance*1.55f;
+                    FilmShot(face+skull.forward*distance+Vector3.up*.016f,face,48,2.5f*(1-Soft(u*2)));
+                });
+                girl.voice.Stop();
+                girl.eyes=0;
+                if(!door.Open)PushDoor(door,1,cues,.34f);
+                girl.Act("Rush",1.82f,.055f);
+                lamp.intensity=power;
+                var corner=new Vector3(x,floor,33.92f);
+                var gone=corner+new Vector3(2.2f,0,-.22f);
+                yield return Shot(1.55f,u=>{
+                    girl.RunTo(u<.62f?Vector3.Lerp(start,corner,u/.62f):Vector3.Lerp(corner,gone,(u-.62f)/.38f));
+                    FilmShot(new Vector3(x-.21f,floor+1.22f,39.28f-u*.84f),
+                        new Vector3(x+.48f*u*u,floor+.88f,36.7f-1.58f*u),48-9*u);
+                });
+            }finally{
+                Destroy(girl.gameObject);
+                lamp.intensity=power;
+                player.view.fieldOfView=lens;
+                player.SetPlayerVisible(true);
+                player.PlaceCamera(1);
             }
         }
 

@@ -5,19 +5,134 @@ using static UnityEngine.Mathf;
 namespace Ponyeo {
     // Bed space is in metres, centred on the mattress with +Z at the pillow.
     internal sealed partial class CorridorPatients {
-        readonly Patient grab,oxygen,jaw,suture,ribs;
+        readonly Patient grab,oxygen,jaw,suture,ribs,scopePatient;
+        readonly SkinnedMeshRenderer gripSkin,scopeSkin;
+        readonly int gripShape,biteShape;
+        internal Transform ScopeHead=>scopePatient.head;
         internal Vector3 Face=>grab.head.position;
 
-        internal CorridorPatients(Transform[] beds,WardMonster[] upperActors){
+        internal CorridorPatients(Transform[] beds,WardMonster[] upperActors,Transform scopeBench){
             SkinnedMeshRenderer Model(string id)=>Resources.Load<GameObject>("LandingPatients/"+id).GetComponent<SkinnedMeshRenderer>();
             var masked=Array.Find(upperActors,m=>m.upperKind==UpperKind.Oxygen);
             grab=new Patient(beds[0],Model("Clutch"),.945f);
+            gripSkin=grab.root.GetComponent<SkinnedMeshRenderer>();
+            gripShape=gripSkin.sharedMesh.GetBlendShapeIndex("Clutch");
             oxygen=new Patient(beds[1],masked.GetComponent<SkinnedMeshRenderer>(),.91f);
             jaw=new Patient(beds[2],Model("Jaw"),1);
-            suture=new Patient(beds[3],Model("Suture"),1);
+            var sutured=Model("Suture");
+            suture=new Patient(beds[3],sutured,1);
             ribs=new Patient(beds[4],Model("Ribs"),.96f);
+
+            scopePatient=PlaceScopePatient(scopeBench,sutured);
+            scopeSkin=scopePatient.root.GetComponent<SkinnedMeshRenderer>();
+            biteShape=scopeSkin.sharedMesh.GetBlendShapeIndex("Bite");
             Sample(0,0,Vector3.zero);
             FitLinen();
+        }
+
+        const float Backrest=14.5f;
+        static Patient PlaceScopePatient(Transform scopeBench,SkinnedMeshRenderer model){
+            // Scope Room II has a narrower pad with its headrest at local -Z.
+            var pad=new GameObject("Scope II - mattress").transform;
+            pad.SetParent(scopeBench,false);
+            pad.SetLocalPositionAndRotation(Vector3.up*.88f,Quaternion.Euler(0,180,0));
+            var patient=new Patient(pad,model,.97f);
+            patient.Lie(0,.142f,.026f,0,Backrest,0);
+            PoseScopeRest(patient);
+            PoseScopeIdle(patient,0,0,0);
+            return patient;
+        }
+
+        static void PoseScopeRest(Patient p){
+            p.chest.localRotation=Quaternion.Euler(Backrest,0,0);
+            p.neck.localRotation=Quaternion.identity;
+            p.head.localRotation=Quaternion.Euler(9,34,4);
+        }
+
+        static void PoseScopeIdle(Patient p,float now,float weight,float tense){
+            // Vary the intervals without advancing a timer while paused. Alternate
+            // a short jerk with a longer attempt to roll against the waist strap.
+            float clock=now+.23f*Sin(now*1.17f)+.14f*Sin(now*.61f);
+            float t=Repeat(clock,2.25f);
+            float Pulse(float a,float b,float c,float d)=>
+                weight*SmoothStep(0,1,InverseLerp(a,b,t))*(1-SmoothStep(0,1,InverseLerp(c,d,t)));
+            float side=Repeat(clock,9)<4.5f?1:-1;
+            float twitch=Pulse(.035f,.21f,.26f,.61f);
+            float turn=Repeat(clock,4.5f)>=2.25f?Pulse(.22f,.59f,.81f,1.52f):0;
+            float recoil=Pulse(.43f,.57f,.64f,1.12f);
+            float shiver=Sin(t*36)*(twitch+.57f*recoil);
+            float breath=weight*(1.45f*Sin(now*2.34f)+.42f*Sin(now*5.1f));
+            float twist=side*(12*turn-4*recoil);
+            p.chest.localRotation*=Quaternion.Euler(breath+7*twitch+4*turn+3*recoil,twist,side*3*turn);
+            p.neck.localRotation*=Quaternion.Euler(-5*twitch+3*recoil,twist*.46f,2*shiver);
+            p.head.localRotation*=Quaternion.Euler(-8*twitch+7*recoil-breath,
+                side*(11*twitch-10*recoil+15*turn)+3*shiver,-8*side*turn);
+
+            // Keep elbows down and counter-bend the shins so the ankles stay tied.
+            BraceArms(p,tense);
+            p.left.end.localRotation*=Quaternion.Euler(-19*twitch-14*turn,0,4*shiver);
+            p.right.end.localRotation*=Quaternion.Euler(23*recoil+12*turn,0,-6*shiver);
+            float l=side>0?3.6f*turn+2.4f*recoil:1.7f*twitch;
+            float r=side<0?3.6f*turn+2.4f*recoil:1.7f*twitch;
+            p.legL.Fold(.5f-l,15+2*l,-4,-12-l);
+            p.legR.Fold(2.3f-r,12+2*r,-1,-9-r);
+        }
+
+        static void BraceArms(Patient patient,float tense){
+            patient.left.Fold(-11,-13,-6,16+25*tense);
+            patient.right.Fold(-5,-8,5,12+29*tense);
+            patient.left.Rest(patient.bed,.245f,.092f);
+            patient.right.Rest(patient.bed,-.245f,.092f);
+        }
+
+        float biteStart=float.NegativeInfinity,biteInterval,biteAim,secondBite;
+        bool biting;
+        const float BiteDuration=1.98f;
+
+        // Measure from the pad edges, so the approach from the foot also counts.
+        internal bool ReactToApproach(Vector3 position,float now,bool canStart,float secondHit){
+            var local=scopePatient.bed.InverseTransformPoint(position);
+            float x=Max(0,Abs(local.x)-.34f),z=Max(0,Abs(local.z)-.9f);
+            float distanceSq=x*x+z*z;
+            // Backing off rearms sooner than lingering, but never cuts off a cry.
+            if(distanceSq>1.5f*1.5f)biteInterval=2.6f;
+            bool start=canStart&&distanceSq<1.05f*1.05f&&now-biteStart>=biteInterval;
+            if(start){
+                biting=true;
+                biteStart=now;
+                secondBite=secondHit;
+                biteInterval=5.8f;
+                biteAim=Clamp(Atan2(-local.x,Max(.1f,-local.z))*Rad2Deg,-76,76);
+            }
+            PoseScopeRest(scopePatient);
+            float tense=0;
+            if(biting){
+                float t=now-biteStart;
+                tense=PoseBite(t);
+                biting=t<BiteDuration;
+            }
+            PoseScopeIdle(scopePatient,now,1-tense,tense);
+            return start;
+        }
+
+        float PoseBite(float t){
+            float E(float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,t));
+            float Pulse(float a,float b,float c,float d)=>E(a,b)-E(c,d);
+            float lift=Pulse(.12f,.33f,secondBite+.16f,BiteDuration);
+            float Snap(float at)=>Pulse(at-.11f,at+.055f,at+.1f,at+.32f);
+            float Clench(float at)=>Pulse(at+.02f,at+.09f,at+.16f,at+.29f);
+            float snap=Snap(.3f)+.9f*Snap(secondBite);
+            float clench=Clench(.3f)+Clench(secondBite);
+            float tense=Pulse(0,.15f,secondBite+.24f,1.89f);
+            float shake=Sin(t*43)*lift;
+            var p=scopePatient;
+            // Drive the shoulders against the waist binding, then let the neck follow through.
+            p.chest.localRotation*=Quaternion.Euler(39*lift+27*snap,0,-biteAim*.16f*lift);
+            p.neck.localRotation=Quaternion.Euler(10*lift+7*snap,biteAim*.36f*tense,3*shake);
+            p.head.localRotation=Quaternion.Euler(9-9*tense+7*clench-6*snap+2*shake,
+                Lerp(34,biteAim*.64f,tense),4-9*snap+3*shake);
+            if(biteShape>=0)scopeSkin.SetBlendShapeWeight(biteShape,145*clench-50*tense);
+            return tense;
         }
 
         // Copy only the skeleton and skinned surface. No controller, animation,
@@ -93,22 +208,27 @@ namespace Ponyeo {
                 Lower(top,mid,side*.92f,height);
                 Lower(mid,end,side,height-.012f);
             }
-            internal void Seize(Transform bed,Vector3 wrist,float reach,float strain){
+            internal void Seize(Transform bed,Vector3 palm,Quaternion grip,float reach,float strain){
                 var start=top.position;
-                var direction=(wrist-start).normalized;
-                var palm=wrist-direction*.117f;
                 var aim=Vector3.Lerp(end.position,palm,reach)-start;
                 float upper=Vector3.Distance(start,mid.position);
                 float forearm=Vector3.Distance(mid.position,end.position);
                 float d=Clamp(aim.magnitude,Abs(upper-forearm)+.001f,upper+forearm-.001f);
                 var axis=aim.normalized;
                 float along=(upper*upper-forearm*forearm+d*d)/(2*d);
-                var pole=bed.TransformDirection(-.24f,.77f+strain*.35f,-1);
+                var pole=bed.TransformDirection(-.24f,-.58f+strain*.19f,1);
+                pole=Vector3.Slerp((mid.position-start).normalized,pole,reach);
                 var elbow=start+axis*along+Vector3.ProjectOnPlane(pole,axis).normalized*Sqrt(Max(0,upper*upper-along*along));
                 top.rotation=Quaternion.FromToRotation(mid.position-start,elbow-start)*top.rotation;
                 mid.rotation=Quaternion.FromToRotation(end.position-mid.position,start+axis*d-mid.position)*mid.rotation;
-                var hook=Quaternion.FromToRotation(end.TransformDirection(lower),direction)*end.rotation;
-                end.rotation=Quaternion.Slerp(end.rotation,hook,reach*.84f);
+                var turned=Quaternion.Slerp(end.rotation,grip,reach);
+                // Share the roll with the forearm without moving either joint.
+                var aligned=Quaternion.FromToRotation(turned*lower,end.position-mid.position)*turned;
+                var fore=Quaternion.Slerp(mid.rotation,aligned,reach);
+                var upperTurn=Quaternion.FromToRotation(fore*mid.localPosition,elbow-start)*fore;
+                top.rotation=Quaternion.Slerp(top.rotation,upperTurn,reach*.68f);
+                mid.rotation=fore;
+                end.rotation=turned;
             }
         }
 
@@ -124,7 +244,7 @@ namespace Ponyeo {
             Pin(ribs,.248f,.086f);
         }
 
-        void Grab(float t,float r,float strain,Vector3 wrist,float limp){
+        void Grab(float t,float r,float strain,Vector3 wrist,float limp,Vector3 forearmAxis){
             float breath=Sin(t*2.7f);
             float wake=SmoothStep(0,1,r*1.55f);
             float pull=SmoothStep(0,1,r);
@@ -143,15 +263,19 @@ namespace Ponyeo {
             grab.right.Fold(-4+10*drop,-6+13*drop,5+11*drop,13+21*slack);
             grab.left.Rest(grab.bed,.265f,.09f);
             grab.right.Rest(grab.bed,-.29f-.052f*drop,.102f-.02f*drop);
+            if(gripShape>=0)gripSkin.SetBlendShapeWeight(gripShape,100*SmoothStep(0,1,InverseLerp(.80f,1,r)));
             if(r>0){
-                // Follow the rising wrist through the shoulder before solving the
-                // elbow. Keep both upper and lower arm lengths fixed.
+                // The closed hand wraps around local +Z. Match it to the player's
+                // forearm, and put the hollow of the palm on the wrist.
+                var grip=Quaternion.LookRotation(forearmAxis,-grab.bed.up-grab.bed.forward*.24f);
+                var palm=wrist-grip*(new Vector3(.023f,-.079f,0)*grab.root.lossyScale.x);
+                // Only move the shoulder once the target exceeds the arm span.
                 var shoulder=grab.right.top;
-                var delta=wrist-shoulder.position;
+                var delta=palm-shoulder.position;
                 float span=Vector3.Distance(shoulder.position,grab.right.mid.position)
-                    +Vector3.Distance(grab.right.mid.position,grab.right.end.position)+.117f;
+                    +Vector3.Distance(grab.right.mid.position,grab.right.end.position);
                 shoulder.position+=delta.normalized*(pull*Clamp(delta.magnitude-span,0,.095f));
-                grab.right.Seize(grab.bed,wrist,pull,jolt);
+                grab.right.Seize(grab.bed,palm,grip,pull,jolt);
             }
         }
 
@@ -184,10 +308,10 @@ namespace Ponyeo {
             grab.right.mid.localRotation*=Quaternion.Euler(-36*force,0,0);
         }
 
-        internal void Sample(float reach,float struggle,Vector3 wrist,float limp=0){
+        internal void Sample(float reach,float struggle,Vector3 wrist,float limp=0,Vector3 forearmAxis=default){
             float t=Time.time;
             jaw.neck.localRotation=ribs.neck.localRotation=Quaternion.identity;
-            Grab(t,Clamp01(reach),Clamp01(struggle),wrist,limp);
+            Grab(t,Clamp01(reach),Clamp01(struggle),wrist,limp,forearmAxis);
             float wheeze=Pow(.5f+.5f*Sin(t*2.36f),3);
             oxygen.Lie(.01f,.146f,.002f,1,-51+1.5f*wheeze,0);
             oxygen.neck.localRotation=Quaternion.Euler(17-3*wheeze,-12,0);

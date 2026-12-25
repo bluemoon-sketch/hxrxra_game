@@ -143,9 +143,9 @@ namespace Ponyeo {
             yield return OpenDoor(door);
         }
         InventoryTab tabBeforePin;
-        void BrowsePin(InventoryTab tab){
+        void BrowsePinRecords(){
             tabBeforePin=inventoryTab;
-            inventoryTab=tab;
+            inventoryTab=InventoryTab.Records;
             CollectInventory();
             InventoryOpen=true;
         }
@@ -154,17 +154,33 @@ namespace Ponyeo {
             if(BackPressed(k)){PressClinicKey('\u001b');return;}
             char key=ReadPadKey(k,ScopeButton);
             if(key!=' '){PressClinicKey(key);return;}
-            if(k.gKey.wasPressedThisFrame)BrowsePin(InventoryTab.Gallery);
-            else if(k.rKey.wasPressedThisFrame||InventoryPressed(k))BrowsePin(InventoryTab.Records);
+            if(k.rKey.wasPressedThisFrame)BrowsePinRecords();
         }
 
-        void DrawPinShortcut(Rect rect,string key,string label,InventoryTab tab){
+        void DrawPinRecords(Rect rect){
             bool hover=rect.Contains(Event.current.mousePosition);
             var fill=hover?new Color(.06f,.21f,.20f):new Color(.018f,.024f,.03f,.88f);
             GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,fill,0,8);
-            DrawKeycap(new Rect(rect.x+10,rect.y+9,36,36),key);
-            SafeText(new Rect(rect.x+46,rect.y,110,54),label,23,hover?new Color(.61f,1,.81f):Color.white);
-            if(GUI.Button(rect,GUIContent.none,GUIStyle.none))BrowsePin(tab);
+            DrawKeycap(new Rect(rect.x+10,rect.y+9,36,36),"R");
+            SafeText(new Rect(rect.x+46,rect.y,110,54),"기록",23,hover?new Color(.61f,1,.81f):Color.white);
+            if(GUI.Button(rect,GUIContent.none,GUIStyle.none))BrowsePinRecords();
+        }
+        void DrawPinMap(Rect panel,Rect shortcut){
+            if(!HasSecondFloorMap||Event.current.type!=EventType.Repaint)return;
+            float bottom=uiBounds.yMax-24;
+            float width=shortcut.xMax-panel.xMax-24;
+            float height=bottom-shortcut.yMax-24;
+            // DrawMapNotes rotates the barricades in screen pixels, like DrawFloorMap.
+            float unit=Screen.width/uiBounds.width;
+            float scale=Mathf.Min(width/1127f,height/1396f)*unit;
+            var corner=(new Vector2(shortcut.xMax,bottom)-uiBounds.position)*unit;
+            var area=new Rect(corner.x-1127*scale,corner.y-1396*scale,1127*scale,1396*scale);
+            var previous=GUI.matrix;
+            GUI.matrix=Matrix4x4.identity;
+            GUI.DrawTexture(area,SecondFloorPlan);
+            // No player arrow here, so keep the handwritten marks in their original positions.
+            DrawMapNotes(area.position,scale,Vector2.zero);
+            GUI.matrix=previous;
         }
         void PressClinicKey(char key){
             if(key=='\u001b'){
@@ -234,9 +250,8 @@ namespace Ponyeo {
                 DrawTerminalKeys(panel,scopeTerminal,padKeys.Length,ScopeButton,scopePressed,scopePressUntil);
                 var shortcut=DrawSafeExit();
                 shortcut.y+=68;
-                DrawPinShortcut(shortcut,"R","기록",InventoryTab.Records);
-                shortcut.y+=62;
-                DrawPinShortcut(shortcut,"G","갤러리",InventoryTab.Gallery);
+                DrawPinRecords(shortcut);
+                DrawPinMap(panel,shortcut);
             }
         }
     }

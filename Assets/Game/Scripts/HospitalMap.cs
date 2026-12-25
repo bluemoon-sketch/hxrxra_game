@@ -581,6 +581,14 @@ namespace Ponyeo {
                         Stamp(digit,center+offset,star?22:28,star?29:38);
                     }
                 }
+                clinics??=JsonUtility.FromJson<ClinicPlan>(outpatientPlan.text);
+                foreach(var room in clinics.rooms){
+                    if(!ClinicCleared(room.name))continue;
+                    // Use the lower corners to leave the glyph and number above the name.
+                    var check=PlanPoint(room.right-1.05f,room.bottom+1.05f);
+                    if((check-here).sqrMagnitude<42*42)check=PlanPoint(room.left+1.05f,room.bottom+1.05f);
+                    Stamp(MapInk.Check,check,34,31);
+                }
                 if(FlowerGame){
                     foreach(var door in doors)
                         if(door&&door.transform.parent==floors[1].transform)DoorMark(door,MapInk.Cross);
@@ -620,6 +628,18 @@ namespace Ponyeo {
         }
 
         // Derive the ink from saved puzzle outcomes. Empty rooms never auto-complete.
+        bool ClinicCleared(string name)=>name switch{
+            "신경과"=>neuroSave<0,
+            "흉부외과"=>(crawlerLoot&CrawlerLoot.Escaped)!=0,
+            "특수촬영실"=>filmProgress==FilmStage.Broken,
+            "제1내시경실"=>exitedScopeOne,
+            "제2내시경실"=>(defeatedUpper&ScopePatientBit)!=0,
+            "내시경 회복실"=>watcherAwake,
+            "내과"=>progress.mannequinPair<0,
+            "소아청소년과"=>pediatricScare==PediatricStage.Won,
+            _=>false
+        };
+
         bool RoomCleared(int room)=>room switch{
             0=>Entered&&HasStaffBadge&&HasMap,
             1=>markedPane!=0&&BowlFilled&&chipState==ChipState.Identified,
@@ -650,9 +670,9 @@ namespace Ponyeo {
         }
 
         static readonly string[] secondFloorIntro={
-            "2층의 지도야.\n의료 기계에서 출력된 게\n뭔가 수상하지만...\n어쨌든 획득했죠?",
+            "2층의 지도야. 의료 기계에서 출력된 게 뭔가 수상하지만...\n어쨌든 획득했죠?",
             "3층으로 가는 길이 막혔으니깐...",
-            "엘리베이터가 동작하는지\n체크해 봐야 해.",
+            "엘리베이터가 동작하는지 체크해 봐야 해.",
             "엘리베이터 쪽으로 가보자!"
         };
         int mapIntroLine=-1;
@@ -697,14 +717,21 @@ namespace Ponyeo {
             bool drawingOnly=sketch!=null&&matching==null;
             GUI.DrawTexture(drawingOnly?new Rect(0,0,Screen.width,Screen.height):uiBounds,Texture2D.whiteTexture);
             GUI.color=Color.white;
+            bool speaking=matching!=null||ShowingMapIntro;
+            // The moving phone passes behind the text while sliding into place.
+            if(matching!=null&&matching.lift>0)DrawMapPhone(matching.lift);
+            if(speaking)opening.DrawMapShade(uiBounds);
             var close=drawingOnly?default:DrawSafeExit(Binding(Key.M),"닫기");
             if(!drawingOnly&&matching==null)mapCloseButton=close;
             var previous=GUI.matrix;
             // On narrow displays keep the plan clear of the controls and legend.
-            float right=drawingOnly||matching!=null?Screen.width:(close.xMin-uiBounds.xMin-12)*Screen.width/uiBounds.width;
-            float scale=Mathf.Min(right/1127f,Screen.height/1396f)*.96f;
-            if(matching!=null||ShowingMapIntro)scale=Mathf.Min(scale,Screen.width/1280f*720f*.96f/1396f);
-            var start=new Vector2(Mathf.Min((Screen.width-1127*scale)*.5f,right-1127*scale),(Screen.height-1396*scale)*.5f);
+            float unit=Screen.width/uiBounds.width;
+            float right=drawingOnly||speaking?Screen.width:(close.xMin-uiBounds.xMin-12)*unit;
+            // Leave the entire plan above the speaker's name and between the puzzle controls.
+            float height=speaking?Screen.height-244*unit:Screen.height;
+            float scale=Mathf.Min(right/1127f,height/1396f)*.96f;
+            if(speaking)scale=Mathf.Min(scale,400*unit/1127f);
+            var start=new Vector2(Mathf.Min((Screen.width-1127*scale)*.5f,right-1127*scale),(height-1396*scale)*.5f);
             GUI.matrix=Matrix4x4.identity;
             GUI.DrawTexture(new Rect(start.x,start.y,1127*scale,1396*scale),CurrentPlan);
             Color ink=new Color32(16,48,51,255),teal=new Color32(29,91,84,255),rust=new Color32(145,49,24,255);
@@ -715,7 +742,7 @@ namespace Ponyeo {
                 GUI.Label(new Rect(p.x-220*scale,p.y-32*scale,440*scale,64*scale),text,mapText);
             }
             Vector3 world=floors[level].transform.InverseTransformPoint(player.transform.position);
-            bool outside=level==0&&world.z<0;
+            bool outside=FlowerGame||level==0&&world.z<0;
             Vector2 here=world.z>=42?PlanPoint(1,41.4f):PlanPoint(world.x,world.z);
             // The second-floor artwork already includes its own labels and lift.
             if(level!=1){
@@ -755,7 +782,7 @@ namespace Ponyeo {
             if(matching!=null)DrawNumberMatch(close);
             else if(sketch==null){
                 DrawLocationLegend(close,outside);
-                if(ShowingMapIntro)DrawMapSpeaker(secondFloorIntro[mapIntroLine],mapIntroLine==0?MapFace.Smile:MapFace.Serious);
+                if(ShowingMapIntro)opening.DrawMapCaption(this,secondFloorIntro[mapIntroLine],mapIntroLine==0?ArrivalDialogue.Smile:ArrivalDialogue.Serious,true);
             }
         }
     }

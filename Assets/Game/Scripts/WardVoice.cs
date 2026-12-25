@@ -195,7 +195,7 @@ namespace Ponyeo {
             if(voicePaused){throat.UnPause();if(alertVoice)alertVoice.UnPause();if(pounding)pounding.UnPause();voicePaused=false;}
             if(alertVoice&&Pursuing){
                 nextRoar-=dt;
-                if(nextRoar<=0&&!Biting&&!WindingUp&&!Charging&&!Resting&&doorTime<0&&tour&&!tour.BlockInput)
+                if(nextRoar<=0&&!Biting&&!WindingUp&&!Charging&&!Resting&&doorTime<0&&tour&&!tour.BlockMonsters)
                     Roar(false);
             }else if(alertVoice&&alertVoice.isPlaying){
                 roarLevel=Mathf.MoveTowards(roarLevel,0,dt*3f);
@@ -208,7 +208,7 @@ namespace Ponyeo {
                 if(throat.volume<=0){throat.Stop();fading=false;}
             }
             if(Stunned||Pursuing||attacking||!tour||!tour.Indoors)return;
-            if(tour.BlockInput&&!tour.Hidden&&(tour.Entered||tour.opening&&tour.opening.Active))return;
+            if(tour.BlockMonsters&&!tour.Hidden&&(tour.Entered||tour.opening&&tour.opening.Active))return;
             if(Motion is not ("Idle" or "Walk" or "Crouch" or "DuckWalk"))return;
             nextMoan-=dt;
             if(nextMoan<=0&&!throat.isPlaying){

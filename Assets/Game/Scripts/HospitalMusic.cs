@@ -7,6 +7,11 @@ namespace Ponyeo {
         const float chaseFadeSeconds=4.5f;
         AudioSource bedroomMusic,chaseMusic;
         [System.NonSerialized] WardMonster[] firstFloorActors;
+        WardMonster[] CurrentWardActors=>level switch {
+            0=>firstFloorActors??=floors[0].GetComponentsInChildren<WardMonster>(true),
+            1=>upperActors,
+            _=>null
+        };
         bool chaseActive;
         float chaseFrom,chaseElapsed;
 
@@ -33,12 +38,18 @@ namespace Ponyeo {
             source=null;
         }
 
+        AudioSource battleMusic;
+        void StartBattleMusic(){
+            StopMusic(ref chaseMusic);
+            chaseActive=false;
+            if(!battleMusic)battleMusic=MusicLoop(gameObject,"WardAudio/WardenBattle",.4f);
+        }
+        void StopBattleMusic()=>StopMusic(ref battleMusic);
+
         bool WardPursuit(){
-            if(level>1||level==1&&upperActors==null||!Entered||onTitle||InFlashback||ending||WardenBattle)return false;
-            if(thoracicHunter)return true;
+            if(level>1||level==1&&upperActors==null||!Entered||onTitle||InFlashback||ending||WardenBattle||thoracicHunter)return false;
             // Include actors activated later by the emergency room and lounge events.
-            firstFloorActors??=floors[0].GetComponentsInChildren<WardMonster>(true);
-            foreach(var actor in level==1?upperActors:firstFloorActors)
+            foreach(var actor in CurrentWardActors)
                 if(actor&&actor.isActiveAndEnabled&&!actor.showcase&&actor.voice!=WardVoice.Warden
                     &&!actor.Stunned&&(actor.Pursuing||actor.SearchingForPlayer))return true;
             return false;

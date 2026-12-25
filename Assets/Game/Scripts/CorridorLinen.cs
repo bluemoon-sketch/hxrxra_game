@@ -12,7 +12,7 @@ namespace Ponyeo {
             cotton.SetColor("_BaseColor",new Color(.42f,.43f,.365f));
             var sample=new Mesh();
             try{
-                foreach(var patient in new[]{grab,oxygen,jaw,suture,ribs}){
+                foreach(var patient in new[]{grab,oxygen,jaw,suture,ribs,scopePatient}){
                     var skin=patient.root.GetComponent<SkinnedMeshRenderer>();
                     skin.BakeMesh(sample,false);
                     var points=sample.vertices;
@@ -24,7 +24,8 @@ namespace Ponyeo {
                     Fit(patient==grab?-.69f:-.615f,.123f);
 
                     void Fit(float z,float width){
-                        const float span=1.005f;
+                        float span=patient==scopePatient ? .76f : 1.005f;
+                        float halfWidth=Min(.45f,span*.5f);
                         int count=textile.bindposeCount;
                         var rail=new GameObject("Ward linen").transform;
                         rail.SetParent(patient.bed,false);
@@ -32,7 +33,7 @@ namespace Ponyeo {
                         var top=new float[count];
                         top[0]=top[count-1]=-.141f;
                         foreach(var p in points){
-                            if(Abs(p.z-z)>width*.48f||Abs(p.x)>.45f)continue;
+                            if(Abs(p.z-z)>width*.48f||Abs(p.x)>halfWidth)continue;
                             int k=RoundToInt((p.x/span+.5f)*(count-1));
                             top[k]=Max(top[k],p.y+.009f);
                         }

@@ -43,7 +43,12 @@ namespace Ponyeo {
 #else
         public bool ReadControls=>true;
 #endif
-        public bool BlockInput=>Time.frameCount==resumeFrame||InSequence||paused||(opening&&opening.BlocksInput);
+        bool InputPaused=>Time.frameCount==resumeFrame||paused||(opening&&opening.BlocksInput);
+        public bool BlockInput=>InSequence||InputPaused;
+        // These animations own the player camera, not the simulation. A forced locker
+        // extraction and the scripted sequences after a door swing still own both.
+        internal bool MonsterSequence=>FlowerGame||InSequence&&!movingDoor&&pushPose==null&&(!Sheltering||LockerHunter);
+        internal bool BlockMonsters=>MonsterSequence||InputPaused;
         bool paused,open,inside;
         float wet=1;
         float rainGain=1;
@@ -54,7 +59,6 @@ namespace Ponyeo {
         readonly HospitalSceneAssets sceneAssets=new();
         readonly HospitalHud hud=new();
         readonly HospitalPulse health=new();
-        internal void ShowPatientHealth(WardMonster patient)=>health.ShowPatientHealth(patient);
         GUIStyle style=>hud.Style;
         Rect uiBounds=>hud.Bounds;
         public AudioClip wind,swish,blow;
@@ -98,7 +102,8 @@ namespace Ponyeo {
         }
         void Resume(bool pause){
             Time.timeScale=pause?0f:1f;
-            PauseMusic(wardenMusic,pause);
+            PauseMusic(battleMusic,pause);
+            PauseMusic(scopeVoice,pause);
             if(counter)PauseMusic(counter.voice,pause);
             PauseMusic(bedroomMusic,pause);
             if(!ending)PauseMusic(chaseMusic,pause);
@@ -215,6 +220,10 @@ namespace Ponyeo {
         void PoseHospitalInteraction(){
             if(barricade!=null){barricade.Apply();return;}
             if(filmRig!=null){PoseFilmFight();return;}
+            if(filmLookUp>0){
+                head.rotation=Quaternion.AngleAxis(-31*filmLookUp,player.transform.right)*head.rotation;
+                return;
+            }
             if(braceReach>0){BraceHand();return;}
             if(pushPose!=null){pushPose.PushDoctor(pushTime,pushReach);return;}
             if(holdingMobile){PoseMobile();return;}
@@ -341,7 +350,7 @@ namespace Ponyeo {
             if(ending)return;
             ending=true;
             if(mainsHum)mainsHum.Stop();
-            StopWardenMusic();
+            StopBattleMusic();
             clearedDemo=clear;
             endingStarted=Time.unscaledTime;
             InSequence=true;
@@ -357,12 +366,13 @@ namespace Ponyeo {
             if(level==1)UpdateUpperLights(lightsSinceEntry+=Time.deltaTime);
             var k=Keyboard.current;
 #if !HORORA_DEMO
-            if(Entered&&!onTitle&&!ending&&!InFlashback&&!BlockInput){
+            if(Entered&&!onTitle&&!ending&&!InFlashback&&!BlockInput&&!FlowerGame){
                 UpdateStairs();
                 if(!InSequence)CheckGrip();
                 if(level==1&&!InSequence)CheckBarricade();
                 if(level==1&&!InSequence)CheckFilmRoom();
                 if(level==1&&!InSequence)CheckChildSearch();
+                if(level==1&&!InSequence)CheckFlowerHall();
             }
 #endif
             if(guidePage!=0){UpdateSurvivalGuide(k);return;}
@@ -482,7 +492,7 @@ namespace Ponyeo {
 
         void DrawGameplayHud(){
             health.DrawPulse(player.hp,hud,sceneAssets);
-            health.DrawPatientHealth(player.view,uiBounds,filmLeft,filmRight);
+            health.DrawPatientHealth(player.view,uiBounds,CurrentWardActors,filmLeft,filmRight);
             DrawBossHealth();
             if(wardenKnockback)return;
             DrawCheeseBubble();

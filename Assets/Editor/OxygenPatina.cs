@@ -17,6 +17,36 @@ public sealed partial class UpperWardRig {
             float u=(x-a)/w,v=(y-b)/h,r=(z-c)/d;
             return Clamp01(1.15f-.72f*(u*u+v*v+r*r));
         }
+        if(patient==Kind.SpiderPatient){
+            // The gown continues over the horizontal abdomen. Break up the
+            // projection there and carry heavier grime along the hanging edge.
+            float grain=PerlinNoise(17+z*58,5+(x-y*.8f)*58);
+            float weave=ragged+.51f*(grain-.5f);
+            float gown=Ramp((.41f-Abs(x))*13)*Ramp((1.36f-y)*16)*Ramp((y-.37f)*9);
+            float edge=gown*Ramp((.73f-y)*5);
+            float cheek=Max(Patch(-.087f,1.477f,.574f,.036f,.067f,.06f),
+                Max(.61f*Patch(.043f,1.424f,.588f,.047f,.042f,.04f),
+                    .54f*Patch(.016f,1.537f,.59f,.071f,.06f,.06f)));
+            float grime=Clamp01(.19f+.4f*coarse+weave+.32f*edge);
+            Color shade=Color.Lerp(Color.white,new Color(.39f,.262f,.17f),
+                grime*(.4f+.56f*gown+.45f*cheek));
+            float muck=Max(Max(Patch(.095f,1.19f,.293f,.106f,.14f,.10f),
+                               Patch(-.052f,1.105f,.538f,.091f,.15f,.084f)),
+                           Max(Patch(.204f,.877f,-.07f,.124f,.18f,.21f),
+                               Patch(-.17f,.773f,-.418f,.126f,.12f,.193f)));
+            float mottling=Max(muck,cheek*.79f)+.44f*edge+weave+.51f*(coarse-.5f);
+            var earth=Color.Lerp(new Color(.24f,.187f,.15f),new Color(.31f,.171f,.083f),gown);
+            shade*=Color.Lerp(Color.white,earth,Ramp((mottling-.19f)*1.9f));
+            float soot=Ramp((mottling-.72f)*2.9f);
+            float flecks=Ramp((grit+.35f*grain+.24f*mid-1.07f)*14);
+            shade*=Color.Lerp(Color.white,new Color(.044f,.037f,.034f),
+                Max(soot,flecks*(.29f+.48f*gown)));
+            // A little dried blood at the lip and below the neckline.
+            float rust=Max(Patch(-.009f,1.43f,.607f,.009f,.033f,.026f),
+                           Patch(.035f,1.173f,.537f,.027f,.042f,.049f));
+            shade*=Color.Lerp(Color.white,new Color(.28f,.066f,.044f),rust*Ramp((rust+weave-.43f)*3));
+            return new Color(shade.r*.5f,shade.g*.5f,shade.b*.5f,1);
+        }
         float cloth=Ramp((y-.53f)*15)*Ramp((.32f-Abs(x))*19)*Ramp((.48f-z)*13);
         float extremity=Max(Ramp((.24f-y)*6),Ramp((Abs(x)-.27f)*10)*Ramp((.75f-y)*3));
         float hem=cloth*Ramp((.78f-y)*5);
@@ -111,7 +141,7 @@ public sealed partial class UpperWardRig {
 
     [MenuItem("Horora/Hospital/Bake 2F patient stains")]
     public static void BakeStains(){
-        foreach(var patient in new[]{Kind.OxygenPatient,Kind.IVPatient,Kind.CastPatient})
+        foreach(var patient in new[]{Kind.OxygenPatient,Kind.IVPatient,Kind.CastPatient,Kind.SpiderPatient})
             BakeStains(patient);
     }
     static void BakeStains(Kind patient){

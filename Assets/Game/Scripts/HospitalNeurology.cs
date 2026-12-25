@@ -62,7 +62,7 @@ namespace Ponyeo {
                 float lit=Mathf.InverseLerp(.86f,.975f,Vector3.Dot(dir,lamp.forward));
                 bloodNote.color=Color.Lerp(new Color(.055f,.055f,.055f),Color.white,lit);
             }
-            bool dark=InDarkRoom&&!player.lightOn;
+            bool dark=figureBlackout||InDarkRoom&&!player.lightOn;
             if(dark==roomBlackout)return;
             var cam=player.view;
             roomBlackout=dark;
@@ -85,18 +85,53 @@ namespace Ponyeo {
             cues.PlayOneShot(lit?torchOn:torchOff,.62f);
         }
 
-        internal bool BeginNeuroEvent(){
-            if(neuroPhase!=NeuroPhase.Waiting||neuroDoor.OpeningByMonster||player.Stepping||EatingCheese)return false;
+        internal void BeginNeuroEvent(NeurologyRoom room){
+            if(neuroPhase!=NeuroPhase.Waiting||neuroDoor.OpeningByMonster||player.Stepping||EatingCheese)return;
             if(neuroSave>0){
                 neuroDoor.Swing(0,1);
                 EnterNeuroPuzzle();
-                return false;
+                return;
             }
             neuroPhase=NeuroPhase.Printing;
             InSequence=true;
+            player.StopLocomotion();
             player.Animate("Idle",.1f);
             if(neuroDoor.Open)StartCoroutine(ShutNeuroDoor());
-            return true;
+            StartCoroutine(SurveyNeurology(room));
+        }
+        IEnumerator SurveyNeurology(NeurologyRoom room){
+            // Scan the original layout from just inside the entrance, before the room shifts.
+            if(!player.lightOn)CutTorch(true);
+            player.SetPlayerVisible(false);
+            var beam=player.flashlight;
+            float power=beam.intensity,outer=beam.spotAngle,inner=beam.innerSpotAngle;
+            beam.spotAngle=68;
+            beam.innerSpotAngle=35;
+            var eye=new Vector3(7.08f,1.51f,37.33f);
+            for(float t=0;t<4.65f;t+=Time.deltaTime){
+                float left=Mathf.SmoothStep(0,1,t/1.05f);
+                float right=Mathf.SmoothStep(0,1,(t-1.24f)/3.18f);
+                float yaw=Mathf.Lerp(-33*left,109,right);
+                float pitch=14-11*Mathf.SmoothStep(0,1,1-Mathf.Abs(yaw)/32);
+                FrameNeuroShot(eye+Vector3.right*(.18f*right),Quaternion.Euler(pitch,yaw,0));
+                yield return null;
+            }
+            // Let the rollers draw attention before cutting to the printer.
+            room.Print(true);
+            yield return new WaitForSeconds(.18f);
+            var close=new Vector3(7.27f,1.02f,39.02f);
+            beam.spotAngle=outer;
+            beam.innerSpotAngle=inner;
+            beam.intensity=1.65f;
+            // Count from first contact, including the sheet's final bounce.
+            while(Time.timeAsDouble<room.ImpactTime+.3){
+                FrameNeuroShot(close,Quaternion.LookRotation(room.PrintTarget-close));
+                yield return null;
+            }
+            beam.intensity=power;
+            player.SetPlayerVisible(true);
+            neuroPhase=NeuroPhase.Intro;
+            yield return NeuroScare();
         }
         IEnumerator ShutNeuroDoor(){
             float side=neuroDoor.Side;
@@ -107,21 +142,31 @@ namespace Ponyeo {
             }
             neuroDoor.Swing(0,side);
         }
-        internal void PaperLanded(){
-            if(neuroPhase!=NeuroPhase.Printing)return;
-            neuroPhase=NeuroPhase.Intro;
-            StartCoroutine(NeuroScare());
-        }
         IEnumerator NeuroLine(Line line){
             opening.Begin(player,line);
             while(opening.BlocksInput)yield return null;
         }
         internal bool LookingForFigure {get; private set;}
 
+        IEnumerator ScanNeuroRight(){
+            // Start facing the back wall and bring the beam down across the right-hand furniture.
+            const float duration=1.45f;
+            for(float t=0;;t+=Time.deltaTime){
+                float u=Mathf.SmoothStep(0,1,t/duration);
+                player.yaw=49*u;
+                player.pitch=Mathf.Lerp(5,10,u);
+                player.TurnInPlace();
+                if(t>=duration)break;
+                yield return null;
+            }
+        }
+
         float figureZoom;
         IEnumerator FindFigure(float yaw,float pitch){
             float startYaw=player.yaw,startPitch=player.pitch;
-            float duration=Mathf.Clamp(Mathf.Abs(Mathf.DeltaAngle(startYaw,yaw))/112f,.65f,1.65f);
+            // The figure can be more than a half-turn to the left. Don't shortcut via the door.
+            float sweep=Mathf.Repeat(startYaw-yaw,360f);
+            float duration=Mathf.Clamp(sweep/85f,.65f,2.8f);
             var mark=places[0].root.position+Vector3.up*1.56f;
             var cam=player.view;
             var beam=player.flashlight;
@@ -129,7 +174,7 @@ namespace Ponyeo {
             try{
                 for(float t=0;age<1.14f;t+=Time.deltaTime){
                     float u=Mathf.SmoothStep(0,1,t/duration);
-                    player.yaw=Mathf.LerpAngle(startYaw,yaw,u);
+                    player.yaw=startYaw-sweep*u;
                     player.pitch=Mathf.Lerp(startPitch,pitch,u);
                     // Always start from the normal shoulder camera and its collision arm.
                     cam.fieldOfView=lens;
@@ -178,17 +223,18 @@ namespace Ponyeo {
             float yaw=Quaternion.LookRotation(delta).eulerAngles.y-
                 Mathf.Asin(Mathf.Clamp01(.45f/delta.magnitude))*Mathf.Rad2Deg;
             float pitch=Mathf.Atan2(.38f,delta.magnitude)*Mathf.Rad2Deg;
-            // Leave the figure outside the beam when the light first returns, including side entries.
+            // Reset under cover of darkness so the sweep is independent of the entry angle.
             LookingForFigure=true;
-            if(Mathf.Abs(Mathf.DeltaAngle(player.yaw,yaw))<75)player.yaw=yaw+90;
-            player.pitch=Mathf.Clamp(player.pitch,2,16);
+            player.yaw=0;
+            player.pitch=5;
             player.transform.rotation=Quaternion.Euler(0,player.yaw,0);
             player.PlaceCamera(1);
             yield return new WaitForSeconds(2f);
             yield return NeuroLine(Line.NeuroDark);
             while(!ReadControls||paused||Keyboard.current==null||!(Down(Key.F)||Down(Key.Digit1)))yield return null;
             CutTorch(true);
-            yield return new WaitForSeconds(.35f);
+            yield return new WaitForSeconds(.2f);
+            yield return ScanNeuroRight();
             yield return NeuroLine(Line.NeuroUnease);
             yield return FindFigure(yaw,pitch);
             yield return NeuroLine(Line.NeuroLeave);

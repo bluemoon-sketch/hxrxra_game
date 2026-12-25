@@ -28,7 +28,7 @@ namespace Ponyeo {
         WardMonster[] upperActors;
         int defeatedUpper;
         // Older checkpoints also marked repeatable patients as permanently defeated.
-        const int PermanentUpper=(1<<(int)UpperKind.Surgeon)|(1<<(int)UpperKind.Internist)|(1<<(int)UpperKind.Spider)|OxygenBit;
+        const int PermanentUpper=(1<<(int)UpperKind.Surgeon)|(1<<(int)UpperKind.Internist)|(1<<(int)UpperKind.Spider)|OxygenBit|ScopePatientBit;
         internal void MarkDefeated(UpperKind kind)=>defeatedUpper|=1<<(int)kind;
 
         // One patrol per kind. None is the first-floor patient, still gated by the escape event.
@@ -138,6 +138,10 @@ namespace Ponyeo {
             }
             if(entry.ReachedFilm)releasedDoors.Add(DoorId.ScopeTwo);
             if(entry.ExitScope)releasedDoors.Add(DoorId.ScopeOne);
+            if(entry.AfterFlowers){
+                releasedDoors.UnionWith(new[]{DoorId.MedicineChain,DoorId.PediatricChain});
+                defeatedUpper|=ScopePatientBit;
+            }
             if(neuroSave>=0)defeatedUpper&=~OxygenBit;
         }
 
@@ -150,7 +154,10 @@ namespace Ponyeo {
             ActivateLevel(dest);
             bool northLanding=descending||dest!=0;
             var entry=northLanding?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f);
-            if(checkpoint==Checkpoint.Film){
+            if(checkpoint==Checkpoint.Flowers){
+                entry=flowerReturn;
+                if(player.Tool!=1)player.ToggleEquipment(1);
+            }else if(checkpoint==Checkpoint.Film){
                 entry=filmStand;
                 if(player.Tool!=1)player.ToggleEquipment(1);
             }else if(checkpoint is Checkpoint.ScopeTwo or Checkpoint.ScopeExit){
@@ -171,6 +178,7 @@ namespace Ponyeo {
                 entry=new Vector3(door.transform.position.x,.03f,door.transform.position.z+1.1f);
             }
             player.Teleport(entry);
+            if(checkpoint==Checkpoint.Flowers)player.pitch=flowerReturnPitch;
             if(northLanding){
                 player.yaw=checkpoint switch{Checkpoint.Film=>90,Checkpoint.ScopeTwo or Checkpoint.ScopeExit=>270,_=>180};
                 player.transform.rotation=Quaternion.Euler(0,player.yaw,0);
@@ -181,9 +189,9 @@ namespace Ponyeo {
         void ResumeLandingOrClinic(HospitalEntry entry){
             int id=entry.Id;
             open=true;SealEntrance();
-            if(Checkpoint.IsScope(id)){
+            if(Checkpoint.HasScopeRoute(id)){
                 enteredScopeTwo=true;
-                exitedScopeOne=id==Checkpoint.ScopeExit;
+                exitedScopeOne=id is Checkpoint.ScopeExit or Checkpoint.Flowers;
                 bool atFilm=id==Checkpoint.Film;
                 EnterLevel(1,false,id);
                 if(entry.ReachedFilm){
@@ -191,6 +199,7 @@ namespace Ponyeo {
                     knownHallBlocks|=(1<<northRecords)|(1<<westScreen)|(1<<southBed)|(1<<orthoBlock)|(1<<lungBlock);
                 }
                 RestoreScopeDoors(entry.ScopeTwo,atFilm);
+                if(id==Checkpoint.Flowers)ClinicDoor(-11.6f,35.5f).Swing(0,1);
                 if(atFilm&&filmProgress==FilmStage.Sheltered)SecureFilmDoor();
                 if(atFilm&&filmProgress==FilmStage.Broken)GuardFilmExit();
                 Physics.SyncTransforms();
@@ -290,6 +299,7 @@ namespace Ponyeo {
             if(dest==1){
                 lightsSinceEntry=0;
                 UpdateUpperLights(0);
+                ResumePediatricMusic();
             }
         }
 

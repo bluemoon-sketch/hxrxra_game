@@ -133,7 +133,7 @@ namespace Ponyeo {
         void OnDisable(){
             UnityEngine.Rendering.RenderPipelineManager.endCameraRendering-=RenderRoomOutline;
             StopTitleMusic();
-            StopWardenMusic();
+            StopBattleMusic();
             StopMusic(ref bedroomMusic);
             StopMusic(ref chaseMusic);
             chaseActive=false;

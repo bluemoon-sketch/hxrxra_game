@@ -18,7 +18,7 @@ namespace Ponyeo {
 
             const float hall=16.75f;
             var location=new Vector3(15.78f,0,hall);
-            WardProp.Place(lobby,"HospitalLift",location,90,1,true,Vector3.one);
+            WardProp.Place(lobby,"LobbyLift",location,90,1,true,Vector3.one);
             var lift=WardProp.Place(ward,"HospitalLift",location,90,1,true,Vector3.one);
             elevator=lift.GetComponent<BoxCollider>();
 
@@ -56,7 +56,8 @@ namespace Ponyeo {
                 text.text=value;
                 return text;
             }
-            var sign=Display(lobby,new Vector3(15.81f,2.83f,hall));
+            // Match the lettering on the inset face of the 2F sign.
+            var sign=Display(lobby,header.localPosition+new Vector3(-.021f,.264f,0));
             var ink=new Color32(76,65,44,255);
             Label(sign,"1F",-616,22,143,ink);
             Label(sign,"│",-430,0,250,ink);

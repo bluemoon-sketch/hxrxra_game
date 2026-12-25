@@ -112,7 +112,7 @@ namespace Ponyeo {
             }else drop.position+=step;
         }
         void LateUpdate(){
-            if(!scene||scene.level!=1||scene.InSequence||scene.Hidden){Destroy(gameObject);return;}
+            if(!scene||scene.level!=1||scene.MonsterSequence){Destroy(gameObject);return;}
             float dt=Time.deltaTime;
             time+=dt;
             if(!finished&&emitted<Count&&(!head||!owner||!owner.isActiveAndEnabled||owner.Motion!="AttackRetch"||

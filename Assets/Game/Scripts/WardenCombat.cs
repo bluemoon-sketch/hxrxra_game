@@ -50,7 +50,7 @@ namespace Ponyeo {
         bool TryCloseAttack(){
             var target=tour.player.transform.position;
             var delta=Flat(target-transform.position);
-            if(!Pursuing||tour.BlockInput||tour.Hidden||tour.PlayerDoor||delta.sqrMagnitude>SwipeReach*SwipeReach||!Clear(target,.73f))return false;
+            if(!Pursuing||tour.BlockMonsters||tour.Hidden||delta.sqrMagnitude>SwipeReach*SwipeReach||!Clear(target,.73f))return false;
             lastHeavy=lastPattern;
             pattern=Random.value<.5f?Pattern.Swipe:Pattern.Grab;
             attackTime=0;
@@ -115,7 +115,8 @@ namespace Ponyeo {
                     if(before<FirstSwipe-.14f&&attackTime>=FirstSwipe-.14f)
                         tour.cues.PlayOneShot(Resources.Load<AudioClip>("Foley/HeavyAirB"),.8f);
                     if(before<FirstSwipe&&attackTime>=FirstSwipe&&!tour.player.Dodging&&InsideWarning(tour.player.transform.position)){
-                        tour.StartCoroutine(tour.WardenThrow(this,WardenThrowKind.Grab));
+                        if(tour.InSequence)tour.player.WardDamage(contactSound,25f);
+                        else tour.StartCoroutine(tour.WardenThrow(this,WardenThrowKind.Grab));
                     }else if(attackTime>=.9f)CatchBreath();
                     return;
                 }
@@ -162,7 +163,10 @@ namespace Ponyeo {
             else lastChargeWasFeint=feint;
             CatchBreath();
             tour.cues.PlayOneShot(Resources.Load<AudioClip>("Foley/WallHitA"),.83f);
-            if(hit)tour.StartCoroutine(tour.WardenKnockback(direction,contactSound));
+            if(hit){
+                if(tour.InSequence)tour.player.WardDamage(contactSound,100f/3,.82f);
+                else tour.StartCoroutine(tour.WardenKnockback(direction,contactSound));
+            }
         }
 
         void SwipeAt(float at,float before,string sound){

@@ -9,7 +9,7 @@ namespace Ponyeo {
             (7,"우선 초승달 모양은...","137","7이었어."),
             (1,"육각별 모양은...","146","1이었어."),
             (9,"눈 모양은...","359","9였어."),
-            (2,"오메가 모양은...","128","2였어."),
+            (2,"오메가(Ω) 모양은...","128","2였어."),
             (4,"십자가 모양은...","458","4였어."),
             (8,"마지막으로 모래시계 모양은...","689","8이었어.")
         };
@@ -35,6 +35,7 @@ namespace Ponyeo {
         bool CanMatchNumbers {
             get{
                 if(level!=1||!ReadControls||!symbolsPhoto||matching!=null)return false;
+                if(exitedScopeOne||releasedDoors.Contains(DoorId.ScopeOne))return false;
                 foreach(var q in numberQuestions)
                     if((knownRoomMarks&(1<<q.glyph))==0)return false;
                 return NextNumberQuestion()<numberQuestions.Length;

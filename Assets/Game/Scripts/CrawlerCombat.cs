@@ -98,7 +98,7 @@ namespace Ponyeo {
             float dt=Time.deltaTime;
             if(dt<=0||HP<=0||crawl==Crawl.Scene)return;
             if(crawl==Crawl.Hold){crawlTime+=dt;return;}
-            if(tour.BlockInput||tour.player.hp<=0)return;
+            if(tour.BlockMonsters||tour.player.hp<=0)return;
             rearCooldown=Max(0,rearCooldown-dt);
             if(fractureTime>=0&&(fractureTime+=dt)>2.35f){
                 StopPattern();
@@ -203,7 +203,7 @@ namespace Ponyeo {
                     if(t<.22f)Turn(delta,dt);
                     if(t>.24f&&t<.45f)body.Move(transform.forward*(3.2f*dt));
                     if(t>=.39f){
-                        if(!player.Dodging&&ClawReach(Flat(player.transform.position-transform.position),1.33f,.33f)&&!tour.EatingCheese){
+                        if(!tour.InSequence&&!player.Dodging&&ClawReach(Flat(player.transform.position-transform.position),1.33f,.33f)&&!tour.EatingCheese){
                             CrawlState(Crawl.Hold,"Hold");
                             tour.StartCoroutine(tour.CrawlerGrab(this,contactSound));
                         }else CrawlState(Crawl.Recover,"Idle");

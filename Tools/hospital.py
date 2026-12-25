@@ -216,7 +216,8 @@ def wall(axis,a,b,t,doors=(),*,jambs=(False,False),glazing=(),sealed=False):
    for offset in (-gap/2,0,gap/2):slab(center+offset,1.92,.052,1.12,.222,'Nickel')
    bounds(center,1.85,t,gap,3.7,.18)
   elif gap:
-   slab(center,3.08,gap,1.24,.18,'Ivory',True)
+   # Continue the plaster and its world-aligned UVs across the door head.
+   slab(center,3.08,gap,1.24,.18,'Chalk',True)
    for sg in [-1,1]:slab(center+sg*gap/2,1.23,.105,2.46,.27,'Skirt')
    slab(center,2.46,gap+.1,.12,.27,'Skirt')
    for sg in [-1,1]:
@@ -229,6 +230,8 @@ def wall(axis,a,b,t,doors=(),*,jambs=(False,False),glazing=(),sealed=False):
    else:
     info['doors'].append(dict(x=center if axis=='x' else t,z=t if axis=='x' else center,axis=axis,width=gap))
   pos=center+gap/2
+# The IntakeHeader inset face is 19 mm forward of its pivot. Allow 2 mm for depth precision.
+header_ink=.019+.002
 def sign(x,z,name,face=0):
  dx=face if abs(face)==1 else 0;dz=0 if dx else 1 if face==2 else -1
  yaw={-1:90,1:-90,2:180,0:0}[face]
@@ -236,8 +239,9 @@ def sign(x,z,name,face=0):
   prop('WomenPlate' if '여자' in name else 'MenPlate',x+.122,1.436,z+1.237,yaw)
   return
  prop('IntakeHeader',x+dx*.14,2.566,z+dz*.14,yaw)
+ ink=.14+header_ink
  def mark(txt,u,h,size):
-  letters(txt,x+dx*.185-dz*u,h,z+dz*.185+dx*u,size,face)
+  letters(txt,x+dx*ink-dz*u,h,z+dz*ink+dx*u,size,face)
  mark(name,.135,2.851,.195 if len(name)<7 else .145)
  mark(str(deck+1)+'F',-.616,2.85,.143)
  mark('MYEONGSUK   /   GENERAL HOSPITAL',.135,2.704,.048)
@@ -584,11 +588,11 @@ def roomset(floor):
   lamp(x,9.65,'cool',.45,2.22)
  names=['원무과   ·   접수실','간호 스테이션','검사 접수실','격리 관제실']
  prop('IntakeHeader',0,2.49,8.808,0,2.27,1.77)
- letters(names[floor],0,3.053,8.758,.327)
- letters(['REGISTRATION   /   BILLING','NURSES  STATION','LABORATORY','ISOLATION'][floor],0,2.779,8.758,.109)
+ letters(names[floor],0,3.053,8.808-header_ink,.327)
+ letters(['REGISTRATION   /   BILLING','NURSES  STATION','LABORATORY','ISOLATION'][floor],0,2.779,8.808-header_ink,.109)
  for a,txt in [(-3.18,str(floor+1)+'F'),(3.18,'01   —   03')]:
   prop('IntakeHeader',a,2.677,8.808,0,.958,1.064)
-  letters(txt,a,2.965,8.758,.174)
+  letters(txt,a,2.965,8.808-header_ink,.174)
  cabinet(-1.32,15.233)
  for fx in [.06,1.788,3.516]:
   prop('Files',fx,0,15.34);bounds(fx,1.056,15.34,1.67,2.11,.542)

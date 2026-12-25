@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         // Save stable IDs in discovery order, independently of puzzle completion.
-        enum RecordId { Letter, Reagents, Study, Appeal, DutyLog, PharmacyNote, TrialReport, GuardPhoto, MedicineMemo, SurgeonNotice, TrialRecruitment, VisitingNotice, MissingSuhyeon, ParkJournal, RoomOrder, LeeDraft, ChildDrawing }
+        enum RecordId { Letter, Reagents, Study, Appeal, DutyLog, PharmacyNote, TrialReport, GuardPhoto, MedicineMemo, SurgeonNotice, TrialRecruitment, VisitingNotice, MissingSuhyeon, ParkJournal, RoomOrder, LeeDraft, ChildDrawing, FigureBook }
         Transform clinicBoard;
         readonly List<(RecordId id,MeshFilter paper,GameObject glow)> clinicNotices=new();
         Texture2D surgeonNotice,surgeonProfile;
@@ -36,6 +36,7 @@ namespace Ponyeo {
             return id switch{
                 RecordId.DutyLog=>ArrivalDialogue.Scene.DutyLog,
                 RecordId.TrialRecruitment=>ArrivalDialogue.Scene.TrialRecruitment,
+                RecordId.RoomOrder=>ArrivalDialogue.Scene.RoomOrder,
                 RecordId.LeeDraft=>ArrivalDialogue.Scene.LeeDraft,
                 RecordId.MissingSuhyeon=>ArrivalDialogue.Scene.MissingSuhyeon,
                 RecordId.PharmacyNote when inspectedTerminals.Contains(DoorId.StorageLink)=>ArrivalDialogue.Scene.PharmacyAfterKeypad,
@@ -80,6 +81,7 @@ namespace Ponyeo {
                 records.Add(RecordId.MissingSuhyeon);
                 records.Add(RecordId.ParkJournal);
                 if(entry.ExitScope)records.Add(RecordId.RoomOrder);
+                if(entry.AfterFlowers)records.Add(RecordId.LeeDraft);
             }
         }
 
@@ -327,28 +329,59 @@ namespace Ponyeo {
             "요즘은 내 이름조차 기억나지 않습니다.",
             "난 언제부터 이곳의 희생양이 된 것일까요.",
             "",
-            "내시경실 출입문을 잠근 건 저입니다.",
-            "관리자 권한도 내 손으로 초기화했습니다.",
+            "3·4층 병동의 흉악한 괴물들이 더 이상 접근하지 못하도록",
+            "엘리베이터와 계단 출입구를 폐쇄하고,",
+            "관리자 권한은 전부 초기화했습니다.",
             "",
-            "이 병원에서 벌어진 일이 세상에 알려져선 안 됐습니다.",
+            "이 순간에도 내 몸은 점점 변형되고 있습니다.",
+            "이성을 완전히 잃기까지 시간이 얼마 남지 않았을 테지요.",
+            "그 전에 병원 입구를 폐쇄해야만 합니다.",
+            "",
+            "실험체 <b>VX-254443</b>을 없애야만 모든 것이 끝납니다.",
+            "하지만 나에게는 그럴 시간도, 그럴 용기도 부족했습니다.",
+            "",
+            "이 병원에서 벌어지는 일들이 절대 은폐되어선 안 됩니다.",
+            "반드시 외부에 알려져야만 합니다.",
             "하지만 그보다 더 두려운 건 실험체들입니다.",
-            "단 한 놈이라도 밖으로 빠져나가면",
-            "그때부터는 누구도 막을 수 없을 겁니다.",
-            "놈들을 가두려면 병원 전체가 수용소가 돼야 했습니다.",
+            "단 한 놈이라도 빠져나간다면",
+            "그때부터는 피해가 걷잡을 수 없이 확산될 것입니다.",
+            "놈들을 가두려면 병원 전체가 수용소가 되어야만 합니다.",
             "",
-            "이 글을 읽는 당신에게 부탁합니다.",
-            "부디 내가 끝내지 못한 일을 마저 해 주길 바랍니다.",
-            "실험체 <b>VX-254443</b>을 없애야만 이 악몽이 끝납니다.",
+            "이 글을 읽는 당신이 실험체들을 뚫고",
+            "암호를 해독해 더 깊이 들어갈 수 있다면,",
+            "실험체 <b>VX-254443</b>을 제거하고",
+            "이 악몽을 끝낼지도 모르겠군요.",
+            "아니, 반드시 그러길 바랍니다.",
             "",
-            "잊을까 봐 나만 알아볼 수 있는 문양을 새겨 놓았습니다.",
-            "더 깊이 들어가려면 아래 순서대로 방을 찾으십시오."
+            "관리자 권한에 대한 힌트를",
+            "각 방에 문양으로 새겨 놓았습니다.",
+            "아래 순서대로 조사하십시오."
         };
+        const float orderTop=104,orderListGap=18,orderRoomStep=40;
+        static float OrderLineStep(string line)=>line.Length==0?20:36;
+        static readonly float orderPageHeight=MeasureOrderPage();
+        static float MeasureOrderPage(){
+            float height=orderTop+orderListGap+orderRooms.Length*orderRoomStep+62;
+            foreach(var line in orderLines)height+=OrderLineStep(line);
+            return height;
+        }
         GUIStyle orderInk;
+        Texture2D leeDraftDoodle;
         void DrawClinicNote(RecordId id,float scroll){
             orderInk??=new GUIStyle(style){
                 alignment=TextAnchor.MiddleLeft,wordWrap=false,richText=true,padding=new RectOffset()
             };
-            GUI.DrawTexture(new Rect(0,-scroll,800,pageHeight),labPaper);
+            bool draft=id==RecordId.LeeDraft;
+            // Extend only the paper between the hospital header and the round seal.
+            if(draft)GUI.DrawTexture(new Rect(0,-scroll,800,pageHeight),labPaper);
+            else{
+                const float header=90,footer=166;
+                const float headUV=header/pageHeight,footUV=footer/pageHeight;
+                GUI.DrawTextureWithTexCoords(new Rect(0,-scroll,800,header),labPaper,new Rect(0,1-headUV,1,headUV));
+                GUI.DrawTextureWithTexCoords(new Rect(0,header-scroll,800,orderPageHeight-header-footer),
+                    labPaper,new Rect(0,footUV,1,1-headUV-footUV));
+                GUI.DrawTextureWithTexCoords(new Rect(0,orderPageHeight-footer-scroll,800,footer),labPaper,new Rect(0,0,1,footUV));
+            }
             void Line(float x,float y,string text,int size,Color color){
                 orderInk.fontSize=size;
                 GUI.color=color;
@@ -358,19 +391,23 @@ namespace Ponyeo {
             var green=new Color(.07f,.24f,.22f);
             Line(86,21,"<b>명숙 종합병원</b>",19,green);
             Line(484,21,"<b>작성자</b>",19,green);
-            bool draft=id==RecordId.LeeDraft;
             Line(564,21,draft?"내과 전문의  이승민":"내과 전문의  서형철",19,ink);
-            float top=104;
+            float top=orderTop;
             foreach(var line in draft?leeDraftLines:orderLines){
-                if(line.Length==0){top+=draft?27:20;continue;}
-                Line(62,top,line,23,ink);
-                top+=draft?40:36;
+                if(line.Length!=0)Line(62,top,line,23,ink);
+                top+=draft?(line.Length==0?27:40):OrderLineStep(line);
             }
-            top+=18;
-            for(int i=0;!draft&&i<orderRooms.Length;i++){
+            if(draft){
+                GUI.color=Color.white;
+                if(!leeDraftDoodle)leeDraftDoodle=Resources.Load<Texture2D>("WardClutter/LeeDraftDoodle");
+                GUI.DrawTexture(new Rect(58,top+34-scroll,684,456),leeDraftDoodle,ScaleMode.ScaleToFit);
+                return;
+            }
+            top+=orderListGap;
+            for(int i=0;i<orderRooms.Length;i++){
                 Line(82,top,$"{i+1}.",21,ink);
                 Line(126,top,$"<b>{orderRooms[i]}</b>",25,ink);
-                top+=40;
+                top+=orderRoomStep;
             }
             GUI.color=Color.white;
         }
@@ -389,6 +426,11 @@ namespace Ponyeo {
             openSheet=null;
             resumeFrame=Time.frameCount;
             if(InventoryOpen)return;
+            if(id==RecordId.FigureBook){
+                Resume(false);
+                ReadFigureBook();
+                return;
+            }
             // The framed picture uses the sheet viewer but belongs only in the gallery.
             if(id==RecordId.ChildDrawing){
                 Resume(false);
@@ -435,7 +477,7 @@ namespace Ponyeo {
 
         void HandleRecords(Keyboard k){
             if(k.leftArrowKey.wasPressedThisFrame&&scopeView!=ScopeView.Pin){SelectInventoryTab(InventoryTab.Items);return;}
-            if(k.rightArrowKey.wasPressedThisFrame){SelectInventoryTab(scopeView==ScopeView.Pin?InventoryTab.Gallery:InventoryTab.Keys);return;}
+            if(k.rightArrowKey.wasPressedThisFrame&&scopeView!=ScopeView.Pin){SelectInventoryTab(InventoryTab.Keys);return;}
             if(records.Count==0)return;
             int index=selectedRecord;
             if(k.upArrowKey.wasPressedThisFrame)index--;
@@ -479,7 +521,8 @@ namespace Ponyeo {
             }
             if(scopeView!=ScopeView.Pin)Tab(InventoryTab.Items,"물품");
             Tab(InventoryTab.Records,"기록");
-            if(scopeView!=ScopeView.Pin)Tab(InventoryTab.Keys,"열쇠");
+            if(scopeView==ScopeView.Pin)return;
+            Tab(InventoryTab.Keys,"열쇠");
             Tab(InventoryTab.Gallery,"갤러리");
         }
 
@@ -496,6 +539,7 @@ namespace Ponyeo {
             else if(openSheet is RecordId.ParkJournal or RecordId.RoomOrder or RecordId.LeeDraft)DrawReadingPage();
             else if(openSheet==RecordId.SurgeonNotice)DrawSurgeonNotice();
             else if(openSheet==RecordId.ChildDrawing)GUI.DrawTexture(new Rect(160,40,960,640),ChildDrawing,ScaleMode.ScaleToFit);
+            else if(openSheet==RecordId.FigureBook)GUI.DrawTexture(new Rect(148,32,984,656),figurePage,ScaleMode.ScaleToFit);
             else if(openSheet==RecordId.GuardPhoto)GUI.DrawTexture(new Rect(160,44,960,640),rosterArt,ScaleMode.ScaleToFit);
             else GUI.DrawTexture(new Rect(350,12,580,696),SheetArt(openSheet.Value),ScaleMode.ScaleToFit);
             var exit=DrawSafeExit();
@@ -602,7 +646,12 @@ namespace Ponyeo {
             else if(SheetArt(id) is Texture2D art)GUI.DrawTexture(preview,art,ScaleMode.ScaleToFit);
             else{
                 var previous=GUI.matrix;
-                GUI.matrix=previous*Matrix4x4.TRS(preview.position,Quaternion.identity,Vector3.one*(preview.width/800));
+                float scale=preview.width/800;
+                if(id==RecordId.RoomOrder){
+                    scale=Mathf.Min(scale,preview.height/orderPageHeight);
+                    preview.x=preview.center.x-400*scale;
+                }
+                GUI.matrix=previous*Matrix4x4.TRS(preview.position,Quaternion.identity,Vector3.one*scale);
                 if(id is RecordId.RoomOrder or RecordId.LeeDraft)DrawClinicNote(id,0);
                 else if(id==RecordId.ParkJournal)DrawParkJournal(0);
                 else DrawLabPage(id==RecordId.Reagents?0:1,0);

@@ -130,9 +130,9 @@ namespace Ponyeo {
             elbow.rotation=Quaternion.AngleAxis(-51*flinch,side)*elbow.rotation;
         }
         // "꺄락!" is hand-lettered on the transparent speech balloon.
-        Texture2D yelpBubble;
+        Texture2D yelpBubble,ambushBubble;
         void DrawYelp(){
-            var bubble=lounge!=null?lounge.yelp:sujinYelp?sujinYelp:yelpBubble;
+            var bubble=crawlerScene?ambushBubble:lounge!=null?lounge.yelp:sujinYelp?sujinYelp:yelpBubble;
             if(Event.current.type!=EventType.Repaint||!bubble)return;
             var top=player.view.WorldToScreenPoint(head.position+Vector3.up*.287f);
             float width=(lounge!=null?286:sujinYelp?222:190)*Mathf.Min(Screen.height/720f,Screen.width/1280f)*yelpScale;

@@ -172,13 +172,13 @@ namespace Ponyeo {
             if(SpiderAbove){UpdateBrood(dt);return true;}
             var p=tour.player;
             // Catch a second threshold crossed during the previous retreat.
-            if(BroodDue&&spiderStage==SpiderStage.Ground&&!tour.BlockInput&&!tour.Hidden)BeginBroodRecoil();
+            if(BroodDue&&spiderStage==SpiderStage.Ground&&!tour.BlockMonsters&&!tour.Hidden)BeginBroodRecoil();
             if(spiderStage==SpiderStage.Recoil){
                 // One metre of impulse, eased out against the room's colliders.
                 float Remaining(float t)=>Mathf.Clamp01(1-t/.36f);
                 float a=Remaining(stageTime-dt),b=Remaining(stageTime);
                 if(a>b)body.Move(recoilDirection*(a*a-b*b)+Vector3.down*(2*dt));
-                if(stageTime<clips["HitHeavy"].length||tour.BlockInput||tour.Hidden)return true;
+                if(stageTime<clips["HitHeavy"].length||tour.BlockMonsters||tour.Hidden)return true;
                 // Move under the breach before reeling in so no legs cross the slab.
                 if(Flat(transform.position-nest.Center).sqrMagnitude>1.6f*1.6f){
                     var goal=nest.Center;
@@ -196,7 +196,7 @@ namespace Ponyeo {
                 return true;
             }
             if(spiderStage==SpiderStage.Ground)return false;
-            if(!webBound&&(tour.BlockInput||tour.Hidden||p.hp<=0)){
+            if(!webBound&&(tour.BlockMonsters||tour.Hidden||p.hp<=0)){
                 nest.ClearFight();
                 GroundSpider();
                 return true;

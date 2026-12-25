@@ -203,7 +203,8 @@ namespace Ponyeo {
             StartCoroutine(OxygenAftermath());
         }
         IEnumerator OxygenAftermath(){
-            while(oxygenHunter&&oxygenHunter.isActiveAndEnabled||BlockInput||player.Busy){
+            float speakAt=Time.time+.5f;
+            while(Time.time<speakAt||BlockInput||player.Busy){
                 if(ending||player.hp<=0||level!=1)yield break;
                 yield return null;
             }

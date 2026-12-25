@@ -328,7 +328,7 @@ namespace Ponyeo {
             var item=inventory[selectedItem];
             string description=item.view switch{
                 ItemView.EndoscopyKey=>"제2 내시경실 문을 여는 열쇠야.",
-                ItemView.CTKey=>"꼬맹이가 사라진 자리에 떨어져 있던 CT실 열쇠야.",
+                ItemView.CTKey=>"소아청소년과 문 앞에 놓여 있던 CT실 열쇠야.",
                 ItemView.DiamondRing=>"금색 반지 안쪽에 뭔가 새겨져 있어.",
                 ItemView.PediatricKey=>"곰인형 키링이 달린 소아청소년과 열쇠야.",
                 ItemView.PharmacyKey=>"조제실과 약국 사이의 문에 맞는 열쇠야.",

@@ -127,33 +127,53 @@ namespace Ponyeo {
         float filmGuard,filmRecoil,clawContact,filmDuck,filmSwing,filmEvade,filmHook,hookPhase,filmPry;
         static readonly Vector3 filmLanding=new(-11.46f,.026f,18.61f);
         IEnumerator FilmAmbush(SilkLayer strands){
-            var cam=player.view.transform;
-            var prior=cam.position;
-            var start=cam.rotation;
             var eye=new Vector3(-14.21f,1.26f,18.82f);
             var hole=new Vector3(-12.25f,3.62f,19.25f);
-            var upView=Quaternion.LookRotation(hole-eye);
             var light=player.flashlight;
-            FilmSound("Foley/FilmSpiderDescent",.66f);
+            var cam=player.view;
+            var prior=cam.transform.position;
+            var start=cam.transform.rotation;
+            float lens=cam.fieldOfView;
+            var upView=Quaternion.LookRotation(hole-eye);
             player.SetPlayerVisible(false);
-            yield return Shot(.86f,u=>{
-                float v=EaseFilm((u-.14f)/.86f);
-                var at=Vector3.Lerp(prior,eye,v);
-                light.intensity=Lerp(4.7f,1.28f,v);
-                FilmShot(at,at+Quaternion.Slerp(start,upView,v)*Vector3.forward,Lerp(60,42,v),.1f*v);
-            });
             using var rig=new FilmSpider(fluoroscopy.transform);
-            filmRig=rig;
+            rig.root.gameObject.SetActive(false);
+
+            // Preload the spider and debris so the sound and first plunge share one clock.
+            const float lead=.70f,plungeAt=.12f,secondDrop=1.21f,cutAt=1.53f;
+            const float duration=lead+cutAt-plungeAt;
+            const int quads=48*5+192;
+            var dust=new Material(Resources.Load<Shader>("CastRush"));
+            var chips=new PatientParticles(fluoroscopy.transform,dust,quads);
+            var origin=hole-Vector3.up*.09f;
+            dust.SetVector("_Origin",origin);
+            dust.SetVector("_Forward",Vector3.right);
             try{
-                FilmMotion(rig.motion,"Idle",2.4f);
+                chips.Draw(quads,origin);
                 var face=Quaternion.LookRotation(Vector3.left);
-                const float secondDrop=1.21f,cutAt=1.53f;
                 bool hiss=false,drop=false;
-                yield return Shot(cutAt,u=>{
-                    float t=cutAt*u;
+                FilmSound("Foley/FilmCeilingQuake",.49f);
+                yield return Shot(duration,u=>{
+                    float elapsed=duration*u;
+                    dust.SetVector("_Timing",new Vector4(elapsed,elapsed,0,origin.y-.04f));
+                    float rumble=EaseFilm(elapsed/.06f)*(1-EaseFilm((elapsed-.61f)/.39f));
+                    float shake=rumble*(.52f+.16f*Sin(31*elapsed)+.12f*Cos(47*elapsed));
+                    if(elapsed<lead){
+                        float v=EaseFilm((elapsed-.035f)/.59f);
+                        var rise=Vector3.Lerp(prior,eye,v)+Vector3.up*(.017f*Sin(49*elapsed)*rumble);
+                        light.intensity=Lerp(4.7f,1.28f,v);
+                        FilmShot(rise,rise+Quaternion.Slerp(start,upView,v)*Vector3.forward,Lerp(lens,47,v),shake);
+                        return;
+                    }
+                    if(filmRig==null){
+                        filmRig=rig;
+                        rig.root.gameObject.SetActive(true);
+                        FilmMotion(rig.motion,"Idle",2.4f);
+                    }
+                    float t=plungeAt+(elapsed-lead);
                     float E(float a,float b)=>EaseFilm(InverseLerp(a,b,t));
                     // The silk catches her weight once. Keep the flip entirely on the cut.
-                    float plunge=E(.12f,.50f),tug=Sin(PI*E(.43f,.68f));
+                    float plunge=E(plungeAt,.50f),tug=Sin(PI*E(.43f,.68f));
                     float fall=Pow(InverseLerp(secondDrop,cutAt,t),2);
                     float rattle=Sin(34*t)*E(.46f,.59f)*(1-E(.79f,1.13f));
                     float reveal=E(.36f,.68f)*(1-E(1.11f,1.48f));
@@ -177,14 +197,19 @@ namespace Ponyeo {
                     rig.gaze=at;
                     rig.stare=E(.13f,.42f)*(1-E(1.16f,cutAt));
                     light.intensity=1.28f+5.8f*E(.27f,.55f)+2*fall+.7f*rattle;
-                    FilmShot(at,focus,47-12*reveal+6*fall,.68f*tug+.29f*rattle);
+                    FilmShot(at,focus,47-12*reveal+6*fall,shake+.68f*tug+.29f*rattle);
                 });
+                chips.Hide();
                 strands.Begin();
                 strands.Submit();
                 rig.roll=-33;
                 rig.root.SetPositionAndRotation(filmLanding,face);
                 yield return FilmDuel(rig.motion);
-            }finally{filmRig=null;}
+            }finally{
+                chips.Release();
+                Destroy(dust);
+                filmRig=null;
+            }
         }
         void PoseFilmFight(){
             filmRig.Pose();

@@ -43,6 +43,7 @@ GameObject:
   - component: {fileID: 2169495586077390055}
   - component: {fileID: 2672092992372593113}
   - component: {fileID: 4246302983963178513}
+  - component: {fileID: 6272534989304794623}
   m_Layer: 0
   m_Name: SpiderPatient
   m_TagString: Untagged
@@ -50,6 +51,18 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &6272534989304794623
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 333676523614884261}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0dac1f011e96ec46bbd9222520068e0, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
 --- !u!4 &2169495586077390055
 Transform:
   m_ObjectHideFlags: 0

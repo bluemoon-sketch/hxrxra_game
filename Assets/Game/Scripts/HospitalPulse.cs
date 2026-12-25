@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Ponyeo {
@@ -44,24 +43,17 @@ namespace Ponyeo {
             Graphics.DrawTexture(uiBounds,Texture2D.whiteTexture,lowHealthInk);
         }
 
-        readonly List<WardMonster> woundedPatients=new();
-        internal void ShowPatientHealth(WardMonster patient){
-            if(!woundedPatients.Contains(patient))woundedPatients.Add(patient);
-        }
-        internal void DrawPatientHealth(Camera camera,Rect uiBounds,FluoroSpider filmLeft,FluoroSpider filmRight){
+        internal void DrawPatientHealth(Camera camera,Rect uiBounds,WardMonster[] actors,FluoroSpider filmLeft,FluoroSpider filmRight){
             if(Event.current.type!=EventType.Repaint)return;
             void SpiderBar(FluoroSpider spider){
-                if(spider&&!spider.Dead)
+                if(spider&&spider.isActiveAndEnabled&&!spider.Dead)
                     DrawHealthBar(camera,uiBounds,spider.transform.position+Vector3.up*.85f,spider.Remaining,FluoroSpider.MaxHits,FluoroSpider.MaxHits);
             }
             SpiderBar(filmLeft);
             SpiderBar(filmRight);
-            for(int i=woundedPatients.Count-1;i>=0;i--){
-                var patient=woundedPatients[i];
-                if(!patient||!patient.isActiveAndEnabled||Time.time>=patient.HealthVisibleUntil){
-                    woundedPatients.RemoveAt(i);
-                    continue;
-                }
+            if(actors==null)return;
+            foreach(var patient in actors){
+                if(!patient||!patient.HasPatientHealthBar)continue;
                 DrawHealthBar(camera,uiBounds,patient.PatientHealthAnchor,patient.HP,patient.maxHP,patient.HealthDivisions);
             }
         }

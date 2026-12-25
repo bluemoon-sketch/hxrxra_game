@@ -9,7 +9,7 @@ namespace Ponyeo {
 
     public sealed partial class HospitalTour {
         internal void ReportImpact(Vector3 point){
-            if(!Entered||BlockInput||level!=0)return;
+            if(!Entered||BlockMonsters||level!=0)return;
             foreach(var actor in floors[0].GetComponentsInChildren<WardMonster>())
                 if(actor.voice==WardVoice.Matron&&actor.isActiveAndEnabled&&!actor.showcase)
                     actor.HearImpact(point);
@@ -132,7 +132,7 @@ namespace Ponyeo {
         void CatchPlayer(){
             CancelRush();
             AlertMatron(tour.player.transform.position);
-            tour.StartCoroutine(tour.MatronBite(this));
+            if(!tour.InSequence)tour.StartCoroutine(tour.MatronBite(this));
         }
 
         bool HuntByEar(float dt){
@@ -231,7 +231,7 @@ namespace Ponyeo {
 
         // Sample the hands in shoulder space on top of the baked foot cycle.
         void PoseBlindHunt(){
-            if(!tour||tour.BlockInput||!tour.Entered||recover>0||Time.deltaTime<=0)return;
+            if(!tour||tour.BlockMonsters||!tour.Entered||recover>0||Time.deltaTime<=0)return;
             BindUpperBody();
             float t=Time.time;
             float load=coil>0?Mathf.SmoothStep(0,1,1-coil/CoilTime):0;

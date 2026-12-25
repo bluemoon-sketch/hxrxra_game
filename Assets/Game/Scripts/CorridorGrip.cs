@@ -12,17 +12,31 @@ namespace Ponyeo {
         float gripTime,gripPull,gripReach,gripPose;
         const float pullAt=.16f,breakFreeAt=.215f,pullPeak=.305f;
         const float drawBarAt=.67f,raiseBarAt=drawBarAt+.44f,gripContact=raiseBarAt+.22f;
-        Vector3 releasedWrist;
+        Vector3 releasedWrist,releasedAxis;
         float counterTime=-1;
         bool counterHit;
         AudioClip gripGrab,gripLoop,gripTug,gripRelease,gripSting,gripSnarl;
         Texture2D letGoBubble;
+        AudioSource scopeVoice;
+        AudioClip scopeBite,scopeBiteB;
 
         void PrepareCorridor(){
             var beds=CorridorBeds.Place(floors[1].transform);
             grabBed=beds[0];
-            corridorPatients=new CorridorPatients(beds,upperActors);
+            var scopeBench=endoscopy.transform.Find("Scope Room II - Procedure/ScopeBench");
+            corridorPatients=new CorridorPatients(beds,upperActors,scopeBench);
+            scopeHunter=System.Array.Find(upperActors,m=>m.upperKind==UpperKind.Scope);
             PrepareBedVoices(beds);
+            scopeVoice=corridorPatients.ScopeHead.gameObject.AddGameAudio();
+            scopeVoice.playOnAwake=false;
+            scopeVoice.spatialBlend=1;
+            scopeVoice.dopplerLevel=0;
+            scopeVoice.rolloffMode=AudioRolloffMode.Linear;
+            scopeVoice.minDistance=1.6f;
+            scopeVoice.maxDistance=6;
+            scopeVoice.volume=.62f;
+            scopeBite=Resources.Load<AudioClip>("Grip/ScopeBite");
+            scopeBiteB=Resources.Load<AudioClip>("Grip/ScopeBiteB");
             // The oxygen patient is lying in bed for this encounter.
             foreach(var actor in upperActors)
                 if(actor.upperKind==UpperKind.Oxygen){
@@ -85,6 +99,14 @@ namespace Ponyeo {
                 corridorPatients.Sample(0,0,Vector3.zero,escapedGrip?1:0);
                 if(tearingFree)corridorPatients.TearFree(escapeTime);
                 else RestlessBeds();
+                bool canStart=!BlockInput&&!onTitle&&!ending&&!Hidden&&player.hp>0&&Time.timeScale>0;
+                if(filmProgress!=FilmStage.Fresh){UpdateScopePatient(canStart);return;}
+                // Each take has its own second attack accent.
+                bool heavy=scopeVoice.clip==scopeBite;
+                if(corridorPatients.ReactToApproach(player.transform.position,Time.time,canStart,heavy?1.20f:1.06f)){
+                    scopeVoice.clip=heavy?scopeBiteB:scopeBite;
+                    scopeVoice.Play();
+                }
                 return;
             }
             var body=player.transform;
@@ -123,9 +145,12 @@ namespace Ponyeo {
             }
             float limp=Mathf.InverseLerp(gripContact+.16f,gripContact+.64f,counterTime);
             // The patient's hand follows the first tug but loses the wrist at peak speed.
-            if(counterTime<breakFreeAt)releasedWrist=Vector3.Lerp(hand.position,elbow.position,.13f);
+            if(counterTime<breakFreeAt){
+                releasedAxis=(elbow.position-hand.position).normalized;
+                releasedWrist=hand.position+releasedAxis*.037f;
+            }
             float kick=Phase(counterTime,breakFreeAt,pullPeak)-Phase(counterTime,pullPeak,.43f);
-            corridorPatients.Sample(gripReach,gripPull,releasedWrist+grabBed.TransformDirection(.13f,.16f,.075f)*kick,limp);
+            corridorPatients.Sample(gripReach,gripPull,releasedWrist+grabBed.TransformDirection(.13f,.16f,.075f)*kick,limp,releasedAxis);
             if(counterTime<drawBarAt)return;
             var bar=player.crowbar;
             var contact=corridorPatients.Face+Vector3.up*.065f-grabBed.right*.04f;

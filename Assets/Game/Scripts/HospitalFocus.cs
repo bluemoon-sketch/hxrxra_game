@@ -274,6 +274,7 @@ namespace Ponyeo {
 
         PromptAction FocusPrompt()=>focus.kind switch{
             FocusKind.Push=>PromptAction.Push,
+            FocusKind.MedicineFigure=>PromptAction.Choose,
             FocusKind.RoomMark=>PromptAction.Record,
             FocusKind.Neuro=>PromptAction.Move,
             FocusKind.Reader when focus.root==theatrePad||focus.root==scopePadOne&&AcceptsPin(scopeOne)=>PromptAction.Inspect,

@@ -44,6 +44,7 @@ Shader "Hidden/Horora/WardSkin" {
             #define _EMISSION 1
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
             #include "../Art/ActorToon.hlsl"
+            #include "SpiderEyes.hlsl"
             float4 _WardHit;
             float4 _DrainPulse;
             float _PetalEyes;
@@ -123,6 +124,7 @@ Shader "Hidden/Horora/WardSkin" {
                 InitializeBakedGIData(i,data);
                 half4 face=SAMPLE_TEXTURE2D(_FaceMap,sampler_FaceMap,i.uv);
                 half3 lit=WardLighting(data,skin,face);
+                [branch] if(_SpiderEyes>0) lit=SpiderEyes(lit,skin.albedo,i.positionWS,data.viewDirectionWS);
                 lit*=CostumeGradient(i.positionWS.y-GetObjectToWorldMatrix()._m13);
                 half4 color=half4(MixFog(InkContour(lit,facing,.91),data.fogCoord),1);
                 if(_PetalEyes!=0){

@@ -129,7 +129,7 @@ namespace Ponyeo {
         }
         internal void Swarm(float dt,float age){
             var player=tour.player;
-            bool target=!tour.Hidden&&!tour.BlockInput&&player.hp>0;
+            bool target=!tour.Hidden&&!tour.BlockMonsters&&player.hp>0;
             for(int i=0;i<brood.Length;i++){
                 var baby=brood[i];
                 var t=baby.root;

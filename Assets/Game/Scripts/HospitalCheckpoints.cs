@@ -23,6 +23,7 @@ namespace Ponyeo {
             Checkpoint.ScopeTwo=>"2F 제2내시경실",
             Checkpoint.Film=>"2F 특수촬영실",
             Checkpoint.ScopeExit=>"2F 제1내시경실 앞 복도",
+            Checkpoint.Flowers=>"2F 소아청소년과",
             2 or 3 or Checkpoint.KnightLanding=>"2F 계단",
             >=0 and <=7=>$"{id/2+1}F "+((id&1)==0?LobbyName(id/2):"계단"),
             _=>"???"
@@ -72,7 +73,7 @@ namespace Ponyeo {
                 progress.photo=null;
                 progress.pendingPhoto=null;
             }
-            if(Checkpoint.IsScope(id))SaveScopeDoors();
+            if(Checkpoint.HasScopeRoute(id))SaveScopeDoors();
             if(id==Checkpoint.Storage)storageRoute=StorageRoute.EnteredStorage;
             progress.map=HasMap?1:0;
             progress.staffBadge=HasStaffBadge?1:0;
@@ -115,7 +116,7 @@ namespace Ponyeo {
             SavePatients();
             progress.lounge=LoungeSeen?1:0;
             var local=floors[level].transform.InverseTransformPoint(player.transform.position);
-            bool namedRoom=id is Checkpoint.Storage or Checkpoint.Generator or Checkpoint.Neurology||Checkpoint.IsScope(id);
+            bool namedRoom=id is Checkpoint.Storage or Checkpoint.Generator or Checkpoint.Neurology||Checkpoint.HasScopeRoute(id);
             progress.location=namedRoom?LegacySaveLocation(id):MapLocation(level,local);
             progress.savedAt=System.DateTime.Now.ToString("yy/MM/dd HH:mm",System.Globalization.CultureInfo.InvariantCulture);
             progress.checkpoint=id;
@@ -139,8 +140,13 @@ namespace Ponyeo {
 
             // Restore both floors before placing the player. Backtracking must see
             // the same state, even when the checkpoint is upstairs.
-            RestoreBurstTubes(entry.Value(progress.burstTubes));
-            pediatricScare=(PediatricStage)entry.Value(progress.pediatricScare);
+            RestoreBurstTubes(entry.AfterFlowers?MedicineTube|PediatricTube|PediatricRoomTube:entry.Value(progress.burstTubes));
+            pediatricScare=entry.AfterFlowers?PediatricStage.Won:(PediatricStage)entry.Value(progress.pediatricScare);
+            if(entry.AfterFlowers){
+                progress.childDrawing=progress.mannequinClueRead=true;
+                progress.mannequinPair=progress.mannequinOdd=-1;
+                progress.secondFloorMapOpened=true;
+            }
             watcherAwake=entry.ReachedFilm||entry.Id!=Checkpoint.ScopeTwo&&entry.Value(progress.watcher)==1;
             RestoreCheese(entry);
             if(entry.Load)RestorePatients();

@@ -177,7 +177,8 @@ namespace Ponyeo {
             return offset;
         }
 
-        static float ReadingHeight(Texture2D sheet)=>sheet?800f*sheet.height/sheet.width:pageHeight;
+        float ReadingHeight(Texture2D sheet)=>sheet?800f*sheet.height/sheet.width:
+            openSheet==RecordId.RoomOrder?orderPageHeight:pageHeight;
         void ScrollReadingPage(Keyboard k,Texture2D sheet=null)=>
             ScrollText(k,Mathf.Max(0,ReadingHeight(sheet)-windowHeight));
         void ScrollText(Keyboard k,float limit){

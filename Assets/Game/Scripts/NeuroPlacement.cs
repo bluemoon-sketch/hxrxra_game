@@ -49,7 +49,7 @@ namespace Ponyeo {
                     new Vector3(5.79f,0,36.29f),new Vector3(9.90f,0,37.57f),67,-35),
                 new Place(Find("SpinalModel"),2,0,
                     new Vector3(8.24f,0,37.16f),new Vector3(5.14f,0,37.27f)),
-                new Place(Find("GuardClock"),0,1,
+                new Place(Find("GuardClock"),0,0,
                     new Vector3(8.85f,2.19f,41.85f),new Vector3(6.54f,2.19f,41.85f)),
                 new Place(Find("Waste"),2,0,
                     new Vector3(7.98f,0,40.53f),new Vector3(9.83f,0,39.95f)),
@@ -57,7 +57,7 @@ namespace Ponyeo {
                     new Vector3(6.21f,0,37.09f),new Vector3(9.05f,0,40.24f)),
                 new Place(Find("VisitorSeat"),0,0,
                     new Vector3(8.30f,0,39.59f),new Vector3(9.09f,0,37.33f),0,90),
-                new Place(Find("FilmBox"),1,1,
+                new Place(Find("FilmBox"),1,2,
                     new Vector3(4.65f,1.52f,38.58f),new Vector3(4.65f,1.52f,40.51f),-90,-90),
                 new Place(Find("BrainChart"),2,2,
                     new Vector3(10.38f,1.98f,36.62f),new Vector3(10.38f,1.98f,40.55f))

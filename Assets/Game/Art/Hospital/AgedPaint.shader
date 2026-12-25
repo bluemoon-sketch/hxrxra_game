@@ -46,7 +46,11 @@ Shader "Horora/AgedPaint" {
             d.bakedGI=SampleSH(d.normalWS);d.shadowMask=1;
             float2 wall=float2(abs(i.n.x)>.7?i.pos.z:i.pos.x,i.pos.y);
             half3 base=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).rgb;
-            if(_Kind>3.5){
+            if(_Kind>4.5){
+                // Faded enamel lettering stays legible even in the deepest wear spots.
+                half wear=SAMPLE_TEXTURE2D(_Weather,sampler_Weather,i.uv*6).g;
+                base=lerp(half3(.64,.57,.45),half3(.88,.84,.76),smoothstep(.22,.77,wear));
+            }else if(_Kind>3.5){
                 base*=i.tint.rgb;
             }else if(_Kind>2.5){
                 // Marquee.fbx is imported in centimetres with Z up. Keep the Rodin

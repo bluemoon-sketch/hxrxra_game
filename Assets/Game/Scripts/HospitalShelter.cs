@@ -44,7 +44,8 @@ namespace Ponyeo {
             var witness=LockerWitness(unit);
             InSequence=true;nearLocker=null;leaveLocker=false;
             var motor=player.GetComponent<CharacterController>();
-            motor.enabled=false;player.ShowEquipment(false);
+            const float enterSpeed=1.5f;
+            player.ShowEquipment(false);
             var body=player.transform;var view=player.view.transform;
             player.SetPlayerVisible(true);
             var origin=body.position;var rotation=body.rotation;
@@ -62,8 +63,9 @@ namespace Ponyeo {
                 view.SetPositionAndRotation(Vector3.Lerp(initial,eye,slide),Quaternion.Slerp(initialLook,Quaternion.LookRotation(target-eye),slide));
             }
             float walk=Mathf.Max(.21f,Vector3.Distance(origin,front)/1.46f);
-            player.Animate("Walk",.08f);
-            for(float t=0;t<walk;t+=Time.deltaTime){
+            player.Animate("Walk",.08f/enterSpeed);
+            player.animationPlayer["Walk"].speed=enterSpeed;
+            for(float t=0;t<walk;t+=Time.deltaTime*enterSpeed){
                 float f=Ease(t/walk);
                 body.SetPositionAndRotation(Vector3.Lerp(origin,front,f),Quaternion.Slerp(rotation,unit.rotation,f));
                 Frame(f);
@@ -75,32 +77,40 @@ namespace Ponyeo {
             beam.enabled=false;beam.intensity=power;
             body.SetPositionAndRotation(front,unit.rotation);Frame(1);
             if(!witness)witness=LockerWitness(unit);
-            player.Animate("Interact",.07f);
+            player.Animate("Interact",.07f/enterSpeed);
+            var interact=player.animationPlayer["Interact"];
+            float priorSpeed=interact.speed;
+            interact.speed*=enterSpeed;
             doorAudio.OpenLocker(cues,exiting:false);
             void SwingDoor(float u)=>lockerPivot.localRotation=Quaternion.Euler(0,103*Ease(u),0);
-            for(float t=0;t<.86f;t+=Time.deltaTime){
+            for(float t=0;t<.86f;t+=Time.deltaTime*enterSpeed){
                 reach=Ease(t/.28f)*(1-Ease((t-.39f)/.21f));
                 SwingDoor((t-.32f)/.54f);yield return null;
             }
             reach=0;SwingDoor(1);
+            interact.speed=priorSpeed;
+            if(!witness)witness=LockerWitness(unit);
             for(int pass=0;pass<2;pass++){
                 bool enter=pass==0;
                 if(!enter){player.SetPlayerVisible(true);Frame(1);}
-                player.TimedShelter(enter);
-                for(float t=0;t<.91f;t+=Time.deltaTime){
+                float speed=enter?enterSpeed:1;
+                player.TimedShelter(enter,speed);
+                for(float t=0;t<.91f;t+=Time.deltaTime*speed){
                     float u=enter?t/.91f:1-t/.91f;
+                    // Leave the capsule exposed until Horora crosses the locker threshold.
+                    if(motor.enabled!=(u<.5f))motor.enabled=u<.5f;
                     body.SetPositionAndRotation(Vector3.Lerp(front,insidePoint,Ease(u)),enter?Quaternion.Slerp(unit.rotation,outward,Ease((u-.32f)/.65f)):outward);
                     yield return null;
                 }
                 if(enter)body.SetPositionAndRotation(insidePoint,outward);
                 doorAudio.CloseLocker(cues);
-                for(float t=0;t<.43f;t+=Time.deltaTime){
+                for(float t=0;t<.43f;t+=Time.deltaTime*speed){
                     SwingDoor(1-t/.43f);
                     if(!enter){shelterFill=1-Ease(t/.43f);Brightness();}
                     yield return null;
                 }
                 SwingDoor(0);
-                if(!enter)break;
+                if(!enter||player.hp<=0)break;
                 yield return null;
                 Hidden=true;player.SetPlayerVisible(false);
                 foreach(var monster in floors[level].GetComponentsInChildren<WardMonster>())
@@ -151,8 +161,8 @@ namespace Ponyeo {
         }
     }
     public partial class HororaPlayer {
-        public void TimedShelter(bool enter){
-            Timed("Stow",.91f,.11f);
+        public void TimedShelter(bool enter,float speed=1){
+            Timed("Stow",.91f/speed,.11f/speed);
             var state=animationPlayer["Stow"];
             if(!enter){state.time=state.length;state.speed=-state.speed;}
         }

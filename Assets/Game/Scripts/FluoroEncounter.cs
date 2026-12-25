@@ -8,7 +8,6 @@ namespace Ponyeo {
         FilmStage filmProgress;
         HospitalDoor filmDoor;
         Transform filmMoon,brace;
-        bool awaitingFilmExit;
         BreachedDoor filmDebris;
         FluoroSpider filmLeft,filmRight;
         float braceReach;
@@ -18,7 +17,8 @@ namespace Ponyeo {
         static readonly Vector3 filmStand=new(-9.81f,.025f,18.26f);
         static readonly Vector3 escapeDoctor=new(-7.88f,.02f,17.49f);
         bool broodLanded;
-        internal bool WaitAtFilmDoor=>awaitingFilmExit||(filmDoor&&filmDoor.Braced);
+        float filmLookUp;
+        internal bool WaitAtFilmDoor=>filmDoor&&filmDoor.Braced;
         bool FilmFight=>filmDoor&&filmDoor.Braced&&records.Contains(RecordId.RoomOrder);
         static readonly Vector3 filmSill=new(-8.5f,.02f,17.9f);
         static readonly Vector3 braceFoot=new(-9.68f,.036f,16.75f);
@@ -67,12 +67,9 @@ namespace Ponyeo {
             progress.roomMarks=knownRoomMarks;
             MarkProgressChanged();
         }
-        void GuardFilmExit(){
-            awaitingFilmExit=true;
-            internist.StageAtDoor(escapeDoctor);
-        }
+        // Stage him outside for the breach. Once control returns he can follow inside.
+        void GuardFilmExit()=>internist.StageAtDoor(escapeDoctor);
         void CheckFilmRoom(){
-            if(awaitingFilmExit&&player.transform.position.x>=filmSill.x)awaitingFilmExit=false;
             if(!filmDoor||!internist||filmProgress==FilmStage.Broken||player.hp<=0||
                 Hidden||BlockInput||Time.deltaTime<=0)return;
             var p=player.transform.position;
@@ -234,6 +231,63 @@ namespace Ponyeo {
             player.pitch=8;
         }
 
+        IEnumerator FilmCeilingChips(Vector3 origin,Quaternion face){
+            var hero=player.transform;
+            var start=hero.rotation;
+            var eye=new Vector3((hero.position.x+origin.x)*.5f,1.22f,16.86f);
+            var look=(hero.position+origin)*.5f;
+            var mesh=Resources.Load<GameObject>("PatientEscape/Splinter").GetComponentInChildren<MeshFilter>().sharedMesh;
+            var tile=new Material(Resources.Load<Shader>("WardenTile")){enableInstancing=true};
+            var rubble=new GameObject("Ceiling fragments");
+            rubble.transform.SetParent(fluoroscopy.transform,true);
+            var size=mesh.bounds.size;
+            var chips=new Transform[36];
+            float flight=Sqrt((origin.y-.04f)/4.905f);
+            const float notice=.96f;
+            void Fall(float t){
+                float turn=EaseFilm((t-.24f)/.57f);
+                hero.rotation=Quaternion.Slerp(start,face,turn);
+                filmLookUp=EaseFilm((t-.65f)/.46f);
+                FilmShot(eye,look,80-9*turn);
+                for(int i=0;i<chips.Length;i++){
+                    // Two loose showers, then a short bounce on the tile.
+                    float age=t-(i<12?.05f:.32f)-.024f*(i%12);
+                    if(age<=0)continue;
+                    var chip=chips[i];
+                    if(age>=1.29f){chip.gameObject.SetActive(false);continue;}
+                    if(!chip.gameObject.activeSelf)chip.gameObject.SetActive(true);
+                    float angle=i*2.4f;
+                    var dir=new Vector3(Cos(angle),0,Sin(angle));
+                    float width=.026f+.012f*(i%7);
+                    var scale=new Vector3(width/size.x,width*.4f/size.y,width*.73f/size.z);
+                    float bounce=age-flight;
+                    float h=bounce<0?origin.y-4.905f*age*age:.04f+4.905f*Max(0,bounce*(.23f-bounce));
+                    var point=origin+dir*(.045f*(i%8)+Min(age,flight)*.36f);
+                    point.y=h;
+                    var spin=Quaternion.Euler(530*age,i*47,age*(330+i*13));
+                    chip.localScale=scale*(1-EaseFilm((age-1.1f)/.19f));
+                    chip.SetPositionAndRotation(point-spin*Vector3.Scale(mesh.bounds.center,chip.localScale),spin);
+                }
+            }
+            try{
+                for(int i=0;i<chips.Length;i++){
+                    var chip=new GameObject("Chip");
+                    chip.SetActive(false);
+                    chip.transform.SetParent(rubble.transform,false);
+                    chip.AddComponent<MeshFilter>().sharedMesh=mesh;
+                    chip.AddComponent<MeshRenderer>().sharedMaterial=tile;
+                    chips[i]=chip.transform;
+                }
+                FilmSound("Foley/CastTileBreak",.22f);
+                yield return Shot(notice,u=>Fall(u*notice));
+                yield return ChildReaction(null,.91f,u=>Fall(notice+u*.91f));
+            }finally{
+                filmLookUp=0;
+                Destroy(rubble);
+                Destroy(tile);
+            }
+        }
+
         IEnumerator SpiderDrop(bool adult){
             var web=new GameObject("Droplines").transform;
             web.SetParent(fluoroscopy.transform,false);
@@ -245,12 +299,9 @@ namespace Ponyeo {
 
             var center=(first+second)*.5f;
             var eye=new Vector3(-14.22f,1.23f,19.04f);
-            var start=body.rotation;
             var facing=Vector3.ProjectOnPlane(center-body.position,Vector3.up);
-            var face=facing.sqrMagnitude>.001f?Quaternion.LookRotation(facing):start;
+            var face=facing.sqrMagnitude>.001f?Quaternion.LookRotation(facing):body.rotation;
             var cam=player.view;
-            var prior=cam.transform.position;
-            var aim=cam.transform.rotation;
             var high=center+Vector3.up*3.29f;
             var top=eye+Vector3.up*.35f;
             var upView=Quaternion.LookRotation(high-top);
@@ -260,13 +311,16 @@ namespace Ponyeo {
                     yield break;
                 }
                 player.flashlight.intensity=8.5f;
+                yield return FilmCeilingChips(new(-12.45f,3.58f,18.79f),face);
+                var prior=cam.transform.position;
+                var aim=cam.transform.rotation;
+                float lens=cam.fieldOfView;
                 FilmSound("WardAudio/SpiderPrime",.39f);
                 player.SetPlayerVisible(false);
                 yield return Shot(.54f,u=>{
-                    body.rotation=Quaternion.Slerp(start,face,EaseFilm(u));
                     var at=Vector3.Lerp(prior,top,EaseFilm(u));
                     var turn=Quaternion.Slerp(aim,upView,EaseFilm(u));
-                    FilmShot(at,at+turn*Vector3.forward,Lerp(60,48,EaseFilm(u)));
+                    FilmShot(at,at+turn*Vector3.forward,Lerp(lens,48,EaseFilm(u)));
                 });
                 FluoroSpider Spawn(int index,Vector3 point){
                     var go=Instantiate(model,fluoroscopy.transform,false);

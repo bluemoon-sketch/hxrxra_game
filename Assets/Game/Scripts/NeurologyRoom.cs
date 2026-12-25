@@ -59,8 +59,8 @@ namespace Ponyeo {
             tour.RoomLighting(inside?DarkRoom.Neurology:inFluoroscopy?DarkRoom.Fluoroscopy:DarkRoom.None);
             if(!inside||Time.timeScale==0)return;
             Watch(player.flashlight,p);
-            if(!tour.BlockInput&&!player.Busy&&new Vector2(p.x-7.45f,p.z-38.75f).sqrMagnitude<1.15f*1.15f
-                &&tour.BeginNeuroEvent())Print(true);
+            // Wait for the player to clear the inward swing of both door leaves.
+            if(!tour.BlockInput&&!player.Busy&&p.z>=36.75f)tour.BeginNeuroEvent(this);
         }
 
         void OnDisable(){
@@ -85,9 +85,8 @@ namespace Ponyeo {
             head.position=pivot-head.rotation*offset;
         }
 
-        bool impactPending;
-        void Print(bool sound){
-            impactPending=sound;
+        internal double ImpactTime {get;private set;}=double.PositiveInfinity;
+        internal void Print(bool sound){
             elapsed=0;
             paper=slip.mesh;
             paper.MarkDynamic();
@@ -113,6 +112,13 @@ namespace Ponyeo {
             Advance(0);
             slip.gameObject.SetActive(true);
             if(sound)printer.Play();
+        }
+
+        internal Vector3 PrintTarget{
+            get{
+                float drop=Mathf.Clamp01((elapsed-Feed)/Fall);
+                return printer.transform.TransformPoint(new Vector3(.04f,.66f-.54f*drop*drop,.31f+.38f*drop));
+            }
         }
 
         void Advance(float seconds){
@@ -146,7 +152,7 @@ namespace Ponyeo {
                 }
                 bent[i]=point;
             }
-            if(impactPending&&touched){impactPending=false;tour.PaperLanded();}
+            if(touched&&double.IsPositiveInfinity(ImpactTime))ImpactTime=Time.timeAsDouble;
             paper.vertices=bent;
             paper.RecalculateBounds();
             paper.RecalculateNormals();

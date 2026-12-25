@@ -12,6 +12,13 @@ namespace Ponyeo {
             if(crawlSounds.TryGetValue(key,out var clip))tour.cues.PlayOneShot(clip,level);
         }
 
+        // A scripted contact uses the combat particles without taking HP while input is locked.
+        internal void AmbushContact(Vector3 point){
+            splatterPoint=point;
+            splatterAt=Time.time;
+            if(contactSound)tour.cues.PlayOneShot(contactSound,.64f);
+        }
+
         void PrepareClaws(){
             foreach(var sound in Resources.LoadAll<AudioClip>("WardAudio/Crawl2"))crawlSounds[sound.name]=sound;
             BindUpperBody();
@@ -190,7 +197,27 @@ namespace Ponyeo {
             DirectBar(new Vector3(-.75f-.08f*peek,.63f-.49f*peek,.16f+.23f*peek),weight);
         }
 
+        float ambushGuard,ambushRecoil,ambushTwist,ambushBrace;
+        void PoseAmbush(){
+            var root=player.transform;
+            float w=ambushGuard,hit=ambushRecoil,turn=ambushTwist,brace=ambushBrace*w;
+            // Keep the bar low until the last blow. Her free arm comes up first.
+            windowStance.Shift(.044f*turn,.044f*w+.052f*hit+.068f*brace,-.028f*w-.04f*hit+.065f*brace);
+            chest.rotation=Quaternion.AngleAxis(-10*w-12*hit+26*brace,root.right)*
+                Quaternion.AngleAxis(-12*w+27*turn+30*brace,root.up)*chest.rotation;
+            head.rotation=Quaternion.AngleAxis(13*w+9*hit-19*brace,root.right)*
+                Quaternion.AngleAxis(8*w-16*turn-19*brace,root.up)*Quaternion.AngleAxis(-11*turn,root.forward)*head.rotation;
+            var left=new HororaTumble.Limb(player.leftShoulder,player.leftElbow,player.leftPalm);
+            left.Reach(root,new Vector3(-.08f+.14f*turn,1.22f+.15f*hit-.24f*brace,.33f-.12f*hit+.1f*brace),
+                new Vector3(-1,-.55f,.24f),w,true);
+            var wrist=root.TransformPoint(.32f+.08f*hit,.82f+.1f*hit+.27f*brace,-.13f-.1f*hit+.34f*brace);
+            PoseRightArm(Vector3.Lerp(hand.position,wrist,w),hand.rotation,root.TransformDirection(1,-.42f,-.32f));
+            float angle=(-121-21*hit+167*ambushBrace)*Deg2Rad;
+            DirectBar(new Vector3(.24f,Sin(angle),Cos(angle)),w);
+        }
+
         void PoseWindowTaunt(){
+            if(ambushGuard>0)PoseAmbush();
             if(guardWeight>0)ShieldFromCrawler(guardWeight);
             var root=player.transform;
             if(windowChaseTime>=0){

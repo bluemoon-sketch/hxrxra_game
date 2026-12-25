@@ -39,8 +39,9 @@ namespace Ponyeo {
             Lay(ringDrop,launchSpot.x+.21f,launchSpot.z+.08f,.116f);
             ctDrop=WardProp.Place(room,"EndoscopyKey",Vector3.zero,0,1,false,Vector3.zero);
             ctDrop.name=ctKeyName;
-            Lay(ctDrop,flowerSpot.x,flowerSpot.z+.06f,.204f);
+            Lay(ctDrop,-12.13f,36.16f,.204f);
             ctDrop.gameObject.SetActive(pediatricScare==PediatricStage.Won&&!releasedDoors.Contains(DoorId.CT));
+            if(pediatricScare==PediatricStage.Won)HangFarewell();
             ShowCrawlerRewards();
         }
         void ShowCrawlerRewards(){
@@ -78,6 +79,7 @@ namespace Ponyeo {
             thoracicHunter.tour=this;
             thoracicHunter.gameObject.SetActive(true);
             thoracicHunter.InitCrawler();
+            StartBattleMusic();
             StartCoroutine(CrawlerAmbush(thoracicHunter));
         }
         static Quaternion CrawlFacing(Vector3 direction)=>Quaternion.LookRotation(Vector3.ProjectOnPlane(direction,Vector3.up));
@@ -117,19 +119,65 @@ namespace Ponyeo {
             var thump=Resources.Load<AudioClip>("WardAudio/CrawlerImpact");
             bool open=thoracicDoor.Open;
             var side=thoracicDoor.Side;
+            ambushBubble=Resources.Load<Texture2D>("HororaNani");
+            windowStance=new WindowStance(player);
             hunter.CrawlCue("Pounce",.66f);
-            int beat=0;
+            const float rake=.94f,firstHit=rake+.25f,lastHit=firstHit+1f,counter=lastHit+.46f;
+            var attacker=new Vector3(13.38f,.014f,37.34f);
+            var sideEye=new Vector3(13.28f,1.19f,35.91f);
+            int hits=0,beat=0;
             try{
-                for(float t=0;t<4.12f;t+=Time.deltaTime){
-                    float E(float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,t));
-                    if(open&&t<.8f)thoracicDoor.Swing(1-E(.2f,.64f),side);
-                    if(t>=.64f)thoracicDoor.CrawlerSealed=true;
-                    float leap=Clamp01((t-.1f)/.53f);
+                float elapsed=0;
+                for(;elapsed<counter;elapsed+=Time.deltaTime){
+                    float E(float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,elapsed));
+                    if(open&&elapsed<.8f)thoracicDoor.Swing(1-E(.2f,.64f),side);
+                    if(elapsed>=.64f)thoracicDoor.CrawlerSealed=true;
+                    float leap=Clamp01((elapsed-.1f)/.53f);
+                    float skid=E(.55f,rake);
                     var p=Vector3.Lerp(start,impact,E(0,.48f));
-                    p=Vector3.Lerp(p,slide,E(.55f,1.04f));
+                    p=Vector3.Lerp(p,slide+Vector3.right*.49f,skid);
                     var m=Vector3.Lerp(outside,impact+new Vector3(.43f,.32f,0),leap);
                     m.y+=.53f*Sin(PI*leap);
-                    m=Vector3.Lerp(m,new Vector3(13.38f,.014f,37.34f),E(.62f,1.04f));
+                    m=Vector3.Lerp(m,attacker+Vector3.right*.87f,E(.62f,rake));
+                    yelpScale=E(.22f,.31f)*(1+.19f*Sin(PI*E(.22f,.45f)))*(1-E(1.05f,1.19f));
+                    if(beat==0&&elapsed>=.55f){player.Struggle();cues.PlayOneShot(thump,.85f);beat++;}
+
+                    // Slash alternates hands every half second. Each sweep drives her back a step.
+                    float kick=Exp(-14*Abs(elapsed-.57f));
+                    ambushGuard=E(.22f,.48f);
+                    ambushRecoil=ambushTwist=0;
+                    ambushBrace=E(lastHit+.14f,counter-.04f);
+                    for(int i=0;i<3;i++){
+                        float hit=firstHit+.5f*i;
+                        float strength=i==2?1:.72f;
+                        float recoil=strength*E(hit,hit+.08f)*(1-E(hit+.08f,hit+.34f));
+                        p.x-=(i==2?.21f:.14f)*E(hit,hit+.22f);
+                        m.x-=.29f*E(hit-.24f,hit+.12f);
+                        ambushRecoil+=recoil;
+                        ambushTwist+=i==1?-recoil:recoil;
+                        if(elapsed<hit)continue;
+                        kick+=strength*Exp(-16*(elapsed-hit));
+                        if(hits>i)continue;
+                        hits++;
+                        player.Timed("Hit",i==2?.54f:.43f,.035f);
+                        hunter.AmbushContact(p+Vector3.up*.66f+(m-p).normalized*.15f);
+                    }
+                    hero.SetPositionAndRotation(p,Quaternion.Slerp(turn,CrawlFacing(m-p),E(0,.38f)));
+                    if(elapsed<.63f)hunter.CrawlerShot("Pounce",elapsed,m,CrawlFacing(p-m));
+                    else if(elapsed<rake)hunter.CrawlerShot("Land",elapsed-.63f,m,CrawlFacing(p-m));
+                    else if(elapsed<rake+1.5f)hunter.CrawlerShot("Slash",elapsed-rake,m,CrawlFacing(p-m));
+                    else hunter.CrawlerShot("Idle",elapsed-rake-1.5f,m,CrawlFacing(p-m));
+                    var focus=(m+p)*.5f+Vector3.up*(1.14f-.26f*E(.86f,1.3f));
+                    var eye=Vector3.Lerp(new Vector3(14.27f,1.52f,35.93f),sideEye,E(0,counter));
+                    CrawlCamera(eye,focus,66+5*skid-4*kick,kick);
+                    yield return null;
+                }
+                yelpScale=ambushTwist=ambushRecoil=0;
+                // Resume the original pursuit and two crowbar swings at the end of the skid.
+                for(float t=1.04f+(elapsed-counter);t<4.12f;t+=Time.deltaTime){
+                    float E(float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,t));
+                    var p=slide;
+                    var m=attacker;
                     // Skirt the visitor chair, double back under the first swing, then meet the bar.
                     m=Vector3.Lerp(m,new Vector3(14.05f,.014f,37.89f),E(1.05f,1.46f));
                     m=Vector3.Lerp(m,new Vector3(13.42f,.014f,39.12f),E(1.39f,1.97f));
@@ -146,12 +194,11 @@ namespace Ponyeo {
                     var facing=CrawlFacing(p-m);
                     if(t is >1.08f and <1.99f)facing=Quaternion.Slerp(facing,CrawlFacing(new Vector3(13.4f,0,39.56f)-m),E(1.08f,1.41f)*(1-E(1.79f,1.99f)));
                     (string action,float at)=t switch{
-                        <.63f=>("Pounce",0f),<1.1f=>("Slash",.63f),<2.01f=>("Run",1.1f),
+                        <2.01f=>("Run",1.04f),
                         <2.41f=>("Rebound",2.01f),<2.85f=>("Rush",2.41f),<3.42f=>("Rebound",2.85f),_=>("Idle",3.42f)
                     };
                     hunter.CrawlerShot(action,t-at,m,facing);
-                    if(beat==0&&t>=.55f){player.Struggle();cues.PlayOneShot(thump,.85f);beat++;}
-                    if(beat==1&&t>=1.03f){player.Animate("Run",.08f);beat++;}
+                    if(beat==1){player.Animate("Run",.08f);beat++;}
                     if(beat==2&&t>=1.68f){player.Timed("ArcDown",.67f,.05f);player.BeginBedStrike();beat++;}
                     if(beat==3){
                         player.SwingBedStrike(2.01f-t);
@@ -163,12 +210,13 @@ namespace Ponyeo {
                         if(t>=2.85f){hunter.CrawlCue("Crash",.51f);player.BedImpact(clash+Vector3.up*.77f,Vector3.back);player.Struggle();beat++;}
                     }
                     if(beat==6&&t>=3.41f){player.Animate("Idle",.18f);beat++;}
-                    float kick=Exp(-14*Abs(t-.57f))+.72f*Exp(-14*Abs(t-2.01f))+1.45f*Exp(-13*Abs(t-2.85f));
-                    var focus=(m+p)*.5f+Vector3.up*.79f;
-                    var eye=Vector3.Lerp(new Vector3(14.27f,1.52f,35.93f),new Vector3(13.28f,1.19f,35.91f),E(0,1.04f));
-                    eye=Vector3.Lerp(eye,new Vector3(15.41f,1.92f,37.8f),E(1.08f,2.71f));
+                    float kick=.72f*Exp(-14*Abs(t-2.01f))+1.45f*Exp(-13*Abs(t-2.85f));
+                    ambushGuard=1-E(1.04f,1.22f);
+                    float wide=1-E(1.04f,1.42f);
+                    var focus=(m+p)*.5f+Vector3.up*(.79f+.09f*wide);
+                    var eye=Vector3.Lerp(sideEye,new Vector3(15.41f,1.92f,37.8f),E(1.08f,2.71f));
                     eye=Vector3.Lerp(eye,new Vector3(14.31f,2.26f,35.92f),E(2.85f,4.1f));
-                    CrawlCamera(eye,focus,61+10*E(2.84f,3.15f)-6*kick,kick);
+                    CrawlCamera(eye,focus,61+10*wide+10*E(2.84f,3.15f)-6*kick,kick);
                     yield return null;
                 }
                 thoracicDoor.Swing(0,side);
@@ -178,7 +226,11 @@ namespace Ponyeo {
                 player.yaw=hero.eulerAngles.y-14;
                 player.pitch=25;
                 hunter.StartCrawlFight();
-            }finally{FinishCrawlerShot(lens,power);}
+            }finally{
+                ambushGuard=ambushRecoil=ambushTwist=ambushBrace=yelpScale=0;
+                windowStance=null;
+                FinishCrawlerShot(lens,power);
+            }
         }
 
         internal IEnumerator CrawlerGrab(WardMonster hunter,AudioClip impact){
@@ -245,6 +297,7 @@ namespace Ponyeo {
         }
 
         internal IEnumerator CrawlerExit(WardMonster hunter){
+            StopBattleMusic();
             InSequence=crawlerScene=true;
             var power=player.flashlight.intensity;
             var lens=player.view.fieldOfView;

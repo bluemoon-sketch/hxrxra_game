@@ -140,6 +140,8 @@ namespace Ponyeo {
             var box=musicBox.Area.center;
             var girl=PediatricChild.Spawn(floor,dark,Quaternion.LookRotation(stand-dark));
             var laugh=Resources.Load<AudioClip>("Foley/ChildLaughC");
+            var ambush=Resources.Load<AudioClip>("Foley/PediatricAmbush");
+            var scream=Resources.Load<AudioClip>("Foley/NeuroSpiderScream");
             girl.gameObject.SetActive(false);
             try{
                 player.SetCrouch(false);
@@ -165,6 +167,7 @@ namespace Ponyeo {
 
                 var rush=(stand-dark).normalized;
                 var hit=stand-rush*.41f;
+                PlaceInternalMedicineFigures();
                 girl.gameObject.SetActive(true);
                 girl.eyes=1.65f;
                 girl.Act("Lunge",1,0);
@@ -173,11 +176,18 @@ namespace Ponyeo {
                 player.SetPlayerVisible(false);
                 var lunge=girl.clips["Lunge"];
                 lunge.speed=0;
-                FilmSound("Foley/NeuroFigureSting",.38f);
+                bool startled=false;
                 // Snap out of the dark, then hold on the animated face for half a second.
                 yield return Shot(.64f,u=>{
                     float t=u*.64f;
                     float drive=Soft(t/.14f);
+                    if(!startled&&t>=.14f){
+                        startled=true;
+                        cues.PlayOneShot(ambush,.37f);
+                        girl.voice.PlayOneShot(scream,.19f);
+                    }
+                    // Leave only the chord ringing over the cut back to Horora.
+                    girl.voice.volume=1-Soft((t-.50f)/.115f);
                     girl.transform.position=Vector3.Lerp(dark,hit,drive);
                     body.rotation=Quaternion.Slerp(initial,recoil,drive);
                     lunge.time=.18f+.18f*drive+.14f*Soft((t-.14f)/.5f);
@@ -192,10 +202,12 @@ namespace Ponyeo {
                     lamp.intensity=distance*distance*(.09f+1.55f*drive);
                     FilmShot(eye,center,48,2.6f*drive*(1-Soft((t-.14f)/.22f)));
                 });
+                girl.voice.Stop();
+                girl.voice.volume=1;
                 player.SetPlayerVisible(true);
                 player.Animate("Idle",.04f);
                 tumble=new HororaTumble(player,holdingTool:player.Tool!=0);
-                FilmSound("Foley/PunchHitB",.47f);
+                FilmSound("Foley/PunchHitB",.355f);
                 lamp.intensity=2.65f;
                 bool running=false,landed=false;
                 if(!door.Open)PushDoor(door,1,cues,.34f);
@@ -254,6 +266,7 @@ namespace Ponyeo {
                 FilmShot(At(-11.59f,35.92f)+Vector3.up*1.36f,back+Vector3.up*1.29f,42);
                 opening.Begin(player,ArrivalDialogue.Scene.ChildEscaped);
                 while(opening.BlocksInput)yield return null;
+                musicBox.Stop();
                 pediatricScare=PediatricStage.Escaped;
                 progress.pediatricScare=(int)pediatricScare;
                 MarkProgressChanged();

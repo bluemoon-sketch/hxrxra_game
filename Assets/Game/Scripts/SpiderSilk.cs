@@ -113,22 +113,69 @@ namespace Ponyeo {
             room=new SilkLayer(transform,silk,"Ortho corner webs",1);
             active=new SilkLayer(transform,silk,"Spinneret trails");
             binding=new SilkLayer(transform,silk,"Snare");
-            const float ceil=3.637f;
+            const float ceil=3.66f;
             for(int i=0;i<4;i++){
                 var x=(i&1)==0?Vector3.right:Vector3.left;
                 var z=i<2?Vector3.forward:Vector3.back;
-                var top=Corner(i)+(x+z)*.14f+Vector3.up*ceil;
-                Lace(top,x*Pick(1.1f,2.45f),Vector3.down*Pick(.83f,2.37f),7+i,i%2==0);
+                var top=Corner(i)+(x+z)*.09f+Vector3.up*ceil;
+                Lace(top,x*Pick(1.1f,2.45f)+z*.83f,Vector3.down*Pick(.83f,2.37f),7+i,i%2==0);
                 Lace(top,z*Pick(.68f,1.9f),x*Pick(1.5f,2.8f),5+i,true);
-                if(i!=2)Lace(top,z*Pick(.86f,1.65f),Vector3.down*Pick(.72f,1.31f),6);
+                if(i!=2)Lace(top,z*Pick(.86f,1.65f)+x*.68f,Vector3.down*Pick(.72f,1.31f),6);
                 for(int j=0;j<3;j++)
                     Drape(top+x*Pick(.3f,1.95f),top+z*Pick(.2f,1.73f)-Vector3.up*Pick(.15f,1.22f),Pick(.12f,.54f));
             }
-            for(int i=0;i<doors.Length;i++)FrameDoor(doors[i],ceil,i);
             var lip=Center+Vector3.up*(ceil-Center.y);
-            Lace(lip+new Vector3(-1.55f,0,-1.49f),Vector3.forward*1.84f,Vector3.right*1.15f,6,true);
-            Drape(lip+new Vector3(.56f,0,1.63f),lip+new Vector3(1.64f,0,-.4f),.45f);
-            Drape(lip+new Vector3(-1.48f,0,.52f),lip+new Vector3(-.3f,0,1.68f),.28f);
+            Lace(lip+new Vector3(-1.72f,0,-1.64f),Vector3.forward*1.62f,Vector3.right*1.15f,6,true);
+            Drape(lip+new Vector3(.56f,0,1.63f),lip+new Vector3(1.72f,0,-.4f),.45f);
+            Drape(lip+new Vector3(-1.62f,0,.52f),lip+new Vector3(-.3f,0,1.76f),.28f);
+            // Keep the established door pattern independent of the extra strands.
+            foreach(var door in doors)FrameDoor(door,ceil);
+            var hall=new Vector3(area.xMin,0,area.center.y);
+            Sling(hall+new Vector3(-1.33f,3.29f,-.42f),hall+new Vector3(-.09f,2.3f,.28f),
+                hall+new Vector3(-.37f,ceil,1.23f),.21f,.34f);
+            Canopy(doors,lip);
+        }
+        void Canopy(Vector3[] doors,Vector3 lip){
+            // Gather the silk around the chipped rim. Keep the central shaft
+            // open for the descent and leave low strands against the perimeter.
+            for(int i=0;i<4;i++){
+                float sx=(i&1)==0?-1:1,sz=i<2?-1:1;
+                Vector3 Roof(float x,float z)=>lip+new Vector3(sx*x,0,sz*z);
+                var knot=Roof(Pick(1.84f,2.46f),Pick(4.56f,5.38f));
+                var endWall=Roof(Pick(.74f,2.68f),area.height*.5f-.09f)-Vector3.up*Pick(1.11f,1.86f);
+                var sideWall=Roof(area.width*.5f-.09f,Pick(4.99f,5.94f))-Vector3.up*Pick(1.11f,2.04f);
+                var rim=Roof(Pick(1.46f,1.88f),Pick(1.67f,2.04f));
+                Sling(knot,endWall,sideWall,Pick(.16f,.43f),Pick(.21f,.48f));
+                if(i==0||i==3)Fringe(endWall,Roof(-.38f,5.63f),.34f);
+                else Fringe(sideWall,Roof(1.46f,4.32f),.45f);
+                Drape(sideWall,Roof(2.89f,3.63f),.51f);
+                Sling(rim,knot,Roof(3.44f,Pick(1.43f,2.68f)),Pick(.33f,.71f),Pick(.34f,.64f));
+                Fringe(rim,Roof(Pick(-.24f,.74f),1.76f),Pick(.23f,.5f));
+                Drape(rim,Roof(1.73f,Pick(-.69f,.36f)),Pick(.34f,.57f));
+            }
+            // Exposed rebar tips in the ceiling breach, relative to its underside.
+            var west=lip+new Vector3(-1.29f,-.29f,-.73f);
+            var east=lip+new Vector3(1.26f,-.30f,-.34f);
+            var northBar=lip+new Vector3(.57f,-.34f,1.19f);
+            Sling(west,lip+new Vector3(-1.78f,0,.97f),lip+new Vector3(-2.93f,0,-.5f),.21f,.48f);
+            Fringe(northBar,lip+new Vector3(-1.3f,0,1.67f),.26f);
+            Drape(east,northBar,.23f);
+            Sling(east,lip+new Vector3(1.83f,0,1.53f),lip+new Vector3(3.66f,-1.49f,.14f),.48f,.32f);
+            // Two separate lengths spanning from the window heads to the
+            // ceiling break, and shorter folds on the room side of each door.
+            foreach(var door in doors){
+                bool north=door.z>Center.z;
+                float sz=north?1:-1;
+                var window=new Vector3(area.xMax-.21f,2.61f,north?27.5f:21.5f);
+                var rim=lip+new Vector3(1.74f,0,sz*.64f);
+                var sash=window-Vector3.forward*(sz*1.18f);
+                Sling(sash,rim,window+new Vector3(-1.58f,lip.y-window.y,sz*.77f),.24f,.38f);
+                Fringe(window+Vector3.forward*(sz*1.18f),rim,.41f);
+                var inner=door+new Vector3(.135f,2.48f,north?-.92f:.85f);
+                var outer=door+new Vector3(.135f,2.48f,north?.92f:-.85f);
+                Sling(inner,lip+new Vector3(-1.78f,0,sz*.63f),door+new Vector3(1.38f,lip.y,sz*.49f),.23f,.16f);
+                Fringe(outer,door+new Vector3(1.84f,lip.y,sz*1.82f),.36f);
+            }
         }
         void FinishSilk(){
             room.Submit();
@@ -142,32 +189,135 @@ namespace Ponyeo {
                 if(v.magnitude>=nearest)continue;
                 nearest=v.magnitude;wall=v;
             }
-            var side=Vector3.Cross(Vector3.up,wall.normalized);
+            var normal=wall.normalized;
+            var side=Vector3.Cross(Vector3.up,normal);
+            var basePoint=p+wall-normal*.095f;
+            // Gather loose silk into uneven fans. Keep the same number of Range
+            // samples per strand so later eggs retain their size and rotation.
+            Vector3 prevA=default,prevB=default,anchor=default;
+            float prevSag=0,angle=0;
             for(int k=0;k<29;k++){
-                var a=p+side*Range(-.21f,.21f)*scale+Vector3.up*Range(.07f,.48f)*scale;
-                var b=p+wall-wall.normalized*.12f+side*Range(-.65f,.65f)+Vector3.up*Range(.12f,1.29f);
-                room.Thread(a,b,Range(.026f,.11f),Range(.0015f,.0043f),Pearl(Range(.39f,.72f)));
-                float angle=k*2.39996f;
-                var axis=new Vector3(Sin(angle),0,Cos(angle));
-                room.Thread(p+axis*.21f*scale+Vector3.up*.13f,p+axis*Range(.39f,.86f),.02f,.0025f,Pearl(.57f));
+                if(k%10==0){
+                    float offset=k/10-1;
+                    anchor=basePoint+side*(offset*.54f+Pick(-.12f,.12f))
+                        +Vector3.up*(k==10?Pick(.87f,1.19f):Pick(.28f,.78f));
+                    angle=offset*1.72f+Pick(-.42f,.42f);
+                }
+                var a=p+(side*Range(-.18f,.18f)+Vector3.up*Range(.09f,.31f))*scale;
+                var b=anchor+side*Range(-.14f,.14f)+Vector3.up*Range(-.12f,.14f);
+                float sag=Min(Range(.09f,.24f),.4f*(a.y+b.y));
+                room.Thread(a,b,sag,Range(.0015f,.0033f),Pearl(Range(.39f,.72f)),9);
+                if(k%10!=0)for(int i=0;i<3;i++){
+                    float t=Pick(.37f,.92f);
+                    room.Thread(Drop(prevA,prevB,t,prevSag),Drop(a,b,t+Pick(-.1f,.07f),sag),
+                        Pick(.008f,.035f),.0016f,Pearl(.52f),3);
+                }
+                prevA=a;prevB=b;prevSag=sag;
+                float theta=angle+Pick(-.31f,.31f);
+                var axis=side*Sin(theta)-normal*Cos(theta);
+                float rise=Pick(.09f,.24f)*scale;
+                room.Thread(p+axis*.16f*scale+Vector3.up*rise,p+axis*Range(.43f,.79f)-Vector3.up*.012f,
+                    rise*.25f,.0021f,Pearl(.51f));
             }
         }
-        void FrameDoor(Vector3 door,float ceil,int index){
-            var outside=(door-Center).x<0?Vector3.left:Vector3.right;
-            var side=Vector3.Cross(Vector3.up,outside)*(index==0?1:-1);
-            var peak=door+Vector3.up*ceil+outside*.15f;
-            var a=peak+side*1.04f;
-            var b=peak-side*1.04f;
-            Lace(a,side*Pick(.92f,1.52f),Vector3.down*(index==0?1.71f:.93f),index==0?9:6,index!=0);
-            Lace(a,outside*Pick(.55f,1.1f),Vector3.down*Pick(.66f,1.26f),6,true);
-            if(index==0){
-                Drape(b-side*.83f,b+side*.72f-Vector3.up*.52f,.38f);
-                Drape(a-side*.12f,peak-Vector3.up*.44f,.23f);
+        void FrameDoor(Vector3 door,float ceil){
+            bool north=door.z>Center.z;
+            var along=north?Vector3.forward:Vector3.back;
+            // Positive offsets face away from the other entrance. Attach only to
+            // the fixed trim, ceiling and pipe runs, never the swinging leaves.
+            Vector3 At(float z,float y,float depth)=>door+along*z+Vector3.up*y+Vector3.left*depth;
+            Vector3 Pipe(float z)=>At(z,3.29f,1.33f);
+            Vector3 Top(float z,float depth)=>At(z,ceil,depth);
+            var inner=At(north?-.92f:-.85f,2.47f,.135f);
+            var outer=At(north?.92f:.85f,2.48f,.135f);
+            var corner=At(.86f,3.08f,.17f);
+            var near=Pipe(north?1.68f:1.26f);
+            var far=Pipe(north?-.82f:-1.46f);
+            var crown=Top(-.76f,.13f);
+            var lip=Top(1.14f,.28f);
+
+            // Loose folds from the lintel to the pipe. Each side gathers at a
+            // different height, leaving the centre of the sign and doorway clear.
+            SpunCord(lip,crown,.31f);
+            Drape(Top(.32f,.16f),lip,.23f);
+            Sling(inner,far,crown,.13f,.26f);
+            Sling(far,Top(-2.34f,.58f),At(-1.35f,north?1.93f:1.68f,.09f),.22f,.24f);
+            Drape(Pipe(-1.96f),inner,.24f);
+            Fringe(corner,near,.19f);
+            Sling(near,outer,lip,north?.18f:.26f,.22f);
+            Sling(near,At(north?1.56f:1.91f,north?1.87f:1.61f,.09f),
+                Top(north?2.36f:2.12f,.68f),.19f,north?.36f:.26f);
+            if(north){
+                Lace(lip,Vector3.left*1.57f,along*1.56f,7,true);
+                Fringe(Top(-.32f,.18f),near,.41f);
             }else{
-                Lace(b,-side*.86f,Vector3.down*1.18f,6,true);
-                Drape(peak+side*.63f,b-side*.34f,.54f);
-                Lace(b-Vector3.up*(ceil-.035f),-side*.71f,Vector3.up*.54f,5);
+                Drape(Top(2.57f,.16f),near,.52f);
+                Fringe(corner,Pipe(2.21f),.39f);
             }
+            var across=At(north?-.64f:.08f,3.29f,2.17f);
+            Fringe(Pipe(-1.62f),across,north?.33f:.46f);
+            Drape(across,near,north?.51f:.29f);
+            Drape(Pipe(.48f),Top(-.57f,.19f),.41f);
+            Fringe(Pipe(.48f),At(1.83f,3.29f,2.17f),.34f);
+        }
+        static Vector3 Drop(Vector3 from,Vector3 to,float t,float sag)=>
+            Vector3.Lerp(from,to,t)-Vector3.up*(4*sag*t*(1-t));
+        // Two slack support cords share a knot. Fine strands bridge them,
+        // dipping further as they spread apart, with gaps and torn tails.
+        void Sling(Vector3 knot,Vector3 a,Vector3 b,float sagA,float sagB){
+            const int rows=9;
+            float belly=Pick(.34f,.52f);
+            room.Thread(a,b,belly,.0033f,Pearl(.78f),22);
+            Vector3 end=a;
+            float sag=sagA;
+            for(int j=0;j<=rows;j++){
+                var before=end;
+                float previous=sag;
+                float u=j==0?0:j==rows?1:(j+Pick(-.39f,.39f))/rows;
+                end=Drop(a,b,u,belly);
+                bool edge=j==0||j==rows;
+                sag=Lerp(sagA,sagB,u)+(edge?0:Pick(-.08f,.11f));
+                room.Thread(knot,end,sag,edge?.0046f:Pick(.0016f,.003f),Pearl(edge?.94f:.69f),18);
+                if(j==0)continue;
+                // Stitch adjacent strands in irregular runs instead of a square net.
+                float split=Pick(.32f,.86f);
+                for(int i=0;i<13;i++){
+                    float t=Pick(.17f,.99f);
+                    if(Abs(t-split)<.09f)continue;
+                    var p=Drop(knot,before,t,previous);
+                    var q=Drop(knot,end,Clamp01(t+Pick(-.16f,.1f)),sag);
+                    room.Thread(p,q,Pick(.009f,.06f),Pick(.0015f,.0026f),Pearl(Pick(.5f,.81f)),4);
+                }
+                if(j%3!=1)continue;
+                var loose=Drop(knot,before,split,previous);
+                var tip=loose+Vector3.down*Pick(.1f,.32f)+Vector3.forward*Pick(-.08f,.08f);
+                room.Thread(loose,tip,.01f,.002f,Pearl(.68f),3);
+                room.Thread(Drop(knot,before,split-.11f,previous),Vector3.Lerp(loose,tip,.63f),.036f,.0017f,Pearl(.59f));
+            }
+            for(int i=0;i<4;i++){
+                room.Thread(knot,a,sagA*Pick(.68f,1.45f),Pick(.0016f,.0032f),Pearl(.72f),18);
+                room.Thread(knot,b,sagB*Pick(.72f,1.39f),Pick(.0015f,.0029f),Pearl(.68f),18);
+            }
+        }
+
+        void Fringe(Vector3 a,Vector3 b,float sag){
+            SpunCord(a,b,sag);
+            Vector3 Edge(float t)=>Vector3.Lerp(a,b,t)-Vector3.up*(4*sag*t*(1-t));
+            for(int i=0;i<12;i++){
+                float t=(i+Pick(.05f,.88f))/12;
+                var p=Edge(t);
+                var end=p+Vector3.down*Pick(.06f,.31f)+Vector3.forward*Pick(-.08f,.08f);
+                room.Thread(p,end,.017f,.0026f,Pearl(.81f),3);
+                if(i%4==0)continue;
+                for(int j=0;j<4;j++)
+                    room.Thread(Edge(Clamp01(t+Pick(-.15f,.15f))),Vector3.Lerp(p,end,Pick(.34f,1)),
+                        Pick(.01f,.044f),Pick(.0016f,.0028f),Pearl(Pick(.48f,.86f)),4);
+            }
+        }
+        void SpunCord(Vector3 a,Vector3 b,float sag){
+            room.Thread(a,b,sag,.0054f,Pearl(.96f),16);
+            for(int i=0;i<6;i++)
+                room.Thread(a,b,sag*Pick(.63f,1.54f),Pick(.0014f,.0031f),Pearl(Pick(.54f,.86f)),12);
         }
         internal void Wrap(Transform victim,float age,float loosen){
             binding.Begin();
