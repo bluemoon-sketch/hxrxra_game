@@ -25,7 +25,8 @@ namespace Ponyeo {
             letterPanel=MountSafePanel(trialHinge,alphaTerminal,.077f,.252f);
             // The slip stays on the right wall of the housing as the door swings out.
             medicineMemo=Resources.Load<Texture2D>("ClinicSafe/MedicineMemo");
-            var memo=PlaceSheet(trialVault,"Medicine memo",medicineMemo,0);
+            var memo=PlaceSheet(trialVault,"Medicine memo",localizedPrint.Read(medicineMemo),0);
+            memoPrint=memo.GetComponentInChildren<MeshRenderer>(true);
             memo.localPosition=new Vector3(.261f,.237f,.016f);
             memo.localRotation=Quaternion.Euler(0,-90,-3);
             memo.localScale=new Vector3(2,2,.17f);
@@ -111,12 +112,12 @@ namespace Ponyeo {
         [System.NonSerialized] GUIStyle trialDisplay;
         void DrawTrialPad(){
             var panel=TrialPanel;
-            DrawPadMemo(medicineMemo,panel.xMax+memoGap,panel.center.y,3);
+            DrawPadMemo(localizedPrint.Read(medicineMemo),panel.xMax+memoGap,panel.center.y,3);
             GUI.DrawTexture(panel,alphaTerminal);
             var lcd=new Rect(panel.x+43,panel.y+51,panel.width-86,102);
-            if(Time.time<wrongUntil)SafeText(lcd,"비밀번호 오류",24,new Color(1,.43f,.32f));
+            if(Time.time<wrongUntil)SafeText(lcd,GameText.Get("safe.invalid"),24,new Color(1,.43f,.32f));
             else{
-                trialDisplay??=new GUIStyle(style){font=Resources.Load<Font>("Pretendard-Medium"),
+                trialDisplay??=new GUIStyle(style){font=GameFonts.Current,
                     fontSize=46,fontStyle=FontStyle.Bold,padding=new RectOffset(),wordWrap=false};
                 var green=new Color(.56f,1,.76f);
                 var prefix=new Rect(lcd.center.x-236,lcd.y+4,108,86);

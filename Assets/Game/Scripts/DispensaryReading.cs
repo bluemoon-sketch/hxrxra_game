@@ -39,7 +39,8 @@ namespace Ponyeo {
         void UpdateLabView(Keyboard k){
             if(BackPressed(k)){CloseLabView();return;}
             if(labView==LabView.Sheet){
-                ScrollReadingPage(k);
+                if(GameText.Language!=0)ScrollText(k,readingLimit);
+                else ScrollReadingPage(k);
                 return;
             }
             if(Down(Key.E)||k.enterKey.wasPressedThisFrame)ConfirmLabView();
@@ -127,14 +128,14 @@ namespace Ponyeo {
         void DrugLabel(float x,int id){
             var drug=reagents[id];
             SafeText(new Rect(x-146,495,292,46),drug.name,26,Color.white);
-            SafeText(new Rect(x-146,538,292,29),drug.english,16,new Color(.7f,.82f,.8f));
+            if(GameText.Tag!="en")SafeText(new Rect(x-146,538,292,29),drug.english,16,new Color(.7f,.82f,.8f));
         }
 
         void DrawLabView(){
             if(labView==LabView.Sheet){
                 SafeRect(uiBounds,new Color(.006f,.011f,.014f,.81f));
                 DrawSafeExit();
-                DrawReadingPage();
+                if(!DrawTranslatedRecord(labSlot==0?RecordId.Reagents:RecordId.Study))DrawReadingPage();
                 return;
             }
             RenderTray();

@@ -257,7 +257,7 @@ namespace Ponyeo {
                 splashes.rectTransform.anchorMin=Vector2.zero;
                 splashes.rectTransform.anchorMax=Vector2.one;
                 splashes.material=blood;
-                font=Font.CreateDynamicFontFromOSFont(new[]{"Malgun Gothic","Noto Sans CJK KR","Apple SD Gothic Neo","Arial"},32);
+                font=GameFonts.Current;
                 row=new GameObject("Escape",typeof(RectTransform)).GetComponent<RectTransform>();
                 row.SetParent(root.transform,false);
                 row.localScale=Vector3.one*KeyScale;
@@ -293,7 +293,7 @@ namespace Ponyeo {
                 }
             }
             public void HideKeys()=>row.gameObject.SetActive(false);
-            public void Dispose(){Destroy(root);Destroy(font);}
+            public void Dispose(){Destroy(root);}
         }
     }
 }

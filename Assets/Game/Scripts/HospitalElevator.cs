@@ -31,8 +31,7 @@ namespace Ponyeo {
             var header=ward.Cast<Transform>().First(x=>x.name=="IntakeHeader"&&
                 x.localPosition.x>15&&Mathf.Abs(x.localPosition.z-hall)<.03f);
             Instantiate(header,lobby,false);
-            var font=sceneAssets.Own(Font.CreateDynamicFontFromOSFont(
-                new[]{"Malgun Gothic","Noto Sans CJK KR","Apple SD Gothic Neo","Arial"},96));
+            var font=GameFonts.Current;
             RectTransform Display(Transform floor,Vector3 at){
                 var canvas=new GameObject("Lift signage",typeof(RectTransform),typeof(Canvas)).GetComponent<Canvas>();
                 canvas.renderMode=RenderMode.WorldSpace;
@@ -53,14 +52,14 @@ namespace Ponyeo {
                 text.alignment=TextAnchor.MiddleCenter;
                 text.color=color;
                 text.raycastTarget=false;
-                text.text=value;
+                text.text=GameText.T(value);
                 return text;
             }
             // Match the lettering on the inset face of the 2F sign.
             var sign=Display(lobby,header.localPosition+new Vector3(-.021f,.264f,0));
             var ink=new Color32(76,65,44,255);
             Label(sign,"1F",-616,22,143,ink);
-            Label(sign,"│",-430,0,250,ink);
+            Label(sign,"|",-430,0,250,ink);
             Label(sign,"승강기",135,22,195,ink);
             Label(sign,"MYEONGSUK  /  GENERAL HOSPITAL",135,-126,45,ink);
             var indicator=Display(ward,location+new Vector3(-.060f,2.409f,0));

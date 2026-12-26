@@ -35,7 +35,8 @@ namespace Ponyeo {
         const string rustyKeyName="두껍게 녹슨 열쇠",cleanKeyName="제2 진료실 열쇠";
         const string badgeName="피가 묻은 사원증",parkBadgeName="박정호의 사원증";
         const string torchName="손전등",crowbarName="깨살 1호",cuttersName="깨살 3호";
-        readonly Queue<(GUIContent name,GUIContent suffix,Texture2D icon,Rect uv,bool pawn,RecordId? record)> acquisitions=new();
+        readonly Queue<(GUIContent name,GUIContent suffix,Texture2D icon,Rect uv,bool pawn,RecordId? record,int amount,string unit)> acquisitions=new();
+        readonly GUIContent localizedPickup=new();
         float acquisitionElapsed;
         int acquisitionFrame=-1;
         Texture2D acquisitionFade;
@@ -45,13 +46,13 @@ namespace Ponyeo {
             var item=InventoryItem(view);
             PlayPickupSound();
             string unit=view==ItemView.Cheese?"알":"개";
-            NotifyAcquisition(amount>0?$"{item.name} {amount}{unit}":item.name,item.icon,item.uv,view==ItemView.Pawn);
+            NotifyAcquisition(item.name,item.icon,item.uv,view==ItemView.Pawn,amount:amount,unit:unit);
         }
 
-        void NotifyAcquisition(string itemName,Texture2D icon,Rect uv,bool pawn=false,RecordId? record=null){
-            char last=itemName[itemName.Length-1];
+        void NotifyAcquisition(string itemName,Texture2D icon,Rect uv,bool pawn=false,RecordId? record=null,int amount=0,string unit=null){
+            char last=amount>0?unit[0]:itemName[itemName.Length-1];
             bool finalConsonant=last>='가'&&last<='힣'&&(last-'가')%28!=0;
-            acquisitions.Enqueue((new GUIContent(itemName),new GUIContent(finalConsonant?"을 획득했다.":"를 획득했다."),icon,uv,pawn,record));
+            acquisitions.Enqueue((new GUIContent(itemName),new GUIContent(finalConsonant?"을 획득했다.":"를 획득했다."),icon,uv,pawn,record,amount,unit));
         }
 
         void PrepareAcquisition(){
@@ -68,7 +69,7 @@ namespace Ponyeo {
             }
             if(pickupText!=null)return;
             pickupText=new GUIStyle(style){
-                font=Resources.Load<Font>("Pretendard-Medium"),fontSize=19,
+                font=GameFonts.Current,fontSize=19,
                 padding=new RectOffset(),wordWrap=false,alignment=TextAnchor.MiddleCenter
             };
             pickupName=new GUIStyle(pickupText){fontSize=21,fontStyle=FontStyle.Bold};
@@ -99,6 +100,15 @@ namespace Ponyeo {
             if(alpha<=0)return;
             GUI.color=GUI.contentColor=Color.white;
             var notice=acquisitions.Peek();
+            if(notice.record.HasValue)notice.name.text=RecordName(notice.record.Value);
+            if(GameText.Language!=0){
+                localizedPickup.text=GameText.Format("ui.acquired",GameText.T(notice.name.text)+(notice.amount>0?$" × {notice.amount}":""));
+                notice.name=localizedPickup;
+                notice.suffix=GUIContent.none;
+            }else if(notice.amount>0){
+                localizedPickup.text=$"{notice.name.text} {notice.amount}{notice.unit}";
+                notice.name=localizedPickup;
+            }
             float textWidth=Mathf.Ceil(pickupName.CalcSize(notice.name).x);
             const float iconSize=46,gap=12;
             float suffixWidth=Mathf.Ceil(pickupText.CalcSize(notice.suffix).x);
@@ -128,12 +138,14 @@ namespace Ponyeo {
             OptionText(new Rect(x,top,textWidth,bar.height),notice.name.text,pickupName,rose);
             OptionText(new Rect(x+textWidth,top,suffixWidth,bar.height),notice.suffix.text,pickupText,Color.white);
 
-            var key=new Rect(580,bar.yMax+15,45,28);
+            string inventoryText=GameText.Get("ui.inventory");
+            float labelWidth=GameText.Language==0?65:Mathf.Ceil(pickupHint.CalcSize(new GUIContent(inventoryText)).x)+6;
+            var key=new Rect(640-(55+labelWidth)*.5f,bar.yMax+15,45,28);
             GUI.contentColor=new Color(1,1,1,hintAlpha);
             DrawKeycap(key,"TAB",15,hintAlpha);
-            var hint=new Rect(key.xMax+10,key.y,65,key.height);
-            OptionText(new Rect(hint.x+1,hint.y+2,hint.width,hint.height),"인벤토리",pickupHint,Color.black);
-            OptionText(hint,"인벤토리",pickupHint,Color.white);
+            var hint=new Rect(key.xMax+10,key.y,labelWidth,key.height);
+            OptionText(new Rect(hint.x+1,hint.y+2,hint.width,hint.height),inventoryText,pickupHint,Color.black);
+            OptionText(hint,inventoryText,pickupHint,Color.white);
 
             GUI.contentColor=Color.white;
         }
@@ -180,7 +192,7 @@ namespace Ponyeo {
                 ItemView.Badge=>(badgeName,badgeArt,badgeFront,view),
                 ItemView.ParkBadge=>(parkBadgeName,parkArt,badgeFront,view),
                 ItemView.Fuse=>("퓨즈",Resources.Load<Texture2D>("Doors/FuseIcon"),full,view),
-                ItemView.Map=>(level==1?"명숙 병원 2F 약도":firstFloorMapName,CurrentPlan,full,view),
+                ItemView.Map=>(level==1?GameText.Get("map.ward.item"):firstFloorMapName,CurrentPlan,full,view),
                 ItemView.Torch=>(torchName,player.toolbelt,new Rect(0,0,1f/3,1),view),
                 ItemView.Crowbar=>(crowbarName,player.toolbelt,new Rect(1f/3,0,1f/3,1),view),
                 ItemView.Cutters=>(cuttersName,player.toolbelt,new Rect(2f/3,0,1f/3,1),view),
@@ -263,6 +275,7 @@ namespace Ponyeo {
                     recordLetterOpen=false;
                     return true;
                 }
+                if(GameText.Language!=0)ScrollText(k,readingLimit);
                 if(!toggle)return true;
             }
             if(inventoryMapOpen&&HandleMapInput(k)){
@@ -348,6 +361,8 @@ namespace Ponyeo {
                 ItemView.Cheese=>"내 삶의 원동력, 인생의 동반자! 치즈야.\n가장 좋아하는 음식 중 하나라구.",
                 ItemView.CleanExamKey=>"두꺼운 녹이 벗겨진 열쇠야.\n숫자 2가 선명하게 보여.",
                 ItemView.RustyExamKey=>"\"2\" 라고 적힌걸 보니, 제2 진료실의 열쇠 같다.\n녹이 많이 슬어서 그냥 사용했다간\n부러질 것 같아.",
+                ItemView.Map when level==1&&GameText.Language!=0=>GameText.Get("map.ward.description"),
+                ItemView.Map when GameText.Language!=0=>GameText.Format("map.floor.description",level+1),
                 ItemView.Map=>$"{level+1}층의 약도야.\n특이사항이 있으면 직접 마커로 표시할게.",
                 ItemView.Chip when chipState==ChipState.Identified=>"체스 게임의 룩 문양이 그려져 있어.\n사실 체스 잘 몰라, 헤헷.",
                 ItemView.Chip=>"피가 묻어있어.\n어디에 쓰는걸까?",
@@ -364,16 +379,16 @@ namespace Ponyeo {
             itemTitle??=new GUIStyle(style){fontSize=31,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft};
             itemBody??=new GUIStyle(style){fontSize=21,alignment=TextAnchor.UpperLeft,wordWrap=true};
             const float left=748,width=462;
-            GUI.Label(new Rect(left,252,width,54),item.name,itemTitle);
+            HospitalHud.Label(new Rect(left,252,width,54),item.name,itemTitle);
             if(item.view is ItemView.Cheese or ItemView.Fuse)
                 SafeText(new Rect(left+width-72,252,72,54),$"× {(item.view==ItemView.Fuse?fuseCount:cheeseCount)}",23,Color.white);
             SafeRect(new Rect(left+3,321,width-6,1),new Color(1,1,1,.55f));
             if(description==null)return;
             var body=new Rect(left,348,width,170);
             GUI.color=new Color(0,0,0,.85f);
-            GUI.Label(new Rect(body.x+1,body.y+2,width,body.height),description,itemBody);
+            HospitalHud.Label(new Rect(body.x+1,body.y+2,width,body.height),description,itemBody);
             GUI.color=new Color(.92f,.94f,.95f);
-            GUI.Label(body,description,itemBody);
+            HospitalHud.Label(body,description,itemBody);
             GUI.color=Color.white;
         }
 
@@ -445,7 +460,7 @@ namespace Ponyeo {
                 }
                 if(GUI.Button(new Rect(1014,108,44,48),"‹",style))ChangeInventoryPage(-1);
                 if(GUI.Button(new Rect(1149,108,44,48),"›",style))ChangeInventoryPage(1);
-                GUI.Label(new Rect(1058,108,91,48),$"{1+selectedItem/itemsPerPage} / {1+(inventory.Count-1)/itemsPerPage}",style);
+                HospitalHud.Label(new Rect(1058,108,91,48),$"{1+selectedItem/itemsPerPage} / {1+(inventory.Count-1)/itemsPerPage}",style);
             }
             int first=selectedItem/itemsPerPage*itemsPerPage;
             bool moved=e.mousePosition!=inventoryPointer;

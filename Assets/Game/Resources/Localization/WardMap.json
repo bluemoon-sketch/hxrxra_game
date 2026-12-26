@@ -1,0 +1,26 @@
+{
+  "entries": [
+    {"id":"map.ward.title","ko":"명숙 종합병원  /  2층 안내도","en":"Myeongsuk General Hospital  /  2F","fr":"Hôpital général Myeongsuk  /  Niveau 2","it":"Ospedale generale Myeongsuk  /  Piano 2","de":"Klinikum Myeongsuk  /  Ebene 2","esES":"Hospital General Myeongsuk  /  Planta 2","ja":"ミョンスク総合病院  /  2階案内図","zhHans":"明淑综合医院  /  二楼导览图","zhHant":"明淑綜合醫院  /  二樓導覽圖"},
+    {"id":"map.ward.item","ko":"명숙 병원 2F 약도","en":"Myeongsuk Hospital 2F map","fr":"Plan du niveau 2","it":"Mappa del piano 2","de":"Klinikplan Ebene 2","esES":"Plano de la planta 2","ja":"ミョンスク病院 2階地図","zhHans":"明淑医院二楼地图","zhHant":"明淑醫院二樓地圖"},
+    {"id":"map.ward.description","ko":"2층의 약도야. 특이사항이 있으면 직접 마커로 표시할게.","en":"A map of the second floor. I’ll mark anything unusual.","fr":"Le plan du niveau 2. Je vais noter tout ce qui sort de l’ordinaire.","it":"La mappa del piano 2. Segnerò tutto quello che mi sembra strano.","de":"Der Plan von Ebene 2. Alles Auffällige markiere ich selbst.","esES":"El plano de la planta 2. Marcaré lo que me llame la atención.","ja":"2階の地図だよ。気になることがあったら書き込むね。","zhHans":"这是二楼地图。有特别的地方我会标出来。","zhHant":"這是二樓地圖。有特別的地方我會標出來。"},
+    {"id":"map.ward.stairs","ko":"계단","en":"Stairs","fr":"Escalier","it":"Scale","de":"Treppe","esES":"Escaleras","ja":"階段","zhHans":"楼梯","zhHant":"樓梯"},
+    {"id":"map.ward.pediatrics","ko":"소아청소년과","en":"Pediatrics","fr":"Pédiatrie","it":"Pediatria","de":"Pädiatrie","esES":"Pediatría","ja":"小児科","zhHans":"儿科","zhHant":"兒科"},
+    {"id":"map.ward.internal","ko":"내과","en":"Internal\nMedicine","fr":"Médecine\ninterne","it":"Medicina\ninterna","de":"Innere\nMedizin","esES":"Medicina\ninterna","ja":"内科","zhHans":"内科","zhHant":"內科"},
+    {"id":"map.ward.neuro","ko":"신경과","en":"Neurology","fr":"Neurologie","it":"Neurologia","de":"Neurologie","esES":"Neurología","ja":"神経内科","zhHans":"神经内科","zhHant":"神經內科"},
+    {"id":"map.ward.thoracic","ko":"흉부외과","en":"Thoracic\nSurgery","fr":"Chirurgie\nthoracique","it":"Chirurgia\ntoracica","de":"Thorax-\nchirurgie","esES":"Cirugía\ntorácica","ja":"胸部外科","zhHans":"胸外科","zhHant":"胸腔外科"},
+    {"id":"map.ward.ct","ko":"CT실","en":"CT","fr":"Scanner","it":"TC","de":"CT","esES":"TAC","ja":"CT室","zhHans":"CT室","zhHant":"電腦斷層室"},
+    {"id":"map.ward.ultrasound","ko":"초음파실","en":"Ultrasound","fr":"Échographie","it":"Ecografia","de":"Ultraschall","esES":"Ecografía","ja":"超音波室","zhHans":"超声室","zhHant":"超音波室"},
+    {"id":"map.ward.blood","ko":"채혈실","en":"Blood\nDraw","fr":"Prélève-\nments","it":"Prelievi","de":"Blut-\nentnahme","esES":"Extrac-\nciones","ja":"採血室","zhHans":"采血室","zhHant":"抽血室"},
+    {"id":"map.ward.ortho","ko":"정형외과","en":"Orthopedics","fr":"Orthopédie","it":"Ortopedia","de":"Orthopädie","esES":"Trauma-\ntología","ja":"整形外科","zhHans":"骨科","zhHant":"骨科"},
+    {"id":"map.ward.scopeOne","ko":"제1내시경실","en":"Endoscopy\n1","fr":"Endoscopie\n1","it":"Endoscopia\n1","de":"Endoskopie\n1","esES":"Endoscopia\n1","ja":"第1内視鏡室","zhHans":"内镜室1","zhHant":"內視鏡室1"},
+    {"id":"map.ward.scopeTwo","ko":"제2내시경실","en":"Endoscopy\n2","fr":"Endoscopie\n2","it":"Endoscopia\n2","de":"Endoskopie\n2","esES":"Endoscopia\n2","ja":"第2内視鏡室","zhHans":"内镜室2","zhHant":"內視鏡室2"},
+    {"id":"map.ward.surgery","ko":"중앙수술실","en":"Main OR","fr":"Bloc central","it":"Sala operatoria\ncentrale","de":"Zentral-OP","esES":"Quirófano\ncentral","ja":"中央手術室","zhHans":"中心手术室","zhHant":"中央手術室"},
+    {"id":"map.ward.recovery","ko":"내시경 회복실","en":"Endoscopy Recovery","fr":"Salle de réveil","it":"Sala risveglio","de":"Aufwachraum","esES":"Recuperación","ja":"内視鏡回復室","zhHans":"内镜恢复室","zhHant":"內視鏡恢復室"},
+    {"id":"map.ward.dressing","ko":"탈의실","en":"Changing\nRoom","fr":"Vestiaire","it":"Spogliatoio","de":"Umkleide","esES":"Vestuarios","ja":"更衣室","zhHans":"更衣室","zhHant":"更衣室"},
+    {"id":"map.ward.lung","ko":"폐기능검사실","en":"Lung Function","fr":"Fonction\npulmonaire","it":"Funzionalità\npolmonare","de":"Lungenfunktion","esES":"Función\npulmonar","ja":"肺機能検査室","zhHans":"肺功能室","zhHant":"肺功能室"},
+    {"id":"map.ward.women","ko":"여자 화장실","en":"Women’s WC","fr":"WC femmes","it":"WC donne","de":"Damen-WC","esES":"Aseo mujeres","ja":"女子トイレ","zhHans":"女洗手间","zhHant":"女洗手間"},
+    {"id":"map.ward.men","ko":"남자 화장실","en":"Men’s WC","fr":"WC hommes","it":"WC uomini","de":"Herren-WC","esES":"Aseo hombres","ja":"男子トイレ","zhHans":"男洗手间","zhHant":"男洗手間"},
+    {"id":"map.ward.treatment","ko":"처치실","en":"Treatment","fr":"Soins","it":"Cure","de":"Behandlung","esES":"Curas","ja":"処置室","zhHans":"处置室","zhHant":"處置室"},
+    {"id":"map.ward.film","ko":"특수촬영실","en":"Special\nImaging","fr":"Imagerie\nspéciale","it":"Radiologia\nspeciale","de":"Spezial-\naufnahmen","esES":"Radiología\nespecial","ja":"特殊撮影室","zhHans":"特殊摄影室","zhHant":"特殊攝影室"}
+  ]
+}

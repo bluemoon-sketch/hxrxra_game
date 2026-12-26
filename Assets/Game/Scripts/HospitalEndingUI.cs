@@ -25,8 +25,8 @@ namespace Ponyeo {
             if(Event.current.type==EventType.Repaint){
                 // A loaded game can skip the opening title entirely.
                 EnsureTitleFont();
-                endingHeading??=new GUIStyle(style){font=titleFont,fontSize=82,wordWrap=false};
-                endingName??=new GUIStyle(style){font=titleFont,fontSize=21,wordWrap=false};
+                endingHeading??=new GUIStyle(style){font=DisplayFont,fontSize=82,wordWrap=false};
+                endingName??=new GUIStyle(style){font=DisplayFont,fontSize=21,wordWrap=false};
                 float cover=Mathf.SmoothStep(0,1,t*2.2f);
                 SafeRect(uiBounds,new Color(.016f,.023f,.031f,cover));
                 if(pauseArt){

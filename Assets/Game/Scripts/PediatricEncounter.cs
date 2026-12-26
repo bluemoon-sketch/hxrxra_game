@@ -102,7 +102,7 @@ namespace Ponyeo {
                 rect.sizeDelta=Vector2.one*166;
             }else{
                 var bubble=rect.gameObject.AddComponent<RawImage>();
-                bubble.texture=sticker;
+                bubble.texture=localizedPrint.Read(sticker);
                 aspect=(float)sticker.width/sticker.height;
                 rect.sizeDelta=new Vector2(178,178/aspect);
             }

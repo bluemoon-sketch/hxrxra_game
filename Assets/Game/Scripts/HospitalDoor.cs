@@ -214,7 +214,7 @@ namespace Ponyeo {
             var button=escape?new Rect(1000,615,240,38):new Rect(512,614,256,64);
             GUI.color=Color.white;
             var font=escape?(cancelLabel??=InteractionLabel(17)):(actionLabel??=InteractionLabel(24));
-            actionText.text=label;
+            actionText.text=GameText.T(label);
             var textRect=InteractionTextRect(font,actionText,button.center,escape?10:20,escape);
             GUI.Label(textRect,actionText,font);
             // Placement cancellation is handled by NeuroChoiceInput, without a mouse hit area.
@@ -246,7 +246,7 @@ namespace Ponyeo {
                 _=>throw new System.ArgumentOutOfRangeException(nameof(action))
             };
             keyText??=InteractionLabel(26);
-            promptText.text=label;
+            promptText.text=GameText.T(label);
             var textRect=InteractionTextRect(keyText,promptText,new Vector2(640,centerY),10);
             var shadow=textRect;
             shadow.position+=new Vector2(1,2);
@@ -332,6 +332,10 @@ namespace Ponyeo {
         void HandleDoor(HospitalDoor choice,bool use){
             var pos=player.transform.position;
             canOpen=true;
+            if(BlockedByIV(choice)){
+                if(use)opening.Begin(player,ArrivalDialogue.Scene.ClearIVHall);
+                return;
+            }
             if(NeuroLocked(choice)){
                 knownLock=true;
                 if(use)doorAudio.Locked(cues,choice);

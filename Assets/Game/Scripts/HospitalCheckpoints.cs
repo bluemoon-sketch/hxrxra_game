@@ -121,6 +121,7 @@ namespace Ponyeo {
             var local=floors[level].transform.InverseTransformPoint(player.transform.position);
             bool namedRoom=id is Checkpoint.Storage or Checkpoint.Generator or Checkpoint.Neurology||Checkpoint.HasScopeRoute(id);
             progress.location=namedRoom?LegacySaveLocation(id):MapLocation(level,local);
+            progress.locationId=GameText.LocationId(progress.location);
             progress.savedAt=System.DateTime.Now.ToString("yy/MM/dd HH:mm",System.Globalization.CultureInfo.InvariantCulture);
             progress.checkpoint=id;
             session.MarkChanged();

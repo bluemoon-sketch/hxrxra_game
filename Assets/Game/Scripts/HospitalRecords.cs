@@ -105,10 +105,10 @@ namespace Ponyeo {
             if(lab.Marked(1)&&!records.Contains(RecordId.Study))records.Add(RecordId.Study);
         }
 
-        static string RecordName(RecordId id)=>id switch{
+        static string RecordName(RecordId id)=>GameText.T(id switch{
             RecordId.TrialRecruitment=>"임상시험 참여자 모집",
             RecordId.VisitingNotice=>"보호자 면회 제한 안내",
-            RecordId.MissingSuhyeon=>"김수현 실종 전단지",
+            RecordId.MissingSuhyeon=>GameText.Get("record.flyer.name"),
             RecordId.ParkJournal=>"박정호의 수기",
             RecordId.RoomOrder=>"서형철의 수기",
             RecordId.LeeDraft=>"이승민의 편지 초안",
@@ -117,13 +117,13 @@ namespace Ponyeo {
             RecordId.Study=>labTitles[1],
             RecordId.Appeal=>"서종현의 이메일 사본",
             RecordId.DutyLog=>"당직 일지",
-            RecordId.GuardPhoto=>"경비실 당직표 사진",
-            RecordId.MedicineMemo=>"약 이름이 적힌 쪽지",
+            RecordId.GuardPhoto=>GameText.Get("record.guard.name"),
+            RecordId.MedicineMemo=>GameText.Get("record.memo.name"),
             RecordId.PharmacyNote=>"약국 쪽지",
             RecordId.TrialReport=>"무단 임상시험 신고서",
             RecordId.SurgeonNotice=>"강현석 과장 부임 안내",
             _=>throw new System.ArgumentOutOfRangeException(nameof(id))
-        };
+        });
 
         Transform PlaceSheet(Transform parent,string name,Texture2D art,float yaw){
             var sheet=new GameObject(name).transform;
@@ -290,7 +290,7 @@ namespace Ponyeo {
             RecordId.MissingSuhyeon=>WardArt(ref missingSuhyeon,"MissingSuhyeon"),
             RecordId.DutyLog=>dutyArt,
             RecordId.GuardPhoto=>rosterArt,
-            RecordId.MedicineMemo=>medicineMemo,
+            RecordId.MedicineMemo=>GameText.Language==0?localizedPrint.Read(medicineMemo):medicineMemo,
             RecordId.PharmacyNote=>pharmacyNoteArt,
             RecordId.TrialReport=>trialReport,
             RecordId.Appeal=>appealArt,
@@ -394,7 +394,7 @@ namespace Ponyeo {
             void Line(float x,float y,string text,int size,Color color){
                 orderInk.fontSize=size;
                 GUI.color=color;
-                GUI.Label(new Rect(x,y-scroll,800-x-46,36),text,orderInk);
+                HospitalHud.Label(new Rect(x,y-scroll,800-x-46,36),text,orderInk);
             }
             var ink=new Color(.075f,.14f,.23f);
             var green=new Color(.07f,.24f,.22f);
@@ -476,7 +476,7 @@ namespace Ponyeo {
         void OpenRecord(){
             if(records.Count==0)return;
             var id=RecordAt(selectedRecord);
-            if(id==RecordId.Letter)recordLetterOpen=true;
+            if(id==RecordId.Letter){pageScroll=0;recordLetterOpen=true;}
             else if((id is RecordId.ParkJournal or RecordId.RoomOrder or RecordId.LeeDraft)||SheetArt(id)){
                 pageScroll=0;
                 openSheet=id;
@@ -512,6 +512,7 @@ namespace Ponyeo {
             float x=86;
             void Tab(InventoryTab tab,string label){
                 float width=tab==InventoryTab.Gallery?130:86;
+                if(GameText.Language!=0)width=Mathf.Max(width,inventoryTabLabel.CalcSize(new GUIContent(label)).x+8);
                 var rect=new Rect(x,103,width+labelOffset,58);
                 x=rect.xMax+40;
                 bool active=inventoryTab==tab;
@@ -523,36 +524,54 @@ namespace Ponyeo {
                     GUI.DrawTextureWithTexCoords(icon,inventoryTabIcons,new Rect((int)tab*.25f,0,.25f,1));
                 }
                 GUI.color=active?Color.white:tint;
-                GUI.Label(new Rect(rect.x+labelOffset,rect.y,width,rect.height),label,inventoryTabLabel);
+                HospitalHud.Label(new Rect(rect.x+labelOffset,rect.y,width,rect.height),label,inventoryTabLabel);
                 GUI.color=Color.white;
                 if(active)DrawMenuBrush(new Rect(rect.x-3,rect.yMax-3.5f,labelOffset+width*labelScale+6,12));
                 if(GUI.Button(rect,GUIContent.none,GUIStyle.none))SelectInventoryTab(tab);
             }
-            if(scopeView!=ScopeView.Pin)Tab(InventoryTab.Items,"물품");
-            Tab(InventoryTab.Records,"기록");
+            if(scopeView!=ScopeView.Pin)Tab(InventoryTab.Items,GameText.Get("ui.items"));
+            Tab(InventoryTab.Records,GameText.Get("ui.records"));
             if(scopeView==ScopeView.Pin)return;
-            Tab(InventoryTab.Keys,"열쇠");
-            Tab(InventoryTab.Gallery,"갤러리");
+            Tab(InventoryTab.Keys,GameText.Get("ui.keys"));
+            Tab(InventoryTab.Gallery,GameText.Get("ui.gallery"));
         }
 
         void UpdateOpenSheet(Keyboard k){
             if(BackPressed(k))CloseSheet();
-            else if(openSheet==RecordId.MissingSuhyeon)ScrollText(k,FlyerHeight-FlyerWindow);
+            else if(openSheet==RecordId.MissingSuhyeon)ScrollText(k,GameText.Language==0?FlyerHeight-FlyerWindow:flyerScrollLimit);
+            else if(HasReading(openSheet.Value))ScrollText(k,readingLimit);
             else if(openSheet==RecordId.TrialReport)ScrollReadingPage(k,trialReport);
             else if(openSheet is RecordId.ParkJournal or RecordId.RoomOrder or RecordId.LeeDraft)ScrollReadingPage(k);
         }
 
         void DrawOpenSheet(){
             SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
-            if(openSheet==RecordId.TrialReport)DrawReadingPage(trialReport);
+            if(DrawTranslatedRecord(openSheet.Value)){DrawSafeExit();return;}
+            if(GameText.Language!=0&&openSheet is RecordId.GuardPhoto or RecordId.MedicineMemo){
+                var original=SheetArt(openSheet.Value);
+                bool wide=openSheet==RecordId.GuardPhoto;
+                GUI.DrawTexture(wide?new Rect(30,93,443,565):new Rect(132,40,448,640),original,ScaleMode.ScaleToFit);
+                GUI.DrawTexture(wide?new Rect(496,93,754,565):new Rect(612,40,448,640),localizedPrint.Read(original),ScaleMode.ScaleToFit);
+            }
+            else if(GameText.Language!=0&&openSheet==RecordId.MissingSuhyeon)
+                GUI.DrawTexture(new Rect(64,35,470,650),SheetArt(openSheet.Value),ScaleMode.ScaleToFit);
+            else if(openSheet==RecordId.TrialReport)DrawReadingPage(trialReport);
             else if(openSheet is RecordId.ParkJournal or RecordId.RoomOrder or RecordId.LeeDraft)DrawReadingPage();
             else if(openSheet==RecordId.SurgeonNotice)DrawSurgeonNotice();
             else if(openSheet==RecordId.ChildDrawing)GUI.DrawTexture(new Rect(160,40,960,640),ChildDrawing,ScaleMode.ScaleToFit);
-            else if(openSheet==RecordId.FigureBook)GUI.DrawTexture(new Rect(148,32,984,656),figurePage,ScaleMode.ScaleToFit);
+            else if(openSheet==RecordId.FigureBook){
+                GUI.DrawTexture(new Rect(148,32,984,656),figurePage,ScaleMode.ScaleToFit);
+                DrawSketchCaption(figurePage.name switch{
+                    "TraitorSketch"=>"배신자를 찾아!","ScapegoatSketch"=>"희생양을 찾아!",_=>"나를 찾아 봐!"
+                });
+            }
             else if(openSheet==RecordId.GuardPhoto)GUI.DrawTexture(new Rect(160,44,960,640),rosterArt,ScaleMode.ScaleToFit);
             else GUI.DrawTexture(new Rect(350,12,580,696),SheetArt(openSheet.Value),ScaleMode.ScaleToFit);
             var exit=DrawSafeExit();
-            if(openSheet==RecordId.MissingSuhyeon)DrawMissingFlyerText(exit);
+            if(openSheet==RecordId.MissingSuhyeon){
+                if(GameText.Language==0)DrawMissingFlyerText(exit);
+                else DrawTranslatedFlyer();
+            }
         }
 
         static readonly string[] flyerLines={
@@ -563,6 +582,46 @@ namespace Ponyeo {
             "사소한 정보라도 좋습니다.", "목격하신 분은 꼭", "연락 부탁드립니다.", "",
             "원내 무단 게시물 금지.", "즉시 철거 바랍니다."
         };
+        float flyerScrollLimit;
+        static readonly string[] translatedFlyer={
+            "record.flyer.person","record.flyer.visit","record.flyer.last",
+            "record.flyer.appearance","record.flyer.plea","record.flyer.warning"
+        };
+        readonly float[] paragraphHeights=new float[translatedFlyer.Length];
+        readonly GUIContent flyerMeasure=new();
+        void DrawTranslatedFlyer(){
+            flyerText??=new GUIStyle(style){font=GameFonts.Current,fontSize=21,padding=new RectOffset()};
+            flyerHeading??=new GUIStyle(flyerText){fontStyle=FontStyle.Bold};
+            flyerText.wordWrap=flyerHeading.wordWrap=true;
+            flyerText.alignment=flyerHeading.alignment=TextAnchor.UpperLeft;
+            flyerHeading.fontSize=29;
+            var view=new Rect(584,161,588,498);
+            OptionText(new Rect(view.x,85,view.width,66),GameText.Get("record.flyer.title"),flyerHeading,Color.white);
+            SafeRect(new Rect(view.x,138,view.width,1),silverRule);
+            flyerHeading.fontSize=24;
+            float total=0;
+            for(int i=0;i<translatedFlyer.Length;i++){
+                flyerMeasure.text=GameText.Get(translatedFlyer[i]);
+                paragraphHeights[i]=Mathf.Ceil((i==0?flyerHeading:flyerText).CalcHeight(flyerMeasure,view.width))+4;
+                total+=paragraphHeights[i]+(i==0?0:16);
+            }
+            flyerScrollLimit=Mathf.Max(0,total-view.height);
+            if(Event.current.type==EventType.ScrollWheel&&flyerScrollLimit>0){
+                pageScroll+=Event.current.delta.y*FlyerLine;
+                Event.current.Use();
+            }
+            pageScroll=DrawPageScroll(new Rect(view.xMax+12,view.y,27,view.height),pageScroll,total);
+            GUI.BeginGroup(view);
+            float y=-pageScroll;
+            for(int i=0;i<translatedFlyer.Length;i++){
+                bool warning=i==translatedFlyer.Length-1;
+                if(warning)SafeRect(new Rect(0,y-9,view.width,1),silverRule);
+                OptionText(new Rect(0,y,view.width,paragraphHeights[i]),GameText.Get(translatedFlyer[i]),
+                    i==0?flyerHeading:flyerText,warning?rose:Color.white);
+                y+=paragraphHeights[i]+16;
+            }
+            GUI.EndGroup();
+        }
         const float FlyerWindow=420,FlyerLine=32,FlyerGap=18;
         static float FlyerHeight{
             get{
@@ -574,7 +633,7 @@ namespace Ponyeo {
         [System.NonSerialized] GUIStyle flyerHeading,flyerText;
         void DrawMissingFlyerText(Rect exit){
             flyerText??=new GUIStyle(style){
-                font=Resources.Load<Font>("Pretendard-Medium"),fontSize=21,padding=new RectOffset(),
+                font=GameFonts.Current,fontSize=21,padding=new RectOffset(),
                 alignment=TextAnchor.MiddleLeft,wordWrap=false
             };
             flyerHeading??=new GUIStyle(flyerText){fontSize=25,fontStyle=FontStyle.Bold};
@@ -639,20 +698,25 @@ namespace Ponyeo {
                 if(active)SafeRect(new Rect(row.x,row.y,4,row.height),rose);
                 else SafeRect(new Rect(row.x,row.yMax,list.width,1),new Color(.69f,.76f,.81f,.22f));
                 GUI.color=active?rose:Color.white;
-                GUI.Label(row,RecordName(RecordAt(i)),recordLabel);
+                HospitalHud.Label(row,RecordName(RecordAt(i)),recordLabel);
                 GUI.color=Color.white;
                 if(GUI.Button(row,GUIContent.none,GUIStyle.none))selectedRecord=i;
             }
 
             var preview=new Rect(773,125,348,348*pageHeight/800);
-            if(GUI.Button(preview,GUIContent.none,GUIStyle.none)||DrawActionButton("상세보기"))OpenRecord();
+            if(GUI.Button(preview,GUIContent.none,GUIStyle.none)||DrawActionButton(GameText.Get("ui.details")))OpenRecord();
             if(e.type!=EventType.Repaint)return;
             DrawRecordPreview(RecordAt(selectedRecord),preview);
         }
 
         void DrawRecordPreview(RecordId id,Rect preview){
             if(id==RecordId.Letter)GUI.DrawTexture(preview,letter,ScaleMode.ScaleToFit);
-            else if(SheetArt(id) is Texture2D art)GUI.DrawTexture(preview,art,ScaleMode.ScaleToFit);
+            else if(SheetArt(id) is Texture2D art)GUI.DrawTexture(preview,localizedPrint.Read(art),ScaleMode.ScaleToFit);
+            else if(HasReading(id)){
+                GUI.DrawTexture(preview,labPaper,ScaleMode.ScaleToFit);
+                SafeText(new Rect(preview.x+preview.width*.17f,preview.y,preview.width*.66f,preview.height),
+                    RecordName(id),Mathf.Max(1,(int)(preview.width*.07f)),new Color(.07f,.19f,.21f));
+            }
             else{
                 var previous=GUI.matrix;
                 float scale=preview.width/800;

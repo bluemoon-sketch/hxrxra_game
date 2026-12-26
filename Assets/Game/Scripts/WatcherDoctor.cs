@@ -459,13 +459,13 @@ namespace Ponyeo {
             panel.localScale=Vector3.one*.0003f;
             panel.sizeDelta=new Vector2(390,160);
             var ink=tag.AddComponent<UnityEngine.UI.Text>();
-            ink.font=Resources.Load<Font>("Pretendard-Medium");
+            ink.font=GameFonts.Current;
             ink.fontSize=116;
             ink.fontStyle=FontStyle.Bold;
             ink.alignment=TextAnchor.MiddleCenter;
             ink.color=new Color32(8,10,11,255);
             ink.raycastTarget=false;
-            ink.text="서형철";
+            ink.text=GameText.T("서형철");
         }
 
         void OnEnable(){
@@ -640,36 +640,25 @@ namespace Ponyeo {
             sampledWalk=gait;
             tucked=DoorTuck();
             if(tucked<=0)return;
-            // Pivot above the pelvis, keeping planted feet, facial tilt and the
-            // listening grip intact. Fold the elbow across the coat.
+            // Pivot above the pelvis, keeping the feet planted and the facial tilt intact.
             var basis=transform.rotation;
             var gaze=head.rotation;
-            var grip=rightHand.rotation;
             var pivot=hip.position;
             // Pull back before rolling sideways, so the base of the neck
             // also clears a panel approaching from the opposite side.
             var tilt=Quaternion.Euler(-18*tucked,-17*tucked,14*tucked*tucked);
             var lean=basis*tilt*Quaternion.Inverse(basis);
             chest.SetPositionAndRotation(pivot+lean*(chest.position-pivot),lean*chest.rotation);
-            void Aim(Transform tip,Vector3 direction){
-                var bone=tip.parent;
-                var turn=Quaternion.FromToRotation(tip.position-bone.position,direction);
-                bone.rotation=Quaternion.Slerp(Quaternion.identity,turn,tucked)*bone.rotation;
-            }
-            Aim(head,basis*new Vector3(.12f,.31f,-.026f));
+            var turn=Quaternion.FromToRotation(head.position-neck.position,basis*new Vector3(.12f,.31f,-.026f));
+            neck.rotation=Quaternion.Slerp(Quaternion.identity,turn,tucked)*neck.rotation;
             head.rotation=Quaternion.AngleAxis(-13*tucked,transform.up)*gaze;
             var elbow=rightHand.parent;
             var shoulder=elbow.parent;
-            var upper=basis*new Vector3(.111f,-.313f,-.274f);
-            var lower=basis*new Vector3(-.10f,.14f,.277f);
-            // Share the twist between shoulder and elbow so the cuff stays open.
-            var bend=Quaternion.LookRotation(upper,lower)*
-                Quaternion.Inverse(Quaternion.LookRotation(elbow.position-shoulder.position,rightHand.position-elbow.position));
-            shoulder.rotation=Quaternion.Slerp(Quaternion.identity,bend,tucked*.48f)*shoulder.rotation;
-            Aim(elbow,upper);
-            Aim(rightHand,lower);
-            rightHand.rotation=basis*Quaternion.Slerp(Quaternion.identity,Quaternion.Euler(6,-18,0),tucked)*
-                Quaternion.Inverse(basis)*grip;
+            // Lower the listening hand alongside the coat. Let the wrist follow
+            // the forearm so the cuff doesn't twist against the turning chest.
+            shoulder.localRotation=Quaternion.Slerp(shoulder.localRotation,Quaternion.Euler(46,-20,-22),tucked);
+            elbow.localRotation=Quaternion.Slerp(elbow.localRotation,Quaternion.Euler(36,-7,2),tucked);
+            rightHand.localRotation=Quaternion.Slerp(rightHand.localRotation,Quaternion.Euler(-9,0,0),tucked);
         }
 
         // A swinging leaf or player shove can reach a previously frozen pose.

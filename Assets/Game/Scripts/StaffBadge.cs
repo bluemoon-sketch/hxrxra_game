@@ -87,6 +87,10 @@ namespace Ponyeo {
                 };
                 inspectionMesh=part.GetComponent<MeshFilter>().sharedMesh;
                 badgeViewer.mainTexture=kind==ItemView.Cheese?Resources.Load<Texture2D>("Cheese/Gold"):part.sharedMaterial.GetTexture("_BaseMap");
+                if(kind==ItemView.Medicine){
+                    inspectedPack=badgeViewer.mainTexture as Texture2D;
+                    if(inspectedPack)badgeViewer.mainTexture=localizedPrint.Read(inspectedPack);
+                }
                 var pose=kind switch{
                     ItemView.Cheese=>Quaternion.Euler(0,0,-9)*Quaternion.Euler(-35,0,0)*Quaternion.Euler(0,208,0),
                     ItemView.DiamondRing=>Quaternion.Euler(-31,-26,12),

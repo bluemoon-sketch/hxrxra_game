@@ -81,7 +81,7 @@ namespace Ponyeo {
         public bool Down(Key action)=>Keyboard.current[keys[Array.IndexOf(defaults,action)]].wasPressedThisFrame;
         static bool BackPressed(Keyboard k)=>k.escapeKey.wasPressedThisFrame||Mouse.current?.rightButton.wasPressedThisFrame==true;
         void Back(){
-            if(page==3&&resolutionOpen){resolutionOpen=false;return;}
+            if(page==3&&picker!=noPicker){picker=noPicker;return;}
             if(page==3)LeaveSettings();
             if(waiting>=0)waiting=-1;
             else if(page==2)page=1;
@@ -183,7 +183,7 @@ namespace Ponyeo {
             if(InventoryOpen)DrawInventoryBackdrop();
             else DrawHospitalBackdrop();
             hospitalName??=new GUIStyle(caption){
-                font=Resources.Load<Font>("Pretendard-Medium"),fontSize=22,fontStyle=FontStyle.Bold,
+                font=GameFonts.Current,fontSize=22,fontStyle=FontStyle.Bold,
                 padding=new RectOffset(),wordWrap=false
             };
             if(!hospitalMark)hospitalMark=Resources.Load<Texture2D>("HospitalMark");
@@ -206,7 +206,7 @@ namespace Ponyeo {
             caption??=new GUIStyle(style){fontSize=16,alignment=TextAnchor.MiddleLeft};
             menuText??=new GUIStyle(style){fontSize=19,alignment=TextAnchor.MiddleLeft,padding=new RectOffset(21,16,0,0)};
             DrawHospitalHeader();
-            GUI.Label(new Rect(86,109,520,52),heading,title);
+            MenuLabel(new Rect(86,109,520,52),heading,title,Color.white);
         }
         void Menu(){
             if(MenuPromptOpen&&!cheatsOpen){
@@ -234,16 +234,16 @@ namespace Ponyeo {
         void DrawCheats(){
             var cheatEntries=cheatFloor==1?firstFloorCheats:secondFloorCheats;
             void Label(float x,float y,string text,GUIStyle font,Color color){
-                GUI.color=color;GUI.Label(new Rect(x,y,1120,52),text,font);GUI.color=Color.white;
+                GUI.color=color;HospitalHud.Label(new Rect(x,y,1120,52),text,font);GUI.color=Color.white;
             }
             bool Action(Rect r,string label,string val="",bool selected=false){
                 bool over=r.Contains(Event.current.mousePosition);
                 GUI.color=over||selected?rose:new Color(.84f,.91f,.98f,.90f);
                 GUI.DrawTexture(r,actionPlate);GUI.color=Color.white;
-                GUI.Label(r,label,menuText);
+                HospitalHud.Label(r,label,menuText);
                 if(val!=""){
                     GUI.color=selected?rose:new Color(.82f,.88f,.91f);
-                    GUI.Label(new Rect(r.xMax-153,r.y,144,r.height),val,style);GUI.color=Color.white;
+                    HospitalHud.Label(new Rect(r.xMax-153,r.y,144,r.height),val,style);GUI.color=Color.white;
                 }
                 return GUI.Button(r,GUIContent.none,GUIStyle.none);
             }

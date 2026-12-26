@@ -516,9 +516,9 @@ namespace Ponyeo {
             float y=uiBounds.yMin+43;
             bossName??=new GUIStyle(style){fontSize=22,fontStyle=FontStyle.Bold};
             GUI.contentColor=Color.black;
-            GUI.Label(new Rect(551,y-31,180,33),label,bossName);
+            HospitalHud.Label(new Rect(551,y-31,180,33),label,bossName);
             GUI.contentColor=new Color32(249,227,194,255);
-            GUI.Label(new Rect(550,y-33,180,33),label,bossName);
+            HospitalHud.Label(new Rect(550,y-33,180,33),label,bossName);
             GUI.contentColor=Color.white;
             var brass=new Color32(173,138,99,255);
             SafeRect(new Rect(312,y-4,656,21),new Color(0,0,0,.82f));

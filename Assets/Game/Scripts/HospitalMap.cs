@@ -205,7 +205,7 @@ namespace Ponyeo {
             if(!plan)plan=Resources.Load<Texture2D>(path);
             return plan;
         }
-        Texture2D SecondFloorPlan=>LoadPlan(ref outpatientMap,"HospitalPlan2");
+        Texture2D SecondFloorPlan=>localizedPrint.Read(LoadPlan(ref outpatientMap,"HospitalPlan2"));
         Texture2D CurrentPlan=>level==1?SecondFloorPlan:LoadPlan(ref floorPlan,"HospitalPlan");
         public TextAsset outpatientPlan;
         [System.Serializable] class ClinicPlan {public ClinicRoom[] rooms;public ClinicPortal[] doors;}
@@ -673,7 +673,7 @@ namespace Ponyeo {
         };
 
         void DrawLocationLegend(Rect close,bool outside){
-            float width=outside?208:152;
+            float width=outside?208:level==1&&GameText.Language!=0?192:152;
             var row=new Rect(close.xMax-width,close.yMax+8,width,44);
             GUI.DrawTexture(row,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.018f,.024f,.03f,.88f),0,8);
             if(outside){
@@ -681,14 +681,11 @@ namespace Ponyeo {
                 return;
             }
             GUI.DrawTexture(new Rect(row.x+12,row.y+6,26,32),MapInk.Arrow);
-            SafeText(new Rect(row.x+38,row.y,106,row.height),"현재 위치",20,Color.white);
+            SafeText(new Rect(row.x+38,row.y,width-46,row.height),level==1?GameText.Get("ui.location"):"현재 위치",20,Color.white);
         }
 
         static readonly string[] secondFloorIntro={
-            "2층의 지도야. 의료 기계에서 출력된 게 뭔가 수상하지만...\n어쨌든 획득했죠?",
-            "3층으로 가는 길이 막혔으니깐...",
-            "엘리베이터가 동작하는지 체크해 봐야 해.",
-            "엘리베이터 쪽으로 가보자!"
+            "line.map.print","line.map.block","line.map.test","line.map.go"
         };
         int mapIntroLine=-1;
         bool ShowingMapIntro=>(mapOpen||inventoryMapOpen)&&mapIntroLine>=0;
@@ -769,6 +766,12 @@ namespace Ponyeo {
             Color ink=new Color32(16,48,51,255),teal=new Color32(29,91,84,255),rust=new Color32(145,49,24,255);
             void Print(string text,Vector2 point,int size,Color color){
                 mapText.fontSize=Mathf.RoundToInt(size*scale);
+                if(GameText.Language!=0){
+                    text=GameText.T(text);
+                    float limit=(size>=40?640:point.y<120?300:204)*scale;
+                    float w=mapText.CalcSize(new GUIContent(text)).x;
+                    if(w>limit)mapText.fontSize=Mathf.Max(1,Mathf.FloorToInt(mapText.fontSize*limit/w));
+                }
                 GUI.contentColor=color;
                 Vector2 p=start+point*scale;
                 GUI.Label(new Rect(p.x-220*scale,p.y-32*scale,440*scale,64*scale),text,mapText);
@@ -778,7 +781,7 @@ namespace Ponyeo {
             Vector2 here=world.z>=42?PlanPoint(1,41.4f):PlanPoint(world.x,world.z);
             // The second-floor artwork already includes its own labels and lift.
             if(level!=1){
-                Print(level==0?firstFloorMapName:$"명숙 종합병원    /    {level+1}층 안내도",new Vector2(386,88),40,ink);
+                Print(level==0?firstFloorMapName:GameText.Language!=0?GameText.T("명숙 종합병원")+" / "+(level+1)+"F":$"명숙 종합병원    /    {level+1}층 안내도",new Vector2(386,88),40,ink);
                 Print("32 × 42 m",new Vector2(906,91),27,teal);
                 // Both landings face west at the end of the east hall. The door line
                 // is 83 px across and 42 px down in the 88 x 84 map symbol.
@@ -818,7 +821,7 @@ namespace Ponyeo {
                 if(dressingLine>=0&&DressingLineTime>=0){
                     var line=dressingLines[dressingLine];
                     opening.DrawMapCaption(this,line.text,line.face,true);
-                }else if(ShowingMapIntro)opening.DrawMapCaption(this,secondFloorIntro[mapIntroLine],mapIntroLine==0?ArrivalDialogue.Smile:ArrivalDialogue.Serious,true);
+                }else if(ShowingMapIntro)opening.DrawMapCaption(this,GameText.Get(secondFloorIntro[mapIntroLine]),mapIntroLine==0?ArrivalDialogue.Smile:ArrivalDialogue.Serious,true);
             }
         }
     }

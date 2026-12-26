@@ -71,7 +71,9 @@ namespace Ponyeo {
         }
         void Start(){
             settings=new HospitalSettings(values,Brightness);
-            settings.Load();LoadKeys();StartAmbience();
+            settings.Load();
+            GameText.Changed+=RefreshLanguage;
+            LoadKeys();StartAmbience();
             player.pitch=-7;SetAtmosphere(false);
             var rig=player.visual.GetComponentsInChildren<Transform>();
             Transform Bone(string n)=>rig.First(x=>x.name==n+".R");
@@ -126,7 +128,8 @@ namespace Ponyeo {
             ReleaseStaffBadge();
             ReleaseInjectionRoom();
             ReleaseTray();
-            hud.Release();
+            GameText.Changed-=RefreshLanguage;
+            localizedPrint.Clear();
             sceneAssets.Release();
             settings?.Release();
             if(paused)Time.timeScale=1;
@@ -229,11 +232,11 @@ namespace Ponyeo {
         }
         void PoseHospitalInteraction(){
             if(barricade!=null){barricade.Apply();return;}
-            if(filmRig!=null){PoseFilmFight();return;}
             if(filmLookUp>0){
                 head.rotation=Quaternion.AngleAxis(-31*filmLookUp,player.transform.right)*head.rotation;
-                return;
             }
+            if(filmRig!=null){PoseFilmFight();return;}
+            if(filmLookUp>0)return;
             if(braceReach>0){BraceHand();return;}
             if(pushPose!=null){pushPose.PushDoctor(pushTime,pushReach);return;}
             if(holdingMobile){PoseMobile();return;}
@@ -519,7 +522,7 @@ namespace Ponyeo {
             DrawCheeseBubble();
             player.DrawToolbelt(style,uiBounds);
             hud.DrawQuickSave();
-            if(Time.time<readerNoticeUntil)GUI.Label(new Rect(390,58,500,36),"아무 효과가 없었다.",style);
+            if(Time.time<readerNoticeUntil)HospitalHud.Label(new Rect(390,58,500,36),"아무 효과가 없었다.",style);
             else DrawAcquisition();
             if(neuroPick!=null){
                 if(preview>=0)KeyPrompt(PromptAction.Place);

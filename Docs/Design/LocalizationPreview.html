@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>명숙 종합병원 · 기록 번역 시안</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0e131a;color:#f1f3f7;font:16px/1.65 "Malgun Gothic","Yu Gothic",sans-serif;word-break:keep-all}
+main{max-width:1330px;margin:auto;padding:clamp(16px,3.4vw,52px)}
+header,nav,.bar,footer{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+h1{font-size:clamp(21px,2.3vw,30px);margin:0}
+small,.id,footer{font-size:13px;color:#acbbca}
+small{letter-spacing:.12em;color:#ff9ab6}
+button{border:1px solid #37404e;background:#151d27;color:#c3ceda;border-radius:6px;font:inherit;font-size:14px;padding:.5em 1em;cursor:pointer}
+button:hover,button:focus-visible{border-color:#ff9ab6}
+button[aria-pressed=true]{color:#11151b;background:#ffadc3;border-color:transparent;font-weight:bold}
+.bar{margin:22px 0 14px;border-top:1px solid #303946;padding-top:18px}
+.bar button[aria-pressed=true]{background:#dae3ed}
+.stage{background:#080c12;border:1px solid #2c3643;border-radius:10px;overflow:hidden}
+figure{margin:0;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse,#252d32,#0a0f15 83%)}
+img{display:block;max-height:61vh;max-width:100%;object-fit:contain;box-shadow:0 16px 24px #0005}
+.page{display:grid;grid-template-columns:1.08fr 1fr}
+article{display:flex;flex-direction:column;justify-content:center;padding:clamp(20px,3vw,44px);background:#151d27;font-size:clamp(16px,1.35vw,19px);line-height:1.6}
+article:lang(ja){word-break:normal}
+h2{font-size:1.45em;line-height:1.3;margin:0 0 .7em;padding-bottom:.6em;border-bottom:1px solid #57606d}
+p{margin:0 0 .7em}
+.ink{color:#ff9fb5;margin:.3em 0 0;font-weight:600}
+.caption{padding:16px 22px;text-align:center;font-weight:bold;font-size:clamp(19px,2vw,25px);background:#151d27;color:#ffb6c8}
+footer{padding-top:14px;align-items:flex-start}
+footer span:first-child{max-width:77ch}
+[hidden]{display:none}
+@media(max-width:760px){.page{grid-template-columns:1fr}img{max-height:43vh}header{gap:16px}.bar button{padding:.45em .7em}}
+</style>
+<main>
+<header>
+ <div><small>명숙 종합병원　 /　 현지화 검토용</small><h1>기록 원본과 번역문</h1></div>
+ <nav aria-label="번역 언어" id="langs"><button data-lang="ko">한국어</button><button data-lang="en">English</button><button data-lang="ja">日本語</button></nav>
+</header>
+<nav class="bar" id="items" aria-label="예시 선택"></nav>
+<section class="stage" aria-live="polite">
+ <div id="layout"><figure><img id="art" alt=""></figure><article id="text"></article></div>
+ <div id="caption" class="caption"></div>
+</section>
+<footer><span id="reason"></span><span class="id" id="id"></span></footer>
+</main>
+<script>
+const cases=[
+ {id:'MissingSuhyeon',tab:'실종 전단지',ko:['제 동생을 찾습니다.','김수현 (여, 24세)','10월 8일 오전 11시경 본원에서 검사를 받기 위해 방문한 이후 연락이 두절되었습니다.','마지막으로 확인된 장소는 2층 채혈실 앞입니다.','회색 후드티와 검은색 바지를 입고 있었으며 왼쪽 손목에 작은 화상 자국이 있습니다.','사소한 정보라도 좋습니다. 목격하신 분은 꼭 연락 부탁드립니다.','원내 무단 게시물 부착 금지. 즉시 철거 바랍니다.'],
+ en:['Help me find my sister','Kim Su-hyeon, 24, female','My sister came to this hospital for tests at around 11 a.m. on October 8. I haven’t heard from her since.','She was last seen outside the blood collection room on the second floor.','She was wearing a gray hoodie and black pants. She has a small burn scar on her left wrist.','If you’ve seen her, please get in touch. Even the smallest detail could help.','Unauthorized notices are prohibited on hospital grounds. Remove immediately.'],
+ ja:['妹を捜しています','キム・スヒョン（女性、24歳）','10月8日午前11時ごろ、検査のためにこの病院を訪れたのを最後に、連絡が取れなくなりました。','最後に目撃されたのは、2階の採血室の前です。','グレーのパーカーと黒いズボンを着ていました。左手首に小さなやけどの痕があります。','どんな些細なことでも構いません。見かけた方は、どうかご連絡ください。','院内での無断掲示を禁じます。直ちに撤去してください。']},
+ {id:'FindMeSketch',tab:'숨바꼭질',ko:['나를 찾아 봐!'],en:['Come find me!'],ja:['わたしを見つけて！']},
+ {id:'ScapegoatSketch',tab:'희생양',ko:['희생양을 찾아!'],en:['Find the scapegoat!'],ja:['身代わりを探して！']},
+ {id:'TraitorSketch',tab:'배신자',ko:['배신자를 찾아!'],en:['Find the traitor!'],ja:['裏切り者を探して！']},
+ {id:'PlayAgain',tab:'문에 붙은 그림',ko:['다음에 또 놀아.'],en:['Let’s play again sometime.'],ja:['また遊ぼうね。']}
+];
+const el=id=>document.getElementById(id);
+let language='en',index=0;
+function refresh(){
+ const item=cases[index], lines=item[language], page=lines.length>1;
+ for(const b of el('langs').children)b.setAttribute('aria-pressed',b.dataset.lang===language);
+ Array.from(el('items').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+ el('layout').className=page?'page':'';
+ el('art').src='../../Assets/Game/Resources/WardClutter/'+item.id+'.png';
+ el('art').alt=item.tab+' 한국어 원본';
+ const panel=el('text'),sub=el('caption');
+ panel.hidden=!page;sub.hidden=page;panel.lang=sub.lang=language;
+ panel.replaceChildren();
+ if(page)lines.forEach((line,i)=>{
+   const p=document.createElement(i?'p':'h2');p.textContent=line;
+   if(i===lines.length-1)p.className='ink';panel.appendChild(p);
+ });
+ sub.textContent=page?'':lines[0];
+ el('reason').textContent=page?'원본의 사진과 낙서를 보존하고 병원 측이 덧쓴 경고는 번역문에서도 다른 색으로 분리합니다.':'그림의 인물과 표시가 가려지지 않도록 원문 한 줄만 그림 밖에 표시합니다.';
+ el('id').textContent=item.id+'　·　번역 초안';
+}
+cases.forEach((item,i)=>{const b=document.createElement('button');b.textContent=item.tab;b.onclick=()=>{index=i;refresh()};el('items').appendChild(b)});
+for(const b of el('langs').children)b.onclick=()=>{language=b.dataset.lang;refresh()};
+refresh();
+</script>
+</html>

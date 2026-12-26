@@ -9,6 +9,14 @@ namespace Ponyeo {
         // Keep the original indices stable for existing preferences.
         internal const int DisplayMode=6,FirstAudio=7;
         const string brightnessKey=options+"brightness";
+        const string languageKey=options+"language";
+        internal int Language=>GameText.Language;
+        internal void SelectLanguage(int index){
+            if(index<0||index>=GameText.Choices.Length)return;
+            GameText.Select(GameText.Choices[index].tag);
+            PlayerPrefs.SetString(languageKey,GameText.Tag);
+            PlayerPrefs.Save();
+        }
         static readonly FullScreenMode[] displayModes={FullScreenMode.Windowed,FullScreenMode.ExclusiveFullScreen,FullScreenMode.FullScreenWindow};
         internal static readonly string[] Names={"해상도","그래픽 품질","프레임 제한","화면 밝기","마우스 감도","수직 동기화",
             "화면 모드","전체 음량","BGM","효과음","환경음"};
@@ -31,6 +39,7 @@ namespace Ponyeo {
         }
 
         internal void Load(){
+            GameText.Select(PlayerPrefs.GetString(languageKey,"ko"));
             oldVsync=QualitySettings.vSyncCount;oldLimit=Application.targetFrameRate;
             previous=QualitySettings.renderPipeline;
             if(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp){

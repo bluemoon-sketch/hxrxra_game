@@ -6,10 +6,10 @@ namespace Ponyeo {
     internal sealed class HospitalHud {
         internal GUIStyle Style {get;private set;}
         internal Rect Bounds {get;private set;}
-        Font uiFont;
         float quickSaveUntil;
         Texture2D quickSaveIcon;
         GUIStyle quickSaveLabel;
+        readonly GUIContent saveText=new();
 
         internal Texture2D SaveIcon {
             get{
@@ -18,14 +18,14 @@ namespace Ponyeo {
             }
         }
 
-        internal void Release(){
-            if(uiFont)Object.Destroy(uiFont);
+        internal void RefreshLanguage(){
+            if(Style!=null)Style.font=GameFonts.Current;
+            quickSaveLabel=null;
         }
 
         void EnsureStyle(){
             if(Style!=null)return;
-            if(!uiFont)uiFont=Font.CreateDynamicFontFromOSFont("Malgun Gothic",20);
-            Style=new GUIStyle(GUI.skin.label){font=uiFont,fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};
+            Style=new GUIStyle(GUI.skin.label){font=GameFonts.Current,fontSize=18,alignment=TextAnchor.MiddleCenter,normal={textColor=Color.white},hover={textColor=Color.white}};
         }
 
         static float Scale=>Mathf.Min(Screen.width/1280f,Screen.height/720f);
@@ -48,8 +48,27 @@ namespace Ponyeo {
 
         internal static void OptionText(Rect area,string text,GUIStyle type,Color color){
             GUI.color=color;
-            GUI.Label(area,text,type);
+            Label(area,text,type);
             GUI.color=Color.white;
+        }
+
+        static readonly GUIContent measure=new();
+        internal static void Label(Rect area,string source,GUIStyle style){
+            if(GameText.Language==0||string.IsNullOrEmpty(source)){
+                GUI.Label(area,source,style);
+                return;
+            }
+            measure.text=GameText.T(source);
+            int size=style.fontSize;
+            try{
+                if(style.wordWrap){
+                    while(style.fontSize>9&&style.CalcHeight(measure,area.width)>area.height)style.fontSize--;
+                }else{
+                    float w=style.CalcSize(measure).x;
+                    if(w>area.width&&size>0)style.fontSize=Mathf.Max(1,Mathf.FloorToInt(size*area.width/w));
+                }
+                GUI.Label(area,measure,style);
+            }finally{style.fontSize=size;}
         }
 
         internal void ShowQuickSave()=>quickSaveUntil=Time.unscaledTime+2f;
@@ -71,13 +90,14 @@ namespace Ponyeo {
             float remaining=quickSaveUntil-Time.unscaledTime;
             if(remaining<=0||Event.current.type!=EventType.Repaint)return;
             quickSaveLabel??=new GUIStyle(Style){
-                font=Resources.Load<Font>("Pretendard-Medium"),fontSize=18,
+                fontSize=18,
                 alignment=TextAnchor.MiddleLeft,padding=new RectOffset(),wordWrap=false
             };
-            const string message="퀵 세이브중...";
+            string message=saveText.text=GameText.Get("hud.quicksaving","퀵 세이브중...");
             float alpha=Mathf.Clamp01(remaining/.3f);
             float right=uiBounds.xMax-24,y=uiBounds.yMin+42;
-            var label=new Rect(right-135,y-18,108,36);
+            float width=Mathf.Max(108,Mathf.Ceil(quickSaveLabel.CalcSize(saveText).x));
+            var label=new Rect(right-27-width,y-18,width,36);
             GUI.color=new Color(1,1,1,alpha);
             GUI.DrawTexture(new Rect(label.x-56,y-20,46,40),SaveIcon,ScaleMode.ScaleToFit);
             OptionText(new Rect(label.x+1,label.y+1,label.width,label.height),message,quickSaveLabel,new Color(0,0,0,.9f*alpha));

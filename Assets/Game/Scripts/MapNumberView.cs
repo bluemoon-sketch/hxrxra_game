@@ -23,7 +23,7 @@ namespace Ponyeo {
 
         void MapLabel(Rect area,string text,int size,Color color,TextAnchor anchor=TextAnchor.MiddleLeft,bool bold=false){
             matchLabel??=new GUIStyle(style){
-                font=Resources.Load<Font>("Pretendard-Medium"),padding=new RectOffset(),wordWrap=false
+                font=GameFonts.Current,padding=new RectOffset(),wordWrap=false
             };
             matchLabel.fontSize=size;
             matchLabel.alignment=anchor;

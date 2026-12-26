@@ -61,6 +61,7 @@ namespace Ponyeo {
             float duration=pulling?.69f:.91f;
             var bubble=pulling?letGoBubble:yelpBubble;
             if(!bubble||age<=0||age>=duration)return;
+            bubble=localizedPrint.Read(bubble);
             var view=player.view;
             // In this close shot the crown can touch the frame. Point the lower-left
             // spike toward the temple and keep the hand, patient and gauge clear.

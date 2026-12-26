@@ -224,7 +224,8 @@ namespace Ponyeo {
                         if(back||use){
                             safeView=SafeView.Contents;
                             Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
-                        }else if(inTrialSafe)ScrollReadingPage(Keyboard.current,trialReport);
+                        }else if(GameText.Language!=0)ScrollText(Keyboard.current,readingLimit);
+                        else if(inTrialSafe)ScrollReadingPage(Keyboard.current,trialReport);
                         continue;
                     }
                     if(back){
@@ -237,7 +238,7 @@ namespace Ponyeo {
                     if(!use)continue;
                     if(inTrialSafe)TakeTrialItem();
                     else if(safeTarget==SafeTarget.Note){
-                        safeView=SafeView.Letter;
+                        pageScroll=0;safeView=SafeView.Letter;
                         RegisterRecord(RecordId.Letter);
                     }
                     else if(safeTarget==SafeTarget.Key){
@@ -412,7 +413,7 @@ namespace Ponyeo {
         static void SafeRect(Rect rect,Color tint)=>HospitalHud.Fill(rect,tint);
         void SafeText(Rect rect,string message,int size,Color ink){
             int old=style.fontSize;style.fontSize=size;
-            GUI.color=ink;GUI.Label(rect,message,style);GUI.color=Color.white;
+            GUI.color=ink;HospitalHud.Label(rect,message,style);GUI.color=Color.white;
             style.fontSize=old;
         }
         void DrawEscapeKey(Rect key)=>DrawKeycap(key,"ESC");
@@ -424,13 +425,16 @@ namespace Ponyeo {
             SafeText(key,label,fontSize,Color.white);
         }
         Rect DrawSafeExit(string alternate=null,string label="나가기"){
+            if(label=="나가기")label=GameText.Get("ui.exit");
+            else if(label=="닫기")label=GameText.Get("ui.close");
             float extra=0;
             if(alternate!=null){
                 int old=style.fontSize;style.fontSize=19;
                 extra=Mathf.Max(36,Mathf.Ceil(style.CalcSize(new GUIContent(alternate)).x)+14)+26;
                 style.fontSize=old;
             }
-            var panel=new Rect(uiBounds.xMax-190-extra,uiBounds.yMin+22,166+extra,54);
+            float more=GameText.Language==0?0:40;
+            var panel=new Rect(uiBounds.xMax-190-extra-more,uiBounds.yMin+22,166+extra+more,54);
             GUI.DrawTexture(panel,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.018f,.024f,.03f,.88f),0,8);
             var key=new Rect(panel.x+10+extra,panel.y+9,60,36);
             if(alternate!=null){
@@ -438,7 +442,7 @@ namespace Ponyeo {
                 SafeText(new Rect(key.x-26,key.y,26,36),"/",19,Color.white);
             }
             DrawEscapeKey(key);
-            SafeText(new Rect(key.xMax+4,panel.y,84,54),label,23,Color.white);
+            SafeText(new Rect(key.xMax+4,panel.y,84+more,54),label,23,Color.white);
             if(scopeView==ScopeView.Pin&&InventoryOpen&&GUI.Button(panel,GUIContent.none,GUIStyle.none)){
                 if(openSheet.HasValue)CloseSheet();
                 else if(labView==LabView.Sheet)CloseLabView();
@@ -449,6 +453,7 @@ namespace Ponyeo {
         }
         void DrawLetter(){
             SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
+            if(DrawTranslatedRecord(inTrialSafe?RecordId.TrialReport:RecordId.Letter)){DrawSafeExit();return;}
             if(inTrialSafe)DrawReadingPage(trialReport);
             else GUI.DrawTexture(new Rect(350,20,580,680),letter,ScaleMode.ScaleToFit);
             DrawSafeExit();

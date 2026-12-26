@@ -86,7 +86,7 @@ namespace Ponyeo {
         int PhotoCount=>(progress.childDrawing?1:0)+(symbolsPhoto?1:0)+(records.Contains(RecordId.GuardPhoto)?1:0);
         Texture2D Photo(int index){
             if(progress.childDrawing&&index--==0)return ChildDrawing;
-            return index==0&&symbolsPhoto?symbolsPhoto:rosterArt;
+            return index==0&&symbolsPhoto?symbolsPhoto:localizedPrint.Read(rosterArt);
         }
 
         void ViewPhoto(int index){
@@ -135,7 +135,7 @@ namespace Ponyeo {
                 GUI.DrawTexture(tile,Photo(i),ScaleMode.ScaleAndCrop);
                 if(GUI.Button(tile,GUIContent.none,GUIStyle.none))ViewPhoto(i);
             }
-            if(DrawActionButton("상세보기"))ViewPhoto(selectedItem);
+            if(DrawActionButton(GameText.Get("ui.details")))ViewPhoto(selectedItem);
         }
 
         void ZoomPhoto(float value,Vector2 focus){
@@ -154,14 +154,16 @@ namespace Ponyeo {
             var mouse=e.mousePosition;
             if(!hospitalMark)hospitalMark=Resources.Load<Texture2D>("HospitalMark");
             GUI.DrawTexture(new Rect(left,top-17,34,34),hospitalMark);
-            OptionText(new Rect(left+47,top-20,85,40),"갤러리",pauseLabel,Color.white);
-            SafeRect(new Rect(left+132,top-10,1,20),silverRule);
+            float extra=GameText.Language==0?0:60;
+            OptionText(new Rect(left+47,top-20,85+extra,40),GameText.Get("ui.gallery"),pauseLabel,Color.white);
+            SafeRect(new Rect(left+132+extra,top-10,1,20),silverRule);
             var photo=Photo(selectedItem);
-            var label=photo==childDrawingArt?drawingTitle:photo==symbolsPhoto?"벽에 남은 문양":"경비실 당직표";
-            OptionText(new Rect(left+152,top-20,360,40),label,controlLabel,quietText);
-            var exit=new Rect(right-113,top-23,113,46);
+            var label=photo==childDrawingArt?drawingTitle:photo==symbolsPhoto?"벽에 남은 문양":GameText.Language==0?"경비실 당직표":GameText.Get("record.guard.title");
+            OptionText(new Rect(left+152+extra,top-20,360,40),label,controlLabel,quietText);
+            float closeWidth=GameText.Language==0?113:194;
+            var exit=new Rect(right-closeWidth,top-23,closeWidth,46);
             DrawEscapeKey(new Rect(exit.x,top-18,60,36));
-            OptionText(new Rect(exit.x+73,top-20,50,40),"닫기",optionLabel,exit.Contains(mouse)?rose:Color.white);
+            OptionText(new Rect(exit.x+73,top-20,closeWidth-63,40),GameText.Get("ui.close"),optionLabel,exit.Contains(mouse)?rose:Color.white);
             if(GUI.Button(exit,GUIContent.none,GUIStyle.none))photoOpen=false;
 
             var frame=Rect.MinMaxRect(left,top+40,right,bottom-51);
@@ -272,7 +274,7 @@ namespace Ponyeo {
             var fit=new Rect(right-76,y-22,80,44);
             var tint=fit.Contains(mouse)?rose:quietText;
             PhotoCorners(new Rect(right-66,y-9,22,18),0,7,tint);
-            OptionText(new Rect(right-36,y-20,42,40),"맞춤",controlLabel,tint);
+            OptionText(new Rect(right-36,y-20,72,40),GameText.Get("ui.fit"),controlLabel,tint);
             if(GUI.Button(fit,GUIContent.none,GUIStyle.none))ZoomPhoto(1,Vector2.zero);
         }
     }

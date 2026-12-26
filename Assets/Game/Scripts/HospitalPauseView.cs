@@ -89,7 +89,7 @@ namespace Ponyeo {
                 if(active)DrawMenuFocus(row);
                 else if(i>0&&pauseChoice!=i-1)SafeRect(new Rect(row.x,row.y-3,width,1),silverRule);
                 PauseIcon(pauseEntries[i].icon,row.x+38,row.center.y,31,active?Color.white:quietText);
-                OptionText(new Rect(row.x+76,row.y,270,row.height),pauseEntries[i].label,pauseLabel,
+                MenuLabel(new Rect(row.x+76,row.y,270,row.height),pauseEntries[i].label,pauseLabel,
                     active?Color.white:new Color(.84f,.89f,.92f));
                 if(active)OptionIcon(7,row.xMax-31,row.center.y,17,rose);
                 if(page==0&&GUI.Button(row,GUIContent.none,GUIStyle.none))ChoosePause(i);
@@ -103,6 +103,7 @@ namespace Ponyeo {
             if(page==LoadPrompt&&saveStore.HasSave){
                 int id=saveStore.Checkpoint;
                 saveLocation=id==Checkpoint.ScopeTwo||string.IsNullOrEmpty(saveStore.Location)?LegacySaveLocation(id):saveStore.Location;
+                saveLocation=GameText.Location(saveLocation==saveStore.Location?saveStore.LocationId:null,saveLocation);
                 saveTime=string.IsNullOrEmpty(saveStore.SavedAt)?"기록 없음":saveStore.SavedAt;
             }
             confirmSelected=false;
@@ -137,10 +138,10 @@ namespace Ponyeo {
         void DrawQuickSaveSlot(Rect slot){
             SafeRect(slot,new Color(.11f,.21f,.18f,.06f));
             SafeRect(new Rect(slot.x+86,slot.y+9,1,slot.height-18),promptRule);
-            OptionText(new Rect(slot.x,slot.y,86,slot.height),"1회차",optionValue,promptInk);
+            MenuLabel(new Rect(slot.x,slot.y,86,slot.height),"1회차",optionValue,promptInk);
             void Row(float y,string label,string value){
-                OptionText(new Rect(slot.x+104,y,50,30),label,controlHeading,promptMuted);
-                OptionText(new Rect(slot.x+160,y,slot.width-166,30),value,controlLabel,promptInk);
+                MenuLabel(new Rect(slot.x+104,y,50,30),label,controlHeading,promptMuted);
+                MenuLabel(new Rect(slot.x+160,y,slot.width-166,30),value,controlLabel,promptInk);
             }
             Row(slot.y+4,"위치",saveLocation);
             Row(slot.y+34,"시간",saveTime);
@@ -172,9 +173,9 @@ namespace Ponyeo {
             PaperStrip(0,90,0);
             PaperStrip(89,72,89,extra);
             PaperStrip(160,70,160+extra);
-            OptionText(new Rect(41,43,312,34),heading,controlHeading,promptMuted);
+            MenuLabel(new Rect(41,43,371,34),heading,controlHeading,promptMuted);
             if(extra>0)DrawQuickSaveSlot(new Rect(41,99,414,68));
-            OptionText(new Rect(41,101+extra,414,44),question,promptQuestion,promptInk);
+            MenuLabel(new Rect(41,101+extra,414,44),question,promptQuestion,promptInk);
 
             float top=164+extra;
             if(canConfirm)SafeRect(new Rect(248,top,1,46),promptRule);
@@ -188,7 +189,7 @@ namespace Ponyeo {
             promptPointer=mouse;
             bool Choice(Rect r,string text,bool selected){
                 if(selected)GUI.DrawTexture(new Rect(r.center.x-45,r.center.y-25,90,50),promptRing);
-                OptionText(r,text,selected?promptSelection:optionChoice,selected?new Color32(159,48,46,255):promptInk);
+                MenuLabel(r,text,selected?promptSelection:optionChoice,selected?new Color32(159,48,46,255):promptInk);
                 return GUI.Button(r,GUIContent.none,GUIStyle.none);
             }
             bool cancelled=canConfirm&&Choice(cancel,"취소",!confirmSelected);
@@ -207,7 +208,7 @@ namespace Ponyeo {
                 GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.68f,.74f,.78f),0,5);
                 GUI.DrawTexture(new Rect(rect.x+1.5f,rect.y+1.5f,width-3,29),Texture2D.whiteTexture,
                     ScaleMode.StretchToFill,true,0,new Color(.075f,.09f,.106f),0,4);
-                OptionText(rect,label,controlKey,Color.white);
+                MenuLabel(rect,label,controlKey,Color.white);
             }
             return rect.xMin;
         }
@@ -218,7 +219,7 @@ namespace Ponyeo {
             var mouse=Event.current.mousePosition;
             for(int col=0;col<2;col++){
                 float x=optionsX+col*stride;
-                OptionText(new Rect(x,174,width,32),col==0?"이동 및 상호작용":"전투 및 장비",controlHeading,rose);
+                MenuLabel(new Rect(x,174,width,32),col==0?"이동 및 상호작용":"전투 및 장비",controlHeading,rose);
                 SafeRect(new Rect(x,212,width,1),silverRule);
                 SafeRect(new Rect(x,211,42,3),rose);
             }
@@ -228,18 +229,18 @@ namespace Ponyeo {
                 bool active=edit&&(waiting==i||waiting<0&&row.Contains(mouse));
                 if(active)DrawMenuFocus(new Rect(row.x,row.y+1,width,step-2));
                 else if(i%rows!=0)SafeRect(new Rect(row.x,row.y,width,1),new Color(.66f,.75f,.8f,.14f));
-                var command=InFlashback&&defaults[i]==Key.Digit1?"손전등 장착 / 해제":commands[i];
-                OptionText(new Rect(row.x+13,row.y,245,step),command,controlLabel,active?rose:Color.white);
+                var command=defaults[i]==Key.S&&settings.Language!=0?"후진":InFlashback&&defaults[i]==Key.Digit1?"손전등 장착 / 해제":commands[i];
+                MenuLabel(new Rect(row.x+13,row.y,245,step),command,controlLabel,active?rose:Color.white);
                 float right=row.xMax-12;
-                if(waiting==i)OptionText(new Rect(right-100,row.y,110,step),"입력 대기",optionChoice,rose);
+                if(waiting==i)MenuLabel(new Rect(right-100,row.y,110,step),"입력 대기",optionChoice,rose);
                 else{
                     string other=null;
                     if(defaults[i]==Key.I)other="Tab";
-                    if(!edit&&i==9)other="좌클릭";
+                    if(!edit&&i==9)other=TranslateMenu("좌클릭");
                     if(!edit&&i<4&&Array.IndexOf(keys,moveArrows[i])<0)other="↑↓←→"[i].ToString();
                     if(other!=null){
                         right=DrawControlKey(right,y,other);
-                        OptionText(new Rect(right-25,row.y,25,step),"/",controlKey,quietText);
+                        MenuLabel(new Rect(right-25,row.y,25,step),"/",controlKey,quietText);
                         right-=25;
                     }
                     DrawControlKey(right,y,KeyLabel(keys[i]));
@@ -248,12 +249,12 @@ namespace Ponyeo {
             }
             DrawMenuBack(waiting>=0?"취소":"뒤로");
             float escLeft=DrawControlKey(optionsX+stride+width-12,654,"ESC");
-            OptionText(new Rect(escLeft-151,638,142,32),"메뉴 열기 / 닫기",controlLabel,Color.white);
-            var action=new Rect(316,628,191,52);
+            MenuLabel(new Rect(escLeft-242,638,233,32),"메뉴 열기 / 닫기",controlLabel,Color.white);
+            var action=new Rect(316,628,214,52);
             var tint=action.Contains(mouse)?rose:Color.white;
             PauseIcon(edit?5:2,action.x+18,action.center.y,29,tint);
-            OptionText(new Rect(action.x+46,action.y,140,action.height),edit?"기본값 복원":"키 설정",optionLabel,tint);
-            if(!edit)OptionIcon(7,action.x+130,action.center.y,15,tint);
+            MenuLabel(new Rect(action.x+46,action.y,140,action.height),edit?"기본값 복원":"키 설정",optionLabel,tint);
+            if(!edit)OptionIcon(7,action.x+187,action.center.y,15,tint);
             if(GUI.Button(action,GUIContent.none,GUIStyle.none)){
                 if(!edit)page=2;
                 else{

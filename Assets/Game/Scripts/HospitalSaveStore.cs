@@ -12,6 +12,7 @@ namespace Ponyeo {
         string primaryPhoto,backupPhoto;
         internal int Checkpoint {get;private set;}=-1;
         internal bool HasSave=>Checkpoint>=0;
+        internal string LocationId {get;private set;}
         internal string Location {get;private set;}
         internal string SavedAt {get;private set;}
 
@@ -39,6 +40,7 @@ namespace Ponyeo {
         void Describe(HospitalSave data){
             Checkpoint=data.checkpoint;
             Location=data.location;
+            LocationId=data.locationId;
             SavedAt=data.savedAt;
         }
 

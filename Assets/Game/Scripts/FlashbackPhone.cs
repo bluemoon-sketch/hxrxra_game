@@ -71,7 +71,14 @@ namespace Ponyeo {
             text.alignment=TextAnchor.MiddleCenter;
             text.horizontalOverflow=HorizontalWrapMode.Overflow;
             text.verticalOverflow=VerticalWrapMode.Overflow;
-            text.text=value;
+            text.text=GameText.T(value);
+            if(GameText.Language!=0){
+                if(size>=40)text.rectTransform.sizeDelta=new Vector2(532,size*1.5f);
+                text.horizontalOverflow=HorizontalWrapMode.Wrap;
+                text.resizeTextForBestFit=true;
+                text.resizeTextMinSize=15;
+                text.resizeTextMaxSize=size;
+            }
             return text;
         }
         void Handset(RectTransform parent,int x,int y,bool accept){
@@ -80,7 +87,7 @@ namespace Ponyeo {
             if(!accept)phone.rectTransform.localRotation=Quaternion.Euler(0,0,-135);
         }
         void BuildDisplay(){
-            font=Resources.Load<Font>("Pretendard-Medium");
+            font=GameFonts.Current;
             Picture(Panel(display,"Background",0,0,720,1564),Resources.Load<Texture2D>(path+"Wall"));
 
             halo=Icon(display,Glyph.Ring,0,365,336,Color.white);
@@ -117,7 +124,7 @@ namespace Ponyeo {
             incoming.gameObject.SetActive(true);
             connected.gameObject.SetActive(false);
             halo.enabled=true;
-            status.text="전화 수신 중";
+            status.text=GameText.T("전화 수신 중");
             began=Time.time;
         }
         public void Answer(){
@@ -126,7 +133,7 @@ namespace Ponyeo {
             halo.enabled=false;
             speakerButton.color=new Color(1,1,1,.20f);
             speakerIcon.color=Color.white;
-            speakerText.text="스피커";
+            speakerText.text=GameText.T("스피커");
             status.text="00:00";
             began=Time.time;
             elapsed=0;
@@ -134,13 +141,13 @@ namespace Ponyeo {
         public void Speaker(){
             speakerButton.color=new Color(.85f,1,.94f);
             speakerIcon.color=new Color(.05f,.34f,.31f);
-            speakerText.text="스피커 켜짐";
+            speakerText.text=GameText.T("스피커 켜짐");
         }
         public void HangUp(){
             halo.enabled=false;
             connected.gameObject.SetActive(false);
             incoming.gameObject.SetActive(false);
-            status.text="통화 종료";
+            status.text=GameText.T("통화 종료");
         }
         public void ScreenOff()=>display.gameObject.SetActive(false);
         void Update(){

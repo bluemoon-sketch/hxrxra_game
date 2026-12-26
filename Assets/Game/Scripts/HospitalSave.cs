@@ -21,7 +21,7 @@ namespace Ponyeo {
     internal sealed class HospitalSave {
         public int version;
         public int checkpoint=-1;
-        public string location,savedAt;
+        public string location,locationId,savedAt;
         public int map,staffBadge,parkBadge,cheese,linenCheese,ultrasoundCheese,rustyExamKey,lab;
         public string records;
         public int pharmacy,storageRoute,clinicPeek,clinicCross,knownHallBlocks,roomMarks,washrooms;
@@ -70,7 +70,7 @@ namespace Ponyeo {
             int Int(string suffix,int fallback=0)=>PlayerPrefs.GetInt(prefix+"."+suffix,fallback);
             string Text(string suffix)=>PlayerPrefs.GetString(prefix+"."+suffix,"");
             var data=new HospitalSave{
-                checkpoint=id,location=Text("location"),savedAt=Text("savedAt"),
+                checkpoint=id,location=Text("location"),locationId=Text("locationId"),savedAt=Text("savedAt"),
                 map=Int("map"),staffBadge=Int("staffBadge221"),parkBadge=Int("park117"),
                 cheese=Int("cheese",startingCheese),linenCheese=Int("cheese.linen"),ultrasoundCheese=Int("cheese.ultrasound"),
                 rustyExamKey=Int("rustyExamKey"),lab=Int("dispensaryLab"),records=Text("records"),

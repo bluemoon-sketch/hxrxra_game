@@ -7,8 +7,12 @@ namespace Ponyeo {
         static readonly string[] titleEntries={"게임 시작","불러오기","설정","게임 종료"};
         static readonly string[] titleLetters={"명","숙","종","합","병","원"};
         Font titleFont;
+        Font DisplayFont=>GameText.Language==0&&titleFont?titleFont:GameFonts.Current;
         void EnsureTitleFont(){
-            if(!titleFont)titleFont=sceneAssets.Own(Font.CreateDynamicFontFromOSFont(new[]{"Batang","Noto Serif KR","Malgun Gothic"},82));
+            if(titleFont)return;
+            var logo=Font.CreateDynamicFontFromOSFont(new[]{"Batang","Noto Serif KR","Malgun Gothic"},82);
+            if(logo)sceneAssets.Own(logo);
+            titleFont=logo&&logo.HasCharacter('명')?logo:GameFonts.For("ko");
         }
         [System.NonSerialized] GUIStyle titleType,titleOption;
         bool onTitle,startRequested,loadFromTitle;
@@ -198,11 +202,9 @@ namespace Ponyeo {
             titleType??=new GUIStyle(style){font=titleFont,fontSize=82};
             titleOption??=new GUIStyle(style){fontSize=23};
             void Lettering(Rect rect,string text,GUIStyle type,Color color){
-                GUI.color=new Color(0,0,0,.85f*titleOpacity);
-                GUI.Label(new Rect(rect.x+1,rect.y+2,rect.width,rect.height),text,type);
+                MenuLabel(new Rect(rect.x+1,rect.y+2,rect.width,rect.height),text,type,new Color(0,0,0,.85f*titleOpacity));
                 color.a*=titleOpacity;
-                GUI.color=color;
-                GUI.Label(rect,text,type);
+                MenuLabel(rect,text,type,color);
             }
             var ivory=new Color(1,.96f,.86f);
             // Anchor to the camera frame so lamps and the hospital sign stay unobscured.
@@ -215,14 +217,15 @@ namespace Ponyeo {
             bool moved=lastTitleMouse.HasValue&&lastTitleMouse.Value!=mouse;
             if(Event.current.type==EventType.Repaint)lastTitleMouse=mouse;
             for(int i=0;i<titleEntries.Length;i++){
-                var button=new Rect(524,uiBounds.y+uiBounds.height*.33f-24+i*49,232,48);
+                float half=settings.Language==0?116:164;
+                var button=new Rect(640-half,uiBounds.y+uiBounds.height*.33f-24+i*49,half*2,48);
                 if(page==0&&moved&&button.Contains(mouse))titleChoice=i;
                 bool selected=i==titleChoice;
                 Lettering(button,titleEntries[i],titleOption,selected?ivory:new Color(.8f,.84f,.87f));
                 if(selected){
                     GUI.color=new Color(.92f,.85f,.70f,.8f*titleOpacity);
-                    GUI.DrawTexture(new Rect(543,button.center.y,31,1),Texture2D.whiteTexture);
-                    GUI.DrawTexture(new Rect(706,button.center.y,31,1),Texture2D.whiteTexture);
+                    GUI.DrawTexture(new Rect(button.x+19,button.center.y,31,1),Texture2D.whiteTexture);
+                    GUI.DrawTexture(new Rect(button.xMax-50,button.center.y,31,1),Texture2D.whiteTexture);
                 }
                 if(page==0&&!startRequested&&GUI.Button(button,GUIContent.none,GUIStyle.none))ChooseTitle(i);
             }

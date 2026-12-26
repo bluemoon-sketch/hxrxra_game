@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {"id":"ui.close","ko":"닫기","en":"Close","fr":"Fermer","it":"Chiudi","de":"Schließen","esES":"Cerrar","ja":"閉じる","zhHans":"关闭","zhHant":"關閉"},
+    {"id":"ui.exit","ko":"나가기","en":"Exit","fr":"Quitter","it":"Esci","de":"Zurück","esES":"Salir","ja":"戻る","zhHans":"离开","zhHant":"離開"},
+    {"id":"ui.details","ko":"상세보기","en":"Inspect","fr":"Examiner","it":"Esamina","de":"Ansehen","esES":"Examinar","ja":"詳細","zhHans":"查看详情","zhHant":"查看詳情"},
+    {"id":"ui.gallery","ko":"갤러리","en":"Gallery","fr":"Galerie","it":"Galleria","de":"Galerie","esES":"Galería","ja":"写真","zhHans":"相册","zhHant":"相簿"},
+    {"id":"ui.items","ko":"물품","en":"Items","fr":"Objets","it":"Oggetti","de":"Objekte","esES":"Objetos","ja":"持ち物","zhHans":"物品","zhHant":"物品"},
+    {"id":"ui.records","ko":"기록","en":"Records","fr":"Dossiers","it":"Documenti","de":"Akten","esES":"Archivos","ja":"記録","zhHans":"记录","zhHant":"紀錄"},
+    {"id":"ui.keys","ko":"열쇠","en":"Keys","fr":"Clés","it":"Chiavi","de":"Schlüssel","esES":"Llaves","ja":"鍵","zhHans":"钥匙","zhHant":"鑰匙"},
+    {"id":"ui.location","ko":"현재 위치","en":"You are here","fr":"Vous êtes ici","it":"Sei qui","de":"Standort","esES":"Estás aquí","ja":"現在地","zhHans":"当前位置","zhHant":"目前位置"},
+    {"id":"ui.inventory","ko":"인벤토리","en":"Inventory","fr":"Inventaire","it":"Inventario","de":"Inventar","esES":"Inventario","ja":"持ち物","zhHans":"物品栏","zhHant":"物品欄"},
+    {"id":"ui.acquired","ko":"{0} 획득","en":"Acquired: {0}","fr":"Objet obtenu : {0}","it":"Ottenuto: {0}","de":"Erhalten: {0}","esES":"Has obtenido: {0}","ja":"{0}を入手した。","zhHans":"已获得{0}","zhHant":"已取得{0}"},
+    {"id":"ui.fit","ko":"맞춤","en":"Fit","fr":"Ajuster","it":"Adatta","de":"Passend","esES":"Ajustar","ja":"全体","zhHans":"适应","zhHant":"符合"}
+  ]
+}

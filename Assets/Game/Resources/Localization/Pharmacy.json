@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {"id":"rx.RxDencol","ko":"덴콜 {0}","en":"Dencol {0}","fr":"Dencol {0}","it":"Dencol {0}","de":"Dencol {0}","esES":"Dencol {0}","ja":"デンコル {0}","zhHans":"丹可 {0}","zhHant":"丹可 {0}"},
+    {"id":"rx.RxBear","ko":"베어제","en":"Bearzyme","fr":"Bearzyme","it":"Bearzyme","de":"Bearzyme","esES":"Bearzyme","ja":"ベアーゼ","zhHans":"小熊酶","zhHant":"小熊酶"},
+    {"id":"rx.Rx12","ko":"{0}-레놀 500","en":"{0}-Renol 500","fr":"{0}-Renol 500","it":"{0}-Renol 500","de":"{0}-Renol 500","esES":"{0}-Renol 500","ja":"{0}-レノール 500","zhHans":"{0}-雷诺 500","zhHant":"{0}-雷諾 500"},
+    {"id":"rx.Rx17","ko":"{0} 쿨파스","en":"{0} Cool Patch","fr":"{0} Cool Patch","it":"{0} Cool Patch","de":"{0} Cool Patch","esES":"{0} Cool Patch","ja":"{0} 冷感パス","zhHans":"{0} 清凉贴","zhHant":"{0} 清涼貼"},
+    {"id":"rx.RxGalaxy","ko":"갤럭스{0}","en":"Galax{0}","fr":"Galax{0}","it":"Galax{0}","de":"Galax{0}","esES":"Galax{0}","ja":"ギャラクス{0}","zhHans":"佳乐仕{0}","zhHant":"佳樂仕{0}"},
+    {"id":"rx.RxGold","ko":"광양 상방탕","en":"Gwangyang Sangbang","fr":"Gwangyang Sangbang","it":"Gwangyang Sangbang","de":"Gwangyang Sangbang","esES":"Gwangyang Sangbang","ja":"光陽サンバン湯","zhHans":"光阳桑方汤","zhHant":"光陽桑方湯"},
+    {"id":"rx.RxMaid","ko":"메이드 카솔 분말","en":"Made Casol Powder","fr":"Made Casol Powder","it":"Made Casol Powder","de":"Made Casol Powder","esES":"Made Casol Powder","ja":"メイドカソル散","zhHans":"美德卡索散","zhHant":"美德卡索散"},
+    {"id":"rx.RxTeeth","ko":"이가튼","en":"Igaten","fr":"Igaten","it":"Igaten","de":"Igaten","esES":"Igaten","ja":"イガトゥン","zhHans":"伊佳腾","zhHant":"伊佳騰"},
+    {"id":"rx.RxPremium","ko":"{0}나민 골드 프리미엄","en":"{0}namin Gold Premium","fr":"{0}namin Gold Premium","it":"{0}namin Gold Premium","de":"{0}namin Gold Premium","esES":"{0}namin Gold Premium","ja":"{0}ナミン ゴールドプレミアム","zhHans":"{0}纳敏金装","zhHant":"{0}納敏金裝"},
+    {"id":"rx.RxVita","ko":"명숙 비타 {0}","en":"Myeongsuk Vita {0}","fr":"Myeongsuk Vita {0}","it":"Myeongsuk Vita {0}","de":"Myeongsuk Vita {0}","esES":"Myeongsuk Vita {0}","ja":"ミョンスク ビタ {0}","zhHans":"明淑维他 {0}","zhHant":"明淑維他 {0}"}
+  ]
+}

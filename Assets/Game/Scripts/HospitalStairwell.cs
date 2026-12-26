@@ -58,6 +58,16 @@ namespace Ponyeo {
         HospitalDoor ClinicDoor(float x,float z)=>doors.Single(d=>d.transform.parent==floors[1].transform&&
             (d.transform.localPosition-new Vector3(x,.026f,z)).sqrMagnitude<.0025f);
 
+        HospitalDoor[] ivHallDoors;
+        bool BlockedByIV(HospitalDoor door){
+            if(level!=1||door.Open||(defeatedUpper&(1<<(int)UpperKind.IV))!=0)return false;
+            // The checkpoint is inside the dressing room. Always allow exiting
+            // a room into the hall, including after loading an earlier save.
+            if(ivHallDoors==null||System.Array.IndexOf(ivHallDoors,door)<0)return false;
+            float x=player.transform.position.x;
+            return x>=-8f&&x<=-4.5f;
+        }
+
         void PrepareStairwell(){
             LightSecondFloor();
             // Keep each entrance independently discoverable on the 2F map.
@@ -72,8 +82,14 @@ namespace Ponyeo {
             clinicLocks.Add(scopeHall,DoorId.Endoscopy2Hall);
             dressingNorth=ClinicDoor(-2.5f,15);
             clinicLocks.Add(dressingNorth,DoorId.DressingNorth);
-            clinicLocks.Add(ClinicDoor(-4.5f,7.65f),DoorId.BloodDraw);
-            clinicLocks.Add(ClinicDoor(-4.5f,2.95f),DoorId.Treatment2F);
+            var bloodDraw=ClinicDoor(-4.5f,7.65f);
+            var treatment=ClinicDoor(-4.5f,2.95f);
+            clinicLocks.Add(bloodDraw,DoorId.BloodDraw);
+            clinicLocks.Add(treatment,DoorId.Treatment2F);
+            ivHallDoors=new[]{
+                ClinicDoor(-4.5f,12.02f),bloodDraw,treatment,
+                ClinicDoor(-8,11.55f),ClinicDoor(-8,6.65f),ClinicDoor(-8,1.65f)
+            };
             PrepareScopeAccess(ClinicDoor(-2.5f,24.5f),ClinicDoor(2.5f,24.5f));
             theatreDoor=ClinicDoor(10.5f,15);
             clinicLocks.Add(theatreDoor,DoorId.Theatre);

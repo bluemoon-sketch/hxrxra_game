@@ -88,7 +88,8 @@ namespace Ponyeo {
             schedule.transform.localRotation = Quaternion.Euler(0,180,0)*schedule.transform.localRotation;
             var print = new MaterialPropertyBlock();
             rosterArt=Resources.Load<Texture2D>("WardClutter/GuardSchedule");
-            print.SetTexture("_BaseMap",rosterArt);
+            rosterPrint=sheet;
+            print.SetTexture("_BaseMap",localizedPrint.Read(rosterArt));
             print.SetFloat("_Smoothness",.04f);
             print.SetVector("_BaseMap_ST",new Vector4(2,1,0,0));
             sheet.sharedMaterial = badgePrint;
@@ -176,7 +177,7 @@ namespace Ponyeo {
                 lamp.transform.LookAt(roster.position);
                 lamp.intensity=2.3f;
                 player.SetPlayerVisible(true);
-                mobile=FlashbackPhone.Create(floors[0].transform,rosterArt);
+                mobile=FlashbackPhone.Create(floors[0].transform,localizedPrint.Read(rosterArt));
                 SetMobileGrip(true);
                 view.fieldOfView=53;
                 view.transform.position=body.TransformPoint(-.39f,1.49f,-.34f);
@@ -189,7 +190,7 @@ namespace Ponyeo {
                 RegisterRecord(RecordId.GuardPhoto);
                 // Return from the staged pose while the flash covers the camera cut.
                 body.SetPositionAndRotation(start,facing);
-                yield return FinishPhotograph(rosterArt,lens);
+                yield return FinishPhotograph(localizedPrint.Read(rosterArt),lens);
             }finally{
                 screenTouch=mobileLift=0;
                 SetMobileGrip(false);

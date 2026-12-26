@@ -451,7 +451,7 @@ namespace Ponyeo {
                     if(lineCue==4&&t>=LoungeStage.Escape){opening.Next();lineCue++;}
                     // Dialogue consumes its closing frame. Clear it before returning control.
                     if(lineCue==5&&t>=LoungeStage.End-.15f){opening.Next();lineCue++;}
-                    caption.text=t is >=2.45f and <3.31f?"허업!":t is >=22.15f and <LoungeStage.Yelp?"빼애애액":"";
+                    caption.text=t is >=2.45f and <3.31f?GameText.Get("line.lounge.gasp"):t is >=22.15f and <LoungeStage.Yelp?GameText.Get("line.lounge.squeal"):"";
                     if(t>=LoungeStage.Yelp){
                         yelpScale=s.Pulse(LoungeStage.Yelp,LoungeStage.Yelp+.08f,23.44f,23.58f)
                             *(1+.15f*Sin(PI*s.Ease(LoungeStage.Yelp,LoungeStage.Yelp+.2f)));

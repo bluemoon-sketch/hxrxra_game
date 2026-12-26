@@ -21,7 +21,7 @@ namespace Ponyeo {
             DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint, NeuroSpider, OxygenDefeated, CrawlerEscaped, ScopeReset, Luminol, WatcherChallenge, WatcherStone, WatcherBravado, WatcherStartled, WatcherDoubt, InspectChain, FilmChallenge, Crescent, MarkDoors, ScopeBarricade,
             MusicBox, ChildEscaped, FlowerGame, Mannequins, LeeDraft, MedicineFigures, LandingBeds, Elevator, WatcherGlance, RoomOrder,
             FlowerFarewell, WalletMemory, WalletFound, TraitorHint, TraitorRooms, ScapegoatHint, ScapegoatRooms, LeaveCT,
-            LungKnocks, LungVictory }
+            LungKnocks, LungVictory, ClearIVHall }
         // 한 감정으로 이어지는 독백은 표정을 한 번만 정한다.
         static (string speaker,string text,int face)[] HororaLines(int face,params string[] texts)
             =>System.Array.ConvertAll(texts,text=>(Hero,text,face));
@@ -323,7 +323,6 @@ namespace Ponyeo {
         static readonly Color Sky=new Color(.56f,.86f,1);
         static readonly Color RoseRule=new Color(.88f,.73f,.82f,.52f);
         static readonly Color Muted=new Color(.71f,.76f,.83f);
-        Font font;
         RectTransform basePanel;
         [SerializeField] Text dialogue,prompt;
         RawImage advanceKey;
@@ -384,7 +383,7 @@ namespace Ponyeo {
         }
         Text Label(string value,float x,float y,float w,float h,int size,Color color,bool bold=false){
             var field=Widget<Text>("Caption",basePanel,x,y,w,h);
-            field.font=font;field.fontSize=size;field.color=color;field.text=value;
+            field.font=DialogueFont;field.fontSize=size;field.color=color;field.text=value;
             field.alignment=TextAnchor.MiddleLeft;field.lineSpacing=1.21f;
             field.fontStyle=bold?FontStyle.Bold:FontStyle.Normal;
             field.horizontalOverflow=HorizontalWrapMode.Overflow;field.verticalOverflow=VerticalWrapMode.Overflow;
@@ -427,7 +426,7 @@ namespace Ponyeo {
             Scene.MissingSuhyeon=>missingSuhyeon.Length,
             Scene.WatcherStartled or Scene.WatcherChallenge or Scene.WatcherDoubt=>1,
             Scene.ScopeBarricade or Scene.MusicBox or Scene.Elevator or Scene.FlowerFarewell=>2,
-            Scene.ChildEscaped or Scene.FlowerGame or Scene.Mannequins or Scene.LeaveCT or Scene.LungKnocks or Scene.LungVictory=>1,
+            Scene.ChildEscaped or Scene.FlowerGame or Scene.Mannequins or Scene.LeaveCT or Scene.LungKnocks or Scene.LungVictory or Scene.ClearIVHall=>1,
             Scene.MedicineFigures or Scene.TraitorHint or Scene.TraitorRooms or Scene.ScapegoatHint or Scene.ScapegoatRooms=>1,
             Scene.WatcherStone=>watcherStone.Length,
             Scene.WatcherGlance=>watcherGlance.Length,
@@ -515,6 +514,7 @@ namespace Ponyeo {
                 Scene.TraitorRooms=>(Hero,"소아청소년과와 내과에서, 자세가 다른 마네킹을 찾아야 해.",Serious),
                 Scene.ScapegoatHint=>(Hero,"한 마네킹만 자세가 같다는 뜻이 아닐까?",Curious),
                 Scene.ScapegoatRooms=>(Hero,"양쪽 방에서 똑같은 모양의 마네킹을 찾아야 해!",Serious),
+                Scene.ClearIVHall=>(Hero,"일단 저 괴물부터 처치해야 해!",Serious),
                 Scene.LungKnocks=>(Hero,"저기 안에 누군가 갇혀있는것 같은데?",Worried),
                 Scene.LungVictory=>(Hero,"벌괴녀 너는 지인짜....!!\n만나기만 해봐. 아주 그냥 주겨!",Angry),
                 Scene.LeaveCT=>(Hero,"일단 열쇠를 얻었으니 사진사 아저씨는 촬영하게 두고,\n빠져나가자!",Smile),
@@ -595,7 +595,23 @@ namespace Ponyeo {
                 Scene.TurnBack=>(Hero,"지금은 돌아갈 때가 아니야",Serious),
                 _=>(Hero,lines[Line],faces[Line])
             };
-            speaker.text=name;
+            // Keep the raw speaker and expression for portrait logic.
+            string key=Current switch{
+                Scene.MissingSuhyeon=>Line==0?"line.flyer.missing":"line.flyer.friend",
+                Scene.GuardSchedule=>Line==0?"line.guard.fuses":"line.guard.photo",
+                Scene.Matron=>Line==0?"line.lounge.blind":"line.lounge.sneak",
+                Scene.MatronEscape=>Line==0?"line.lounge.attack":"line.lounge.run",
+                Scene.SpiderPush=>"line.spider.push",
+                Scene.SpiderChallenge=>"line.spider.challenge",
+                Scene.PryBoards=>lastPryLine switch{0=>"line.pry.pun",1=>"line.pry.heave",_=>"line.pry.swish"},
+                _=>null
+            };
+            bool translated=GameText.Language!=0;
+            if(translated)text=key!=null?GameText.Get(key,text):GameText.T(text);
+            speaker.text=GameText.T(name);
+            dialogue.horizontalOverflow=translated?HorizontalWrapMode.Wrap:HorizontalWrapMode.Overflow;
+            dialogue.resizeTextForBestFit=translated;
+            if(translated){dialogue.resizeTextMinSize=23;dialogue.resizeTextMaxSize=dialogue.fontSize;}
             SetSpeakerColors(name==Hero);
             portrait.enabled=name==Hero||name=="포녀";
             var expression=cell switch{
@@ -630,7 +646,7 @@ namespace Ponyeo {
             }
             advanceKey.enabled=!Timed;
         }
-        Font DialogueFont=>font?font:(font=Font.CreateDynamicFontFromOSFont(new[]{"Malgun Gothic","Noto Sans CJK KR","Apple SD Gothic Neo","Arial"},36));
+        static Font DialogueFont=>GameFonts.Current;
         static Rect SheetUV(int cell)=>new(cell%2*.5f+.002f,cell<2?.506f:.006f,.496f,.492f);
 
         // The paused map owns input and paints in OnGUI. Read the same baked panel
@@ -686,12 +702,15 @@ namespace Ponyeo {
                     font=DialogueFont,alignment=TextAnchor.MiddleLeft,wordWrap=false,
                     padding=new RectOffset(),normal={textColor=Color.white},hover={textColor=Color.white}
                 };
+                mapCaption.font=DialogueFont;
                 void Label(Text field,string value,Color color){
                     mapCaption.fontStyle=field.fontStyle;
                     mapCaption.fontSize=Mathf.RoundToInt(field.fontSize*unit);
-                    HospitalHud.OptionText(Area(field.rectTransform),value,mapCaption,color);
+                    var area=Area(field.rectTransform);
+                    mapCaption.wordWrap=GameText.Language!=0&&field==dialogue;
+                    HospitalHud.OptionText(area,value,mapCaption,color);
                 }
-                Label(speaker,Hero,Rose);
+                Label(speaker,GameText.Get("actor.horora"),Rose);
                 Label(dialogue,line,Color.white);
                 if(advance){
                     var hint=Area(prompt.rectTransform);
@@ -723,7 +742,6 @@ namespace Ponyeo {
         }
         void OnDestroy(){
             if(mapSheetMaterial)Destroy(mapSheetMaterial);
-            if(font)Destroy(font);
         }
     }
 }

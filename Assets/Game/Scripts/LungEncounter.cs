@@ -13,8 +13,9 @@ namespace Ponyeo {
         internal bool LungBound=>lungBound&&!ending;
         int lungClicks;
         float lungPull;
-        static readonly Vector3 lungRest=new(-14.23f,.16f,13.42f);
-        static readonly Quaternion lungFlat=Quaternion.Euler(0,153,0)*Quaternion.Euler(-90,0,0);
+        // The cocoon's pivot is at its feet. Drop face first away from the booth.
+        static readonly Vector3 lungRest=new(-14.82f,.185f,14.79f);
+        static readonly Quaternion lungFlat=Quaternion.Euler(0,153,0)*Quaternion.Euler(90,0,0);
 
         void PrepareLungBooth(){
             var room=pulmonary.transform;
@@ -157,27 +158,30 @@ namespace Ponyeo {
                 FilmShot(doorEye,Vector3.Lerp(handle,at+Vector3.up*1.44f,Soft(2*u)),41+10*Sin(PI*u),.71f*(1-u));
             });
             var pivot=Vector3.up*.82f;
-            var from=lungPatient.TransformPoint(pivot);
-            var to=lungRest+lungFlat*pivot;
+            var from=lungPatient.position;
             var turn=lungPatient.rotation;
             player.SetPlayerVisible(true);
             player.Timed("Hit",.39f,.045f);
-            FilmSound("WardAudio/SpiderAlert",.28f);
             bool step=false,slam=false;
-            yield return Shot(1.18f,u=>{
-                float t=u*1.18f;
+            const float impact=.75f,lookDelay=.5f;
+            yield return Shot(impact+lookDelay,u=>{
+                float t=u*(impact+lookDelay);
                 if(!step&&t>.20f){step=true;player.UpdateGait(1.7f,false,true);}
-                if(!slam&&t>=.75f){slam=true;FilmSound("Foley/HeavyHitA",.54f);}
-                float flight=Clamp01(t/.75f);
-                float roll=Soft(flight);
-                float bounce=Sin(PI*Clamp01((t-.75f)/.21f));
-                var spin=Quaternion.Slerp(turn,lungFlat,roll)*Quaternion.Euler(4*bounce,0,37*Sin(PI*flight));
-                var center=Vector3.Lerp(from,to,flight);
-                center.y=Lerp(from.y,to.y,flight*flight)+.115f*Sin(PI*flight)+.05f*bounce;
-                lungPatient.SetPositionAndRotation(center-spin*pivot,spin);
+                if(!slam&&t>=impact){
+                    slam=true;
+                    FilmSound("Foley/HeavyHitA",.54f);
+                    player.Timed("Hit",.4f,.04f);
+                }
+                float flight=Clamp01(t/impact);
+                float bounce=Sin(PI*Clamp01((t-impact)/.21f));
+                var spin=Quaternion.Slerp(turn,lungFlat,flight*flight)*Quaternion.Euler(-3*bounce,0,5*Sin(PI*flight));
+                var feet=Vector3.Lerp(from,lungRest,Soft(flight))+Vector3.up*(.05f*bounce);
+                lungPatient.SetPositionAndRotation(feet,spin);
+                var center=feet+spin*pivot;
                 body.position=Vector3.Lerp(stand,back,Soft(t/1.02f));
                 var eye=Vector3.Lerp(new(-12.54f,1.99f,13.31f),new(-11.74f,2.06f,12.49f),Soft(u));
-                FilmShot(eye,Vector3.Lerp(center+Vector3.up*.42f,back+Vector3.up*.83f,.34f),66+7*u,bounce*1.2f);
+                float reaction=Soft((t-impact)/lookDelay);
+                FilmShot(eye,Vector3.Lerp(center+Vector3.up*.42f,back+Vector3.up*1.25f,.34f+.66f*reaction),66+7*u,bounce*1.2f);
             });
             player.Animate("Idle",.09f);
             player.yaw=facing.eulerAngles.y;
@@ -188,7 +192,7 @@ namespace Ponyeo {
             var room=pulmonary.transform;
             var body=player.transform;
             var target=body.position+Vector3.up*.94f;
-            var origin=new Vector3(-14.68f,3.65f,14.31f);
+            var origin=new Vector3(-14.55f,3.65f,14.32f);
             var silk=new Material(Resources.Load<Shader>("SpiderSilk"));
             var threads=new GameObject("Pulmonary silk").transform;
             threads.SetParent(room,false);
@@ -197,53 +201,67 @@ namespace Ponyeo {
             try{
                 using(var rig=new FilmSpider(room)){
                     filmRig=rig;
-                    FilmMotion(rig.motion,"Idle",1.45f);
+                    FilmMotion(rig.motion,"Idle",1.94f);
                     var face=Quaternion.LookRotation(Vector3.ProjectOnPlane(target-origin,Vector3.up));
-                    var eye=new Vector3(-12.02f,1.39f,11.75f);
-                    FilmSound("Foley/FilmSpiderDescent",.47f);
+                    var eye=new Vector3(-12.02f,1.15f,11.75f);
+                    var overhead=new GameObject("Ceiling hiss");
+                    overhead.transform.SetParent(threads,false);
+                    overhead.transform.position=origin;
+                    var source=overhead.AddGameAudio();
+                    source.spatialBlend=1;
+                    source.minDistance=3.5f;
+                    source.dopplerLevel=0;
+                    source.PlayOneShot(Resources.Load<AudioClip>("WardAudio/SpiderAlert"),.54f);
+                    const float spitAt=.82f,hitAt=spitAt+.26f,boundAt=hitAt+.36f,goneAt=boundAt+.5f;
                     bool spit=false,hit=false;
-                    yield return Shot(1.98f,u=>{
-                        float t=u*1.98f;
-                        float down=Soft(t/.49f),up=Soft((t-1.44f)/.54f);
-                        float rush=Clamp01((t-.79f)/.29f);
-                        float jerk=Sin(PI*Clamp01((t-.45f)/.33f));
-                        var center=origin+Vector3.up*(1.35f-2.34f*down+2.56f*up-.16f*jerk);
+                    yield return Shot(goneAt,u=>{
+                        float t=u*goneAt;
+                        float lookUp=Soft((t-.055f)/.34f);
+                        float up=Soft((t-boundAt)/.5f);
+                        float rush=Clamp01((t-spitAt)/(hitAt-spitAt));
+                        float jerk=Sin(PI*Clamp01((t-.66f)/.32f));
+                        filmLookUp=lookUp*(1-Soft((t-hitAt)/.24f));
+                        var center=origin+Vector3.up*(-.63f+2.25f*up-.13f*jerk);
                         var turn=face*Quaternion.Euler(0,0,176+6*Sin(8*t));
                         rig.root.SetPositionAndRotation(center-turn*Vector3.up*.85f,turn);
                         rig.gaze=target;
-                        rig.stare=down;
+                        rig.stare=1;
                         rig.roll=21*Sin(t*6);
-                        rig.gape=rig.snap=Soft((t-.4f)/.36f)*(1-Soft((t-1.08f)/.34f));
+                        rig.gape=rig.snap=Soft((t-.4f)/.36f)*(1-Soft((t-hitAt)/.34f));
                         strand.Begin();
-                        strand.Thread(origin,center,0,.014f,Color.white);
-                        if(t>=.79f){
+                        if(t>=spitAt&&t<boundAt){
                             if(!spit){spit=true;FilmSound("WardAudio/SpiderSilkRush",.54f);}
                             var mouth=rig.head.position;
                             for(int j=0;j<13;j++){
                                 float a=2.4f*j;
                                 var offset=new Vector3(.24f*Cos(a),.33f*Sin(a),.14f*Sin(2*a));
                                 strand.Thread(mouth,Vector3.Lerp(mouth,target+offset,rush),.012f*j,
-                                    j==0?.023f:.005f,new Color(.81f,.9f,.93f,1-Soft((t-1.10f)/.32f)),12);
+                                    j==0?.023f:.005f,new Color(.81f,.9f,.93f,1-Soft((t-hitAt)/.32f)),12);
                             }
                         }
-                        if(t>=1.08f){
+                        if(t>=hitAt){
                             if(!hit){
                                 hit=true;
                                 player.Timed("Hit",.5f,.04f);
                                 FilmSound("WardAudio/SpiderClamp",.38f);
                             }
-                            SpiderNest.DrawWrap(wrap,body,t-1.08f,0);
+                            SpiderNest.DrawWrap(wrap,body,t-hitAt,0);
                         }
                         strand.Submit();
-                        float track=Soft((t-.76f)/.59f);
-                        var look=Vector3.Lerp(origin-Vector3.up*(.91f*down),target,track);
-                        FilmShot(Vector3.Lerp(eye,new(-11.76f,1.60f,12.08f),track),look,54+13*Sin(PI*track),jerk*.67f);
+                        float track=Soft((t-spitAt)/.55f);
+                        var look=Vector3.Lerp(body.position+Vector3.up*1.25f,origin-Vector3.up*.87f,lookUp);
+                        var at=Vector3.Lerp(new(-11.74f,2.06f,12.49f),eye,lookUp);
+                        at=Vector3.Lerp(at,new(-11.76f,1.60f,12.08f),track);
+                        FilmShot(at,Vector3.Lerp(look,target+Vector3.up*.59f,track),
+                            Lerp(73,44,lookUp)+24*track+9*Sin(PI*track),jerk*.67f);
                     });
                     filmRig=null;
                 }
                 player.Animate("Idle",.13f);
-                yield return LungSwarm(strand,wrap);
+                StartCoroutine(DropLungSpiders());
+                yield return BreakLungSilk(wrap);
             }finally{
+                filmLookUp=0;
                 filmRig=null;
                 strand.Dispose();
                 wrap.Dispose();
@@ -252,7 +270,9 @@ namespace Ponyeo {
             }
         }
 
-        IEnumerator LungSwarm(SilkLayer strand,SilkLayer wrap){
+        // Independent of the escape input. Even a fast escape must leave all
+        // five attackers scheduled and keep the room reward locked.
+        IEnumerator DropLungSpiders(){
             var spots=new Vector3[]{
                 new(-14.78f,.025f,13.08f),new(-13.63f,.025f,13.85f),new(-12.20f,.025f,12.19f),
                 new(-14.80f,.025f,12.09f),new(-13.14f,.025f,11.35f)
@@ -260,36 +280,50 @@ namespace Ponyeo {
             lungSpiders=new FluoroSpider[spots.Length];
             var model=Resources.Load<GameObject>("Spiderling");
             var body=player.transform;
-            var face=body.rotation;
             for(int i=0;i<spots.Length;i++){
                 var go=Instantiate(model,pulmonary.transform,false);
                 go.transform.SetPositionAndRotation(spots[i]+Vector3.up*3.89f,Quaternion.LookRotation(body.position-spots[i]));
                 lungSpiders[i]=go.AddComponent<FluoroSpider>();
                 lungSpiders[i].Bind(this,i,true);
+                go.SetActive(false);
             }
-            FilmSound("WardAudio/SpiderDrop",.49f);
-            int landed=0;
+            yield return new WaitForSeconds(1);
+            var silk=new Material(Resources.Load<Shader>("SpiderSilk"));
+            var anchor=new GameObject("Spiderling descent");
+            anchor.transform.SetParent(pulmonary.transform,false);
+            var strand=new SilkLayer(anchor.transform,silk,"Drop");
+            try{
+                for(int i=0;i<spots.Length&&player.hp>0;i++){
+                    var spider=lungSpiders[i];
+                    spider.gameObject.SetActive(true);
+                    FilmSound("WardAudio/SpiderDrop",.30f);
+                    var spot=spots[i];
+                    yield return Shot(.46f,u=>{
+                        spider.transform.position=spot+Vector3.up*(3.89f*(1-u*u));
+                        spider.Lower(Time.deltaTime,u);
+                        strand.Begin();
+                        if(u<1)strand.Thread(spot+Vector3.up*3.62f,spider.transform.position,0,.005f,Color.white);
+                        strand.Submit();
+                    });
+                    FilmSound("WardAudio/SpiderLand",.23f);
+                    spider.Engage(lungSpiders[(i+1)%spots.Length]);
+                }
+            }finally{
+                strand.Dispose();
+                Destroy(anchor);
+                Destroy(silk);
+            }
+        }
+
+        IEnumerator BreakLungSilk(SilkLayer wrap){
+            var body=player.transform;
+            var face=body.rotation;
             lungClicks=0;
             lungPull=0;
             lungBound=true;
             float time=0;
-            while(player.hp>0&&(landed<spots.Length||lungClicks<lungTaps)){
+            while(player.hp>0&&lungClicks<lungTaps){
                 time+=Time.deltaTime;
-                if(landed<spots.Length){
-                    strand.Begin();
-                    for(int i=landed;i<spots.Length;i++){
-                        var spider=lungSpiders[i];
-                        float f=Clamp01((time-.125f*i)/.66f);
-                        spider.transform.position=spots[i]+Vector3.up*(3.89f*(1-f*f));
-                        spider.Lower(Time.deltaTime,f);
-                        if(f>=1){
-                            landed++;
-                            FilmSound("WardAudio/SpiderLand",.23f);
-                            spider.Engage(lungSpiders[(i+1)%spots.Length]);
-                        }else strand.Thread(spots[i]+Vector3.up*3.62f,spider.transform.position,0,.005f,Color.white);
-                    }
-                    strand.Submit();
-                }
                 lungPull=MoveTowards(lungPull,0,6*Time.deltaTime);
                 if(ReadControls&&lungClicks<lungTaps&&Mouse.current?.leftButton.wasPressedThisFrame==true){
                     lungClicks++;

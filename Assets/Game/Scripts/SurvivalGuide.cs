@@ -93,11 +93,18 @@ namespace Ponyeo {
                 var photo=new Rect(x+9,188,width-18,189);
                 SafeRect(new Rect(photo.x-1,photo.y-1,photo.width+2,photo.height+2),silverRule);
                 if(guideShots[index])GUI.DrawTextureWithTexCoords(photo,guideShots[index],tip.crop);
-                OptionText(new Rect(x+21,390,width-42,40),tip.heading,guideHeading,rose);
+                bool local=GameText.Language!=0;
+                OptionText(new Rect(x+21,390,width-42-(local&&tip.action!=Key.None?108:0),40),
+                    local?GameText.Get($"book.guide.{index*2:00}"):tip.heading,guideHeading,rose);
                 if(tip.action==Key.Q)DrawGuideMouse(x+width-21,410);
                 else if(tip.action!=Key.None)DrawControlKey(x+width-21,410,Binding(tip.action));
                 SafeRect(new Rect(x+21,440,width-42,1),silverRule);
                 SafeRect(new Rect(x+21,439,36,3),rose);
+                guideBody.wordWrap=local;
+                if(local){
+                    OptionText(new Rect(x+21,451,width-42,134),GameText.Get($"book.guide.{index*2+1:00}"),guideBody,Color.white);
+                    continue;
+                }
                 int row=0;
                 foreach(var line in tip.lines)
                     OptionText(new Rect(x+21,451+row++*29,width-42,29),line,guideBody,Color.white);

@@ -134,6 +134,7 @@ namespace Ponyeo {
         void DrawYelp(){
             var bubble=crawlerScene?ambushBubble:lounge!=null?lounge.yelp:sujinYelp?sujinYelp:yelpBubble;
             if(Event.current.type!=EventType.Repaint||!bubble)return;
+            bubble=localizedPrint.Read(bubble);
             var top=player.view.WorldToScreenPoint(head.position+Vector3.up*.287f);
             float width=(lounge!=null?286:sujinYelp?222:190)*Mathf.Min(Screen.height/720f,Screen.width/1280f)*yelpScale;
             float height=width*bubble.height/bubble.width;

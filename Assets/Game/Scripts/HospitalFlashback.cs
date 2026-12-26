@@ -19,9 +19,9 @@ namespace Ponyeo {
                 GUI.color=new Color(0,0,0,blackout);
                 GUI.DrawTexture(uiBounds,Texture2D.whiteTexture);
                 if(cardAlpha>0){
-                    cardStyle??=new GUIStyle(style){font=titleFont,fontSize=43,alignment=TextAnchor.MiddleCenter};
+                    cardStyle??=new GUIStyle(style){font=DisplayFont,fontSize=43,alignment=TextAnchor.MiddleCenter};
                     GUI.color=new Color(.99f,.96f,.89f,cardAlpha);
-                    GUI.Label(uiBounds,timeCard,cardStyle);
+                    HospitalHud.Label(uiBounds,timeCard,cardStyle);
                 }
                 GUI.color=Color.white;
             }else if(exploring){

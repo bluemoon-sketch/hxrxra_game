@@ -14,19 +14,20 @@ namespace Ponyeo {
         int optionRow;
         Vector2? optionMouse;
         const float optionsX=87,optionsY=177,rowStep=70;
-        const float settingsStep=60,rowWidth=664,controlX=336,controlWidth=394;
+        const float settingsStep=52.5f,rowWidth=664,controlX=336,controlWidth=394;
         const float soundX=790,soundWidth=403,soundStep=105;
         const int effectsOption=firstAudio+(int)SoundBus.Effects;
         AudioSource effectPreview;
         AudioClip previewSwing;
         readonly System.Random previewRandom=new();
-        static readonly int[] optionOrder={0,displayMode,1,2,3,4,5,7,8,9,10};
+        const int languageOption=-1,noPicker=-2;
+        static readonly int[] optionOrder={languageOption,0,displayMode,1,2,3,4,5,7,8,9,10};
         static readonly string[] modeChoices={"창 모드","풀스크린","풀스크린 윈도우"};
-        bool resolutionOpen;
-        int resolutionChoice;
-        float resolutionScroll;
-        const float resolutionStep=42;
-        int visibleSizes=>Mathf.Min(8,settings.Sizes.Length);
+        int picker=noPicker,pickerChoice;
+        float pickerScroll;
+        const float pickerStep=41;
+        int PickerCount=>picker==languageOption?GameText.Choices.Length:settings.Sizes.Length;
+        int VisibleChoices=>Mathf.Min(picker==languageOption?9:8,PickerCount);
         static readonly Color quietText=new(.68f,.75f,.8f);
         static readonly Color silverRule=new(.65f,.75f,.8f,.25f);
         static readonly string[] qualityChoices={"최상","상","중","하"};
@@ -69,30 +70,30 @@ namespace Ponyeo {
             SafeRect(button,new Color(1,.5f,.48f,hover?.22f:.09f));
             SafeRect(new Rect(button.x,button.yMax-1,button.width,1),hover?rose:silverRule);
             OptionIcon(7,button.x+17,button.center.y,12,tint);
-            OptionText(new Rect(button.x+24,button.y,button.width-28,button.height),"미리듣기",optionChoice,tint);
+            MenuLabel(new Rect(button.x+24,button.y,button.width-28,button.height),"미리듣기",optionChoice,tint);
             if(GUI.Button(button,GUIContent.none,GUIStyle.none))PreviewEffect();
         }
         void LeaveSettings(){
             if(effectPreview)effectPreview.Stop();
             PlayerPrefs.Save();
-            resolutionOpen=false;
+            picker=noPicker;
             optionRow=0;
             optionMouse=null;
         }
         void SettingKeys(Keyboard k){
             int move=k.downArrowKey.wasPressedThisFrame?1:k.upArrowKey.wasPressedThisFrame?-1:0;
             bool enter=k.enterKey.wasPressedThisFrame||k.numpadEnterKey.wasPressedThisFrame||k.spaceKey.wasPressedThisFrame;
-            if(resolutionOpen){
-                if(move!=0)HighlightResolution(resolutionChoice+move);
-                if(enter)ChooseResolution(resolutionChoice);
+            if(picker!=noPicker){
+                if(move!=0)HighlightChoice(pickerChoice+move);
+                if(enter)ChooseOption(pickerChoice);
                 return;
             }
             if(move!=0){
                 do optionRow=(optionRow+move+optionOrder.Length)%optionOrder.Length;
                 while(optionOrder[optionRow]==2&&settings.VSync);
             }
-            if(optionRow==0){
-                if(enter)OpenResolutionList();
+            if(optionOrder[optionRow]<=0){
+                if(enter)OpenPicker(optionRow);
                 return;
             }
             if(enter&&optionOrder[optionRow]==effectsOption){PreviewEffect();return;}
@@ -109,7 +110,7 @@ namespace Ponyeo {
             if(!optionIcons)optionIcons=Resources.Load<Texture2D>("SettingsGlyphs");
             if(!optionFocus)optionFocus=Resources.Load<Texture2D>("SettingsFocus");
             if(optionLabel==null){
-                var font=Resources.Load<Font>("Pretendard-Medium");
+                var font=GameFonts.Current;
                 optionLabel=new GUIStyle(style){font=font,fontSize=21,alignment=TextAnchor.MiddleLeft,padding=new RectOffset(),wordWrap=false};
                 optionChoice=new GUIStyle(optionLabel){fontSize=18,alignment=TextAnchor.MiddleCenter};
                 optionValue=new GUIStyle(optionChoice){fontSize=20,fontStyle=FontStyle.Bold};
@@ -120,9 +121,9 @@ namespace Ponyeo {
             GUI.DrawTextureWithTexCoords(row,optionFocus,new Rect(30f/1315,563f/1196,1255f/1315,70f/1196));
         }
         void DrawMenuBack(string label="뒤로"){
-            var back=new Rect(optionsX,628,88+optionLabel.CalcSize(new GUIContent(label)).x,52);
+            var back=new Rect(optionsX,628,88+optionLabel.CalcSize(new GUIContent(TranslateMenu(label))).x,52);
             DrawEscapeKey(new Rect(back.x,back.y+8,60,36));
-            OptionText(new Rect(back.x+75,back.y,back.width-75,back.height),label,optionLabel,
+            MenuLabel(new Rect(back.x+75,back.y,back.width-75,back.height),label,optionLabel,
                 !MenuPromptOpen&&back.Contains(Event.current.mousePosition)?rose:Color.white);
             if(!MenuPromptOpen&&GUI.Button(back,GUIContent.none,GUIStyle.none))Back();
         }
@@ -130,21 +131,25 @@ namespace Ponyeo {
             PrepareMenuArt();
             var e=Event.current;
             var mouse=e.mousePosition;
-            bool moved=optionMouse.HasValue&&optionMouse.Value!=mouse;
-            optionMouse=mouse;
+            bool moved=e.type==EventType.Repaint&&optionMouse.HasValue&&optionMouse.Value!=mouse;
+            if(e.type==EventType.Repaint)optionMouse=mouse;
             bool enabled=GUI.enabled;
-            GUI.enabled=enabled&&!resolutionOpen;
-            OptionText(new Rect(soundX+12,109,soundWidth-24,52),"사운드",title,Color.white);
+            GUI.enabled=enabled&&picker==noPicker;
+            MenuLabel(new Rect(soundX+12,109,soundWidth-24,52),"사운드",title,Color.white);
             for(int row=0;row<optionOrder.Length;row++){
                 int i=optionOrder[row];
                 bool sound=i>=firstAudio,locked=i==2&&settings.VSync;
                 var area=sound?new Rect(soundX,optionsY+(i-firstAudio)*soundStep,soundWidth,soundStep):
                     new Rect(optionsX,optionsY+row*settingsStep,rowWidth,settingsStep);
-                if(!resolutionOpen&&area.Contains(mouse)&&GUIUtility.hotControl==0){
+                if(GUI.enabled&&picker==noPicker&&area.Contains(mouse)&&GUIUtility.hotControl==0){
                     if(e.type==EventType.MouseDown||moved)optionRow=row;
+                    if(i<=0&&e.type==EventType.MouseDown&&e.button==0){
+                        OpenPicker(row);
+                        e.Use();
+                    }
                     if(e.type==EventType.ScrollWheel&&e.delta.y!=0){
                         optionRow=row;
-                        if(i!=0)StepSetting(i,e.delta.y<0?1:-1);
+                        if(i>0)StepSetting(i,e.delta.y<0?1:-1);
                         e.Use();
                     }
                 }
@@ -153,77 +158,94 @@ namespace Ponyeo {
                 if(focus)DrawMenuFocus(new Rect(area.x,area.y+2,area.width,area.height-4));
                 else if(row!=0&&i!=firstAudio&&optionRow!=row-1)SafeRect(new Rect(area.x,area.y,area.width,1),silverRule);
                 if(sound){
-                    OptionText(new Rect(area.x+23,area.y+6,220,44),HospitalSettings.Names[i],optionLabel,Color.white);
+                    MenuLabel(new Rect(area.x+23,area.y+6,i==effectsOption?168:220,44),HospitalSettings.Names[i],optionLabel,Color.white);
                     if(i==effectsOption)DrawEffectPreview(area,focus);
                     OptionText(new Rect(area.xMax-87,area.y+6,78,44),values[i].ToString(),optionValue,rose);
                     OptionSlider(i,area.y+70,area.x+25,area.width-50);
                     continue;
                 }
                 float cy=area.center.y;
-                OptionIcon(i==displayMode?0:i,123,cy,28,locked?Color.gray:focus?Color.white:quietText);
-                OptionText(new Rect(154,cy-25,178,50),HospitalSettings.Names[i],optionLabel,locked?Color.gray:Color.white);
-                if(locked)OptionText(new Rect(controlX,cy-24,controlWidth,48),"화면 주사율",optionChoice,quietText);
-                else if(i==0)ResolutionPicker(cy);
+                if(i==languageOption)OptionText(new Rect(103,cy-20,40,40),"Aa",optionValue,focus?Color.white:quietText);
+                else OptionIcon(i==displayMode?0:i,123,cy,28,locked?Color.gray:focus?Color.white:quietText);
+                MenuLabel(new Rect(154,cy-25,178,50),i==languageOption?"언어":HospitalSettings.Names[i],optionLabel,locked?Color.gray:Color.white);
+                if(locked)MenuLabel(new Rect(controlX,cy-24,controlWidth,48),"화면 주사율",optionChoice,quietText);
+                else if(i<=0)DrawPicker(row,cy);
                 else if(i is 3 or 4)OptionSlider(i,cy,controlX+14,controlWidth-102);
                 else OptionSegments(i,cy,i switch{1=>qualityChoices,2=>frameChoices,displayMode=>modeChoices,_=>syncChoices});
             }
             DrawMenuBack();
             GUI.enabled=enabled;
-            if(resolutionOpen)DrawResolutionList(moved);
+            if(picker!=noPicker)DrawChoices(mouse,moved);
         }
         string ResolutionLabel(int i)=>$"{settings.Sizes[i].x} × {settings.Sizes[i].y}";
-        void HighlightResolution(int index){
-            resolutionChoice=Mathf.Clamp(index,0,settings.Sizes.Length-1);
-            resolutionScroll=Mathf.Clamp(resolutionScroll,(resolutionChoice+1-visibleSizes)*resolutionStep,resolutionChoice*resolutionStep);
+        int SelectedChoice(int option)=>option==languageOption?settings.Language:values[0];
+        void HighlightChoice(int index){
+            pickerChoice=Mathf.Clamp(index,0,PickerCount-1);
+            pickerScroll=Mathf.Clamp(pickerScroll,(pickerChoice+1-VisibleChoices)*pickerStep,pickerChoice*pickerStep);
         }
-        void OpenResolutionList(){
-            optionRow=0;
-            resolutionOpen=true;
-            resolutionScroll=0;
-            HighlightResolution(values[0]);
+        void OpenPicker(int row){
+            optionRow=row;
+            picker=optionOrder[row];
+            pickerScroll=0;
+            HighlightChoice(SelectedChoice(picker));
         }
-        void ChooseResolution(int index){
-            resolutionOpen=false;
-            settings.SetOption(0,index);
+        void ChooseOption(int index){
+            if(picker==languageOption)settings.SelectLanguage(index);
+            else settings.SetOption(0,index);
+            picker=noPicker;
+            optionMouse=null;
         }
-        void ResolutionPicker(float y){
+        void PickerText(Rect rect,int option,int index,GUIStyle font,Color tint){
+            if(option==languageOption)MenuLabel(rect,GameText.Choices[index].name,font,tint,index);
+            else OptionText(rect,ResolutionLabel(index),font,tint);
+        }
+        void DrawPicker(int row,float y){
+            int option=optionOrder[row];
+            bool open=picker==option;
             var field=new Rect(controlX+3,y-21,controlWidth-6,42);
             SafeRect(field,new Color(.38f,.52f,.59f,.12f));
-            SafeRect(new Rect(field.x,field.yMax-1,field.width,1),resolutionOpen?rose:silverRule);
-            OptionText(field,ResolutionLabel(values[0]),optionValue,rose);
+            SafeRect(new Rect(field.x,field.yMax-1,field.width,1),open?rose:silverRule);
+            PickerText(field,option,SelectedChoice(option),optionValue,rose);
             var matrix=GUI.matrix;
-            // Rotate in menu space before applying the screen scale and centering offset.
             GUI.matrix=matrix*Matrix4x4.TRS(new Vector3(field.xMax-24,field.center.y,0),
-                Quaternion.Euler(0,0,resolutionOpen?-90:90),Vector3.one);
+                Quaternion.Euler(0,0,open?-90:90),Vector3.one);
             OptionIcon(7,0,0,16,Color.white);
             GUI.matrix=matrix;
-            if(GUI.Button(field,GUIContent.none,GUIStyle.none))OpenResolutionList();
         }
-        void DrawResolutionList(bool moved){
+        void DrawChoices(Vector2 mouse,bool moved){
             var e=Event.current;
-            var rect=new Rect(controlX+3,optionsY+settingsStep-6,controlWidth-6,visibleSizes*resolutionStep);
-            if(e.type==EventType.MouseDown&&!rect.Contains(e.mousePosition)){
-                resolutionOpen=false;
+            var rect=new Rect(controlX+3,optionsY+(optionRow+1)*settingsStep-4,controlWidth-6,VisibleChoices*pickerStep);
+            if(e.type==EventType.ScrollWheel){
+                pickerScroll=Mathf.Clamp(pickerScroll+e.delta.y*pickerStep/3,0,(PickerCount-VisibleChoices)*pickerStep);
+                e.Use();
+            }
+            // Hit-test in the same menu space as the field, before clipping the scrollable list.
+            float height=PickerCount*pickerStep;
+            float width=rect.width-(height>rect.height?30:0);
+            bool click=GUI.enabled&&e.type==EventType.MouseDown&&e.button==0;
+            if(click&&!rect.Contains(mouse)){
+                picker=noPicker;
                 e.Use();
                 return;
             }
-            if(e.type==EventType.ScrollWheel){
-                resolutionScroll=Mathf.Clamp(resolutionScroll+e.delta.y*resolutionStep/3,0,(settings.Sizes.Length-visibleSizes)*resolutionStep);
-                e.Use();
+            if((click||moved)&&GUIUtility.hotControl==0&&rect.Contains(mouse)&&mouse.x<rect.x+width){
+                pickerChoice=Mathf.Clamp(Mathf.FloorToInt((mouse.y-rect.y+pickerScroll)/pickerStep),0,PickerCount-1);
+                if(click){
+                    ChooseOption(pickerChoice);
+                    e.Use();
+                    return;
+                }
             }
             SafeRect(rect,new Color(.038f,.065f,.086f,1));
             SafeRect(new Rect(rect.x,rect.y,rect.width,1),rose);
-            float height=settings.Sizes.Length*resolutionStep;
-            resolutionScroll=DrawPageScroll(new Rect(rect.xMax-29,rect.y,28,rect.height),resolutionScroll,height);
+            if(height>rect.height)pickerScroll=DrawPageScroll(new Rect(rect.xMax-29,rect.y,28,rect.height),pickerScroll,height);
+            int current=SelectedChoice(picker);
             GUI.BeginGroup(rect);
-            for(int j=0;j<settings.Sizes.Length;j++){
-                var r=new Rect(0,j*resolutionStep-resolutionScroll,rect.width-(height>rect.height?30:0),resolutionStep);
-                if(moved&&GUIUtility.hotControl==0&&r.Contains(e.mousePosition)&&rect.height>e.mousePosition.y&&e.mousePosition.y>=0)
-                    resolutionChoice=j;
-                if(j==resolutionChoice)DrawMenuFocus(r);
-                if(j==values[0])SafeRect(new Rect(0,r.y+8,3,r.height-16),rose);
-                OptionText(r,ResolutionLabel(j),optionChoice,j==values[0]?rose:j==resolutionChoice?Color.white:quietText);
-                if(GUI.Button(r,GUIContent.none,GUIStyle.none))ChooseResolution(j);
+            for(int j=0;j<PickerCount;j++){
+                var r=new Rect(0,j*pickerStep-pickerScroll,width,pickerStep);
+                if(j==pickerChoice)DrawMenuFocus(r);
+                if(j==current)SafeRect(new Rect(0,r.y+8,3,r.height-16),rose);
+                PickerText(r,picker,j,optionChoice,j==current?rose:j==pickerChoice?Color.white:quietText);
             }
             GUI.EndGroup();
         }
@@ -239,7 +261,7 @@ namespace Ponyeo {
                 bool chosen=values[i]==index,over=segment.Contains(Event.current.mousePosition);
                 if(chosen||over)SafeRect(segment,chosen?new Color(1,.5f,.48f,.13f):new Color(.6f,.75f,.8f,.10f));
                 SafeRect(new Rect(segment.x,y+19,segment.width,chosen?2:1),chosen?rose:silverRule);
-                OptionText(segment,labels[index],optionChoice,chosen?rose:over?Color.white:quietText);
+                MenuLabel(segment,labels[index],optionChoice,chosen?rose:over?Color.white:quietText);
                 if(GUI.Button(segment,GUIContent.none,GUIStyle.none))settings.SetOption(i,index);
             }
         }
