@@ -67,6 +67,46 @@ def check_prints(scripts, rows, errors):
             labels.add(label)
 
 
+def check_reading(scripts, rows, errors):
+    """Check dynamic chapter keys, legacy display literals and puzzle-critical tokens."""
+    source = (scripts / "TranslatedReading.cs").read_text("utf-8-sig")
+    chapters = re.findall(r'Section\("(\w+)",(\d+)', source) + [("guide", 12)]
+    for name, length in chapters:
+        expected = {f"book.{name}.{i:02}" for i in range(int(length))}
+        actual = {key for key in rows if key.startswith(f"book.{name}.")}
+        if expected != actual:
+            errors.append(f"Reading section {name}: mismatched keys {sorted(expected ^ actual)}")
+
+    originals = {row.get("ko") for row in rows.values()}
+    # Older code uses display literals. Do not let edits silently bypass the translation.
+    for path in scripts.glob("*.cs"):
+        if path.stem in {"GameText", "HospitalTitle", "SurvivalGuide", "HospitalRecords", "ThoracicItems"}:
+            continue  # language names, logo and manually grouped Korean prose
+        for i, line in enumerate(path.read_text("utf-8-sig").splitlines(), 1):
+            if line.strip().startswith("//"):
+                continue
+            for literal in re.findall(r'(?<![$@])"(?:[^"\\]|\\.)*"', line):
+                if not re.search("[가-힣]", literal):
+                    continue
+                name = json.loads(literal)
+                if path.stem == "HospitalInventory" and name in ("개", "알", "을 획득했다.", "를 획득했다."):
+                    continue
+                if name not in originals:
+                    errors.append(f"{path.name}:{i}: unmapped source {literal}")
+
+    for key, row in rows.items():
+        ko = row.get("ko") or ""
+        tokens = re.findall(r"[A-Z]{2}-\d{6}|Ω", ko)
+        for tag, column in COLUMNS.items():
+            text = row.get(column) or ""
+            if tag != "ko" and re.search("[가-힣]", text):
+                errors.append(f"{key}/{tag}: untranslated Korean")
+            if re.findall(r"[A-Z]{2}-\d{6}|Ω", text) != tokens:
+                errors.append(f"{key}/{tag}: changed code or symbol")
+            if key.startswith("story.mapNumberMatch.") and re.findall(r"\d+", ko) != re.findall(r"\d+", text):
+                errors.append(f"{key}/{tag}: changed puzzle number")
+
+
 def check():
     errors = []
     ids, menus = {}, set()
@@ -122,6 +162,7 @@ def check():
             if key not in ids:
                 errors.append(f"{path.name}: unknown key {key}")
     check_prints(scripts, ids, errors)
+    check_reading(scripts, ids, errors)
     fonts = {}
     for tag in TAGS:
         file = f"Fonts/NotoSansCJK{CJK[tag]}-Medium.otf" if tag in CJK else "Pretendard-Medium.otf"

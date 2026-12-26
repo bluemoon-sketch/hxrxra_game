@@ -331,6 +331,7 @@ namespace Ponyeo {
         [SerializeField] CanvasGroup group;
         float began;
         int finished=-1;
+        int introducedToolLanguages;
         HororaPlayer hero;
         internal Text CreateExclamation(){
             var root=new GameObject("Lounge voice",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));
@@ -608,6 +609,13 @@ namespace Ponyeo {
             };
             bool translated=GameText.Language!=0;
             if(translated)text=key!=null?GameText.Get(key,text):GameText.T(text);
+            // The bedroom tools can be inspected in any order, including the display-only machete.
+            int languageBit=1<<GameText.Language;
+            if(translated&&Line==0&&(introducedToolLanguages&languageBit)==0&&
+                Current is Scene.PackBar or Scene.DisplayOnly or Scene.PackCutters){
+                text=text.Replace(GameText.Get("term.kkaesal.short"),GameText.Get("term.kkaesal.intro"));
+                introducedToolLanguages|=languageBit;
+            }
             speaker.text=GameText.T(name);
             dialogue.horizontalOverflow=translated?HorizontalWrapMode.Wrap:HorizontalWrapMode.Overflow;
             dialogue.resizeTextForBestFit=translated;

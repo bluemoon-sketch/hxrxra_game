@@ -61,7 +61,7 @@ namespace Ponyeo {
             name.fontSize=64;
             name.fontStyle=FontStyle.Bold;
             name.alignment=TextAnchor.MiddleCenter;
-            name.text=GameText.T("김수진");
+            LocalizedNameTag.Attach(name,"김수진");
         }
         bool CheckSujin(){
             if(!Entered||BlockInput)return false;

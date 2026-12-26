@@ -94,7 +94,9 @@ namespace Ponyeo {
                 SafeRect(new Rect(photo.x-1,photo.y-1,photo.width+2,photo.height+2),silverRule);
                 if(guideShots[index])GUI.DrawTextureWithTexCoords(photo,guideShots[index],tip.crop);
                 bool local=GameText.Language!=0;
-                OptionText(new Rect(x+21,390,width-42-(local&&tip.action!=Key.None?108:0),40),
+                guideHeading.wordWrap=local;
+                float keys=local?(tip.action==Key.Q?130:tip.action==Key.None?0:66):0;
+                OptionText(new Rect(x+21,386,width-42-keys,48),
                     local?GameText.Get($"book.guide.{index*2:00}"):tip.heading,guideHeading,rose);
                 if(tip.action==Key.Q)DrawGuideMouse(x+width-21,410);
                 else if(tip.action!=Key.None)DrawControlKey(x+width-21,410,Binding(tip.action));
@@ -113,10 +115,11 @@ namespace Ponyeo {
         }
         void DrawGuideNavigation(){
             var mouse=Event.current.mousePosition;
+            bool local=GameText.Language!=0;
             if(guideCanExit){
-                var exit=new Rect(1073,24,121,50);
+                var exit=local?new Rect(983,24,211,50):new Rect(1073,24,121,50);
                 DrawEscapeKey(new Rect(exit.x,31,60,36));
-                OptionText(new Rect(exit.x+75,24,50,50),"종료",optionLabel,exit.Contains(mouse)?rose:Color.white);
+                OptionText(new Rect(exit.x+75,24,local?136:50,50),"종료",optionLabel,exit.Contains(mouse)?rose:Color.white);
                 if(GUI.Button(exit,GUIContent.none,GUIStyle.none)){CloseSurvivalGuide();return;}
             }
 
@@ -131,13 +134,13 @@ namespace Ponyeo {
                 if(GUI.Button(pageRect,GUIContent.none,GUIStyle.none))ChangeGuidePage(i-guidePage);
             }
             void Arrow(bool next){
-                var button=new Rect(next?751:419,625,110,52);
+                var button=local?new Rect(next?751:329,625,200,52):new Rect(next?751:419,625,110,52);
                 bool enabled=next?guidePage==1:guidePage==2;
-                float right=next?858:459;
+                float right=next?button.xMax-3:button.x+40;
                 DrawControlKey(right,651,next?"→":"←");
                 if(!enabled)SafeRect(new Rect(right-34,635,34,32),new Color(.025f,.04f,.055f,.55f));
                 var tint=enabled?(button.Contains(mouse)?rose:Color.white):new Color(.65f,.7f,.74f);
-                OptionText(new Rect(next?766:475,625,50,52),next?"다음":"이전",optionLabel,tint);
+                OptionText(new Rect(button.x+(next?15:56),625,local?140:50,52),next?"다음":"이전",optionLabel,tint);
                 if(enabled&&GUI.Button(button,GUIContent.none,GUIStyle.none))ChangeGuidePage(next?1:-1);
             }
             Arrow(false);
@@ -145,13 +148,14 @@ namespace Ponyeo {
         }
         void DrawGuideMouse(float right,float y){
             // Independent left and right buttons, with only the primary button lit.
-            float x=right-91;
+            bool local=GameText.Language!=0;
+            float x=right-(local?119:91);
             GUI.DrawTexture(new Rect(x,y-17,24,34),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,quietText,2,11);
             GUI.DrawTexture(new Rect(x+3,y-14,8,12),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
                 rose,Vector4.zero,new Vector4(8,0,0,0));
             SafeRect(new Rect(x+11,y-16,2,16),quietText);
             SafeRect(new Rect(x+1,y-1,22,2),quietText);
-            OptionText(new Rect(x+34,y-16,64,32),"좌클릭",controlLabel,Color.white);
+            OptionText(new Rect(x+34,y-16,local?85:64,32),"좌클릭",controlLabel,Color.white);
         }
     }
 }

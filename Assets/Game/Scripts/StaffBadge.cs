@@ -24,7 +24,7 @@ namespace Ponyeo {
             badgeModel=Resources.Load<GameObject>("StaffBadge/Card").GetComponentInChildren<MeshFilter>();
             badgeViewer=new Material(Resources.Load<Shader>("StaffBadge/Inspect")){mainTexture=badgeArt};
             badgePrint=new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            badgePrint.SetTexture("_BaseMap",badgeArt);
+            badgePrint.SetTexture("_BaseMap",localizedPrint.Read(badgeArt));
             badgePrint.SetFloat("_Smoothness",.28f);
 
             // Looking south from the staff side, the right-hand desk is the western one.
@@ -111,11 +111,11 @@ namespace Ponyeo {
                 bool chip=IsChip(kind);
                 inspectionMesh=chip?chipMesh:badgeModel.sharedMesh;
                 badgeViewer.mainTexture=kind switch{
-                    ItemView.ParkBadge=>parkArt,
+                    ItemView.ParkBadge=>localizedPrint.Read(parkArt),
                     ItemView.Pawn=>pawnArt,
                     ItemView.Knight=>knightArt,
                     ItemView.Chip=>chipArt,
-                    _=>badgeArt
+                    _=>localizedPrint.Read(badgeArt)
                 };
                 inspectionPose=chip?Matrix4x4.Scale(Vector3.one*1.82f):badgeModel.transform.localToWorldMatrix;
                 if(ShowChipSymbol(kind))inspectionPose=Matrix4x4.Rotate(Quaternion.Euler(0,180,0))*inspectionPose;

@@ -574,13 +574,16 @@ namespace Ponyeo {
                 foreach(var entry in roomMarks){
                     bool drawing=sketch?.glyph==entry.glyph;
                     if(!drawing&&(knownRoomMarks&entry.bit)==0)continue;
-                    var center=entry.label+entry.offset;
+                    // A two-line translated label needs a little more space below the crescent.
+                    var displacement=entry.offset;
+                    if(GameText.Language!=0&&entry.glyph==7)displacement.y=-45;
+                    var center=entry.label+displacement;
                     bool numbered=(progress.numberedMarks&entry.bit)!=0;
                     // Keep the number and symbol together when avoiding the player arrow.
                     bool star=entry.glyph==1;
                     var offset=star?new Vector2(10,-32):new Vector2(entry.glyph==9?44:37,0);
                     if((center-here).sqrMagnitude<48*48||numbered&&(center+offset-here).sqrMagnitude<38*38)
-                        center=entry.label-entry.offset;
+                        center=entry.label-displacement;
                     // The short ultrasound room only has space beside its label.
                     float size=entry.offset.x==0?50:41;
                     Stamp(drawing?sketch.texture:MapInk.RoomMark(entry.glyph),center,size,size*1.04f);
@@ -764,11 +767,11 @@ namespace Ponyeo {
             GUI.matrix=Matrix4x4.identity;
             GUI.DrawTexture(new Rect(start.x,start.y,1127*scale,1396*scale),CurrentPlan);
             Color ink=new Color32(16,48,51,255),teal=new Color32(29,91,84,255),rust=new Color32(145,49,24,255);
-            void Print(string text,Vector2 point,int size,Color color){
+            void Print(string text,Vector2 point,int size,Color color,float maxWidth=204){
                 mapText.fontSize=Mathf.RoundToInt(size*scale);
                 if(GameText.Language!=0){
                     text=GameText.T(text);
-                    float limit=(size>=40?640:point.y<120?300:204)*scale;
+                    float limit=maxWidth*scale;
                     float w=mapText.CalcSize(new GUIContent(text)).x;
                     if(w>limit)mapText.fontSize=Mathf.Max(1,Mathf.FloorToInt(mapText.fontSize*limit/w));
                 }
@@ -781,7 +784,10 @@ namespace Ponyeo {
             Vector2 here=world.z>=42?PlanPoint(1,41.4f):PlanPoint(world.x,world.z);
             // The second-floor artwork already includes its own labels and lift.
             if(level!=1){
-                Print(level==0?firstFloorMapName:GameText.Language!=0?GameText.T("명숙 종합병원")+" / "+(level+1)+"F":$"명숙 종합병원    /    {level+1}층 안내도",new Vector2(386,88),40,ink);
+                // The stair destination pin sits in the title row at x=590.
+                if(GameText.Language!=0)
+                    Print(GameText.T("명숙 종합병원")+" / "+(level+1)+"F",new Vector2(310,88),40,ink,468);
+                else Print(level==0?firstFloorMapName:$"명숙 종합병원    /    {level+1}층 안내도",new Vector2(386,88),40,ink);
                 Print("32 × 42 m",new Vector2(906,91),27,teal);
                 // Both landings face west at the end of the east hall. The door line
                 // is 83 px across and 42 px down in the 88 x 84 map symbol.
@@ -790,18 +796,19 @@ namespace Ponyeo {
                     var door=start+PlanPoint(16,16.75f)*scale;
                     GUI.DrawTexture(new Rect(door.x-83*scale,door.y-42*scale,88*scale,84*scale),mapElevator);
                 }
-                void Place(string text,Vector2 point,Color color){
+                void Place(string text,Vector2 point,Color color,float maxWidth=204){
                     if(!outside&&Mathf.Abs(here.x-point.x)<100&&Mathf.Abs(here.y-point.y)<36)
                         point.y+=here.y>=point.y?-36:36;
-                    Print(text,point,27,color);
+                    Print(text,point,27,color,maxWidth);
                 }
                 for(int i=0;i<mapRooms.Length;i++){
                     var room=mapRooms[i].center;
-                    Place(roomNames[level==0?0:level-1,i],PlanPoint(room.x,room.y),ink);
+                    float width=PlanPoint(mapRooms[i].xMax,0).x-PlanPoint(mapRooms[i].xMin,0).x;
+                    Place(roomNames[level==0?0:level-1,i],PlanPoint(room.x,room.y),ink,width-18);
                 }
                 Place("직원 통로",PlanPoint(0,32.2f),teal);
                 Place(LobbyName(level),PlanPoint(0,4.6f),teal);
-                Place(level==0?"↑ 2층":level==2?"↓ 2층  ↑ 4층":"↓ 3층",PlanPoint(1,40),teal);
+                Place(level==0?"↑ 2층":level==2?"↓ 2층  ↑ 4층":"↓ 3층",PlanPoint(1,40),teal,116);
                 if(level==0)Print("정문",new Vector2(564,1301),29,rust);
             }
             if(dressingLine>=0)DrawDressingRoute(start,scale);

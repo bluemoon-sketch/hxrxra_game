@@ -145,17 +145,20 @@ namespace Ponyeo {
             finally{room?.LightCharacter(player.visual);}
         }
         public void SetAtmosphere(bool dark){
-            inside=dark;Brightness();
-            RenderSettings.reflectionIntensity=dark?.015f:.14f;
+            inside=dark;
             RenderSettings.fog=true;RenderSettings.fogMode=FogMode.ExponentialSquared;
-            RenderSettings.fogColor=dark?new Color(.005f,.009f,.014f):new Color(.008f,.013f,.028f);
-            RenderSettings.fogDensity=dark?.043f:.026f;
-            player.view.backgroundColor=RenderSettings.fogColor;
             player.view.clearFlags=CameraClearFlags.Skybox;
             moon.SetActive(!dark);
-            var props=new MaterialPropertyBlock();
-            props.SetColor("_BaseColor",dark?new Color(.34f,.39f,.48f):new Color(.45f,.49f,.62f));
-            foreach(var r in player.visual.GetComponentsInChildren<Renderer>())r.SetPropertyBlock(props);
+            BlendAtmosphere(dark?1:0,player.visual.GetComponentsInChildren<Renderer>(),new MaterialPropertyBlock());
+        }
+        void BlendAtmosphere(float indoorBlend,Renderer[] skins,MaterialPropertyBlock props){
+            ApplyBrightness(indoorBlend);
+            RenderSettings.reflectionIntensity=Mathf.Lerp(.14f,.015f,indoorBlend);
+            RenderSettings.fogColor=Color.Lerp(new Color(.008f,.013f,.028f),new Color(.005f,.009f,.014f),indoorBlend);
+            RenderSettings.fogDensity=Mathf.Lerp(.026f,.043f,indoorBlend);
+            player.view.backgroundColor=RenderSettings.fogColor;
+            props.SetColor("_BaseColor",Color.Lerp(new Color(.45f,.49f,.62f),new Color(.34f,.39f,.48f),indoorBlend));
+            foreach(var r in skins)r.SetPropertyBlock(props);
         }
         public void SetDoor(float fraction){
             leaves[1].localRotation=Quaternion.Euler(0,78*fraction,0);
@@ -231,6 +234,7 @@ namespace Ponyeo {
             if(crawlerScene){player.DrawBedImpact();PoseWindowTaunt();}
         }
         void PoseHospitalInteraction(){
+            if(lungBrace>0){PoseLungRecoil();return;}
             if(barricade!=null){barricade.Apply();return;}
             if(filmLookUp>0){
                 head.rotation=Quaternion.AngleAxis(-31*filmLookUp,player.transform.right)*head.rotation;
@@ -316,23 +320,38 @@ namespace Ponyeo {
                 var follow=Handle-new Vector3(.185f,1.182f,.401f);
                 entry=Vector3.Lerp(follow,new Vector3(.69f,.013f,.31f),Ease((t-1.24f)/.72f));
                 player.transform.position=entry;
-                canopy.enabled=!(t>.83f&&t<1.11f||t>1.33f&&t<1.43f);
                 cam.position=Vector3.Lerp(new Vector3(1.26f,1.43f,-2.17f),new Vector3(1.09f,1.65f,-1.84f),progress);
                 cam.LookAt(Vector3.Lerp(Handle,entry+new Vector3(0,1.29f,1.56f),Ease((t-1.1f)/.88f)));
                 yield return null;
             }
-            openingDoor=false;reach=0;SetDoor(1);canopy.enabled=true;
-            for(float t=0;t<1.71f;t+=Time.deltaTime){
-                float k=t/1.71f;
-                var pos=Vector3.Lerp(entry,new Vector3(.50f,.013f,2.23f),k);
-                player.transform.position=pos;
-                cam.position=pos+new Vector3(.4f,1.64f,-2.14f);
-                cam.LookAt(pos+new Vector3(.20f,1.25f,2.6f));
-                if(!inside&&pos.z>.35f){
-                    SetAtmosphere(true);
-                    StartRinging();
+            openingDoor=false;reach=0;SetDoor(1);
+            // Keep the canopy steady. Let the exposure follow the walk through the doorway.
+            var moonlight=moon.GetComponent<Light>();
+            float outsidePower=moonlight.intensity;
+            var skins=player.visual.GetComponentsInChildren<Renderer>();
+            var tint=new MaterialPropertyBlock();
+            var doorView=cam.rotation;
+            try{
+                for(float t=0;t<1.71f;t+=Time.deltaTime){
+                    var pos=Vector3.Lerp(entry,new Vector3(.50f,.013f,2.23f),t/1.71f);
+                    player.transform.position=pos;
+                    // Ease inside the open glass leaf before panning towards reception.
+                    cam.position=pos+new Vector3(Mathf.Lerp(.4f,.12f,Ease(t/1.32f)),1.64f,-2.14f);
+                    var look=Quaternion.LookRotation(pos+new Vector3(.20f,1.25f,2.6f)-cam.position);
+                    cam.rotation=Quaternion.Slerp(doorView,look,Ease(t/.42f));
+                    if(!inside&&pos.z>.35f){
+                        inside=true;
+                        StartRinging();
+                    }
+                    float blend=Ease(t/1.71f);
+                    moonlight.intensity=outsidePower*(1-blend);
+                    BlendAtmosphere(blend,skins,tint);
+                    yield return null;
                 }
-                yield return null;
+            }finally{
+                moon.SetActive(!inside);
+                moonlight.intensity=outsidePower;
+                BlendAtmosphere(inside?1:0,skins,tint);
             }
             player.Teleport(new Vector3(.50f,.013f,2.23f));
             player.ShowEquipment(false);
@@ -460,6 +479,10 @@ namespace Ponyeo {
             ScanInteractions();
         }
         void OnGUI(){
+            if(readingFarewell&&!paused&&!onTitle&&GameText.Language!=0){
+                if(hud.Begin())DrawSketchCaption("다음에 또 놀아.");
+                return;
+            }
             if(DrawSceneOverlay())return;
             if(!hud.Begin())return;
             if(DrawCurrentScreen())return;

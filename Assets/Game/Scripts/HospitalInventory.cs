@@ -109,7 +109,7 @@ namespace Ponyeo {
                 localizedPickup.text=$"{notice.name.text} {notice.amount}{notice.unit}";
                 notice.name=localizedPickup;
             }
-            float textWidth=Mathf.Ceil(pickupName.CalcSize(notice.name).x);
+            float textWidth=Mathf.Min(1020,Mathf.Ceil(pickupName.CalcSize(notice.name).x));
             const float iconSize=46,gap=12;
             float suffixWidth=Mathf.Ceil(pickupText.CalcSize(notice.suffix).x);
             float content=iconSize+gap*2+textWidth+suffixWidth;
@@ -189,8 +189,8 @@ namespace Ponyeo {
                 ItemView.Wallet=>(walletName,Resources.Load<Texture2D>("PonyeoWallet/Icon"),full,view),
                 ItemView.DiamondRing=>(ringName,Resources.Load<Texture2D>("WardClutter/KeepsakeIcon"),full,view),
                 ItemView.Knight=>(knightName,knightArt,ChipFace(view),view),
-                ItemView.Badge=>(badgeName,badgeArt,badgeFront,view),
-                ItemView.ParkBadge=>(parkBadgeName,parkArt,badgeFront,view),
+                ItemView.Badge=>(badgeName,localizedPrint.Read(badgeArt),badgeFront,view),
+                ItemView.ParkBadge=>(parkBadgeName,localizedPrint.Read(parkArt),badgeFront,view),
                 ItemView.Fuse=>("퓨즈",Resources.Load<Texture2D>("Doors/FuseIcon"),full,view),
                 ItemView.Map=>(level==1?GameText.Get("map.ward.item"):firstFloorMapName,CurrentPlan,full,view),
                 ItemView.Torch=>(torchName,player.toolbelt,new Rect(0,0,1f/3,1),view),

@@ -67,6 +67,22 @@ namespace Ponyeo {
             }
         }
 
+        void RefreshScopeReaders(){
+            if(!scopePadOne&&!scopePadTwo)return;
+            var print=localizedPrint.Read(Resources.Load<Texture2D>("WardClutter/Models/ScopeReader"));
+            void Apply(Transform pad){
+                if(!pad||!print)return;
+                var display=pad.GetComponentInChildren<MeshRenderer>(true);
+                if(!display)return;
+                var block=new MaterialPropertyBlock();
+                display.GetPropertyBlock(block);
+                block.SetTexture("_BaseMap",print);
+                display.SetPropertyBlock(block);
+            }
+            Apply(scopePadOne);
+            Apply(scopePadTwo);
+        }
+
         void PrepareScopeAccess(HospitalDoor first,HospitalDoor second){
             scopeOne=first;
             scopeTwo=second;
@@ -74,6 +90,7 @@ namespace Ponyeo {
             clinicLocks.Add(second,DoorId.ScopeTwo);
             scopePadOne=Fit(first,1.245f);
             scopePadTwo=Fit(second,-1.245f);
+            RefreshScopeReaders();
             Transform Fit(HospitalDoor door,float x){
                 for(int i=0;i<door.hinges.Length;i++){
                     var hinge=door.hinges[i];

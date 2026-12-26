@@ -7,12 +7,18 @@ namespace Ponyeo {
         const int SurfaceQuads=1+12+25+3; // burn, splash, boiling beads, vapour
         readonly PatientParticles particles;
         readonly Material acid;
+        readonly MaterialPropertyBlock properties=new();
         Vector3 releasePoint;
         bool released;
 
         internal SpiderAcid(Transform parent){
             acid=new Material(Resources.Load<Shader>("SpiderAcid"));
             particles=new PatientParticles(parent,acid,SurfaceQuads);
+        }
+
+        // Ceiling drops start detached. Keep the splash and vapour on their original clock.
+        internal void Drip(Vector3 ceiling,Vector3 floor,float elapsed,float fall){
+            Sample(ceiling,floor,elapsed<fall?Mathf.Lerp(Release,Impact,elapsed/fall):Impact+(elapsed-fall));
         }
 
         internal void Sample(Vector3 mouth,Vector3 floor,float seconds){
@@ -22,9 +28,9 @@ namespace Ponyeo {
                 particles.Hide();
                 return;
             }
-            acid.SetVector("_Contact",new Vector4(floor.x,floor.y,floor.z,seconds-Impact));
+            properties.SetVector("_Contact",new Vector4(floor.x,floor.y,floor.z,seconds-Impact));
             if(seconds>=Impact){
-                particles.Draw(SurfaceQuads,floor);
+                particles.Draw(SurfaceQuads,floor,properties);
                 return;
             }
 
@@ -36,9 +42,9 @@ namespace Ponyeo {
             var bead=Vector3.Lerp(releasePoint,floor,fall);
             bead.y=Mathf.Lerp(releasePoint.y,floor.y,fall*fall);
             float radius=Mathf.Lerp(.009f,.027f,Mathf.Sqrt(growth));
-            acid.SetVector("_Bead",new Vector4(bead.x,bead.y,bead.z,radius));
-            acid.SetVector("_Mouth",mouth);
-            particles.Draw(2,bead);
+            properties.SetVector("_Bead",new Vector4(bead.x,bead.y,bead.z,radius));
+            properties.SetVector("_Mouth",mouth);
+            particles.Draw(2,bead,properties);
         }
 
         internal void Dispose(){

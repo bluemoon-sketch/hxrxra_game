@@ -465,7 +465,7 @@ namespace Ponyeo {
             ink.alignment=TextAnchor.MiddleCenter;
             ink.color=new Color32(8,10,11,255);
             ink.raycastTarget=false;
-            ink.text=GameText.T("서형철");
+            LocalizedNameTag.Attach(ink,"서형철");
         }
 
         void OnEnable(){

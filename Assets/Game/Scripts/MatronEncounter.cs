@@ -414,16 +414,18 @@ namespace Ponyeo {
             s.foot=player.visual.GetComponentsInChildren<Transform>().First(b=>b.name=="Foot.R");
             s.shin=s.foot.parent;s.thigh=s.shin.parent;
             s.bottle=WardProp.Place(parent,"AmberJar",Vector3.zero,0,1,false,Vector3.one);
-            s.key=new GameObject("Lounge spill").AddComponent<Light>();
+            s.key=new GameObject("Lounge light").AddComponent<Light>();
             s.key.color=new Color(1,.91f,.79f);
-            s.key.range=5.4f;
+            s.key.type=LightType.Spot;
             // The unlit player materials use a separate tint from the room's physical lights.
             var skins=player.visual.GetComponentsInChildren<SkinnedMeshRenderer>();
             var previous=skins.Select(r=>{var block=new MaterialPropertyBlock();r.GetPropertyBlock(block);return block;}).ToArray();
             var lit=new MaterialPropertyBlock();
+            const float heroBrightness=.78f;
+            var heroTint=new Color(.55f*heroBrightness,.56f*heroBrightness,.63f*heroBrightness);
             foreach(var skin in skins){
                 skin.GetPropertyBlock(lit);
-                lit.SetColor("_BaseColor",new Color(.55f,.56f,.63f));
+                lit.SetColor("_BaseColor",heroTint);
                 skin.SetPropertyBlock(lit);
             }
             var caption=opening.CreateExclamation();
@@ -508,6 +510,7 @@ namespace Ponyeo {
             var eyes=monster+Vector3.up*1.74f;
             Vector3 at,aim;
             float lens;
+            bool followMatron=true;
             if(t<2.35f){
                 float enter=s.Ease(0,2.3f);
                 at=hero+s.Offset(.52f+.29f*enter,1.64f,-1.28f+.51f*enter);
@@ -529,6 +532,7 @@ namespace Ponyeo {
                 aim=Vector3.Lerp(hero,monster,.48f)+Vector3.up*1.27f;
                 lens=57;
             }else if(t<11.46f){
+                followMatron=false;
                 var jar=s.bottle.position+s.bottle.up*.095f;
                 float pan=s.Ease(10.08f,11.98f);
                 at=jar+s.Offset(.23f-.48f*pan,.19f+.12f*pan,-.65f-.26f*pan);
@@ -545,15 +549,18 @@ namespace Ponyeo {
                 aim=Vector3.Lerp(monster,s.wall,.29f*(1-follow))+Vector3.up*(1.32f+.04f*kick);
                 lens=61+6*s.Pulse(12.58f,13.1f,13.62f,14.54f)-6*follow;
             }else if(t<21.21f){
+                followMatron=false;
                 float creep=s.Ease(14.65f,21.2f);
                 at=face+s.Offset(.85f-.22f*creep,.068f,1.12f-.21f*creep);
                 aim=face+s.Offset(.13f,-.079f,0);
                 lens=37;
             }else if(t<LoungeStage.Yelp){
+                followMatron=false;
                 at=s.ToySpot+s.Offset(.45f,.245f,.51f);
                 aim=s.ToySpot+Vector3.up*.094f;
                 lens=41-6*s.Ease(21.31f,22.17f);
             }else if(t<23.64f){
+                followMatron=false;
                 float jolt=s.Jolt(22.68f);
                 at=face+s.Offset(.3f,.096f+jolt*.05f,.91f+.16f*s.Ease(LoungeStage.Yelp,23.35f));
                 aim=face;
@@ -593,12 +600,25 @@ namespace Ponyeo {
             cam.SetPositionAndRotation(at,Quaternion.LookRotation(aim-at)*Quaternion.Euler(0,0,roll));
             view.fieldOfView=lens;
             var key=s.key;
+            // Keep the light on Horora's side of the room through the turn and approach.
+            if(followMatron&&t<LoungeStage.Lunge){
+                if(key.type!=LightType.Spot)key.type=LightType.Spot;
+                var source=hero+s.Offset(.04f,1.31f,.16f);
+                var direction=monster+Vector3.up*1.29f-source;
+                float distance=direction.magnitude;
+                key.transform.SetPositionAndRotation(source,Quaternion.LookRotation(direction));
+                key.spotAngle=2*Atan2(1.31f,distance)*Rad2Deg;
+                key.innerSpotAngle=2*Atan2(.53f,distance)*Rad2Deg;
+                key.range=distance+2.4f;
+                key.intensity=1.42f*distance*distance;
+                return;
+            }
+            if(key.type==LightType.Spot){
+                key.type=LightType.Point;
+                key.range=5.4f;
+            }
             key.transform.position=at+s.Offset(-.12f,.24f,.02f);
-            if(t<2.35f)key.transform.position=eyes+s.Offset(.46f,.26f,-1.17f);
-            if(t>=6.56f&&t<9.63f)key.transform.position=s.At(.45f,2.09f,1.73f);
             key.intensity=Clamp((aim-at).sqrMagnitude*.91f,.55f,7f);
-            if(t<2.35f)key.intensity=1.7f;
-            if(t>=6.56f&&t<9.63f)key.intensity=2.2f;
         }
     }
 }

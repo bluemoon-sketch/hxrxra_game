@@ -33,6 +33,7 @@ namespace Ponyeo {
             ringStart=Time.time;
             cradle=receiver.localPosition;
             Ringing=true;
+            phoneLamp.intensity=0;
             phoneLamp.enabled=true;
             if(phoneRing.clip)phoneRing.Play();
         }
@@ -41,7 +42,8 @@ namespace Ponyeo {
             // Follow the recorded bell's attack and decay, including its silent tail.
             float t=phoneRing.isPlaying?phoneRing.time:(Time.time-ringStart)%3.1f;
             float pulse=Ringing?(1-Mathf.SmoothStep(0,1,(t-1.25f)/1.2f))*Mathf.Sin(t*93):0;
-            phoneLamp.intensity=Mathf.Lerp(.62f+.29f*Mathf.Abs(pulse),.16f,lift);
+            // Only the receiver vibrates. Driving the lamp at the bell frequency aliases at 30/60 fps.
+            phoneLamp.intensity=Mathf.SmoothStep(0,1,(Time.time-ringStart-.95f)/.55f)*Mathf.Lerp(.78f,.16f,lift);
             receiver.localPosition=cradle+Vector3.up*(.0025f*Mathf.Abs(pulse));
             receiver.localRotation=Quaternion.Euler(0,0,.95f*pulse);
             if(grasp<=0){UpdatePhoneCord();return;}
@@ -150,7 +152,7 @@ namespace Ponyeo {
             // Follow the sound from the entrance, then cut in to the receiver.
             for(float t=0;t<.94f;t+=Time.deltaTime){
                 float u=Mathf.SmoothStep(0,1,t/.94f);
-                cam.position=initial+new Vector3(.76f,.16f,1.12f)*u;
+                cam.position=initial+new Vector3(.18f,.16f,1.12f)*u;
                 cam.rotation=Quaternion.Slerp(look,Quaternion.LookRotation(focus-cam.position),u);
                 view.fieldOfView=Mathf.Lerp(wide,33,u);
                 yield return null;

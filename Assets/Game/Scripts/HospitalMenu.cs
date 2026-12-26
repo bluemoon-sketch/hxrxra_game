@@ -220,7 +220,7 @@ namespace Ponyeo {
             }
 #if !HORORA_DEMO
             if(cheatsOpen){
-                DrawMenuBackground($"치트  /  {cheatFloor}층 단계 이동");
+                DrawMenuBackground(GameText.Format("debug.floor",cheatFloor));
                 DrawCheats();
                 return;
             }
@@ -240,7 +240,7 @@ namespace Ponyeo {
                 bool over=r.Contains(Event.current.mousePosition);
                 GUI.color=over||selected?rose:new Color(.84f,.91f,.98f,.90f);
                 GUI.DrawTexture(r,actionPlate);GUI.color=Color.white;
-                HospitalHud.Label(r,label,menuText);
+                HospitalHud.Label(GameText.Language==0||val==""?r:new Rect(r.x,r.y,r.width-70,r.height),label,menuText);
                 if(val!=""){
                     GUI.color=selected?rose:new Color(.82f,.88f,.91f);
                     HospitalHud.Label(new Rect(r.xMax-153,r.y,144,r.height),val,style);GUI.color=Color.white;
@@ -258,7 +258,7 @@ namespace Ponyeo {
             GUI.BeginGroup(list);
             for(int i=0;i<cheatEntries.Length;i++){
                 var entry=cheatEntries[i];
-                if(Action(new Rect(0,i*step-cheatScroll,list.width,row),$"{i+1:00}     {entry.title}",$"{cheatFloor}F"))Restart(entry.mode);
+                if(Action(new Rect(0,i*step-cheatScroll,list.width,row),$"{i+1:00}     {GameText.T(entry.title)}",$"{cheatFloor}F"))Restart(entry.mode);
             }
             GUI.EndGroup();
             Label(87,608,"선택한 지점으로 이동하고 기존 저장 기록을 덮어씁니다.",caption,Color.white);

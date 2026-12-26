@@ -83,11 +83,11 @@ namespace Ponyeo {
             if(pipeline){QualitySettings.renderPipeline=previous;Object.Destroy(pipeline);}
             QualitySettings.vSyncCount=oldVsync;Application.targetFrameRate=oldLimit;
         }
-        internal void ApplyLighting(bool inside,bool inDarkRoom,float shelterFill){
+        internal void ApplyLighting(float indoorBlend,bool inDarkRoom,float shelterFill){
             float adjustment=(values[3]-90)/(values[3]<=90?90f:10f);
             // Lift shadow detail without overexposing the flashlight's hot spot.
-            if(exposure)exposure.postExposure.Override((inside?-.86f:0)+adjustment*(adjustment>0?.65f:1.5f));
-            var dim=inside?new Color(.069f,.089f,.115f):new Color(.018f,.023f,.037f);
+            if(exposure)exposure.postExposure.Override(-.86f*indoorBlend+adjustment*(adjustment>0?.65f:1.5f));
+            var dim=Color.Lerp(new Color(.018f,.023f,.037f),new Color(.069f,.089f,.115f),indoorBlend);
             if(shelterFill>0)dim=Color.Lerp(dim,new Color(.139f,.173f,.226f),shelterFill);
             RenderSettings.ambientLight=Color.Lerp(dim,new Color(.16f,.193f,.24f),adjustment)*(inDarkRoom?.004f:1f);
         }

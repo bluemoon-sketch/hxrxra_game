@@ -19,13 +19,25 @@ namespace Ponyeo {
             }
             Reprint(rosterPrint,rosterArt);
             Reprint(memoPrint,medicineMemo);
+            RefreshScopeReaders();
+            if(badgePrint)badgePrint.SetTexture("_BaseMap",localizedPrint.Read(badgeArt));
+            if(parkPrint)parkPrint.SetTexture("_BaseMap",localizedPrint.Read(parkArt));
             if(printedMap)BindPrintedMap(printedMap);
             for(int i=0;i<inventory.Count;i++)
-                if(inventory[i].view==ItemView.Map)inventory[i]=InventoryItem(ItemView.Map);
+                if(inventory[i].view is ItemView.Map or ItemView.Badge or ItemView.ParkBadge)inventory[i]=InventoryItem(inventory[i].view);
             if(inspectingItem&&rotatingItem==ItemView.Medicine&&inspectedPack){
                 badgeViewer.mainTexture=localizedPrint.Read(inspectedPack);
                 badgeDirty=true;
             }
+            if(inspectingItem&&rotatingItem is ItemView.ParkBadge or ItemView.Badge){
+                badgeViewer.mainTexture=localizedPrint.Read(rotatingItem==ItemView.ParkBadge?parkArt:badgeArt);
+                badgeDirty=true;
+            }
+            if(identityPrint){
+                identityPrint.mainTexture=localizedPrint.Read(Resources.Load<Texture2D>("PonyeoWallet/Identity"));
+                badgeDirty=true;
+            }
+            if(liftSign)liftSign.text=GameText.T("승강기");
             hud.RefreshLanguage();
             flyerText=flyerHeading=null;
             var font=GameFonts.Current;

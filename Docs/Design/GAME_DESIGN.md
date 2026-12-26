@@ -1,6 +1,6 @@
 # 포녀 실종사건 게임 기획서
 
-**HORORA: THE MISSING PONYE0**
+**HORORA: THE MISSING PONEYO**
 
 버전 0.1 · 2026년 10월 24일 · Unity 6 / URP · Windows PC 우선
 

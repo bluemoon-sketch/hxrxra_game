@@ -102,7 +102,13 @@ namespace Ponyeo {
         internal static string T(string source){
             if(Language==0||string.IsNullOrEmpty(source))return source;
             Load();
-            return sourceIds.TryGetValue(source,out var id)?Get(id):source;
+            return sourceIds.TryGetValue(source,out var id)?Inline(id,source):source;
+        }
+
+        // Maps insert hard line breaks for narrow rooms. Other screens wrap independently.
+        static string Inline(string id,string fallback){
+            string value=Get(id,fallback);
+            return id.StartsWith("map.ward.",StringComparison.Ordinal)?value.Replace("-\n","").Replace('\n',' '):value;
         }
 
         internal static string LocationId(string source){
@@ -115,10 +121,11 @@ namespace Ponyeo {
 
         internal static string Location(string id,string original){
             if(Language==0)return original;
+            if(string.IsNullOrEmpty(original))return original;
             if(string.IsNullOrEmpty(id))id=LocationId(original);
             if(string.IsNullOrEmpty(id))return T(original);
             return id.Length>3&&id[1]=='F'&&id[2]==' '
-                ?id.Substring(0,3)+Get(id.Substring(3),original.Substring(3)):Get(id,original);
+                ?id.Substring(0,3)+Inline(id.Substring(3),original.Length>3?original.Substring(3):original):Inline(id,original);
         }
 
         internal static string Menu(string source){

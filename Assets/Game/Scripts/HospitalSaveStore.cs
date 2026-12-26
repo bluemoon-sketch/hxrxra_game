@@ -25,16 +25,31 @@ namespace Ponyeo {
         internal static string Folder {
             get {
                 var root=Application.persistentDataPath;
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+                // Keep existing saves and their gallery photos together after the title change.
+                if(Path.GetFileName(root)=="HORORA - The Missing Poneyo"){
+                    var oldRoot=Path.Combine(Path.GetDirectoryName(root),"HORORA - The Missing Ponye0");
+                    if(!HasSlot(root)&&HasSlot(oldRoot))root=oldRoot;
+                }
+                static bool HasSlot(string path){
+                    var folder=SlotFolder(path);
+                    return File.Exists(Path.Combine(folder,"save.json"))||File.Exists(Path.Combine(folder,"save.backup.json"));
+                }
+#endif
+                return SlotFolder(root);
+            }
+        }
+
+        static string SlotFolder(string root){
 #if UNITY_EDITOR
-                // Editor and standalone PlayerPrefs have always been independent.
-                root=Path.Combine(root,"Editor");
+            // Editor and standalone PlayerPrefs have always been independent.
+            root=Path.Combine(root,"Editor");
 #endif
 #if HORORA_DEMO
-                return Path.Combine(root,"DemoSave");
+            return Path.Combine(root,"DemoSave");
 #else
-                return Path.Combine(root,"Save");
+            return Path.Combine(root,"Save");
 #endif
-            }
         }
 
         void Describe(HospitalSave data){

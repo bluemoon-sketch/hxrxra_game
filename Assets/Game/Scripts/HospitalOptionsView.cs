@@ -7,7 +7,8 @@ namespace Ponyeo {
         readonly int[] values=HospitalSettings.Defaults();
         HospitalSettings settings;
         public float Sensitivity=>.2f+.1f*values[4];
-        void Brightness()=>settings?.ApplyLighting(inside,InDarkRoom,lockerPivot?shelterFill:0);
+        void Brightness()=>ApplyBrightness(inside?1:0);
+        void ApplyBrightness(float indoorBlend)=>settings?.ApplyLighting(indoorBlend,InDarkRoom,lockerPivot?shelterFill:0);
 
         Texture2D optionIcons,optionFocus;
         [System.NonSerialized] GUIStyle optionLabel,optionValue,optionChoice,optionThumb;

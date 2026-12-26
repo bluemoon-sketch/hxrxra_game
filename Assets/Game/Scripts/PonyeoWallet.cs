@@ -60,7 +60,7 @@ namespace Ponyeo {
         void PrepareWalletView(){
             LoadWallet();
             Material Print(string key)=>sceneAssets.Own(new Material(badgeViewer.shader){
-                mainTexture=Resources.Load<Texture2D>("PonyeoWallet/"+key)
+                mainTexture=localizedPrint.Read(Resources.Load<Texture2D>("PonyeoWallet/"+key))
             });
             if(!identityPrint)identityPrint=Print("Identity");
             if(!debitPrint)debitPrint=Print("Debit");

@@ -28,7 +28,8 @@ Shader "Hidden/Horora/WardSkin" {
             Tags {"LightMode"="UniversalForwardOnly"}
             HLSLPROGRAM
             #pragma target 3.5
-            #pragma vertex LitPassVertex
+            #pragma shader_feature_local _ _MATRON_FABRIC _PETAL_HAIR
+            #pragma vertex SkinVertex
             #pragma fragment SkinFragment
             #pragma multi_compile_local _ _NORMALMAP
             #pragma multi_compile_local _ _DETAIL_MULX2
@@ -72,6 +73,12 @@ Shader "Hidden/Horora/WardSkin" {
                 half3 h=SafeNormalize(data.viewDirectionWS+lamp.direction);
                 half gloss=saturate(skin.smoothness);
                 half spec=smoothstep(.936+.049*gloss,.968+.028*gloss,dot(data.normalWS,h));
+                #if defined(_MATRON_FABRIC)
+                    // Soft highlights on gauze and skin, narrow ones on rubber.
+                    spec=lerp(.12*pow(saturate(dot(data.normalWS,h)),32),pow(saturate(dot(data.normalWS,h)),55),smoothstep(.06,.29,gloss));
+                #elif defined(_PETAL_HAIR)
+                    spec=pow(saturate(dot(data.normalWS,h)),40)*.18;
+                #endif
                 half3 shine=lerp(half3(.79,.91,1),skin.albedo,skin.metallic);
                 half3 lit=skin.albedo*ramp.rgb+shine*spec*ramp.a*(.032+.31*gloss*gloss);
                 return lit*lamp.color*attenuation;
@@ -109,12 +116,27 @@ Shader "Hidden/Horora/WardSkin" {
                 return ambient+light/(1+.78*max(0,peak-.5))+skin.emission;
             }
 
+            #if defined(_MATRON_FABRIC) || defined(_PETAL_HAIR)
+            #include "WardFabric.hlsl"
+            Varyings SkinVertex(Attributes input, float3 scan:TEXCOORD3, out float3 bind:TEXCOORD11) {
+                bind=scan;
+                return LitPassVertex(input);
+            }
+            half4 SkinFragment(Varyings i, float3 bind:TEXCOORD11):SV_Target {
+            #else
+            Varyings SkinVertex(Attributes input) { return LitPassVertex(input); }
             half4 SkinFragment(Varyings i):SV_Target {
+            #endif
                 WardClip(i.positionWS);
                 float edge=1;
                 if(_BurnAge>0)edge=BurnMask(TransformWorldToObject(i.positionWS));
                 SurfaceData skin;
                 InitializeStandardLitSurfaceData(i.uv,skin);
+                #if defined(_MATRON_FABRIC)
+                    MatronFabric(bind,skin);
+                #elif defined(_PETAL_HAIR)
+                    PetalHair(bind,skin);
+                #endif
                 InputData data;
                 InitializeInputData(i,skin.normalTS,data);
                 float3 meshNormal=normalize(i.normalWS);

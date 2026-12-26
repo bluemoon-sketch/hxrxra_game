@@ -8,6 +8,7 @@ namespace Ponyeo {
     internal sealed class LocalizedPrint {
         readonly Dictionary<Texture2D,Texture2D> cache=new();
         Material ink;
+        Texture2D redMemo;
         float width,height;
         const string balloons="HororaArarak";
         static readonly Color navy=new Color32(18,26,80,255),paper=new Color32(253,248,237,255);
@@ -17,11 +18,20 @@ namespace Ponyeo {
         internal void Clear(){
             foreach(var print in cache.Values)if(print)UnityEngine.Object.Destroy(print);
             cache.Clear();
+            if(redMemo)UnityEngine.Object.Destroy(redMemo);
             if(ink)UnityEngine.Object.Destroy(ink);
         }
+        internal Texture2D OriginalMemo(Texture2D original){
+            if(!redMemo&&original)redMemo=Render(original,true);
+            return redMemo;
+        }
         internal Texture2D Read(Texture2D original){
-            if(!original||GameText.Tag=="ko"&&original.name!="MedicineMemo")return original;
+            if(!original)return original;
+            if(GameText.Tag=="ko")return original.name=="MedicineMemo"?OriginalMemo(original):original;
             if(cache.TryGetValue(original,out var print)&&print)return print;
+            return Render(original,false);
+        }
+        Texture2D Render(Texture2D original,bool originalMemo){
             if(!ink){
                 var shader=Resources.Load<Shader>("LocalizedInk");
                 if(!shader||!shader.isSupported){Debug.LogError("Missing LocalizedInk shader");return original;}
@@ -33,10 +43,13 @@ namespace Ponyeo {
                 "HororaArarak"=>"bubble.ararak","HororaLetGo"=>"bubble.letGo","HororaNani"=>"bubble.what",_=>null
             };
             bool pack=name.StartsWith("RxPrint",StringComparison.Ordinal);
-            if(!pack&&bubble==null&&name is not ("HospitalPlan2" or "MedicineMemo" or "GuardSchedule"))return original;
+            if(!pack&&bubble==null&&name is not ("HospitalPlan2" or "MedicineMemo" or "GuardSchedule" or "Artwork" or "Park" or "Identity" or "ScopeReader"))return original;
             var source=bubble==null?original:Resources.Load<Texture2D>(balloons);
             int w=source.width,h=source.height;
             width=w;height=h;
+            if(name is "Artwork" or "Park"){width=510;height=382;}
+            if(name=="ScopeReader"){width=320;height=320;}
+            if(name=="Identity"){width=285;height=90;}
             if(pack){width=530;height=name is "RxPrintAB" or "RxPrintIJ"?530:353;}
             if(bubble!=null){width=320;height=186;}
             if(name=="GuardSchedule"){width=1536;height=1024;}
@@ -51,20 +64,26 @@ namespace Ponyeo {
                 GL.sRGBWrite=QualitySettings.activeColorSpace==ColorSpace.Linear;
                 GL.Clear(false,true,Color.clear);
                 GL.LoadPixelMatrix(0,width,height,0);
-                int mode=name=="MedicineMemo"?(GameText.Tag=="ko"?6:3):name=="GuardSchedule"?4:bubble!=null?5:0;
+                int mode=name=="MedicineMemo"?(originalMemo?6:3):name=="GuardSchedule"?4:bubble!=null?5:0;
                 Set(source,mode,paper);
                 Quad(new Rect(0,0,width,height),new Rect(0,0,1,1));
                 if(pack)Pack(name);
                 else if(bubble!=null)Balloon(GameText.Get(bubble));
                 else if(name=="HospitalPlan2")Plan(source);
                 else if(name=="MedicineMemo"){if(mode==3)Memo();}
+                else if(name=="ScopeReader"){
+                    Fill(new Rect(186,119,98,21),new Color32(8,22,22,255));
+                    Line(GameText.T("사원증을 태그하세요"),new Rect(188,125,94,9),new Color32(141,246,217,255));
+                }
+                else if(name=="Identity")Identity();
+                else if(name is "Artwork" or "Park")Badge(name=="Park");
                 else Roster();
-                print=new Texture2D(w,h,TextureFormat.RGBA32,true,false){
+                var print=new Texture2D(w,h,TextureFormat.RGBA32,true,false){
                     name=name+"."+GameText.Tag,wrapMode=source.wrapMode,filterMode=FilterMode.Trilinear
                 };
                 print.ReadPixels(new Rect(0,0,w,h),0,0,false);
                 print.Apply(true,true);
-                cache[original]=print;
+                if(!originalMemo)cache[original]=print;
                 return print;
             }finally{
                 GL.PopMatrix();
@@ -140,6 +159,33 @@ namespace Ponyeo {
             Line(text,new Rect(49,59,226,70),new Color32(255,107,134,255),false,true);
             Line(text,new Rect(46,54,226,70),new Color32(63,0,34,255),false,true);
         }
+        // Badge atlas: front on the left, barcode on the right. Preserve both portraits,
+        // stains, dates and employee numbers. Never put front-face details on the back.
+        void Badge(bool park){
+            Color black=new Color32(47,37,31,255),beige=new Color32(230,214,188,255);
+            string hospital=GameText.T("명숙 종합병원");
+            Fill(new Rect(82,6,162,34),new Color32(29,58,58,255));
+            Line(hospital,new Rect(85,11,156,22),beige);
+            Fill(new Rect(59,268,139,34),beige);
+            Line(GameText.T(park?"박정호":"김수진"),new Rect(60,272,137,25),black);
+            Fill(new Rect(45,305,165,20),beige);
+            Line(GameText.T(park?"흉부외과 과장":"간호사"),new Rect(46,307,163,15),black);
+            for(int i=0;i<2;i++){
+                Fill(new Rect(38,328+21*i,85,18),beige);
+                Line(GameText.T(i==0?"생년월일":"사원번호"),new Rect(39,332+21*i,83,12),black);
+            }
+            Fill(new Rect(310,351,145,14),beige);
+            Line(hospital,new Rect(312,353,141,10),black);
+        }
+        void Identity(){
+            Color blue=new Color32(16,50,73,255);
+            Fill(new Rect(4,4,80,36),new Color32(226,234,220,255));
+            Line(GameText.Get("wallet.id"),new Rect(7,7,75,12),blue,true);
+            Line(GameText.Get("actor.ponyeo"),new Rect(7,26,75,12),blue,true);
+            Fill(new Rect(4,54,82,12),new Color32(226,234,220,255));
+            Line(GameText.Get("wallet.city"),new Rect(7,56,77,8),blue,true);
+        }
+
         void Roster(){
             string T(string key)=>GameText.Get("record.guard."+key);
             Line(T("title"),new Rect(210,40,1116,112),chalk);
@@ -220,24 +266,26 @@ namespace Ponyeo {
         void Plan(Texture2D source){
             // Sample clean paper inside each room. Keep door gaps, ink marks and
             // the elevator symbol aligned with the original 1127 x 1396 map.
-            void Room(string key,float x,float y,float w,float h=76,float size=25){
+            void Room(string key,float x,float y,float w,float h=76,float size=25,float inset=3,float down=0){
                 var box=new Rect(x-w/2,y-h/2,w,h);
                 Set(source,0,Color.white);
                 float cleanY=key=="title"?119:key=="stairs"?158:box.y-4;
                 Quad(box,new Rect(box.x/width,1-cleanY/height,w/width,9/height));
                 var lines=GameText.Get("map.ward."+key).Split('\n');
+                // Erase the entire Korean label, then leave room for symbols and numbers.
+                if(lines.Length>1)y+=down;
                 for(int i=0;i<lines.Length;i++)
-                    Line(lines[i],new Rect(box.x+3,y+(i-lines.Length*.5f)*(size+6)+3,w-6,size),teal);
+                    Line(lines[i],new Rect(box.x+inset,y+(i-lines.Length*.5f)*(size+6)+3,w-2*inset,size),teal);
             }
             Room("title",484,77,695,59,36);
             Room("pediatrics",231,229,167);
             Room("internal",410,229,152);
             Room("neuro",763,229,141);
-            Room("thoracic",916,229,127);
+            Room("thoracic",916,229,127,size:22,down:9);
             Room("stairs",590,187,151,48);
             Room("ct",238,491,177);
-            Room("ultrasound",238,622,177,57);
-            Room("film",238,748,177);
+            Room("ultrasound",238,622,177,57,inset:35);
+            Room("film",238,748,177,size:22,down:11);
             Room("scopeOne",497,509,120,92);
             Room("scopeTwo",629,509,120,92);
             Room("recovery",563,687,242);

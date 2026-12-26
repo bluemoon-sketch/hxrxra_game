@@ -5,6 +5,7 @@ using UnityEngine.UI;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
+        Text liftSign;
         BoxCollider elevator;
         Text liftUp;
         Light liftLamp;
@@ -60,7 +61,11 @@ namespace Ponyeo {
             var ink=new Color32(76,65,44,255);
             Label(sign,"1F",-616,22,143,ink);
             Label(sign,"|",-430,0,250,ink);
-            Label(sign,"승강기",135,22,195,ink);
+            liftSign=Label(sign,"승강기",135,22,195,ink);
+            liftSign.rectTransform.sizeDelta=new Vector2(985,225);
+            liftSign.resizeTextForBestFit=true;
+            liftSign.resizeTextMinSize=54;
+            liftSign.resizeTextMaxSize=195;
             Label(sign,"MYEONGSUK  /  GENERAL HOSPITAL",135,-126,45,ink);
             var indicator=Display(ward,location+new Vector3(-.060f,2.409f,0));
             Label(indicator,"2",0,0,83,new Color32(255,107,52,255));

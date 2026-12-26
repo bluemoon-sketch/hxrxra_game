@@ -73,7 +73,7 @@ namespace Ponyeo {
             original.gameObject.SetActive(false);
             parkArt=Resources.Load<Texture2D>("StaffBadge/Park");
             parkPrint=new Material(badgePrint);
-            parkPrint.SetTexture("_BaseMap",parkArt);
+            parkPrint.SetTexture("_BaseMap",localizedPrint.Read(parkArt));
             parkCard=new GameObject("Park ID 117").transform;
             parkCard.SetParent(medicineChest,false);
             var card=Instantiate(badgeModel.gameObject,parkCard,false);

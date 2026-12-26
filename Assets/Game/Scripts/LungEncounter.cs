@@ -89,6 +89,8 @@ namespace Ponyeo {
                 }else yield return HearBooth();
             }finally{
                 lungBound=false;
+                lungBrace=lungKnee=lungPush=yelpScale=0;
+                sujinYelp=null;
                 if(player&&cam&&!ending){
                     cam.fieldOfView=lens;
                     player.lightOn=beam.enabled=lit;
@@ -157,35 +159,123 @@ namespace Ponyeo {
                 lungPatient.SetPositionAndRotation(at,lungBooth.rotation*Quaternion.Euler(12*u,0,-11*u));
                 FilmShot(doorEye,Vector3.Lerp(handle,at+Vector3.up*1.44f,Soft(2*u)),41+10*Sin(PI*u),.71f*(1-u));
             });
-            var pivot=Vector3.up*.82f;
             var from=lungPatient.position;
             var turn=lungPatient.rotation;
+            var brace=lungBooth.TransformPoint(-.18f,.025f,1.49f);
+            var lean=lungBooth.rotation*Quaternion.Euler(25,0,-2);
+            var planted=lungBooth.TransformPoint(-.11f,.08f,.62f);
+            var side=lungBooth.TransformPoint(-2.02f,1.33f,1.36f);
+            var bones=player.visual.GetComponentsInChildren<Transform>();
+            Transform Bone(string name)=>System.Array.Find(bones,b=>b.name==name);
+            lungLeg=new HororaTumble.Limb(Bone("Thigh.R"),Bone("Shin.R"),Bone("Foot.R"));
             player.SetPlayerVisible(true);
-            player.Timed("Hit",.39f,.045f);
-            bool step=false,slam=false;
-            const float impact=.75f,lookDelay=.5f;
-            yield return Shot(impact+lookDelay,u=>{
-                float t=u*(impact+lookDelay);
-                if(!step&&t>.20f){step=true;player.UpdateGait(1.7f,false,true);}
+            player.Animate("Idle",.05f);
+            sujinYelp=Resources.Load<Texture2D>("HororaArarak");
+            const float kick=.77f,rebound=kick+.25f,impact=rebound+.60f,settle=impact+.46f;
+            bool strike=false,step=false,slam=false;
+            yield return Shot(settle,u=>{
+                float t=u*settle;
+                float catchWeight=Soft(t/.23f);
+                float shove=1-Pow(1-Clamp01((t-kick)/.25f),2);
+                float fall=Clamp01((t-rebound)/(impact-rebound));
+                float bounce=Sin(PI*Clamp01((t-impact)/.19f));
+                float jolt=Sin(PI*Clamp01((t-kick)/.16f));
+                lungBrace=catchWeight*(1-Soft((t-impact)/.43f));
+                lungKnee=Soft((t-.51f)/.29f)*(1-Soft((t-kick-.08f)/.28f));
+                lungPush=shove*(1-Soft((t-rebound)/.38f));
+                yelpScale=Soft((t-.13f)/.07f)*(1+.18f*Sin(PI*Soft((t-.13f)/.23f)))*(1-Soft((t-.88f)/.17f));
+                if(!strike&&t>=kick){
+                    strike=true;
+                    FilmSound("Foley/KickHitA",.56f);
+                }
+                if(!step&&t>=kick+.27f){
+                    step=true;
+                    player.UpdateGait(1.78f,false,true);
+                }
                 if(!slam&&t>=impact){
                     slam=true;
                     FilmSound("Foley/HeavyHitA",.54f);
-                    player.Timed("Hit",.4f,.04f);
                 }
-                float flight=Clamp01(t/impact);
-                float bounce=Sin(PI*Clamp01((t-impact)/.21f));
-                var spin=Quaternion.Slerp(turn,lungFlat,flight*flight)*Quaternion.Euler(-3*bounce,0,5*Sin(PI*flight));
-                var feet=Vector3.Lerp(from,lungRest,Soft(flight))+Vector3.up*(.05f*bounce);
-                lungPatient.SetPositionAndRotation(feet,spin);
-                var center=feet+spin*pivot;
-                body.position=Vector3.Lerp(stand,back,Soft(t/1.02f));
-                var eye=Vector3.Lerp(new(-12.54f,1.99f,13.31f),new(-11.74f,2.06f,12.49f),Soft(u));
-                float reaction=Soft((t-impact)/lookDelay);
-                FilmShot(eye,Vector3.Lerp(center+Vector3.up*.42f,back+Vector3.up*1.25f,.34f+.66f*reaction),66+7*u,bounce*1.2f);
+
+                // The feet catch on the sill. The knee knocks the torso back into the
+                // booth before the cocoon tips over the lip onto the tiles.
+                var feet=Vector3.Lerp(from,planted,catchWeight);
+                feet=Vector3.Lerp(feet,lungRest,Soft(fall))+Vector3.up*(.05f*bounce);
+                var rotation=Quaternion.Slerp(turn,lean,catchWeight);
+                rotation=Quaternion.Slerp(rotation,lungBooth.rotation*Quaternion.Euler(4,0,4),shove);
+                rotation=Quaternion.Slerp(rotation,lungFlat,fall*fall)*Quaternion.Euler(-3*bounce,0,0);
+                lungPatient.SetPositionAndRotation(feet,rotation);
+
+                var position=Vector3.Lerp(stand,brace,catchWeight);
+                float stagger=.18f*Soft((t-kick)/.36f)+.48f*Soft((t-kick-.25f)/.52f)+.34f*Soft((t-kick-.63f)/.58f);
+                body.position=Vector3.Lerp(position,back,stagger);
+                var mid=Vector3.Lerp(feet+rotation*Vector3.up*1.03f,body.position+Vector3.up*1.02f,.52f);
+                var eye=Vector3.Lerp(side,new(-11.74f,2.06f,12.49f),Soft((t-kick)/1.26f));
+                // Clear the spirometry monitor on the way out to the wide shot.
+                eye.y+=.82f*Sin(PI*Soft((t-kick)/1.03f));
+                var look=Vector3.Lerp(mid,back+Vector3.up*.96f,Soft((t-impact)/.46f));
+                FilmShot(eye,look,56+9*shove+5*fall,1.6f*jolt+.95f*bounce);
             });
             player.Animate("Idle",.09f);
             player.yaw=facing.eulerAngles.y;
             player.pitch=23;
+            yield return LungDrips(back);
+        }
+
+        float lungBrace,lungKnee,lungPush;
+        HororaTumble.Limb lungLeg;
+        void PoseLungRecoil(){
+            var body=player.transform;
+            chest.rotation=Quaternion.AngleAxis(-18*lungBrace+12*lungPush,body.right)*chest.rotation;
+            head.rotation=Quaternion.AngleAxis(23*lungBrace,body.right)*head.rotation;
+            // Brace the shoulder with the free hand and fold the right heel under the knee.
+            var fingers=(index.position+little.position)*.5f-hand.position;
+            var palm=Quaternion.LookRotation(Vector3.Cross(fingers,index.position-little.position),fingers);
+            var press=body.rotation*Quaternion.Euler(16+12*lungPush,-12,0);
+            var turn=press*Quaternion.Inverse(palm)*hand.rotation;
+            var wrist=body.TransformPoint(.21f,1.16f,.24f+.24f*lungPush);
+            PoseRightArm(Vector3.Lerp(hand.position,wrist,lungBrace),Quaternion.Slerp(hand.rotation,turn,lungBrace),
+                body.TransformDirection(.56f,-1,-.25f));
+            AlignRightWrist(0,lungBrace);
+            if(lungKnee>0){
+                lungLeg.Reach(body,new Vector3(.12f,.63f,.064f),Vector3.forward,lungKnee);
+                lungLeg.Roll(body,24*lungKnee);
+            }
+        }
+
+        IEnumerator LungDrips(Vector3 back){
+            var drops=new SpiderAcid[3];
+            var contact=back+player.transform.forward*.57f;
+            var eye=contact+new Vector3(.72f,.61f,-.29f);
+            var hiss=Resources.Load<AudioClip>("WardAudio/SpiderAcid");
+            // The first drop detaches half a second after Horora catches her footing.
+            const float delay=.5f,fall=.72f,duration=delay+fall+1.49f;
+            try{
+                for(int i=0;i<drops.Length;i++)drops[i]=new SpiderAcid(pulmonary.transform);
+                int impacts=0;
+                yield return Shot(duration,u=>{
+                    float t=duration*u;
+                    for(int i=0;i<drops.Length;i++){
+                        var tile=contact+new Vector3(.125f*i,0,i==1?.17f:-.05f*i);
+                        float elapsed=t-delay-.29f*i;
+                        if(elapsed<0)continue;
+                        drops[i].Drip(tile+Vector3.up*3.32f,tile,elapsed,fall);
+                        if(elapsed>=fall&&impacts==i){
+                            cues.PlayOneShot(hiss,i==0?.67f:.31f);
+                            impacts++;
+                        }
+                    }
+                    if(t<delay){
+                        FilmShot(new(-11.74f,2.06f,12.49f),back+Vector3.up*.96f,70);
+                        return;
+                    }
+                    float tilt=Soft((t-delay-.35f)/.45f);
+                    var target=contact+Vector3.up*Lerp(1.58f,.10f,tilt)+Vector3.right*.11f*tilt;
+                    FilmShot(eye+Vector3.up*.85f*(1-tilt),target,65-12*tilt);
+                });
+            }finally{
+                foreach(var drop in drops)drop?.Dispose();
+            }
         }
 
         IEnumerator LungAmbush(){

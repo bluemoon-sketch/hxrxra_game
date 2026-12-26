@@ -19,11 +19,17 @@ namespace Ponyeo {
             foreach(string part in new[]{"Ward1_WardStone","Ward1_Ivory"}){
                 var slab=Instantiate(ward.Find(part),hall,false);
                 slab.localPosition+=Vector3.back*10;
+                // The ceiling mesh includes door lintels. Keep them beyond the side walls.
+                if(part=="Ward1_Ivory")slab.localScale=Vector3.Scale(slab.localScale,new Vector3(1.8f,1,1));
             }
 
             // The seal is a complete 5 m section of hospital wall, with its protective rails.
             // The FBX origin is the stair landing, so rotate about the panel centre instead.
             var panel=stairwell.Find("Seal 1/StairSeal(Clone)");
+            var plaster=Resources.Load<Texture2D>("WardClutter/FlowerPlaster");
+            var finish=new MaterialPropertyBlock();
+            finish.SetTexture("_BaseMap",plaster);
+            finish.SetColor("_BaseColor",new Color(.92f,.97f,1));
             var collision=new GameObject("Collision").transform;
             collision.SetParent(hall,false);
             void Block(Vector3 center,Vector3 size){
@@ -35,6 +41,15 @@ namespace Ponyeo {
                 var wall=Place(panel,new Vector3(x,0,z),yaw);
                 wall.localScale=new Vector3(width/5,1,1);
                 wall.localPosition-=wall.localRotation*new Vector3(width/5,0,42);
+
+                // StairSeal U runs from .5 to -7/6. Offset the two runs of plaster
+                // so the stains never line up across the aisle.
+                var paint=wall.Find("StairSeal_Chalk").GetComponent<MeshRenderer>();
+                float across=x==0?-.82f:.54f;
+                float centre=x==0?.5f:(z-back)/width*across+(x<0?.05f:1.12f);
+                float vertical=x==0?1.28f:1.5f;
+                finish.SetVector("_BaseMap_ST",new Vector4(.6f*across,vertical,centre+.2f*across,1-vertical));
+                paint.SetPropertyBlock(finish);
             }
             // Extra space behind the starting line keeps the shoulder camera off the wall.
             Block(new Vector3(0,-.1f,middle),new Vector3(2*half,.2f,length));
@@ -67,38 +82,31 @@ namespace Ponyeo {
             var lung=internalMedicine.transform.Find("Examination supplies/LungChart");
             var brain=neurology.transform.Find("Neurologist/BrainChart");
             var stomach=endoscopy.transform.Find("Scope Room I - Video endoscopy/DigestiveChart");
-            Picture(-1,2.7f,lung);
-            Picture(1,3.7f,heart);
-            Picture(-1,6.35f,brain,-3);
-            Picture(1,6.8f,stomach);
-            Picture(-1,10.2f,heart);
-            Picture(1,11.1f,brain,5);
-            Picture(-1,13.4f,stomach,-6);
-            Picture(1,14.2f,lung);
-            // Approaching the child, both walls repeat the same checkup drawing.
-            Picture(-1,17.5f,null,4);
-            Picture(1,17.5f,null,-9);
+            Picture(-1,3.6f,lung);
+            Picture(1,6.4f,heart);
+            Picture(-1,10.4f,brain,-3);
+            Picture(1,13.8f,stomach,4);
+            Picture(-1,17.5f,null,5);
 
-            // Keep the original equipment colliders, well outside the centre sightline.
+            // Three low obstacles cross the centre line, leaving alternate sides clear.
             var theatre=operatingTheatre.transform.Find("Operating field");
             Place(theatre.Find("MayoCart"),new Vector3(-1.84f,0,3.42f),12);
             Place(theatre.Find("IVStand"),new Vector3(-2,0,4.37f),57);
-            Place(endoscopy.transform.Find("Recovery - East/RecoveryBed"),new Vector3(1.74f,0,5.12f),-5);
+            Place(endoscopy.transform.Find("Recovery - East/RecoveryBed"),new Vector3(.76f,0,5.12f),71);
             Place(theatre.Find("Anesthesia"),new Vector3(1.82f,0,6.91f),-52);
-            Place(theatre.Find("SurgeryTable"),new Vector3(-1.73f,0,9.12f),174);
-            Place(theatre.Find("SurgeryLight"),new Vector3(-1.51f,height,9.05f),-26);
+            Place(theatre.Find("SurgeryTable"),new Vector3(-.73f,0,9.45f),108);
+            Place(theatre.Find("SurgeryLight"),new Vector3(-1.15f,height,9.45f),-26);
             Place(theatre.Find("IVStand"),new Vector3(-1.89f,0,10.73f),-40);
-            Place(theatre.Find("MayoCart"),new Vector3(1.9f,0,12.62f),-9);
-            var bed=Place(floors[0].transform.Find("WardBed"),new Vector3(-1.74f,0,14.67f),4);
+            Place(theatre.Find("MayoCart"),new Vector3(1.9f,0,12.2f),-9);
+            var bed=Place(floors[0].transform.Find("WardBed"),new Vector3(1.02f,0,13.94f),104);
             bed.gameObject.SetActive(true);
             var body=bed.gameObject.AddComponent<BoxCollider>();
             body.center=Vector3.up*.555f;
             body.size=new Vector3(1.07f,1.11f,2.17f);
             var teddy=pediatrics.transform.Find("Window play area/PlayTeddy");
-            Place(teddy,new Vector3(-1.71f,.695f,14.34f),139);
-            Place(teddy,new Vector3(1.95f,0,17.43f),-125);
+            Place(teddy,bed.localPosition+bed.localRotation*new Vector3(-.22f,.695f,.48f),160);
 
-            // Leave a dark bay at the table. The final light falls in front of the child's face.
+            // Dim practical lights along the aisle. Only the last fixture lights the child.
             var tube=stairwell.Find("TwinLight");
             void LightBay(float z,float strength,Color color){
                 var lamp=Place(tube,new Vector3(0,height-.117f,z));
@@ -110,22 +118,27 @@ namespace Ponyeo {
                 if(strength<=0)return;
                 var pool=lamp.gameObject.AddComponent<Light>();
                 pool.type=LightType.Point;
-                pool.range=5.7f;
+                pool.range=4.8f;
                 pool.color=color;
                 pool.intensity=FluorescentIntensity*strength;
             }
-            LightBay(1.6f,.32f,FluorescentWhite);
-            LightBay(5.7f,.8f,new Color(.72f,.85f,1));
+            LightBay(1.6f,0,Color.black);
+            LightBay(5.7f,.12f,new Color(.72f,.85f,1));
             LightBay(9.8f,0,Color.black);
-            LightBay(13.9f,.78f,FluorescentWhite);
-            LightBay(18,1.16f,new Color(.99f,.86f,.71f));
-            // Keep the arms and the head turn legible beyond the player's flashlight range.
-            var fill=new GameObject("Light reflected from the tiles").AddComponent<Light>();
-            fill.transform.SetParent(hall,false);
-            fill.transform.localPosition=new Vector3(-.55f,1.17f,17.9f);
-            fill.range=3.4f;
-            fill.intensity=1.65f;
-            fill.color=new Color(.78f,.89f,1);
+            LightBay(13.9f,.09f,FluorescentWhite);
+            LightBay(18,.13f,new Color(.75f,.86f,.93f));
+            var spot=new GameObject("Counter spotlight").AddComponent<Light>();
+            spot.transform.SetParent(hall,false);
+            spot.transform.localPosition=new Vector3(-.18f,height-.24f,18);
+            spot.transform.LookAt(flowerSpot+Vector3.up*.58f);
+            spot.type=LightType.Spot;
+            spot.spotAngle=41;
+            spot.innerSpotAngle=22;
+            spot.range=5.8f;
+            spot.intensity=14;
+            spot.color=new Color(.79f,.9f,1);
+            spot.shadows=LightShadows.Soft;
+            spot.shadowStrength=.72f;
             return hall.gameObject;
         }
     }

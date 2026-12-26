@@ -26,6 +26,7 @@ namespace Ponyeo {
         const float flowerReturnPitch=30;
         PediatricChild counter;
         Transform farewell;
+        bool readingFarewell;
         bool watching,caught,touched,leavingClinic,heardRunning;
         internal bool FlowerGame=>counter!=null;
         internal Vector3 FlowerFace=>flowerSpot+Vector3.up*.99f;
@@ -75,6 +76,7 @@ namespace Ponyeo {
                 FigureLights(false);
                 yield return WaitForTorch();
                 hall=BuildFlowerCorridor();
+                beam.intensity=power*.55f;
                 var scareChord=Resources.Load<AudioClip>("Foley/FlowerScare");
                 var childShriek=Resources.Load<AudioClip>("Foley/NeuroSpiderScream");
                 counter=PediatricChild.Spawn(hall.transform,flowerSpot,Quaternion.identity);
@@ -123,6 +125,7 @@ namespace Ponyeo {
 
                 counter=null;
                 hall.SetActive(false);
+                beam.intensity=power;
                 var door=ClinicDoor(-11.6f,35.5f);
                 door.Swing(0,1);
                 player.Teleport(flowerReturn);
@@ -150,7 +153,9 @@ namespace Ponyeo {
                     FilmShot(eye,Vector3.Lerp(key,paper,a),41-6*a);
                     beam.intensity=Lerp(1.55f,.92f,a);
                 });
-                yield return new WaitForSeconds(1.18f);
+                readingFarewell=true;
+                try{yield return new WaitForSeconds(1.18f);}
+                finally{readingFarewell=false;}
                 // Keep the paper above the caption during Horora's reply.
                 FilmShot(paper+new Vector3(.19f,.03f,1.36f),paper+new Vector3(.17f,-.09f,0),38);
                 beam.intensity=2.1f;

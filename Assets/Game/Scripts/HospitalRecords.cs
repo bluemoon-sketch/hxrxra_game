@@ -550,7 +550,7 @@ namespace Ponyeo {
             if(GameText.Language!=0&&openSheet is RecordId.GuardPhoto or RecordId.MedicineMemo){
                 var original=SheetArt(openSheet.Value);
                 bool wide=openSheet==RecordId.GuardPhoto;
-                GUI.DrawTexture(wide?new Rect(30,93,443,565):new Rect(132,40,448,640),original,ScaleMode.ScaleToFit);
+                GUI.DrawTexture(wide?new Rect(30,93,443,565):new Rect(132,40,448,640),wide?original:localizedPrint.OriginalMemo(original),ScaleMode.ScaleToFit);
                 GUI.DrawTexture(wide?new Rect(496,93,754,565):new Rect(612,40,448,640),localizedPrint.Read(original),ScaleMode.ScaleToFit);
             }
             else if(GameText.Language!=0&&openSheet==RecordId.MissingSuhyeon)
@@ -560,7 +560,7 @@ namespace Ponyeo {
             else if(openSheet==RecordId.SurgeonNotice)DrawSurgeonNotice();
             else if(openSheet==RecordId.ChildDrawing)GUI.DrawTexture(new Rect(160,40,960,640),ChildDrawing,ScaleMode.ScaleToFit);
             else if(openSheet==RecordId.FigureBook){
-                GUI.DrawTexture(new Rect(148,32,984,656),figurePage,ScaleMode.ScaleToFit);
+                GUI.DrawTexture(GameText.Language==0?new Rect(148,32,984,656):new Rect(205,32,870,580),figurePage,ScaleMode.ScaleToFit);
                 DrawSketchCaption(figurePage.name switch{
                     "TraitorSketch"=>"배신자를 찾아!","ScapegoatSketch"=>"희생양을 찾아!",_=>"나를 찾아 봐!"
                 });

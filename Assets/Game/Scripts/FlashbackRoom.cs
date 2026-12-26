@@ -8,6 +8,9 @@ namespace Ponyeo {
     public sealed class FlashbackRoom {
         const string path="Flashback/Room/";
         readonly Transform root,exit,cooler;
+        // The hinge sits 18 mm forward of the imported door origin.
+        static readonly Vector3 CoolerHinge = new Vector3(1.273f,0,-1.21f);
+        static readonly Vector3 CoolerHingeOffset = new Vector3(.018f,0,0);
         readonly Light coldLight;
         Animation mochiIdle;
         public SkinnedMeshRenderer MochiSkin {get;private set;}
@@ -54,7 +57,7 @@ namespace Ponyeo {
             Mirror.gameObject.AddComponent<DressingMirror>().Bind(view,frame);
             var fridge=Place("Chiller",new Vector3(1.63f,0,-.94f),90);
             Solid(fridge,new Vector3(0,.54f,0),new Vector3(.68f,1.08f,.72f));
-            cooler=Place("CoolerLeaf",new Vector3(1.291f,0,-1.21f),180,"Chiller");
+            cooler=Place("CoolerLeaf",CoolerHinge,180,"Chiller");
             FridgeDoor=cooler.GetComponentInChildren<MeshFilter>();
             Solid(cooler,new Vector3(.019f,.556f,-.272f),new Vector3(.079f,.93f,.544f));
             Place("Exit",new Vector3(.10f,0,-2.04f),180);
@@ -98,6 +101,7 @@ namespace Ponyeo {
         public void SetFridge(float open01){
             float t=Mathf.Clamp01(open01);
             cooler.localRotation=Quaternion.Euler(0,Mathf.Lerp(180,80,t),0);
+            cooler.localPosition=CoolerHinge-cooler.localRotation*CoolerHingeOffset;
             coldLight.intensity=.079f*Mathf.SmoothStep(0,1,t*5);
         }
 
@@ -184,7 +188,11 @@ namespace Ponyeo {
                 if(ceiling)return;
                 panel.GetChild(0).Rotate(-90,0,0,Space.Self);
                 var paper=new MaterialPropertyBlock();
-                paper.SetVector("_BaseMap_ST",hall?new Vector4(size.x/2.56f,.996f,0,.002f):new Vector4(size.x/1.74f,size.y/1.74f,0,(center.y-size.y*.5f)/1.74f));
+                // Align the wallpaper across the jambs and the panel above the door.
+                const float repeat=1.74f;
+                float left=Vector3.Dot(center,panel.localRotation*Vector3.right)-size.x*.5f;
+                paper.SetVector("_BaseMap_ST",hall?new Vector4(size.x/2.56f,.996f,0,.002f):
+                    new Vector4(size.x/repeat,size.y/repeat,left/repeat,(center.y-size.y*.5f-.055f)/repeat));
                 panel.GetComponentInChildren<MeshRenderer>().SetPropertyBlock(paper);
             }
             Panel(new Vector3(0,1.275f,2.04f),new Vector3(4.25f,2.56f,.08f));
@@ -197,6 +205,7 @@ namespace Ponyeo {
             Panel(new Vector3(-1.02f,1.275f,-2.96f),new Vector3(1.77f,2.56f,.08f),-90,hall:true);
             Panel(new Vector3(1.22f,1.275f,-2.96f),new Vector3(1.77f,2.56f,.08f),90,hall:true);
             Panel(new Vector3(.10f,1.275f,-3.84f),new Vector3(2.26f,2.56f,.08f),180,hall:true);
+            Place("WallTrim",Vector3.zero);
             // Start the stone finish at the threshold. Keep one continuous floor collider.
             var tiles=Place("PaperedWall",new Vector3(.1f,-.041f,-2.945f),0,"LandingFloor");
             tiles.localScale=new Vector3(2.26f,.09f,1.81f);
