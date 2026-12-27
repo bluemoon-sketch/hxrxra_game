@@ -284,18 +284,89 @@ def bed(x,z,screen=False):
   if not (deck==0 and 8<x<16 and 18.5<z<24.45):
    for dz in [-1.12,1.12]:tube((x-1.1,2.615,z+dz),(x-1.1,3.66,z+dz),.012)
   bounds(x-1.1,1.48,z,.14,2.13,1.974)
+# West washroom casements share a centreline. The men's sill clears the urinal screen.
+wc_mid=1.51
+wc_half=.804
+def wc_frame(mid):
+ return (1.50,1.16) if mid<5 else (1.198,1.48)
+
+def window(side,mid):
+ if side<0 and mid<10:
+  y,h=wc_frame(mid)
+  prop('Sash',-15.79,y,mid,-90,1.78/2.84,h/1.48)
+  bottom,top,width=y+.045,y+h-.012,2*wc_half+.045
+ else:
+  prop('Sash',side*15.79,1.198,mid,90*side)
+  # Preserve only the transom where the thoracic casements were removed.
+  bottom=2.428 if deck==1 and side==1 and mid==38.38 else 1.2545
+  top,width=2.6235,2.621
+ block(side*15.808,(bottom+top)/2,mid,.011,top-bottom,width,'Window')
+
+# The Rodin scan has three very narrow tile columns. Space the existing
+# grout centres evenly in local X, preserving the worn glaze and the wall edges.
+def align_washroom_grout(mesh):
+ joints=(-1.619,-1.376,-.966,-.528,-.127,.015,.400,.832,1.262,1.411,1.662)
+ half=1.7725
+ step=2*half/len(joints)
+ src=[-half]
+ dst=[-half]
+ for i,x in enumerate(joints):
+  # Hold the grout width constant while redistributing the tile faces.
+  mid=(i-5)*step
+  for edge in (-.028,.028):
+   src.append(x+edge)
+   dst.append(mid+edge)
+ src.append(half)
+ dst.append(half)
+ verts=np.empty(len(mesh.vertices)*3,dtype='f')
+ mesh.vertices.foreach_get('co',verts)
+ verts[::3]=np.interp(verts[::3],src,dst)
+ mesh.vertices.foreach_set('co',verts)
+ mesh.update()
+
+# Cut the existing Rodin tile lining in place. Keep its continuous UVs across the head and sill.
+def washroom_panels():
+ import bmesh
+ for name,mid in [('WashroomWall',None),('MensWindowWall',wc_mid),('WomensWindowWall',5+wc_mid)]:
+  bpy.ops.import_scene.fbx(filepath=OUT+'Cladding.fbx')
+  obj=next(o for o in bpy.context.selected_objects if o.type=='MESH')
+  mesh=obj.data
+  align_washroom_grout(mesh)
+  if mid is None:
+   export(name,[obj])
+   bpy.data.objects.remove(obj,do_unlink=True)
+   continue
+  y,h=wc_frame(mid)
+  bm=bmesh.new()
+  bm.from_mesh(mesh)
+  # Local X points towards decreasing ward Z after the -90 degree turn.
+  for v in bm.verts:
+   v.co.x*=.737
+   v.co.z*=3.251
+  for axis,edge in [(0,1.48-wc_mid-wc_half),(0,1.48-wc_mid+wc_half),(2,y+.031),(2,y+h-.016)]:
+   normal=Vector((0,0,0))
+   normal[axis]=1
+   bmesh.ops.bisect_plane(bm,geom=list(bm.verts)+list(bm.edges)+list(bm.faces),
+                         plane_co=normal*edge,plane_no=normal,dist=.000001)
+  def cut(p):
+   return abs(p.x-(1.48-wc_mid))<wc_half and y+.031<p.z<y+h-.016
+  bmesh.ops.delete(bm,geom=[f for f in bm.faces if cut(f.calc_center_median())],context='FACES')
+  bm.to_mesh(mesh)
+  bm.free()
+  mesh.update()
+  export(name,[obj])
+  bpy.data.objects.remove(obj,do_unlink=True)
+
 def wc(z,male):
  # Continuous glazed lining hides the corridor crash rail on the wet side.
  for xx in (-14.64,-12.037,-9.434):
-  prop('Cladding',xx,.002,z+.159,180,.737,3.251)
-  prop('Cladding',xx,.002,z+4.841,0,.737,3.251)
- prop('Cladding',-15.829,.002,z+2.48,-90,1.34,1.077)
- mid=2.8 if z==0 else 2.5
- for start,end in [(.19,mid-1.29),(mid+1.29,4.81)]:
-  prop('Cladding',-15.829,1.202,z+(start+end)/2,-90,(end-start)/3.545,2.18)
- prop('Cladding',-15.829,2.61,z+mid,-90,.73,.94)
- for start,end in [(.19,.82),(2.48,4.81)]:prop('Cladding',-8.161,0,z+(start+end)/2,90,(end-start)/3.545,3.25)
- prop('Cladding',-8.161,2.524,z+1.65,90,.47,1.01)
+  prop('WashroomWall',xx,.002,z+.159,180,.737,3.251)
+  prop('WashroomWall',xx,.002,z+4.841,0,.737,3.251)
+ # One continuous Rodin tile panel cut around the frame, with the seam behind the stall.
+ prop('MensWindowWall' if male else 'WomensWindowWall',-15.829,.002,z+1.48,-90)
+ prop('WashroomWall',-15.829,.002,z+3.81,-90,2.08/3.545,3.251)
+ for start,end in [(.19,.82),(2.48,4.81)]:prop('WashroomWall',-8.161,0,z+(start+end)/2,90,(end-start)/3.545,3.25)
+ prop('WashroomWall',-8.161,2.524,z+1.65,90,.47,1.01)
  prop('ScreenPanel',-10.04,.001,z+1.676,-90,1.5,1.044)
  prop('ScreenPanel',-10.086,.001,z+1.676,90,1.5,1.044)
  bounds(-10.04,1.09,z+1.676,.075,2.18,3.091)
@@ -304,19 +375,27 @@ def wc(z,male):
  count=2 if male else 3
  # Keep the tank against the tiles and leave the full inward door sweep clear.
  front=z+2.643
+ # Leave an open gap below the ceiling for both washrooms. Keep the
+ # swinging leaves at their original height, with fixed panels above them.
+ top=2.70
+ lintel=1.996
+ # Recess the infill so its short feet tuck inside the jambs.
+ sill=lintel-.069
+ bounds(-15.84+.675*count,(top+lintel)/2,front,1.35*count,top-lintel,.066)
  scale=1.5
  seat=z+4.397-.3685*(scale-1)
  for i in range(count+1):
   a=-15.84+1.35*i
-  prop('ScreenPanel',a,.001,z+3.723,-90,1.029)
-  bounds(a,1.046,z+3.723,.064,2.07,2.121)
+  prop('ScreenPanel',a,.001,z+3.723,-90,1.04,(top-.001)/2.078)
+  bounds(a,top/2,z+3.723,.064,top,2.146)
   if i==count:continue
   x=a+(.675 if male else .625)
   prop('Toilet',x,.004,seat,width=scale,height=scale,depth=scale)
   bounds(x,.217*scale,seat,.464*scale,.434*scale,.74*scale)
   bounds(x,.625*scale,seat+.254*scale,.451*scale,.391*scale,.219*scale)
-  prop('WashPanel',a+.11,.001,front,0,.098)
-  prop('WashPanel',a+1.24,.001,front,0,.098)
+  prop('WashPanel',a+.11,.001,front,0,.098,(top-.001)/2.078)
+  prop('WashPanel',a+1.24,.001,front,0,.098,(top-.001)/2.078)
+  prop('WashPanel',a+.675,sill,front,0,1.06/2.065,(top-sill)/2.078,.76)
   info['doors'].append(dict(x=a+.675,z=front,axis='stall',width=.923))
   if not male:prop('Waste',a+1.143,.001,z+4.299)
  for i in range(2):
@@ -332,7 +411,6 @@ def wc(z,male):
    prop('TallUrinal',-15.554,.002,z+1.43+i*.84,-90)
    bounds(-15.554,.586,z+1.43+i*.84,.443,1.17,.417)
    if i==0:prop('Privacy',-15.509,.419,z+1.851)
- lamp(-14.4,z+.57,'cool',.39,2.17)
 def bay(x,z,kind,*,phone=True):
  if kind=='med':
   rack(x-1.98,z+1.74,True);rack(x+.19,z+1.74,True);desk(x+.22,z-.81,False)
@@ -350,13 +428,14 @@ def bay(x,z,kind,*,phone=True):
  elif kind=='electric':
   for a in [x-2.12,x-1.14,x+2.205]:
    prop('Distribution',a,0,41.465);bounds(a,1.16,41.465,.945,2.32,.78)
-  prop('FusePanel',x+.31,1.083,41.788)
+  panel_x=x+(.03 if deck==0 else .31)
+  prop('FusePanel',panel_x,1.083,41.788)
   for j in range(6):
-   a=x+.31+(j-2.5)*.134
+   a=panel_x+(j-2.5)*.134
    prop('FuseBase',a,1.361,41.651)
    if j not in (1,4):prop('Cartridge',a,1.406,41.594)
    letters('F'+str(j+1),a,1.309,41.65,.049)
-  letters('220V',x+.31,1.706,41.648,.061)
+  letters('220V',panel_x,1.706,41.648,.061)
   prop('SupplyCrate',x-2.11,.001,36.18);bounds(x-2.11,.56,36.18,1.03,1.12,1.02)
  elif kind=='backup':
   for a in [x-1.98,x+1.98]:
@@ -398,11 +477,7 @@ def outpatient_floor(openings):
  wall('x',-4.5,16,15,[(-2.5,1.6),(10.5,2.4)])
 
  for side in (-1,1):
-  for z in openings(side):
-   prop('Sash',side*15.79,1.198,z,90*side)
-   # Preserve only the transom where the thoracic casements were removed.
-   sill=2.428 if side==1 and z==38.38 else 1.2545
-   block(side*15.808,(sill+2.6235)/2,z,.011,2.6235-sill,2.621,'Window')
+  for z in openings(side):window(side,z)
  for z in (0,5):wc(z,z==0)
  # Painted routes and ceiling services follow the two circulation aisles.
  for x,lo in [(-6.25,1.1),(6.75,16.75)]:
@@ -523,30 +598,37 @@ def roomset(floor):
  if floor==1:outpatient_ceiling()
  else:block(0,3.76,21,32,.2,42,'Ivory',True)
  def openings(side):
-  if floor==1:return (2.8,7.5,13,37.8) if side<0 else (21.5,27.5,38.38)
-  return (2.8,7.5,13,20.5,27.5,37.8) if side<0 else (3.42,11.65,21.5,27.5,38.38)
+  if floor==1:return (wc_mid,5+wc_mid,13,37.8) if side<0 else (21.5,27.5,38.38)
+  return (wc_mid,5+wc_mid,13,20.5,27.5,37.8) if side<0 else (3.42,11.65,21.5,27.5,38.38)
  for a in [-16,16]:
   pos=0
   for mid in openings(a):
    # The east elevator is a sealed landing, not a swing door.
    lift=floor==1 and a>0 and pos==0
-   wall('z',pos,mid-1.283,a,[(16.75,2.175)] if lift else (),jambs=(pos>0,True),sealed=lift)
+   wash=a<0 and mid<10
+   half=wc_half if wash else 1.283
+   bottom,top=1.246,2.61
+   if wash:
+    y,h=wc_frame(mid)
+    bottom,top=y+.048,y+h-.018
+   span=2*half
+   wall('z',pos,mid-half,a,[(16.75,2.175)] if lift else (),jambs=(pos>0,True),sealed=lift)
    # Meet the recessed green panels flush below the sill, keeping the wall collider.
-   block(a,.623,mid,.199,1.246,2.574,'Sea')
+   block(a,bottom/2,mid,.199,bottom,span+.008,'Sea')
    if floor==1:
     # Match each jamb inset exactly to carry the skirting and crash rail across the sill.
-    for m,h,height,depth,width in [('Plinth',.075,.15,.215,2.582),('Nickel',.16,.015,.23,2.590),
-                                  ('Trim',.9,.128,.241,2.582),('Jade',.9,.083,.254,2.590)]:
+    for m,h,height,depth,width in [('Plinth',.075,.15,.215,span+.016),('Nickel',.16,.015,.23,span+.024),
+                                  ('Trim',.9,.128,.241,span+.016),('Jade',.9,.083,.254,span+.024)]:
      block(a,h,mid,depth,height,width,m)
-   bounds(a,.623,mid,.18,1.246,2.566)
-   block(a,3.155,mid,.18,1.09,2.566,'Chalk',True)
+   bounds(a,bottom/2,mid,.18,bottom,span)
+   block(a,(3.7+top)/2,mid,.18,3.7-top,span,'Chalk',True)
    # Return the jambs and sill behind the sash so the trim ends stay concealed.
    reveal=a-math.copysign(.02,a)
    for edge in (-1,1):
-    block(reveal,1.93,mid+edge*1.28,.30,1.38,.04,'Chalk')
-   block(reveal,1.23,mid,.30,.04,2.61,'Sea')
-   bounds(a,1.928,mid,.18,1.364,2.566)
-   pos=mid+1.283
+    block(reveal,(bottom+top)/2+.002,mid+edge*(half-.003),.30,top-bottom+.016,.04,'Chalk')
+   block(reveal,bottom-.016,mid,.30,.04,span+.044,'Sea')
+   bounds(a,(bottom+top)/2,mid,.18,top-bottom,span)
+   pos=mid+half
   wall('z',pos,42,a,jambs=(True,False))
  wall('x',-16,16,0,[(0,3.12)] if floor==0 else [])
  wall('x',-16,16,42,[(1,2.48)])
@@ -565,10 +647,7 @@ def roomset(floor):
  for z in [5.3,18,32.5]:
   block(0,.008,z,13,.003,.094,accent)
  for i in [-1,1]:
-  for z in openings(i):
-   x=i*15.79
-   prop('Sash',x,1.198,z,90*i)
-   block(i*15.808,1.939,z,.011,1.369,2.621,'Window')
+  for z in openings(i):window(i,z)
   for x in [5.93,6.757]:
    for j in range(20):prop('ServicePipe',x*i,3.216,1.124+j*2.092)
  for z in [4,12,18,26,32,38]:
@@ -742,8 +821,10 @@ def roomset(floor):
  save()
 
 if __name__=='__main__' and '--ward2' in sys.argv:
+ washroom_panels()
  roomset(1)
 elif __name__=='__main__':
+ washroom_panels()
  for index in range(4):roomset(index)
  with open(OUT+'Palette.json','w') as f:json.dump(dict(entries=[dict(key='HW_'+k,hex=v) for k,v in palette.items()]),f)
  bpy.ops.wm.save_as_mainfile(filepath=SRC+'Haewol.blend',copy=True,compress=True)

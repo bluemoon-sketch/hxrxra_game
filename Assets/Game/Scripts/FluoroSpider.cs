@@ -10,12 +10,15 @@ namespace Ponyeo {
         AudioSource voice;
         WardPath path;
         FluoroSpider sibling;
+        FluoroSpider[] brood;
+        internal const float LungRadius=.235f;
+        float flank;
         bool lung;
         AudioClip foot,nip,call;
         int hits;
         float wait,windup,clock,step,flinch;
         bool struck;
-        internal const int MaxHits=5;
+        internal int MaxHits=>lung?9:5;
         internal int Remaining=>MaxHits-hits;
         internal bool Dead=>Remaining<=0;
         internal void Bind(HospitalTour owner,int index,bool lungRoom=false){
@@ -26,7 +29,7 @@ namespace Ponyeo {
             skin.updateWhenOffscreen=true;
             transform.localScale=Vector3.one*BodyScale;
             young=new SpiderNest.Hatchling{root=transform,bones=skin.bones,stride=index*1.93f};
-            const float radius=.32f,height=.98f;
+            float radius=lung?LungRadius:.32f,height=lung?.76f:.98f;
             path=new WardPath(radius,height);
             target=gameObject.AddComponent<CapsuleCollider>();
             // The models are scaled differently. Keep combat volumes in metres.
@@ -42,9 +45,14 @@ namespace Ponyeo {
             foot=Sound("Scuttle"+(index%2));
             nip=Sound("Nip"+(index%2));
             call=Sound("Chirp"+(index%2));
-            wait=.34f+.31f*index;
+            wait=lung?.14f+.24f*index:.34f+.31f*index;
+            flank=index==0?0:(index%2==0?1:-1)*(index<3?.57f:1);
         }
-        float BodyScale=>lung?1.62f:2.22f;
+        float BodyScale=>lung?1.43f:2.22f;
+        internal void Land(FluoroSpider[] group){
+            brood=group;
+            target.enabled=true;
+        }
         internal void Lower(float dt,float progress)=>young.Crawl(dt,.54f*(1-progress));
         internal void Engage(FluoroSpider other){
             sibling=other;
@@ -81,7 +89,7 @@ namespace Ponyeo {
             var end=hero.transform.position;
             end.y=here.y;
             var delta=end-here;
-            const float range=.92f;
+            float range=lung?.82f:.92f;
             const float height=.42f;
             bool close=delta.sqrMagnitude<range*range&&!Physics.Linecast(here+Vector3.up*height,
                 end+Vector3.up*height,1,QueryTriggerInteraction.Ignore);
@@ -90,28 +98,37 @@ namespace Ponyeo {
             flinch-=dt;
             if(windup>0){
                 windup-=dt;
-                if(windup<=.2f&&!struck){
+                float phase=Clamp01(1-windup/.75f);
+                if(!struck&&(lung?phase>=.56f:windup<=.2f)){
                     struck=true;
                     if(close&&Vector3.Dot(transform.forward,delta.normalized)>.31f){
                         if(snared)hero.WardDamage(nip,1,.34f);
                         else hero.BileContact(lung?1:5,nip);
                     }
                 }
-                float lift=Sin(PI*Clamp01(1-windup/.43f));
-                young.Crawl(dt,lift);
-                transform.position=new Vector3(here.x,.025f+.20f*lift,here.z);
+                if(lung)young.Bite(phase);
+                else{
+                    float lift=Sin(PI*Clamp01(1-windup/.43f));
+                    young.Crawl(dt,lift);
+                    transform.position=new Vector3(here.x,.025f+.20f*lift,here.z);
+                }
                 if(windup<=0)wait=1.02f;
                 return;
             }
             if(close&&wait<=0){
                 transform.rotation=Quaternion.LookRotation(delta.sqrMagnitude>.001f?delta:transform.forward);
-                windup=.43f;
+                windup=lung?.75f:.43f;
                 struck=false;
                 voice.PlayOneShot(call,.28f);
                 return;
             }
             young.Crawl(dt,Max(0,flinch)*4);
-            if(flinch>0||close)return;
+            if(flinch>0)return;
+            if(lung){
+                CirclePlayer(here,end,close,dt);
+                return;
+            }
+            if(close)return;
             Vector3 next=path.Next(here,end);
             next.y=here.y;
             var dir=(next-here).normalized;
@@ -130,6 +147,53 @@ namespace Ponyeo {
                 }
             }
             transform.position=here+advance;
+            if(step<=0){
+                step=.31f;
+                voice.PlayOneShot(foot,.21f);
+            }
+        }
+
+        void CirclePlayer(Vector3 here,Vector3 end,bool close,float dt){
+            var delta=end-here;
+            var inward=delta.normalized;
+            var side=Vector3.Cross(Vector3.up,inward);
+            var steer=Vector3.zero;
+            foreach(var other in brood){
+                if(!other||other==this||!other.target.enabled)continue;
+                var away=here-other.transform.position;
+                away.y=0;
+                float gap=away.magnitude;
+                if(gap<.78f)steer+=away.normalized*(1-gap/.78f)*1.9f;
+            }
+            // Fan out on the ground. Once in reach, sidestep only between bites.
+            var approach=close?inward*Clamp((delta.magnitude-.68f)*5,-.8f,.8f):
+                Vector3.ProjectOnPlane(path.Next(here,end)-here,Vector3.up).normalized;
+            float circle=close?.62f*Clamp01(wait*2):.93f*InverseLerp(2.1f,.9f,delta.magnitude);
+            // When a neighbour is directly behind, slip around it rather than backing
+            // into the same chair. The sign is just a tie-breaker for head-on meetings.
+            if(close&&steer.sqrMagnitude>.18f){
+                float turn=Vector3.Dot(side,steer);
+                if(Abs(turn)<.1f)turn=flank;
+                steer=side*Sign(turn)*1.24f;
+            }
+            var velocity=Vector3.ClampMagnitude(approach+side*(flank*circle)+steer,1);
+            var facing=close?inward:velocity;
+            if(facing.sqrMagnitude>.001f)
+                transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(facing),620*dt);
+            bool Clear(Vector3 p)=>!Physics.CheckCapsule(p+Vector3.up*.28f,p+Vector3.up*.50f,
+                LungRadius,1,QueryTriggerInteraction.Ignore);
+            float speed=close?1.12f:1.82f;
+            var next=here+velocity*(dt*speed);
+            if(!Clear(next)){
+                // Slide around a cabinet or chair instead of pinning the whole brood behind it.
+                next=here+(close?inward:approach)*(dt*speed);
+                if(!Clear(next)){
+                    next=here-side*(Sign(Vector3.Dot(velocity,side))*dt*speed);
+                    if(!Clear(next))return;
+                }
+            }
+            if((next-here).sqrMagnitude<.000001f)return;
+            transform.position=next;
             if(step<=0){
                 step=.31f;
                 voice.PlayOneShot(foot,.21f);

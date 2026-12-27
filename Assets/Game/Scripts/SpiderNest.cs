@@ -27,8 +27,14 @@ namespace Ponyeo {
             internal Transform root;
             internal Transform[] bones;
             internal float stride;
+            Vector3 restPosition;
+            bool biting;
             internal void Crawl(float dt,float hop){
                 stride+=dt*(rest>.52f?8:26);
+                if(biting){
+                    bones[0].localPosition=restPosition;
+                    biting=false;
+                }
                 bones[0].localRotation=Quaternion.Euler(-26*hop,0,Sin(stride)*4);
                 for(int i=0;i<8;i++){
                     float sign=i<4?1:-1;
@@ -36,6 +42,44 @@ namespace Ponyeo {
                     float step=Max(0,Sin(phase));
                     bones[i+1].localRotation=Quaternion.Euler(0,sign*Cos(phase)*13,sign*(step*15+hop*12));
                     bones[i+9].localRotation=Quaternion.Euler(0,0,sign*(step*9-hop*16));
+                }
+            }
+            internal void Bite(float phase){
+                // Freeze the stride so the same feet resume walking after the recoil.
+                Crawl(0,0);
+                float Ease(float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,phase));
+                float snap=Ease(.39f,.56f);
+                float rise=Ease(0,.31f)-snap;
+                float release=Ease(.61f,.81f);
+                float bite=snap-release;
+                float recoil=release-Ease(.81f,1);
+                float pose=rise+bite+recoil;
+                if(pose<=0)return;
+
+                // Pitch around the leg sockets. Only the skin lunges, leaving the capsule in place.
+                var pivot=Vector3.up*bones[1].localPosition.y;
+                var pitch=Quaternion.Euler(-33*rise+10*bite-12*recoil,0,0);
+                float lift=.085f*rise+.018f*bite+.046f*recoil+.26f*snap*(1-snap);
+                float reach=-.064f*rise+.19f*bite-.024f*recoil;
+                restPosition=bones[0].localPosition;
+                biting=true;
+                bones[0].localPosition=restPosition+pivot-pitch*pivot+new Vector3(0,lift,reach);
+                bones[0].localRotation=pitch*Quaternion.Slerp(bones[0].localRotation,Quaternion.identity,pose);
+                var counterPitch=Quaternion.Inverse(pitch);
+                for(int i=0;i<8;i++){
+                    var leg=bones[i+1];
+                    var knee=bones[i+9];
+                    var hinge=Vector3.Cross(knee.localPosition,Vector3.up).normalized;
+                    int pair=i%4;
+                    float side=i<4?1:-1;
+                    // Fan the forelegs up, then rake inward. The rear pairs brace and push off.
+                    float raise=pair==0?36:pair==1?14:pair==2?-9:-6;
+                    float swing=pair<2?(18*rise-(pair==0?8:19)*bite+7*recoil):(-8*rise+16*bite);
+                    float angle=raise*rise+(pair<2?3:-4)*bite+(pair<2?9:-4)*recoil;
+                    float fold=pair<2?(-21*rise-5*bite-9*recoil):0;
+                    leg.localRotation=counterPitch*Quaternion.Euler(0,side*swing,0)
+                        *Quaternion.AngleAxis(angle,hinge)*Quaternion.Slerp(leg.localRotation,Quaternion.identity,pose);
+                    knee.localRotation=Quaternion.AngleAxis(fold,hinge)*Quaternion.Slerp(knee.localRotation,Quaternion.identity,pose);
                 }
             }
             internal readonly WardPath path=new WardPath(.095f,.32f);

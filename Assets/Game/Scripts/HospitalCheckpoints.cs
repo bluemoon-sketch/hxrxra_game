@@ -25,6 +25,8 @@ namespace Ponyeo {
             Checkpoint.ScopeExit=>"2F 제1내시경실 앞 복도",
             Checkpoint.ScopeCleared=>"2F 제1내시경실",
             Checkpoint.DressingBlocked=>"2F 탈의실",
+            Checkpoint.BloodDrawKey=>"2F 폐기능검사실",
+            Checkpoint.Treatment=>"2F 처치실",
             Checkpoint.FiguresMedicine=>"2F 내과",
             Checkpoint.FiguresPediatrics or Checkpoint.Flowers=>"2F 소아청소년과",
             2 or 3 or Checkpoint.KnightLanding=>"2F 계단",
@@ -35,6 +37,15 @@ namespace Ponyeo {
         enum StorageRoute { BeforePharmacy, VisitedPharmacy, EnteredStorage }
         StorageRoute storageRoute;
         bool enteredGenerator;
+
+        void CheckTreatmentEntry(){
+            if(level!=1||!Entered||progress.treatmentEntered||!treatmentDoor.Open)return;
+            // Wait until the player has stepped through the west doorway.
+            var offset=player.transform.position-treatmentDoor.transform.position;
+            if(offset.x<.25f||offset.x>1.6f||Mathf.Abs(offset.z)>treatmentDoor.span*.5f)return;
+            progress.treatmentEntered=true;
+            SaveEntry(Checkpoint.Treatment);
+        }
 
         void CheckGeneratorEntry(){
             if(enteredGenerator||level!=0||!Entered||!generatorDoor.Open)return;

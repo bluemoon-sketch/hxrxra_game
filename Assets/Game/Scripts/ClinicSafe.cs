@@ -17,7 +17,9 @@ namespace Ponyeo {
         Transform vault,safeHinge;
         GameObject emergencyKey,safeGlint;
         MeshFilter keyMesh,noteMesh;
-        Material outlineInk;
+        Material selectionInk;
+        Material SelectionInk=>selectionInk?selectionInk:
+            (selectionInk=sceneAssets.Own(new Material(Resources.Load<Shader>("ClinicSafe/SelectionOutline"))));
         RenderTexture selectionOutline;
         Component outlinedMesh;
         Matrix4x4 outlinedProjection;
@@ -49,30 +51,35 @@ namespace Ponyeo {
             safeMaterials.Add(slot,sceneAssets.Own(mat));
             return mat;
         }
-        void PrepareClinicSafe(){
-            letter=Resources.Load<Texture2D>("ClinicSafe/Letter");
-            vault=Instantiate(Resources.Load<GameObject>("ClinicSafe/Vault"),floors[0].transform).transform;
-            vault.name="ClinicSafe";
-            vault.localPosition=new Vector3(-11.25f,.792f,14.27f);
-            vault.localRotation=Quaternion.Euler(0,-90,0);
-            foreach(var r in vault.GetComponentsInChildren<MeshRenderer>()){
+        Transform CreateVault(Transform parent,string name,out Transform hinge){
+            var body=Instantiate(Resources.Load<GameObject>("ClinicSafe/Vault"),parent,false).transform;
+            body.name=name;
+            foreach(var r in body.GetComponentsInChildren<MeshRenderer>()){
                 var slots=r.sharedMaterials;
                 for(int i=0;i<slots.Length;i++)slots[i]=VaultMaterial(slots[i].name);
                 r.sharedMaterials=slots;
             }
-            var box=vault.gameObject.AddComponent<BoxCollider>();
+            var box=body.gameObject.AddComponent<BoxCollider>();
             box.center=new Vector3(0,.215f,0);box.size=new Vector3(.52f,.43f,.42f);
+            hinge=new GameObject("Hinge").transform;
+            hinge.SetParent(body,false);
+            hinge.localPosition=new Vector3(.256f,.215f,-.15f);
+            body.Find("Door").SetParent(hinge,true);
+            return body;
+        }
+        void PrepareClinicSafe(){
+            letter=Resources.Load<Texture2D>("ClinicSafe/Letter");
+            vault=CreateVault(floors[0].transform,"ClinicSafe",out safeHinge);
+            vault.localPosition=new Vector3(-11.25f,.792f,14.27f);
+            vault.localRotation=Quaternion.Euler(0,-90,0);
             // Older loaded floor layouts can still have the desk phone inside the safe.
+            var box=vault.GetComponent<BoxCollider>();
             var interior=new Bounds(box.center,box.size);
             foreach(Transform item in vault.parent){
                 if(item.name!="Telephone"||!interior.Contains(vault.InverseTransformPoint(item.position)))continue;
                 item.gameObject.SetActive(false);
                 Destroy(item.gameObject);
             }
-            safeHinge=new GameObject("Hinge").transform;
-            safeHinge.SetParent(vault,false);
-            safeHinge.localPosition=new Vector3(.256f,.215f,-.15f);
-            vault.Find("Door").SetParent(safeHinge,true);
             emergencyKey=vault.Find("Key").gameObject;
             keyMesh=emergencyKey.GetComponent<MeshFilter>();
             // Both safes use the same pin. The keyhole sits 63 mm above the model origin.
@@ -89,6 +96,47 @@ namespace Ponyeo {
             }
             padClick=sceneAssets.Own(AudioClip.Create("Clinic keypad",samples.Length,1,48000,false));
             padClick.SetData(samples,0);
+        }
+        Transform bloodVault,bloodHinge,bloodPanel;
+        GameObject bloodGlint;
+        MeshFilter treatmentKeyMesh,bloodPaper;
+        bool BloodEmptied=>releasedDoors.Contains(DoorId.Treatment2F)&&records.Contains(RecordId.BloodReport);
+        void PrepareBloodSafe(){
+            var room=southSuite.transform.Find("Blood draw");
+            bloodVault=CreateVault(room,"Blood draw safe",out bloodHinge);
+            // Former second tube rack, inset slightly from the cabinet seam.
+            bloodVault.localPosition=new Vector3(-1.094f,.885f,9.465f);
+            bloodVault.localScale=Vector3.one*.8f;
+            treatmentKeyMesh=bloodVault.Find("Key").GetComponent<MeshFilter>();
+            treatmentKeyMesh.sharedMesh=keyMesh.sharedMesh;
+            treatmentKeyMesh.transform.localScale=keyMesh.transform.localScale;
+            treatmentKeyMesh.transform.localPosition=keyMesh.transform.localPosition;
+            treatmentKeyMesh.GetComponent<MeshRenderer>().sharedMaterial=Resources.Load<Material>("WardClutter/TreatmentKey");
+            treatmentKeyMesh.gameObject.SetActive(!releasedDoors.Contains(DoorId.Treatment2F));
+            bloodPaper=bloodVault.Find("Note").GetComponent<MeshFilter>();
+            var print=new MaterialPropertyBlock();
+            print.SetTexture("_BaseMap",Resources.Load<Texture2D>("WardClutter/BloodReport"));
+            bloodPaper.GetComponent<MeshRenderer>().SetPropertyBlock(print);
+            bloodPaper.gameObject.SetActive(!records.Contains(RecordId.BloodReport));
+            bloodPanel=MountSafePanel(bloodHinge,powerTerminal,.125f,.136f);
+            bloodHinge.localRotation=Quaternion.Euler(0,progress.bloodSafeOpen?-106:0,0);
+            bloodGlint=PickupSparkle(bloodVault,bloodVault.TransformPoint(-.14f,.135f,-.222f),!BloodEmptied);
+        }
+        void TakeBloodItem(){
+            if(safeTarget==SafeTarget.Key){
+                ReleaseDoor(DoorId.Treatment2F);
+                treatmentKeyMesh.gameObject.SetActive(false);
+                PlayItemPickup(ItemView.TreatmentKey);
+            }else if(safeTarget==SafeTarget.Note){
+                RegisterRecord(RecordId.BloodReport);
+                bloodPaper.gameObject.SetActive(false);
+                PlayPickupSound();
+                pageScroll=0;
+                Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
+                safeView=SafeView.Letter;
+            }else return;
+            safeTarget=SafeTarget.None;
+            FlushProgress();
         }
         void SwingSafe(float amount)=>safeHinge.localRotation=Quaternion.Euler(0,-106*amount,0);
         void RestoreSafe(SafeState state){
@@ -114,7 +162,7 @@ namespace Ponyeo {
 
         void VaultCamera(float depth,float fov,Vector2 aim){
             var cam=player.view;
-            var target=inTrialSafe?trialVault:vault;
+            var target=inspectedVault;
             var pos=target.TransformPoint(0,.215f,-depth);
             var rot=Quaternion.LookRotation(target.TransformPoint(aim.x,.215f+aim.y,.05f)-pos);
             cam.transform.SetPositionAndRotation(pos,rot);
@@ -122,10 +170,13 @@ namespace Ponyeo {
             var lamp=player.flashlight;
             lamp.transform.SetPositionAndRotation(pos,rot);
             lamp.enabled=true;
-            lamp.intensity=depth*depth*1.7f;
+            float distance=depth*target.lossyScale.x;
+            lamp.intensity=distance*distance*1.7f;
         }
-        bool inTrialSafe;
-        bool VaultLocked=>inTrialSafe?trialState==TrialState.Locked:safeState==SafeState.Locked;
+        Transform inspectedVault;
+        bool inTrialSafe=>inspectedVault&&inspectedVault==trialVault;
+        bool inBloodSafe=>inspectedVault&&inspectedVault==bloodVault;
+        bool VaultLocked=>inBloodSafe?!progress.bloodSafeOpen:inTrialSafe?trialState==TrialState.Locked:safeState==SafeState.Locked;
         Texture2D alphaTerminal;
         Transform numberPanel,letterPanel;
         int safePressed=-1;
@@ -143,24 +194,26 @@ namespace Ponyeo {
         }
         void FocusSafePanel(float u){
             var cam=player.view;
-            var panel=inTrialSafe?letterPanel:numberPanel;
-            var target=inTrialSafe?trialVault:vault;
+            var panel=inBloodSafe?bloodPanel:inTrialSafe?letterPanel:numberPanel;
+            var target=inspectedVault;
+            float scale=target.lossyScale.x;
             var screen=inTrialSafe?TrialPanel:TerminalRect(0,0,1024,1536);
             // Match the physical face to the 1280x720 input coordinates, including letterboxing.
             float visibleHeight=panel.localScale.y*.126f*Mathf.Max(720,1280/cam.aspect)/screen.height;
             float distance=visibleHeight/(2*Mathf.Tan(39*.5f*Mathf.Deg2Rad));
             var eye=panel.position-panel.forward*(distance+.012f);
             eye+=panel.right*((640-screen.center.x)*panel.localScale.x*.084f/screen.width);
+            eye=panel.position+(eye-panel.position)*scale;
             var pos=Vector3.Lerp(target.TransformPoint(0,.215f,-.84f),eye,u);
             cam.transform.SetPositionAndRotation(pos,target.rotation);
             player.flashlight.transform.SetPositionAndRotation(pos,target.rotation);
-            player.flashlight.intensity=Mathf.Lerp(.84f*.84f,distance*distance,u)*1.7f;
+            player.flashlight.intensity=Mathf.Lerp(.84f*.84f,distance*distance,u)*1.7f*scale*scale;
         }
         IEnumerator InspectVault(Transform target){
-            inTrialSafe=target==trialVault;
+            inspectedVault=target;
             bool takingLastFuse=inTrialSafe&&generatorFuseTaken&&!TrialFuseTaken;
-            var glint=inTrialSafe?trialGlint:safeGlint;
-            var hinge=inTrialSafe?trialHinge:safeHinge;
+            var glint=inBloodSafe?bloodGlint:inTrialSafe?trialGlint:safeGlint;
+            var hinge=inBloodSafe?bloodHinge:inTrialSafe?trialHinge:safeHinge;
             InSequence=true;safeView=SafeView.Moving;glint.SetActive(false);
             player.UpdateGait(0,false);player.ShowEquipment(false);player.SetPlayerVisible(false);
             var cam=player.view;
@@ -224,11 +277,13 @@ namespace Ponyeo {
                         if(back||use){
                             safeView=SafeView.Contents;
                             Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
-                        }else if(GameText.Language!=0)ScrollText(Keyboard.current,readingLimit);
+                        }else if(inBloodSafe)ScrollReadingPage(Keyboard.current);
+                        else if(GameText.Language!=0)ScrollText(Keyboard.current,readingLimit);
                         else if(inTrialSafe)ScrollReadingPage(Keyboard.current,trialReport);
                         continue;
                     }
                     if(back){
+                        if(inBloodSafe)yield break;
                         if(inTrialSafe)CollectTrialReport();
                         else RegisterRecord(RecordId.Letter);
                         if(takingLastFuse&&TrialFuseTaken)opening.Begin(player,ArrivalDialogue.Scene.BothFuses);
@@ -236,7 +291,8 @@ namespace Ponyeo {
                     }
                     AimInsideSafe();
                     if(!use)continue;
-                    if(inTrialSafe)TakeTrialItem();
+                    if(inBloodSafe)TakeBloodItem();
+                    else if(inTrialSafe)TakeTrialItem();
                     else if(safeTarget==SafeTarget.Note){
                         pageScroll=0;safeView=SafeView.Letter;
                         RegisterRecord(RecordId.Letter);
@@ -252,8 +308,8 @@ namespace Ponyeo {
                 safeView=SafeView.None;
                 safeTarget=SafeTarget.None;
                 ReleaseSelectionOutline();
-                glint.SetActive(inTrialSafe?!TrialEmptied:safeState<SafeState.CarryingKey);
-                inTrialSafe=false;
+                glint.SetActive(inBloodSafe?!BloodEmptied:inTrialSafe?!TrialEmptied:safeState<SafeState.CarryingKey);
+                inspectedVault=null;
                 Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
                 cam.fieldOfView=fov;
                 lamp.intensity=beam;lamp.spotAngle=cone;lamp.innerSpotAngle=inner;lamp.enabled=player.lightOn;
@@ -272,8 +328,8 @@ namespace Ponyeo {
             bool onKey=new Rect(-.161f,.032f,.098f,.086f).Contains(safeAim)||
                 new Rect(-.128f,-.106f,.032f,.146f).Contains(safeAim)||
                 new Rect(-.145f,-.094f,.034f,.044f).Contains(safeAim);
-            bool keyPresent=inTrialSafe?generatorKeyMesh.gameObject.activeSelf:emergencyKey.activeSelf;
-            bool notePresent=!inTrialSafe||trialPaper.gameObject.activeSelf;
+            bool keyPresent=inBloodSafe?treatmentKeyMesh.gameObject.activeSelf:inTrialSafe?generatorKeyMesh.gameObject.activeSelf:emergencyKey.activeSelf;
+            bool notePresent=inBloodSafe?bloodPaper.gameObject.activeSelf:!inTrialSafe||trialPaper.gameObject.activeSelf;
             safeTarget=keyPresent&&onKey?SafeTarget.Key:
                 inTrialSafe&&fuseMesh.gameObject.activeInHierarchy&&new Rect(-.082f,-.152f,.059f,.211f).Contains(safeAim)?SafeTarget.Fuse:
                 notePresent&&new Rect(-.019f,-.169f,.196f,.248f).Contains(safeAim)?SafeTarget.Note:SafeTarget.None;
@@ -285,8 +341,8 @@ namespace Ponyeo {
             outlinedMesh=null;
         }
         MeshFilter SafeSelection=>safeView!=SafeView.Contents?null:safeTarget switch{
-            SafeTarget.Key=>inTrialSafe?generatorKeyMesh:keyMesh,
-            SafeTarget.Note=>inTrialSafe?trialPaper:noteMesh,
+            SafeTarget.Key=>inBloodSafe?treatmentKeyMesh:inTrialSafe?generatorKeyMesh:keyMesh,
+            SafeTarget.Note=>inBloodSafe?bloodPaper:inTrialSafe?trialPaper:noteMesh,
             SafeTarget.Fuse=>fuseMesh,
             _=>null
         };
@@ -326,9 +382,7 @@ namespace Ponyeo {
             if(selectionOutline&&(selectionOutline.width!=w||selectionOutline.height!=h||!selectionOutline.IsCreated()))ReleaseSelectionOutline();
             bool maskPlayer=!ViewingBoard&&!InspectingSafe&&player.visual;
             if(!maskPlayer&&!skin&&parts==null&&selectionOutline&&outlinedMesh==target&&outlinedProjection==projection)return;
-            if(!outlineInk){
-                outlineInk=sceneAssets.Own(new Material(Resources.Load<Shader>("ClinicSafe/SelectionOutline")));
-            }
+            var outlineInk=SelectionInk;
             if(!selectionOutline)selectionOutline=RenderTexture.GetTemporary(w,h,0,RenderTextureFormat.ARGB32);
             selectionOutline.filterMode=FilterMode.Bilinear;
             var mask=RenderTexture.GetTemporary(w,h,0,RenderTextureFormat.R8,RenderTextureReadWrite.Linear,4);
@@ -402,11 +456,15 @@ namespace Ponyeo {
             if(button=='\u007f'||(!inTrialSafe&&button=='C')){pin="";return;}
             if(button=='←'){if(pin.Length>0)pin=pin[..^1];return;}
             pin+=button;
-            string code=inTrialSafe?trialCode:"7131";
+            string code=inBloodSafe?BloodCode:inTrialSafe?trialCode:"7131";
             if(pin.Length!=code.Length)return;
             if(pin!=code){
                 pin="";wrongUntil=Time.time+1.2f;
                 cues.PlayOneShot(Resources.Load<AudioClip>("Doors/PowerReject"),.18f);
+            }else if(inBloodSafe){
+                progress.bloodSafeOpen=true;
+                MarkProgressChanged();
+                FlushProgress();
             }else if(inTrialSafe)AdvanceTrialSafe(TrialState.Open);
             else AdvanceSafe(SafeState.Open);
         }
@@ -453,6 +511,7 @@ namespace Ponyeo {
         }
         void DrawLetter(){
             SafeRect(uiBounds,new Color(.006f,.009f,.008f,.86f));
+            if(inBloodSafe){DrawReadingPage();DrawSafeExit();return;}
             if(DrawTranslatedRecord(inTrialSafe?RecordId.TrialReport:RecordId.Letter)){DrawSafeExit();return;}
             if(inTrialSafe)DrawReadingPage(trialReport);
             else GUI.DrawTexture(new Rect(350,20,580,680),letter,ScaleMode.ScaleToFit);

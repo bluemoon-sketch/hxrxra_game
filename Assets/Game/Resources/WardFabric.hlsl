@@ -70,26 +70,135 @@ void MatronFabric(float3 p, inout SurfaceData skin) {
 #endif
 
 #ifdef _PETAL_HAIR
-// Curl the comb lines around the crown and follow the bob under the jaw.
-// Attenuate the thinner strands when they become smaller than a pixel.
-float HairStrands(float x,float pitch,float sampleWidth) {
-    return (threadNoise(x*pitch)-.5)*(1-smoothstep(.33,1.2,sampleWidth*pitch));
+// Hair follows the head in bind space. Periodic angular coordinates keep
+// individual fibres continuous around the back of the part.
+float PetalFibre(float turn, float count, float pixel) {
+    float x=turn*count;
+    float cell=floor(x), u=frac(x);
+    float a=threadHash(cell+count*.27);
+    float b=threadHash((cell+1>=count?0:cell+1)+count*.27);
+    return (lerp(a,b,u*u*(3-2*u))-.5)*(1-smoothstep(.40,1.32,pixel*count));
 }
-void PetalHair(float3 p,inout SurfaceData skin) {
-    float height=p.y-1.056;
-    float angle=atan2(p.x,p.z+.003);
-    float arc=angle*.105;
-    float t=arc+.0027*sin(34*arc+17*height)+.0011*sin(77*arc-32*height)
-        +.00057*sin(149*arc+89*height);
-    float width=fwidth(t);
-    float locks=HairStrands(t,136,width);
-    float fine=HairStrands(t+.00032*sin(63*height),720,width);
-    float threads=HairStrands(t-.0002*cos(height*97),1530,width);
-    float shine=saturate(1-abs(height-.046+locks*.024+.011*sin(31*arc))*25);
-    float silk=max(.12,1+.54*locks+1.21*fine+1.51*threads);
+float3 PetalHair(float3 p,float3 world,inout SurfaceData skin) {
+    float h=p.y-1.056;
+    float2 r=p.xz+float2(.001,.013);
+    float a=atan2(r.x,r.y);
+    float part=a+.063*sin(3*a+17*h)+.021*sin(7*a-28*h)+.006*sin(14*a+53*h);
+    float turn=frac(.5+part*.15915494);
+    float2 grad=float2(ddx(turn),ddy(turn));
+    grad-=round(grad);
+    float pixel=length(grad);
+    float lock=PetalFibre(turn,57,pixel);
+    float group=PetalFibre(frac(turn+.0015*sin(28*h-5*a)),139,pixel);
+    float fine=PetalFibre(frac(turn+.0008*sin(45*h+6*a)),346,pixel);
+    float silk=PetalFibre(frac(turn+.00049*cos(78*h-11*a)),740,pixel);
+    float lines=.54*lock+.55*group+.62*fine+.74*silk;
     float value=dot(skin.albedo,half3(.32,.51,.17));
-    half3 base=lerp(half3(.003,.0022,.0026),half3(.075,.069,.071),value/(value+.058));
-    skin.albedo=base*silk*(.78+.57*shine);
-    skin.smoothness=saturate(.04+.08*locks+.12*fine);
+    float pigment=.59+.82*value/(value+.068);
+    skin.albedo=half3(.017,.0155,.017)*pigment*exp2(1.45*lines);
+    skin.smoothness=saturate(.38+.34*lines+.11*group);
+    // A constant comb coordinate traces a strand on the animated mesh.
+    float3 along=ddx(world)*grad.y-ddy(world)*grad.x;
+    float3 rest=ddx(p)*grad.y-ddy(p)*grad.x;
+    return SafeNormalize(along*1e6)*(rest.y>0?-1:1);
+}
+#endif
+
+#ifdef _PETAL_COTTON
+// Bind coordinates in Pajamas are zero on skin and shoes. A negative Y
+// marks the trousers, including the part that overlaps the shirt.
+float CottonOval(float2 p,float2 radius) {
+    return (length(p/radius)-1)*min(radius.x,radius.y);
+}
+half3 DuckPrint(float2 p,float aa,half3 cloth) {
+    float body=CottonOval(p-float2(-2,-5),float2(14.5,9.7));
+    float head=length(p-float2(6.2,6.5))-8.7;
+    float tail=CottonOval(float2(p.x+.66*p.y+14,p.y+1),float2(3.4,5.4));
+    float wing=CottonOval(float2(p.x+4,p.y-.18*p.x+5),float2(8,4.7));
+    float bill=CottonOval(p-float2(15,5.5),float2(4.8,2.35));
+    float eye=length(p-float2(9.8,8.8))-1.13;
+    float shape=min(min(head,tail),body);
+    half3 ink=lerp(half3(.47,.262,.065),half3(.89,.638,.173),1-smoothstep(-1.55-aa,-1.55+aa,shape));
+    ink=lerp(ink,half3(.52,.298,.077),.7*(1-smoothstep(.2,.75+aa,abs(wing))));
+    ink=lerp(ink,half3(.97,.745,.282),1-smoothstep(-1-aa,-1+aa,wing));
+    ink=lerp(ink,half3(.73,.29,.078),1-smoothstep(-aa,aa,bill));
+    ink=lerp(ink,half3(.093,.056,.024),1-smoothstep(-aa,aa,eye));
+    return lerp(cloth,cloth*ink,.94*(1-smoothstep(-aa,aa,min(shape,bill))));
+}
+float CottonMottle(float2 pos) {
+    float2 i=floor(pos), f=frac(pos);
+    f=f*f*(3-2*f);
+    float seed=i.x+i.y*37;
+    return lerp(lerp(threadHash(seed),threadHash(seed+1),f.x),
+        lerp(threadHash(seed+37),threadHash(seed+38),f.x),f.y);
+}
+void PetalCotton(float3 bind,inout SurfaceData skin) {
+    if(bind.y==0)return;
+    bool pants=bind.y<0;
+    float3 p=float3(bind.x,abs(bind.y),bind.z)*1000;
+    float x=abs(p.x), y=p.y;
+    float2 arm=float2(x-224,y-615);
+    float along=dot(arm,float2(-.46,.888));
+    float across=dot(arm,float2(.888,.46));
+    bool sleeve=!pants && x>116 && across>-54;
+    float height=sleeve?along:y;
+    float lateral=pants?x-70:sleeve?across:p.x*.77;
+    float depth=p.z+(pants?12:sleeve?-4:0);
+    float turn=atan2(lateral,depth)*.15915494;
+    float row=(height-(pants?155:sleeve?65:585))*.00952;
+    float stripes=pants?4:sleeve?3:6;
+    float offset=pants||sleeve?frac(floor(row+.5)*.5+.5):.50+.082*sin(floor(row+.5)*3.95);
+    float2 print=float2(turn*stripes+offset,row);
+    float2 mark=(frac(print+.5)-.5)*float2(109,112);
+    mark.y+=mark.x*.09*sin(3*floor(print.x+.5)+row);
+    mark.x*=sleeve||pants?1:-1;
+    float aa=clamp(fwidth(height)*.68,.54,3.7);
+    float2 grain=float2(turn*stripes*96,height);
+    float warp=weave(grain.x*.395+.14*sin(height*.087));
+    float weft=weave(height*.44+.13*cos(grain.x*.12));
+    float fleck=threadNoise(grain.x*.49+threadNoise(height*.14))-.5;
+    float nap=1+.081*warp+.073*weft-.048*warp*weft+.118*fleck;
+    float age=threadNoise(y*.02+threadNoise((p.x+p.z)*.018)*1.2);
+    float edge=pants?y-100:sleeve?along-24:y-537;
+    float seam=abs(edge);
+    float hem=1-.21*exp2(-seam*.81)+.12*exp2(-abs(edge+2.2)*.62);
+    float stitch=smoothstep(.19,.48,abs(frac((turn*stripes)*18)-.5));
+    hem*=1-.36*exp2(-abs(edge+4.2)*1.25)*lerp(.24,1,stitch);
+    half3 src=skin.albedo;
+    float yellow=smoothstep(.155,.39,(src.r-src.b)/max(.065,src.r));
+    float trim=smoothstep(.004,.034,src.g-src.r);
+    float start=pants?110:sleeve?34:552;
+    float finish=pants?515:sleeve?241:840;
+    float canvas=smoothstep(start-10,start,height)*(1-smoothstep(finish,finish+14,height));
+    if(!pants&&!sleeve&&p.z>0)canvas*=smoothstep(18,27,x);
+    float2 dyeCoord=float2(p.x+.26*p.z,height+.38*p.z);
+    float dye=CottonMottle(dyeCoord*.029)*.47+CottonMottle(dyeCoord*.092)*.34+CottonMottle(dyeCoord*.34)*.19;
+    float wear=1-smoothstep(.11,.51,dye+.047*smoothstep(0,42,abs(edge)));
+    float dirt=1-smoothstep(.16,.335,dye);
+    half3 cotton=half3(.546,.481,.382)*(.80+.19*age+.16*dye);
+    float lining=(!pants&&!sleeve)?smoothstep(883,899,y)*(1-smoothstep(47,60,length(float2(x,p.z+6)))):0;
+    float preserve=(!pants&&!sleeve&&p.z>0)?(1-smoothstep(8,13,x)):0;
+    float raw=smoothstep(0,10,edge)*(1-smoothstep(860,873,y));
+    float replace=lerp(.69,1,yellow)*raw*(1-preserve*.98);
+    half3 fabric=lerp(src*half3(.91,.853,.74),cotton,max(replace,yellow*raw*(1-preserve*.99)));
+    fabric=lerp(fabric,DuckPrint(mark,aa,fabric),canvas*.83);
+    fabric*=nap*hem;
+    // Follow the curved set-in sleeve seam without carrying it into the armpit.
+    float armhole=x-111-.082*(y-817)+.0018*depth*depth;
+    float seamMask=smoothstep(746,820,y)*(1-smoothstep(884,894,y));
+    float dashes=smoothstep(-.6,.05,cos((p.z-y*.65)*1.24));
+    fabric*=1+seamMask*(.068*exp2(-abs(armhole-2))-.23*exp2(-abs(armhole))
+        -.25*dashes*exp2(-abs(armhole+3.8)*1.12));
+    float crease=sin(height*.117+sin(lateral*.081)*1.9+depth*.065);
+    float gathering=exp2(-abs(edge)*.036)+.7*exp2(-abs(height-(pants?292:148))*.03);
+    fabric*=1-.103*gathering*(crease+.55*sin(height*.31-lateral*.034));
+    float cuff=sleeve?1-smoothstep(1.3,3.3,abs(along-24)):0;
+    fabric=lerp(fabric,half3(.108,.161,.121)*nap,cuff*.83);
+    float buttonShadow=smoothstep(9,14,x)*(1-smoothstep(14,21,x));
+    if(!pants&&!sleeve&&p.z>0&&y<873)fabric*=1-.21*buttonShadow;
+    fabric*=lerp(half3(1,1,1),half3(.46,.68,.61),trim);
+    fabric*=lerp(half3(1,1,1),half3(.62,.54,.435),saturate(wear+.25*dirt)*(1-.74*preserve));
+    skin.albedo=lerp(fabric,src,lining);
+    skin.smoothness=.033;
 }
 #endif

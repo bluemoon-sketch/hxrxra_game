@@ -3,9 +3,19 @@ guid: 7493ba3f08974fba91be33d63a74e841
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: model
+    second: {fileID: 2100000, guid: d5b625bc90cf4dc1a13e3a7e8ea1a38c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BlushLinen
+    second: {fileID: 2100000, guid: 284caa94be5be1a4db01ce5f7097315d, type: 2}
   materials:
-    materialImportMode: 0
+    materialImportMode: 2
     materialName: 0
     materialSearch: 1
     materialLocation: 1

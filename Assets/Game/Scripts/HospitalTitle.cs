@@ -5,7 +5,45 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         static readonly string[] titleEntries={"게임 시작","불러오기","설정","게임 종료"};
-        static readonly string[] titleLetters={"명","숙","종","합","병","원"};
+
+        string gameTitle,gameSubtitle;
+        void RefreshGameTitle(){
+            var lines=GameText.Get("game.title").Split('\n');
+            gameTitle=lines[0];
+            gameSubtitle=lines.Length>1?lines[1]:"";
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            // Localize the caption without changing the product name used for saves and settings.
+            var caption=GameText.Tag switch{
+                "ko"=>gameTitle+" - "+gameSubtitle,
+                "ja"=>gameTitle+" ― "+gameSubtitle+" ―",
+                "zh-Hans" or "zh-Hant"=>gameTitle+"："+gameSubtitle,
+                _=>gameTitle+" – "+gameSubtitle
+            };
+            SetPlayerCaption(caption);
+#endif
+            if(GameText.Tag=="ko")gameTitle=string.Join(" ",gameTitle.ToCharArray());
+            titleType=subtitleType=null;
+        }
+
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern System.IntPtr FindWindowEx(System.IntPtr parent,System.IntPtr after,string windowClass,string name);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern uint GetWindowThreadProcessId(System.IntPtr window,out uint processId);
+        [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern bool SetWindowText(System.IntPtr window,string text);
+        static void SetPlayerCaption(string caption){
+            // A second copy or the editor may also have a Unity window open.
+            using var playerProcess=System.Diagnostics.Process.GetCurrentProcess();
+            var window=System.IntPtr.Zero;
+            while((window=FindWindowEx(System.IntPtr.Zero,window,"UnityWndClass",null))!=System.IntPtr.Zero){
+                GetWindowThreadProcessId(window,out uint owner);
+                if(owner!=playerProcess.Id)continue;
+                SetWindowText(window,caption);
+                break;
+            }
+        }
+#endif
         Font titleFont;
         Font DisplayFont=>GameText.Language==0&&titleFont?titleFont:GameFonts.Current;
         void EnsureTitleFont(){
@@ -14,7 +52,19 @@ namespace Ponyeo {
             if(logo)sceneAssets.Own(logo);
             titleFont=logo&&logo.HasCharacter('명')?logo:GameFonts.For("ko");
         }
-        [System.NonSerialized] GUIStyle titleType,titleOption;
+        [System.NonSerialized] GUIStyle titleType,subtitleType,titleOption;
+        Font latinTitleFont;
+        void EnsureTitleStyles(){
+            if(titleType!=null)return;
+            var font=DisplayFont;
+            bool latin=GameText.Tag is "en" or "fr" or "it" or "de" or "es-ES";
+            if(latin){
+                if(!latinTitleFont)latinTitleFont=sceneAssets.Own(Font.CreateDynamicFontFromOSFont(new[]{"Georgia","Times New Roman"},82));
+                if(latinTitleFont)font=latinTitleFont;
+            }
+            titleType=new GUIStyle(style){font=font,fontSize=latin?72:82,wordWrap=false};
+            subtitleType=new GUIStyle(titleType){fontSize=31};
+        }
         bool onTitle,startRequested,loadFromTitle;
         const float titleMusicGain=.47f;
         AudioSource titleMusic;
@@ -176,8 +226,7 @@ namespace Ponyeo {
             if(startRequested)return;
             if(page!=0){
                 if(BackPressed(k))Back();
-                else if(MenuPromptOpen)MenuPromptKeys(k);
-                else if(page==3)SettingKeys(k);
+                else MenuPageKeys(k);
                 return;
             }
             int n=titleEntries.Length;
@@ -199,7 +248,7 @@ namespace Ponyeo {
         }
 
         void DrawTitle(){
-            titleType??=new GUIStyle(style){font=titleFont,fontSize=82};
+            EnsureTitleStyles();
             titleOption??=new GUIStyle(style){fontSize=23};
             void Lettering(Rect rect,string text,GUIStyle type,Color color){
                 MenuLabel(new Rect(rect.x+1,rect.y+2,rect.width,rect.height),text,type,new Color(0,0,0,.85f*titleOpacity));
@@ -208,11 +257,9 @@ namespace Ponyeo {
             }
             var ivory=new Color(1,.96f,.86f);
             // Anchor to the camera frame so lamps and the hospital sign stay unobscured.
-            float headerY=uiBounds.y+uiBounds.height*.18f;
-            for(int i=0;i<titleLetters.Length;i++){
-                float x=640+(i-2.5f)*99+(i<2?-20:20);
-                Lettering(new Rect(x-55,headerY-62,110,124),titleLetters[i],titleType,ivory);
-            }
+            float headerY=uiBounds.y+uiBounds.height*.145f;
+            Lettering(new Rect(100,headerY-66,1080,132),gameTitle,titleType,ivory);
+            Lettering(new Rect(180,headerY+48,920,56),gameSubtitle,subtitleType,new Color(1,.66f,.54f));
             var mouse=Event.current.mousePosition;
             bool moved=lastTitleMouse.HasValue&&lastTitleMouse.Value!=mouse;
             if(Event.current.type==EventType.Repaint)lastTitleMouse=mouse;

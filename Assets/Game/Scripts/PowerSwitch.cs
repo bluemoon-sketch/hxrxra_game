@@ -15,18 +15,19 @@ namespace Ponyeo {
 
         void PreparePowerSwitch(){
             var floor=floors[0].transform;
-            fusePanel=floor.Find("FusePanel").GetComponentInChildren<MeshFilter>();
+            var panel=floor.Find("FusePanel");
+            fusePanel=panel.GetComponentInChildren<MeshFilter>();
             var cartridge=floor.Find("Cartridge");
             PrepareFuseCase(floor,cartridge);
             for(int i=0;i<replacements.Length;i++){
                 var part=replacements[i]=Instantiate(cartridge,floor,false);
                 part.name=i==0?"F2":"F5";
-                part.localPosition=new Vector3(7.09f+(i==0?-.201f:.201f),1.406f,41.594f);
+                part.localPosition=new Vector3(panel.localPosition.x+(i==0?-.201f:.201f),1.406f,41.594f);
                 part.gameObject.SetActive(false);
             }
             var assembly=new GameObject("Main disconnect").transform;
             assembly.SetParent(floor,false);
-            assembly.localPosition=new Vector3(7.09f,.891f,41.648f);
+            assembly.localPosition=new Vector3(panel.localPosition.x,.891f,41.648f);
 
             // Seat the Rodin terminal housing backwards against the wall, beneath F3 and F4.
             var housing=WardProp.Place(assembly,"PowerPad",new Vector3(0,-.186f,.16f),0,1,false,Vector3.one);
@@ -374,8 +375,15 @@ namespace Ponyeo {
             foreach(var (fixture,lens,pool) in Fluorescents(floors[1].transform)){
                 pool.color=FluorescentWhite;
                 var at=fixture.localPosition;
-                // Already broken on arrival: stairs, CT / Scope I, CT scan bay, fluoroscopy corridor, medicine room.
-                if((at.x,at.z) is (0f,33.65f) or (-6.25f,29f) or (-12.25f,28.9f) or (-6.25f,18f) or (-5.75f,38.75f)){
+                // The two washrooms keep their fittings, but have no power.
+                if((at.x,at.z) is (-12f,2.5f) or (-12f,7.5f)){
+                    SetUpperLight(lens,pool,0);
+                    pool.enabled=false;
+                    continue;
+                }
+                // Already broken on arrival: stairs, CT / Scope I, CT scan bay, fluoroscopy corridor, medicine and treatment rooms.
+                if((at.x,at.z) is (0f,33.65f) or (-6.25f,29f) or (-12.25f,28.9f) or
+                    (-6.25f,18f) or (-5.75f,38.75f) or (-1.25f,2.5f)){
                     BreakTubes(lens,pool);
                     continue;
                 }

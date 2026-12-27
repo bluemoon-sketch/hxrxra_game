@@ -1,5 +1,7 @@
 {
   "entries": [
+    {"id":"sign.staff","ko":"직원 출입구","en":"Staff Entrance","fr":"Entrée du personnel","it":"Ingresso del personale","de":"Personaleingang","esES":"Entrada de personal","ja":"職員出入口","zhHans":"员工通道","zhHant":"員工出入口"},
+    {"id":"sign.stairs","ko":"비상계단","en":"Emergency Stairs","fr":"Escalier de secours","it":"Scale di emergenza","de":"Notfalltreppe","esES":"Escalera de emergencia","ja":"非常階段","zhHans":"应急楼梯","zhHant":"逃生梯"},
     {"id":"map.ward.title","ko":"명숙 종합병원  /  2층 안내도","en":"Myeongsuk General Hospital  /  2F","fr":"Hôpital général Myeongsuk  /  Niveau 2","it":"Ospedale generale Myeongsuk  /  Piano 2","de":"Klinikum Myeongsuk  /  Ebene 2","esES":"Hospital General Myeongsuk  /  Planta 2","ja":"ミョンスク総合病院  /  2階案内図","zhHans":"明淑综合医院  /  二楼导览图","zhHant":"明淑綜合醫院  /  二樓導覽圖"},
     {"id":"map.ward.item","ko":"명숙 병원 2F 약도","en":"Myeongsuk Hospital 2F map","fr":"Plan du niveau 2","it":"Mappa del piano 2","de":"Klinikplan Ebene 2","esES":"Plano de la planta 2","ja":"ミョンスク病院 2階地図","zhHans":"明淑医院二楼地图","zhHant":"明淑醫院二樓地圖"},
     {"id":"map.ward.description","ko":"2층의 약도야. 특이사항이 있으면 직접 마커로 표시할게.","en":"A map of the second floor. I’ll mark anything unusual.","fr":"Le plan du niveau 2. Je vais noter tout ce qui sort de l’ordinaire.","it":"La mappa del piano 2. Segnerò tutto quello che mi sembra strano.","de":"Der Plan von Ebene 2. Alles Auffällige markiere ich selbst.","esES":"El plano de la planta 2. Marcaré lo que me llame la atención.","ja":"2階の地図だよ。気になることがあったら書き込むね。","zhHans":"这是二楼地图。有特别的地方我会标出来。","zhHant":"這是二樓地圖。有特別的地方我會標出來。"},

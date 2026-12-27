@@ -31,9 +31,8 @@ namespace Ponyeo {
             HospitalHud.OptionText(area,text,matchLabel,color);
         }
 
-        void DrawNumberMatch(Rect close){
+        void DrawNumberMatch(){
             var state=matching;
-            state.close=close;
             if(state.stage==MatchStage.Leaving)return;
             var q=numberQuestions[state.question];
             bool intro=state.stage is MatchStage.Found or MatchStage.Compare;

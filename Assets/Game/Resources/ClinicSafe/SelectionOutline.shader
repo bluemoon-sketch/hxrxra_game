@@ -100,5 +100,32 @@ Shader "Hidden/Horora/ClinicSelection"
             }
             ENDHLSL
         }
+
+        // The sample atlas carries its own mask. Match the world selection rim at tube scale.
+        Pass
+        {
+            Name "SampleOutline"
+            Blend SrcAlpha OneMinusSrcAlpha
+            HLSLPROGRAM
+            #pragma vertex vert_img
+            #pragma fragment SampleOutline
+            #include "UnityCG.cginc"
+            sampler2D _MainTex;
+            float4 _MainTex_TexelSize;
+            half4 SampleOutline(v2f_img i) : SV_Target
+            {
+                float2 px = abs(_MainTex_TexelSize.xy);
+                half edge = 0, glow = 0;
+                [unroll] for (int n = 0; n < 8; n++)
+                {
+                    float angle = n * (UNITY_PI / 4.0);
+                    float2 d = float2(cos(angle), sin(angle)) * px;
+                    edge = max(edge, tex2D(_MainTex, i.uv + d * 4).a);
+                    glow += tex2D(_MainTex, i.uv + d * 8).a;
+                }
+                return half4(1, .86, .54, saturate(edge + glow * .065));
+            }
+            ENDHLSL
+        }
     }
 }

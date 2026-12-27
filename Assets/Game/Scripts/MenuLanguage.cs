@@ -9,6 +9,7 @@ namespace Ponyeo {
         Texture2D inspectedPack;
 
         void RefreshLanguage(){
+            RefreshGameTitle();
             localizedPrint.Clear();
             void Reprint(Renderer sheet,Texture2D art){
                 if(!sheet||!art)return;
@@ -38,6 +39,7 @@ namespace Ponyeo {
                 badgeDirty=true;
             }
             if(liftSign)liftSign.text=GameText.T("승강기");
+            RefreshRoomSigns();
             hud.RefreshLanguage();
             flyerText=flyerHeading=null;
             var font=GameFonts.Current;

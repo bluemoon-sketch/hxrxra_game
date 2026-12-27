@@ -53,7 +53,7 @@ namespace Ponyeo {
             // The tip is 89% across the artwork and points down and right toward Horora.
             var tint=GUI.color;
             GUI.color=new Color(1,1,1,whisper);
-            GUI.DrawTexture(new Rect(Clamp(p.x-w*.98f,6,Screen.width-w-6),Max(6,Screen.height-p.y-h-12*w/225),w,h),patientWhisper);
+            GUI.DrawTexture(new Rect(Clamp(p.x-w*.98f,6,Screen.width-w-6),Max(6,Screen.height-p.y-h-12*w/225),w,h),localizedPrint.Read(patientWhisper));
             GUI.color=tint;
         }
 

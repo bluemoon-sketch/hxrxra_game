@@ -4,6 +4,8 @@ Shader "Horora/AgedPaint" {
     _Weather("Weathering",2D)="white"{}
     _BaseColor("Tint",Color)=(1,1,1,1)
     _Kind("Surface",Float)=0
+    [HideInInspector] _StallPaint("Cubicle numeral",2D)="black"{}
+    [HideInInspector] _PaintedStall("Hand painted",Float)=0
     [Toggle(_CLINIC_FITTINGS)] _Fittings("Clinic hardware", Float)=0
     _Cull("Cull",Float)=0
     _Cutoff("Cutoff",Float)=0
@@ -29,9 +31,11 @@ Shader "Horora/AgedPaint" {
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
         TEXTURE2D(_Weather); SAMPLER(sampler_Weather);
+        TEXTURE2D(_StallPaint); SAMPLER(sampler_StallPaint);
         CBUFFER_START(UnityPerMaterial)
         float4 _BaseColor, _BaseMap_ST;
-        float _Kind;
+        float _Kind, _PaintedStall;
+        float4x4 _LeafToPaint;
         CBUFFER_END
         struct V {float4 cs:SV_POSITION;float3 pos:TEXCOORD0;float3 n:TEXCOORD1;float2 uv:TEXCOORD2;float fog:TEXCOORD3;half4 tint:TEXCOORD4;};
         V vert(float4 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0,half4 paint:COLOR){
@@ -87,6 +91,15 @@ Shader "Horora/AgedPaint" {
                 }
             }
             SurfaceData s=(SurfaceData)0;s.albedo=base*_BaseColor.rgb;s.alpha=1;s.occlusion=1;
+            if(_PaintedStall>.5){
+                float3 p=mul(_LeafToPaint,float4(TransformWorldToObject(i.pos),1)).xyz;
+                float2 uv=p.xy+.5;
+                half coverage=SAMPLE_TEXTURE2D(_StallPaint,sampler_StallPaint,saturate(uv)).r;
+                // Keep the reverse face clean. Let the original enamel show through worn strokes.
+                half wear=saturate(dot(s.albedo,half3(.6,1.6,.5)));
+                half3 pigment=half3(.72,.57,.37)*(.80h+.48h*wear);
+                s.albedo=lerp(s.albedo,pigment,coverage*.94h*step(p.z,0)*step(max(abs(p.x),abs(p.y)),.5));
+            }
             #if defined(_CLINIC_FITTINGS)
             // Alpha 1 preserves the painted panel. Hardware carries its own finish
             // and local wear coordinates so the grain follows the swinging leaf.

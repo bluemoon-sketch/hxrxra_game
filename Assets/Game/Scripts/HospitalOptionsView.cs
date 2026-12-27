@@ -21,8 +21,9 @@ namespace Ponyeo {
         AudioSource effectPreview;
         AudioClip previewSwing;
         readonly System.Random previewRandom=new();
-        const int languageOption=-1,noPicker=-2;
-        static readonly int[] optionOrder={languageOption,0,displayMode,1,2,3,4,5,7,8,9,10};
+        const int languageOption=-1,noPicker=-2,controlsOption=-3;
+        static readonly int[] optionOrder={languageOption,0,displayMode,1,2,3,4,5,7,8,9,10,controlsOption};
+        bool controlsFromSettings;
         static readonly string[] modeChoices={"창 모드","풀스크린","풀스크린 윈도우"};
         int picker=noPicker,pickerChoice;
         float pickerScroll;
@@ -93,6 +94,10 @@ namespace Ponyeo {
                 do optionRow=(optionRow+move+optionOrder.Length)%optionOrder.Length;
                 while(optionOrder[optionRow]==2&&settings.VSync);
             }
+            if(optionOrder[optionRow]==controlsOption){
+                if(enter)OpenSettingsControls();
+                return;
+            }
             if(optionOrder[optionRow]<=0){
                 if(enter)OpenPicker(optionRow);
                 return;
@@ -128,8 +133,30 @@ namespace Ponyeo {
                 !MenuPromptOpen&&back.Contains(Event.current.mousePosition)?rose:Color.white);
             if(!MenuPromptOpen&&GUI.Button(back,GUIContent.none,GUIStyle.none))Back();
         }
+        void OpenSettingsControls(){
+            if(effectPreview)effectPreview.Stop();
+            controlsFromSettings=true;
+            optionMouse=null;
+            OpenMenuPage(1);
+        }
+        void DrawControlsLink(int row,bool moved){
+            const string label="조작 방법";
+            menuMeasure.text=TranslateMenu(label);
+            float width=Mathf.Ceil(optionLabel.CalcSize(menuMeasure).x)+88;
+            var link=new Rect(soundX+soundWidth-width,628,width,52);
+            var e=Event.current;
+            if(GUI.enabled&&GUIUtility.hotControl==0&&link.Contains(e.mousePosition)&&(moved||e.type==EventType.MouseDown))
+                optionRow=row;
+            bool focus=optionRow==row;
+            var tint=focus?rose:Color.white;
+            if(focus)DrawMenuFocus(link);
+            PauseIcon(2,link.x+24,link.center.y,29,tint);
+            MenuLabel(new Rect(link.x+49,link.y,link.width-82,link.height),label,optionLabel,tint);
+            OptionIcon(7,link.xMax-15,link.center.y,15,rose);
+            if(GUI.Button(link,GUIContent.none,GUIStyle.none))OpenSettingsControls();
+        }
         void DrawSettings(){
-            PrepareMenuArt();
+            PreparePauseArt();
             var e=Event.current;
             var mouse=e.mousePosition;
             bool moved=e.type==EventType.Repaint&&optionMouse.HasValue&&optionMouse.Value!=mouse;
@@ -139,6 +166,7 @@ namespace Ponyeo {
             MenuLabel(new Rect(soundX+12,109,soundWidth-24,52),"사운드",title,Color.white);
             for(int row=0;row<optionOrder.Length;row++){
                 int i=optionOrder[row];
+                if(i==controlsOption){DrawControlsLink(row,moved);continue;}
                 bool sound=i>=firstAudio,locked=i==2&&settings.VSync;
                 var area=sound?new Rect(soundX,optionsY+(i-firstAudio)*soundStep,soundWidth,soundStep):
                     new Rect(optionsX,optionsY+row*settingsStep,rowWidth,settingsStep);

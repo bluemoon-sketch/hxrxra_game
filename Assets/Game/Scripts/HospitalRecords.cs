@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         // Save stable IDs in discovery order, independently of puzzle completion.
-        enum RecordId { Letter, Reagents, Study, Appeal, DutyLog, PharmacyNote, TrialReport, GuardPhoto, MedicineMemo, SurgeonNotice, TrialRecruitment, VisitingNotice, MissingSuhyeon, ParkJournal, RoomOrder, LeeDraft, ChildDrawing, FigureBook }
+        enum RecordId { Letter, Reagents, Study, Appeal, DutyLog, PharmacyNote, TrialReport, GuardPhoto, MedicineMemo, SurgeonNotice, TrialRecruitment, VisitingNotice, MissingSuhyeon, ParkJournal, RoomOrder, LeeDraft, ChildDrawing, FigureBook, BloodReport }
         Transform clinicBoard;
         readonly List<(RecordId id,MeshFilter paper,GameObject glow)> clinicNotices=new();
         Texture2D surgeonNotice,surgeonProfile;
@@ -88,6 +88,7 @@ namespace Ponyeo {
                 if(entry.ExitScope)records.Add(RecordId.RoomOrder);
                 if(entry.FiguresCleared)records.Add(RecordId.LeeDraft);
             }
+            if(entry.Mode==EntryMode.EnterTreatment)records.Add(RecordId.BloodReport);
         }
 
         void RestoreRecords(bool load){
@@ -112,6 +113,7 @@ namespace Ponyeo {
             RecordId.ParkJournal=>"박정호의 수기",
             RecordId.RoomOrder=>"서형철의 수기",
             RecordId.LeeDraft=>"이승민의 편지 초안",
+            RecordId.BloodReport=>"이식 경과 보고서",
             RecordId.Letter=>"박정호의 편지",
             RecordId.Reagents=>labTitles[0],
             RecordId.Study=>labTitles[1],
@@ -382,7 +384,7 @@ namespace Ponyeo {
             };
             bool draft=id==RecordId.LeeDraft;
             // Extend only the paper between the hospital header and the round seal.
-            if(draft)GUI.DrawTexture(new Rect(0,-scroll,800,pageHeight),labPaper);
+            if(id!=RecordId.RoomOrder)GUI.DrawTexture(new Rect(0,-scroll,800,pageHeight),labPaper);
             else{
                 const float header=90,footer=166;
                 const float headUV=header/pageHeight,footUV=footer/pageHeight;
@@ -398,9 +400,34 @@ namespace Ponyeo {
             }
             var ink=new Color(.075f,.14f,.23f);
             var green=new Color(.07f,.24f,.22f);
-            Line(86,21,"<b>명숙 종합병원</b>",19,green);
+            Line(86,21,id==RecordId.BloodReport?"<b>명숙 종합병원 내과</b>":"<b>명숙 종합병원</b>",19,green);
             Line(484,21,"<b>작성자</b>",19,green);
-            Line(564,21,draft?"내과 전문의  이승민":"내과 전문의  서형철",19,ink);
+            Line(564,21,id==RecordId.RoomOrder?"내과 전문의  서형철":"내과 전문의  이승민",19,ink);
+            if(id==RecordId.BloodReport){
+                const string printedSubjectId="<color=#000000><b>ES-928417</b></color>";
+                Line(62,96,"<b>이식 경과 보고서</b>",31,green);
+                Line(62,154,"<b>관리번호</b>    VX-254443",19,ink);
+                Line(466,154,"<b>작성일</b>    2027년 5월 12일",19,ink);
+                GUI.color=Color.white;
+                SafeRect(new Rect(62,204-scroll,676,1),new Color(.07f,.24f,.22f,.45f));
+                Line(62,224,"<b>1. 이식 후 경과</b>",22,green);
+                Line(62,266,"이식 조직의 생착 상태는 양호함.",21,ink);
+                Line(62,300,"일부 환자에서 이식 조직의 손상 소견 없이",21,ink);
+                Line(62,334,"다발성 장기 기능 저하가 관찰됨.",21,ink);
+                Line(62,390,"<b>2. 혈액 검체 분석 결과</b>",22,green);
+                Line(62,432,printedSubjectId+"<color=#13243B>의 혈청에서 VX-254443 유래 이식 조직의</color>",21,Color.white);
+                Line(62,466,"분비물에 대한 중화항체가 확인됨.",21,ink);
+                Line(62,500,"보고일 기준 해당 항체 투여군의 생존율은 80% 이상임.",21,ink);
+                Line(62,556,"<b>3. 추적 관찰 결과</b>",22,green);
+                Line(62,598,"항체 투여 6개월 후 혈중 항체 농도 감소에 따라 증상이 재발함.",21,ink);
+                Line(62,632,"재투여 후 동일한 호전 양상이 관찰됨.",21,ink);
+                Line(62,688,"<b>4. 소견 및 조치</b>",22,green);
+                Line(62,730,"이식 조직이 잔존하는 동안 환자의 생명 유지를 위해 해당 항체의",21,ink);
+                Line(62,764,"지속적인 공급이 필요할 것으로 판단됨.",21,ink);
+                Line(62,798,"<color=#13243B>현재까지 확인된 항체 공급원은 </color>"+printedSubjectId+"<color=#13243B> 1인에 한함.</color>",21,Color.white);
+                GUI.color=Color.white;
+                return;
+            }
             float top=orderTop;
             foreach(var line in draft?leeDraftLines:orderLines){
                 if(line.Length!=0)Line(62,top,line,23,ink);
@@ -477,7 +504,7 @@ namespace Ponyeo {
             if(records.Count==0)return;
             var id=RecordAt(selectedRecord);
             if(id==RecordId.Letter){pageScroll=0;recordLetterOpen=true;}
-            else if((id is RecordId.ParkJournal or RecordId.RoomOrder or RecordId.LeeDraft)||SheetArt(id)){
+            else if((id is RecordId.ParkJournal or RecordId.RoomOrder or RecordId.LeeDraft or RecordId.BloodReport)||SheetArt(id)){
                 pageScroll=0;
                 openSheet=id;
             }
@@ -541,7 +568,7 @@ namespace Ponyeo {
             else if(openSheet==RecordId.MissingSuhyeon)ScrollText(k,GameText.Language==0?FlyerHeight-FlyerWindow:flyerScrollLimit);
             else if(HasReading(openSheet.Value))ScrollText(k,readingLimit);
             else if(openSheet==RecordId.TrialReport)ScrollReadingPage(k,trialReport);
-            else if(openSheet is RecordId.ParkJournal or RecordId.RoomOrder or RecordId.LeeDraft)ScrollReadingPage(k);
+            else if(openSheet is RecordId.ParkJournal or RecordId.RoomOrder or RecordId.LeeDraft or RecordId.BloodReport)ScrollReadingPage(k);
         }
 
         void DrawOpenSheet(){
@@ -556,7 +583,7 @@ namespace Ponyeo {
             else if(GameText.Language!=0&&openSheet==RecordId.MissingSuhyeon)
                 GUI.DrawTexture(new Rect(64,35,470,650),SheetArt(openSheet.Value),ScaleMode.ScaleToFit);
             else if(openSheet==RecordId.TrialReport)DrawReadingPage(trialReport);
-            else if(openSheet is RecordId.ParkJournal or RecordId.RoomOrder or RecordId.LeeDraft)DrawReadingPage();
+            else if(openSheet is RecordId.ParkJournal or RecordId.RoomOrder or RecordId.LeeDraft or RecordId.BloodReport)DrawReadingPage();
             else if(openSheet==RecordId.SurgeonNotice)DrawSurgeonNotice();
             else if(openSheet==RecordId.ChildDrawing)GUI.DrawTexture(new Rect(160,40,960,640),ChildDrawing,ScaleMode.ScaleToFit);
             else if(openSheet==RecordId.FigureBook){
@@ -703,7 +730,8 @@ namespace Ponyeo {
                 if(GUI.Button(row,GUIContent.none,GUIStyle.none))selectedRecord=i;
             }
 
-            var preview=new Rect(773,125,348,348*pageHeight/800);
+            // Keep the preview and its hit area below even the longest localized tab row.
+            var preview=new Rect(773,list.y,348,348*pageHeight/800);
             if(GUI.Button(preview,GUIContent.none,GUIStyle.none)||DrawActionButton(GameText.Get("ui.details")))OpenRecord();
             if(e.type!=EventType.Repaint)return;
             DrawRecordPreview(RecordAt(selectedRecord),preview);
@@ -725,7 +753,7 @@ namespace Ponyeo {
                     preview.x=preview.center.x-400*scale;
                 }
                 GUI.matrix=previous*Matrix4x4.TRS(preview.position,Quaternion.identity,Vector3.one*scale);
-                if(id is RecordId.RoomOrder or RecordId.LeeDraft)DrawClinicNote(id,0);
+                if(id is RecordId.RoomOrder or RecordId.LeeDraft or RecordId.BloodReport)DrawClinicNote(id,0);
                 else if(id==RecordId.ParkJournal)DrawParkJournal(0);
                 else DrawLabPage(id==RecordId.Reagents?0:1,0);
                 GUI.matrix=previous;

@@ -18,6 +18,7 @@ namespace Ponyeo {
         public float span;
         public int stair;
         public bool stall;
+        internal int StallNumber {get;set;}
         public bool heldOpen;
         internal bool Sliding {get;set;}
         void OnEnable(){if(heldOpen)Swing(1,1);}
@@ -221,7 +222,7 @@ namespace Ponyeo {
             return !escape&&GUI.Button(button,GUIContent.none,GUIStyle.none);
         }
         // Interaction prompts take only the action. Never reveal the target before inspection.
-        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pet, Broadcast, Pose, UseItem, UseFuse, Use, Move, Place, Push, Record, Choose }
+        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pet, Broadcast, Pose, UseItem, UseFuse, Use, Move, Place, Push, Record, Choose, LookUnder }
         void KeyPrompt(PromptAction action,float centerY=546f){
             string label=action switch{
                 PromptAction.Push=>"밀기",
@@ -229,6 +230,7 @@ namespace Ponyeo {
                 PromptAction.Move=>"이동한다",
                 PromptAction.Place=>"배치한다",
                 PromptAction.Inspect=>"조사",
+                PromptAction.LookUnder=>"밑을 본다",
                 PromptAction.Choose=>"선택",
                 PromptAction.UseItem=>"아이템 사용",
                 PromptAction.UseFuse=>"퓨즈 사용",
@@ -332,6 +334,10 @@ namespace Ponyeo {
         void HandleDoor(HospitalDoor choice,bool use){
             var pos=player.transform.position;
             canOpen=true;
+            if(choice.StallNumber>0){
+                if(use)StartCoroutine(InspectStall(choice));
+                return;
+            }
             if(BlockedByIV(choice)){
                 if(use)opening.Begin(player,ArrivalDialogue.Scene.ClearIVHall);
                 return;
@@ -405,7 +411,7 @@ namespace Ponyeo {
             player.ShowEquipment(true);
             InSequence=false;
         }
-        internal bool DoorLocked(HospitalDoor door)=>FlowerGame||NeuroLocked(door)||door.Sealed||SealedForWarden(door)||door==pharmacy||Boarded(door)
+        internal bool DoorLocked(HospitalDoor door)=>door.StallNumber>0||FlowerGame||NeuroLocked(door)||door.Sealed||SealedForWarden(door)||door==pharmacy||Boarded(door)
             ||(door==clinicEntrance&&!PharmacyBroken)
             ||(door==emergencyLink?safeState!=SafeState.DoorUnlocked:RemainingLock(door)!=DoorId.None);
         internal bool CanMonsterOpen(HospitalDoor door)=>door&&door!=PlayerDoor&&door.isActiveAndEnabled&&!door.Open

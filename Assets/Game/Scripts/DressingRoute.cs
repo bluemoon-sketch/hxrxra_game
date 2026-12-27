@@ -33,8 +33,8 @@ namespace Ponyeo {
         static readonly (string text,int face,float delay)[] dressingLines={
             ("엘리베이터 쪽으로 가려면,\n제2내시경실에서 정형외과를 거쳐서 가야 해.",ArrivalDialogue.Serious,.5f),
             ("그런데, 정형외과 입구는 막혀 있었어. 열쇠가 필요해.",ArrivalDialogue.Worried,1f),
-            ("그리고, 지금 얻은 열쇠는 탈의실이야.",ArrivalDialogue.Curious,0),
-            ("탈의실을 통해, 이쪽을 조사할 수 있어.",ArrivalDialogue.Smile,.5f),
+            ("그리고 방금 얻은 건 탈의실 열쇠야.",ArrivalDialogue.Curious,0),
+            ("탈의실을 통해 이쪽을 조사할 수 있어.",ArrivalDialogue.Smile,.5f),
             ("여기로 가려면, 아까 막았던 내시경 회복실 입구를\n통해서 가야 해.",ArrivalDialogue.Serious,.7f),
             ("제1내시경실 입구를 치우러 가보자...!",ArrivalDialogue.Smile,0)
         };

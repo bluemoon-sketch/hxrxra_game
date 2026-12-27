@@ -41,6 +41,9 @@ namespace Ponyeo {
         public float ctFrontImpact,ctSideImpact;
         public bool mannequinClueRead;
         public bool ponyeoWallet;
+        public bool ponyeoBloodSample;
+        public bool bloodSafeOpen;
+        public bool treatmentEntered;
         public bool childDrawing,secondFloorMap,secondFloorMapOpened;
         public DoorId[] knownLocks,releasedDoors,inspectedTerminals;
         public bool hasTerminalHistory;

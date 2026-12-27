@@ -78,6 +78,16 @@ def check_reading(scripts, rows, errors):
             errors.append(f"Reading section {name}: mismatched keys {sorted(expected ^ actual)}")
 
     originals = {row.get("ko") for row in rows.values()}
+    # Record titles feed both the pickup banner and inventory. Only the page prose
+    # in HospitalRecords is exempt from the literal checks below.
+    records = (scripts / "HospitalRecords.cs").read_text("utf-8-sig")
+    titles = re.search(r"static string RecordName\(RecordId id\).*?\}\);", records, re.S)
+    if not titles:
+        errors.append("HospitalRecords.cs: cannot locate RecordName for title validation")
+    else:
+        for title in re.findall(r'=>\s*"([^"]+)"', titles.group()):
+            if title not in originals:
+                errors.append(f"HospitalRecords.cs: unmapped record title {title!r}")
     # Older code uses display literals. Do not let edits silently bypass the translation.
     for path in scripts.glob("*.cs"):
         if path.stem in {"GameText", "HospitalTitle", "SurvivalGuide", "HospitalRecords", "ThoracicItems"}:

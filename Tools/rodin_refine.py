@@ -1274,15 +1274,22 @@ def tail_follow(root):
     for e in defs.elems:
         if e.id==b'ObjectType':child(e,'Count').props[0]+=added[e.props[0]]
 
-def anchor_nape(root,body):
+def anchor_neckline(root,body):
     # The bib is bound to Chest. Keep the skin under its back edge on the
     # same bone, then restore the original neck bend above the neckline.
     x,y,z=coords(body).T
     def ramp(a,b,u):
         t=np.clip((u-a)/(b-a),0,1)
         return t*t*(3-2*t)
-    shoulder=ramp(41,78,np.abs(x))
-    anchor=ramp(5,29,y+33*shoulder)*ramp(128,112,np.abs(x))*ramp(1363,1331,z)*ramp(1240,1270,z)
+    flank=ramp(41,78,np.abs(x))
+    back=ramp(5,29,y+33*flank)*ramp(128,112,np.abs(x))*ramp(1363,1331,z)*ramp(1240,1270,z)
+    # Anchor the front edge to the same bone as the sailor collar. The
+    # shoulder stays under the cloth while the central neck turns freely.
+    side=ramp(18,46,np.abs(x))
+    neck=ramp(1334,1273,z)
+    shoulder=ramp(1340,1324,z)
+    front=ramp(44,16,y)*ramp(114,85,np.abs(x))*(neck+(shoulder-neck)*side)
+    anchor=back+(1-back)*front
     parents={c.props[1]:c.props[2] for c in child(root,'Connections').elems if c.props[0]==b'OO'}
     clusters={c.props[1].split(b'\0')[0]:c for c in child(root,'Objects').elems
               if c.props[2]==b'Cluster' and parents.get(parents.get(c.props[0]))==body.props[0]}
@@ -1439,7 +1446,7 @@ def finish(source,dest):
     blend_mobile_knuckles(root,tailor)
     refine_arms(root,tailor)
     fit_shorts(body,atlas)
-    anchor_nape(root,body)
+    anchor_neckline(root,body)
     blend_crown(body,tailor)
     mark_back_hair(body)
     encode_bin.write(dest,serialize(root),ver)

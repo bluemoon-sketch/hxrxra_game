@@ -10,7 +10,7 @@ namespace Ponyeo {
         const int inventoryColumns=6,itemsPerPage=inventoryColumns*4;
         enum InventoryTab { Items, Records, Keys, Gallery }
         InventoryTab inventoryTab;
-        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge, PharmacyKey, StorageKey, InjectionKey, Medicine, GeneratorKey, Fuse, Knight, PediatricKey, EndoscopyKey, DiamondRing, CTKey, Wallet, DressingKey, BloodDrawKey }
+        enum ItemView { EmergencyKey, Badge, Map, Chip, Torch, Crowbar, Cutters, RustyExamKey, CleanExamKey, Pawn, Cheese, ParkBadge, PharmacyKey, StorageKey, InjectionKey, Medicine, GeneratorKey, Fuse, Knight, PediatricKey, EndoscopyKey, DiamondRing, CTKey, Wallet, DressingKey, BloodDrawKey, BloodSample, TreatmentKey }
         const int startingCheese=20,cheeseHealing=50;
         int cheeseCount=startingCheese;
         Texture2D cheeseIcon;
@@ -178,7 +178,9 @@ namespace Ponyeo {
                 ItemView.PediatricKey=>(pediatricKeyName,Resources.Load<Texture2D>("WardClutter/PediatricKeyIcon"),full,view),
                 ItemView.EndoscopyKey=>(scopeKeyName,Resources.Load<Texture2D>("WardClutter/ScopeKeyIcon"),full,view),
                 ItemView.DressingKey=>(dressingKeyName,Resources.Load<Texture2D>("WardClutter/DressingKeyIcon"),full,view),
+                ItemView.TreatmentKey=>("처치실 열쇠",Resources.Load<Texture2D>("WardClutter/TreatmentKeyIcon"),full,view),
                 ItemView.BloodDrawKey=>(bloodDrawKeyName,Resources.Load<Texture2D>("WardClutter/BloodDrawKeyIcon"),full,view),
+                ItemView.BloodSample=>("포녀의 혈액샘플",SampleArt,GoodSampleUV,view),
                 ItemView.CTKey=>(ctKeyName,Resources.Load<Texture2D>("WardClutter/EndoscopyKeyIcon"),full,view),
                 ItemView.RustyExamKey=>(rustyKeyName,RustyKeyIcon,full,view),
                 ItemView.CleanExamKey=>(cleanKeyName,Resources.Load<Texture2D>("ExamKey/InventoryClean"),full,view),
@@ -208,6 +210,7 @@ namespace Ponyeo {
             if(releasedDoors.Contains(DoorId.Endoscopy2Hall))inventory.Add(InventoryItem(ItemView.EndoscopyKey));
             if(releasedDoors.Contains(DoorId.CT))inventory.Add(InventoryItem(ItemView.CTKey));
             if(releasedDoors.Contains(DoorId.DressingNorth))inventory.Add(InventoryItem(ItemView.DressingKey));
+            if(releasedDoors.Contains(DoorId.Treatment2F))inventory.Add(InventoryItem(ItemView.TreatmentKey));
             if(releasedDoors.Contains(DoorId.BloodDraw))inventory.Add(InventoryItem(ItemView.BloodDrawKey));
             if(HasRustyExamKey)inventory.Add(InventoryItem(ItemView.RustyExamKey));
             if(lab.Complete)inventory.Add(InventoryItem(ItemView.CleanExamKey));
@@ -220,6 +223,7 @@ namespace Ponyeo {
             if(pawnLocation==pawnInBag)inventory.Add(InventoryItem(ItemView.Pawn));
             if((crawlerLoot&CrawlerLoot.Ring)!=0)inventory.Add(InventoryItem(ItemView.DiamondRing));
             if(progress.ponyeoWallet)inventory.Add(InventoryItem(ItemView.Wallet));
+            if(progress.ponyeoBloodSample)inventory.Add(InventoryItem(ItemView.BloodSample));
             if(hasKnight)inventory.Add(InventoryItem(ItemView.Knight));
             if(HasStaffBadge)inventory.Add(InventoryItem(ItemView.Badge));
             if(HasParkBadge)inventory.Add(InventoryItem(ItemView.ParkBadge));
@@ -240,6 +244,7 @@ namespace Ponyeo {
                 return;
             }
             if(kind==ItemView.Map)OpenFloorMap();
+            else if(kind==ItemView.BloodSample)InspectBloodSamples();
             else BeginItemView(kind);
         }
 
@@ -278,15 +283,15 @@ namespace Ponyeo {
                 if(GameText.Language!=0)ScrollText(k,readingLimit);
                 if(!toggle)return true;
             }
-            if(inventoryMapOpen&&HandleMapInput(k)){
-                inventoryMapOpen=false;
+            if(inventoryMapOpen){
+                if(HandleMapInput(k))inventoryMapOpen=false;
+                else if(toggle&&!MapEventActive)CloseInventory();
                 return true;
             }
             if(back||toggle){
                 CloseInventory();
                 return true;
             }
-            if(inventoryMapOpen)return true;
             if(!usingReader){
                 if(inventoryTab==InventoryTab.Gallery){HandleGallery(k);return true;}
                 if(inventoryTab==InventoryTab.Keys&&k.rightArrowKey.wasPressedThisFrame&&selectedItem>=inventory.Count-1){
@@ -348,9 +353,11 @@ namespace Ponyeo {
             string description=item.view switch{
                 ItemView.EndoscopyKey=>"제2 내시경실 문을 여는 열쇠야.",
                 ItemView.DressingKey=>"CT 조작실에 있던 탈의실 열쇠야.",
+                ItemView.TreatmentKey=>"채혈실 금고에 있던 처치실 열쇠야.",
                 ItemView.BloodDrawKey=>"폐기능검사실에서 주운 채혈실 열쇠야.",
                 ItemView.CTKey=>"소아청소년과 문 앞에 놓여 있던 CT실 열쇠야.",
-                ItemView.Wallet=>"제1내시경실 침상에서 찾은 포녀의 지갑이야.",
+                ItemView.Wallet=>"내 절친 포녀의 지갑이야.\n얼른 구출해서 돌려주자.",
+                ItemView.BloodSample=>"혈액 샘플에 포녀의 이름이 적혀있어.",
                 ItemView.DiamondRing=>"금색 반지 안쪽에 뭔가 새겨져 있어.",
                 ItemView.PediatricKey=>"곰인형 키링이 달린 소아청소년과 열쇠야.",
                 ItemView.PharmacyKey=>"조제실과 약국 사이의 문에 맞는 열쇠야.",

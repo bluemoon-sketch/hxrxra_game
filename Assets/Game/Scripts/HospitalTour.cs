@@ -72,6 +72,7 @@ namespace Ponyeo {
         void Start(){
             settings=new HospitalSettings(values,Brightness);
             settings.Load();
+            RefreshGameTitle();
             GameText.Changed+=RefreshLanguage;
             LoadKeys();StartAmbience();
             player.pitch=-7;SetAtmosphere(false);
@@ -99,14 +100,18 @@ namespace Ponyeo {
             PrepareElectricalRoom();
             PrepareStairwell();
             PrepareElevators();
+            PrepareRoomSigns();
             PreparePharmacy();
             PreparePharmacyNote();
             StartEntry();
         }
+        bool suppressMouseSprint;
         void Resume(bool pause){
+            if(paused&&!pause&&Mouse.current?.rightButton.isPressed==true)suppressMouseSprint=true;
             Time.timeScale=pause?0f:1f;
             PauseMusic(battleMusic,pause);
             PauseMusic(scopeVoice,pause);
+            PauseMusic(boothRattle,pause);
             if(counter)PauseMusic(counter.voice,pause);
             PauseMusic(bedroomMusic,pause);
             if(!ending)PauseMusic(chaseMusic,pause);
@@ -239,7 +244,11 @@ namespace Ponyeo {
             if(filmLookUp>0){
                 head.rotation=Quaternion.AngleAxis(-31*filmLookUp,player.transform.right)*head.rotation;
             }
-            if(filmRig!=null){PoseFilmFight();return;}
+            if(filmRig!=null){
+                PoseFilmFight();
+                if(tauntTime>=0)PoseWindowTaunt();
+                return;
+            }
             if(filmLookUp>0)return;
             if(braceReach>0){BraceHand();return;}
             if(pushPose!=null){pushPose.PushDoctor(pushTime,pushReach);return;}
@@ -394,10 +403,13 @@ namespace Ponyeo {
             Restart(!clearedDemo&&saveStore.HasSave?EntryMode.Load:EntryMode.NewGame);
         }
         void Update(){
+            if(suppressMouseSprint&&(Mouse.current?.rightButton.isPressed!=true||Mouse.current.rightButton.wasPressedThisFrame))
+                suppressMouseSprint=false;
             if(sketch!=null||matching!=null)return;
             if(level==1)UpdateUpperLights(lightsSinceEntry+=Time.deltaTime);
             var k=Keyboard.current;
 #if !HORORA_DEMO
+            UpdateBoothRattle();
             if(Entered&&!onTitle&&!ending&&!InFlashback&&!BlockInput&&!FlowerGame){
                 UpdateStairs();
                 if(!InSequence)CheckGrip();
@@ -438,6 +450,7 @@ namespace Ponyeo {
                 return;
             }
             if(powerPadOpen){UpdatePowerPad(k);return;}
+            if(viewingSamples){UpdateBloodSamples(k);return;}
             if(inspectingItem){UpdateItemView(k);return;}
             if(openSheet.HasValue){UpdateOpenSheet(k);return;}
             if(labView!=LabView.None){UpdateLabView(k);return;}
@@ -475,10 +488,17 @@ namespace Ponyeo {
             CheckHallBlocks();
             CheckStorageEntry();
             CheckGeneratorEntry();
+            CheckTreatmentEntry();
             CheckScopeCrossings();
             ScanInteractions();
         }
         void OnGUI(){
+            // Back is handled in Update. Don't let the same click press a newly exposed IMGUI control.
+            var e=Event.current;
+            if(e.button!=0&&e.type is EventType.MouseDown or EventType.MouseDrag or EventType.MouseUp){
+                if(e.button==1&&e.type==EventType.MouseDown)GUIUtility.hotControl=0;
+                return;
+            }
             if(readingFarewell&&!paused&&!onTitle&&GameText.Language!=0){
                 if(hud.Begin())DrawSketchCaption("다음에 또 놀아.");
                 return;
@@ -525,6 +545,7 @@ namespace Ponyeo {
             }
             if(scopeView!=ScopeView.None&&!InventoryOpen){DrawScopeTerminal();return true;}
             if(powerPadOpen){DrawPowerPad();return true;}
+            if(viewingSamples){DrawBloodSamples();return true;}
             if(inspectingItem){DrawItemView();return true;}
             if(openSheet.HasValue){DrawOpenSheet();return true;}
             if(labView!=LabView.None){DrawLabView();return true;}

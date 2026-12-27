@@ -1,5 +1,6 @@
 {
   "entries": [
+    {"id":"record.bloodReport.name","ko":"이식 경과 보고서","en":"Transplant Follow-Up Report","fr":"Rapport de suivi de greffe","it":"Relazione sul decorso post-trapianto","de":"Verlaufsbericht nach Transplantation","esES":"Informe de seguimiento del trasplante","ja":"移植経過報告書","zhHans":"移植随访报告","zhHant":"移植追蹤報告"},
     {"id":"record.flyer.name","ko":"김수현 실종 전단지","en":"Missing: Kim Su-hyeon","fr":"Avis de disparition de Kim Su-hyeon","it":"Volantino per la scomparsa di Kim Su-hyeon","de":"Vermisstenanzeige für Kim Su-hyeon","esES":"Cartel de desaparición de Kim Su-hyeon","ja":"キム・スヒョンの捜索チラシ","zhHans":"金秀贤寻人启事","zhHant":"金秀賢尋人啟事"},
     {"id":"record.flyer.title","ko":"제 동생을 찾습니다.","en":"Help me find my sister","fr":"Aidez-moi à retrouver ma sœur","it":"Aiutatemi a trovare mia sorella","de":"Ich suche meine Schwester","esES":"Ayudadme a encontrar a mi hermana","ja":"妹を捜しています","zhHans":"寻找我的妹妹","zhHant":"尋找我的妹妹"},
     {"id":"record.flyer.person","ko":"김수현 (여, 24세)","en":"Kim Su-hyeon, 24, female","fr":"Kim Su-hyeon, 24 ans, femme","it":"Kim Su-hyeon, 24 anni, donna","de":"Kim Su-hyeon, 24, weiblich","esES":"Kim Su-hyeon, mujer, 24 años","ja":"キム・スヒョン（女性、24歳）","zhHans":"金秀贤（女，24岁）","zhHant":"金秀賢（女，24歲）"},

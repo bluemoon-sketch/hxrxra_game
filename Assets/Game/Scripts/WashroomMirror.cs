@@ -16,6 +16,22 @@ namespace Ponyeo {
         const float Left=-15.432f,Right=-13.128f,Bottom=1.165f,Top=2.197f;
         internal const float Surface=.288f;
         internal static float PaneX(int pane)=>pane==0?-14.95f:-13.61f;
+
+        // The two vanity walls share the same trim. The wall collider ends at .09 m,
+        // but the dispensers and light above the glass project as far as .366 m.
+        // Clip the camera arm only, leaving the player and mirror reflection unchanged.
+        internal static float CameraLimit(Vector3 origin,Vector3 direction,float distance,float radius){
+            if(origin.x-distance-radius>Right+.16f||origin.z-distance-radius>5.37f)return distance;
+            var fixtures=new Bounds();
+            fixtures.SetMinMax(new Vector3(Left-.02f,.85f,.09f),new Vector3(Right+.16f,Top+.11f,Surface+.08f));
+            fixtures.Expand(2*radius);
+            var ray=new Ray(origin,direction);
+            for(int i=0;i<2;i++){
+                if(fixtures.IntersectRay(ray,out float hit)&&hit>=0)distance=Mathf.Min(distance,hit);
+                fixtures.center+=Vector3.forward*5;
+            }
+            return distance;
+        }
         internal float bloodX,grin,tears;
         internal bool closeUp;
         Transform head;

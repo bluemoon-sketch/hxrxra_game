@@ -46,7 +46,9 @@ namespace Ponyeo {
             var bed=Place("Sleep",new Vector3(1.2f,0,1.02f));
             Solid(bed,new Vector3(-.13f,.255f,0),new Vector3(1.09f,.51f,1.92f));
             Solid(bed,new Vector3(0,.425f,.77f),new Vector3(1.5f,.85f,.39f));
-            Place("Window",new Vector3(1.91f,.89f,.83f),90);
+            var window=Place("Window",new Vector3(1.91f,.89f,.83f),90).GetComponentInChildren<MeshRenderer>();
+            window.sharedMaterials=new[]{window.sharedMaterial,Resources.Load<Material>(path+"Mat/WindowHardware"),
+                Resources.Load<Material>(path+"Mat/WallTrim")};
             Place("Rack",new Vector3(-1.962f,.87f,-.15f),-90);
             var bag=Place("HororaPack",new Vector3(-1.835f,0,.514f),-84);
             Solid(bag,new Vector3(0,.19f,0),new Vector3(.285f,.38f,.194f));
@@ -92,7 +94,7 @@ namespace Ponyeo {
             groundLight.shadowRenderingLayers=1u|ActorMask;
             Lamp("Monitor glow",new Vector3(-.74f,1.21f,1.32f),new Color(.49f,.69f,1),.24f,1.95f);
             Lamp("Bedside light",new Vector3(1.647f,.611f,1.663f),new Color(1,.59f,.33f),.086f,1.44f);
-            Lamp("Evening sky",new Vector3(1.58f,1.78f,.67f),new Color(.45f,.58f,1),.58f,2.85f);
+            Lamp("Evening sky",new Vector3(1.39f,1.83f,.81f),new Color(.48f,.62f,1),.54f,2.85f);
             coldLight=Lamp("Cooler light",new Vector3(1.293f,.681f,-.94f),new Color(.71f,.9f,1),0,.89f);
             SetDoor(0);
             SetFridge(0);
@@ -211,7 +213,9 @@ namespace Ponyeo {
             tiles.localScale=new Vector3(2.26f,.09f,1.81f);
             tiles.GetComponentInChildren<MeshRenderer>().renderingLayerMask=FloorMask;
             Lamp("Hall ceiling",new Vector3(.1f,2.32f,-3.15f),new Color(.78f,.88f,1f),.72f,1.95f);
-            var floor=Place("Oak",new Vector3(0,-.045f,-.9f));
+            // Use the slab with planar UVs so the boards keep their width across the room.
+            var floor=Place("PaperedWall",new Vector3(0,-.045f,-.9f),0,"Oak");
+            floor.GetChild(0).Rotate(-90,0,0,Space.Self);
             floor.GetComponentInChildren<MeshRenderer>().renderingLayerMask=FloorMask;
             floor.localRotation=Quaternion.Euler(90,0,0);
             floor.localScale=new Vector3(4.16f,5.94f,.09f);

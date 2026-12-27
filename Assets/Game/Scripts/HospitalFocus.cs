@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         enum FocusKind { None, Board, Neuro, Chip, Pawn, Map, Badge, GuardKey, PediatricKey, CrawlerReward, ExamKey, Lab, Medicine,
-            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push, MusicBox, RoomMark, Mannequins, MedicineFigure, Elevator, Wallet, ScopeBarricade, LungBooth }
+            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push, MusicBox, RoomMark, Mannequins, MedicineFigure, Elevator, Wallet, ScopeBarricade, LungBooth, BloodSamples }
 
         struct Focus {
             public FocusKind kind;
@@ -36,7 +36,7 @@ namespace Ponyeo {
 
         static bool IsPickup(FocusKind kind)=>kind is FocusKind.Chip or FocusKind.Pawn or FocusKind.Map or
             FocusKind.Badge or FocusKind.Wallet or FocusKind.GuardKey or FocusKind.PediatricKey or FocusKind.CrawlerReward or
-            FocusKind.ExamKey or FocusKind.Lab or FocusKind.Medicine or FocusKind.Cheese or FocusKind.Sheet;
+            FocusKind.ExamKey or FocusKind.Lab or FocusKind.Medicine or FocusKind.Cheese or FocusKind.Sheet or FocusKind.BloodSamples;
 
         // Eligibility (reach, line of sight, puzzle state) stays with each object.
         // Only camera-space distance decides between eligible targets.
@@ -181,6 +181,7 @@ namespace Ponyeo {
             FindWallet();
             FindDressingKey();
             FindLungBooth();
+            FindBloodSamples();
             FindScopeBarricade();
             if(TryStaffBadge(false))Offer(FocusKind.Badge,deskBadge.transform);
             FindGuardKeys();
@@ -204,7 +205,7 @@ namespace Ponyeo {
             if(level==0&&Entered){
                 FindVault(vault);
                 FindVault(trialVault);
-            }
+            }else if(level==1&&bloodVault&&!BloodEmptied)FindVault(bloodVault);
             if(TryLocker(false))Offer(FocusKind.Locker,nearLocker);
             FindDoors(false);
             if(BlockInput){focus=default;showAim=false;return;}
@@ -224,6 +225,7 @@ namespace Ponyeo {
             switch(focus.kind){
                 case FocusKind.ScopeBarricade: StartCoroutine(MoveBarricade(BarricadeAction.ClearScope));break;
                 case FocusKind.LungBooth: StartCoroutine(LungScene(true));break;
+                case FocusKind.BloodSamples: InspectBloodSamples();break;
                 case FocusKind.Push: StartCoroutine(PushWatcher());break;
                 case FocusKind.RoomMark: StartCoroutine(SketchRoomMark(focus.index));break;
                 case FocusKind.Board: OpenBoard();break;
@@ -290,6 +292,7 @@ namespace Ponyeo {
             FocusKind.Neuro=>PromptAction.Move,
             FocusKind.Reader when focus.root==theatrePad||focus.root==scopePadOne&&AcceptsPin(scopeOne)=>PromptAction.Inspect,
             FocusKind.Reader=>PromptAction.UseItem,
+            FocusKind.Door when lastDoor.StallNumber>0=>lastDoor.StallNumber%2==0?PromptAction.LookUnder:PromptAction.Inspect,
             FocusKind.Door when Chained(lastDoor)=>player.Tool==2?PromptAction.Use:PromptAction.Inspect,
             FocusKind.Door when NeedsClinicReader(lastDoor)=>AcceptsPin(lastDoor)?PromptAction.Inspect:PromptAction.UseItem,
             FocusKind.GeneratorFuse when CanCutFuseLock=>PromptAction.Use,

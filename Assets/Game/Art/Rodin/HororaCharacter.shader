@@ -78,6 +78,11 @@ Shader "Horora/Character" {
                 return o;
             }
 
+            half CollarStrip(float2 uv, float2 center, float2 extent) {
+                float2 d = abs(uv - center) / extent;
+                return 1 - smoothstep(.75,1,max(d.x,d.y));
+            }
+
             half3 Costume(half3 base, float3 n, float3 view, half paint, float height, half cool, float atlasV, half strand) {
                 half3 key = PortraitKey();
                 half light = .5 + .5*dot(n,key);
@@ -521,6 +526,7 @@ Shader "Horora/Character" {
                 // Keep most of the blue ambient tint under the hospital exposure.
                 half warmth = lerp(1.0h,.26h,cool);
                 half pink = smoothstep(.045h,.19h,base.r - base.g) * smoothstep(.008h,.055h,base.b - base.g);
+                half crown = step(.75, i.strandUV.x) * step(.5, i.strandUV.y);
                 half hairMask = max(strand, pink * smoothstep(.88h,1.16h,height));
                 #if defined(_PORTRAIT)
                     hairMask = max(hairMask, step(.78h,i.uv.y) * (1 - step(.33h,i.uv.x)));
@@ -532,7 +538,6 @@ Shader "Horora/Character" {
                         // The two loose arcs above the ties have paint but no strand tile.
                         half rear = step(.005h, i.paint) * (1 - step(.001, i.strandUV.x));
                     #else
-                        half crown = step(.75, i.strandUV.x) * step(.5, i.strandUV.y);
                         half nape = pink * step(.84, i.uv.x) * step(.32,i.uv.y) * step(i.uv.y,.5);
                         half rear = max(crown,max(twinTail,nape));
                     #endif
@@ -551,15 +556,48 @@ Shader "Horora/Character" {
                         rose += color.r * half3(.142h,.087h,.107h) * dark;
                         rose = lerp(rose,half3(1.27h,.565h,.70h),.57h*gloss);
                         color = lerp(color,rose,rear * lerp(1.0h,.34h,cool));
+                        #ifndef _TAILOR
+                            // The crown projection ends beneath the fringe. Feather
+                            // the sky fill before it meets the separate bang atlas.
+                            half crownFade = 1 - smoothstep(.812h,.894h,i.strandUV.y);
+                            half sky = smoothstep(-.19h,.96h,n.y);
+                            half top = sky * (crown*crownFade + .74h*twinTail);
+                            // Tint cool midtones and soften the pale painted streaks
+                            // without lifting the underside of either ponytail.
+                            half3 blush = color * half3(1.43h,1.14h,1.06h);
+                            blush.gb = lerp(blush.gb,blush.r * half2(.237h,.40h),.47h);
+                            color = lerp(color,blush,top * lerp(.13h,1.0h,cool));
+                        #endif
                     }
                 #endif
+                // The crown tile spans both the portrait and body materials.
+                // Share one pigment across the join and the overlapping fringe
+                // roots, retaining the painted light and dark strands in red.
+                half crownWeight = max(crown,strand * smoothstep(.29h,.455h,i.strandUV.y)) * (1 - i.detail.b);
+                crownWeight = max(crownWeight,crown * smoothstep(.736h,.836h,i.strandUV.y));
+                half2 rootTint = lerp(half2(.25h,.324h),half2(.267h,.399h),cool);
+                half value = lerp(color.r,lerp(1.34h,1.045h,cool),.28h);
+                color = lerp(color,value * half3(1,rootTint),crownWeight * .96h);
                 #if !defined(_TAILOR) && !defined(_PORTRAIT)
-                    // Warm reflected light on the neck and collarbone island of Horora_Color.
-                    // Use the UV gradient so the fill follows the rig when the head tilts.
-                    float2 border = min(i.uv - float2(.352,.874),float2(.486,.997) - i.uv);
+                    // Project the adjoining atlas strips onto the neck's U axis.
+                    // The two sides are unwrapped in different directions, and
+                    // the left shoulder turns onto a third island at the collar.
+                    float2 uv = i.uv;
+                    float2 border = min(uv - float2(.352,.874),float2(.486,.997) - uv);
                     half island = smoothstep(0,.014,min(border.x,border.y));
+                    half left = CollarStrip(uv, float2(.792,.594), float2(.051,.021));
+                    half right = CollarStrip(uv, float2(.48,.4), float2(.038,.032));
+                    half shoulder = CollarStrip(uv, float2(.301,.69), float2(.018,.014));
+                    float neckU = lerp(uv.x, .4 - (uv.x-.80) - .63*(uv.y-.59), left);
+                    neckU = lerp(neckU, .386 + .16*(uv.x-.47) - .66*(uv.y-.397), right);
+                    neckU = lerp(neckU, .43 + .5*(uv.x-.295) + .85*(uv.y-.687), shoulder);
+                    half strips = max(shoulder,max(left,right));
+                    island = max(island,strips);
                     half neck = island * smoothstep(.09h,.205h,base.r-base.b) * (1-hairMask);
-                    half chest = 1 - smoothstep(.40,.456,i.uv.x);
+                    // Keep the toon terminator off the tiny facets under the collar.
+                    half3 fill = base * LightRamp(ROW_SKIN,.73,cool).rgb * CostumeGradient(height);
+                    color = lerp(color,fill,.82h * neck);
+                    half chest = 1 - smoothstep(.40,.456,neckU);
                     half3 bounce = lerp(half3(.135h,.058h,.052h),half3(.297h,.160h,.143h),chest);
                     color += (color * half3(.54h,.215h,.19h) + bounce) * (neck * warmth);
                 #endif
@@ -572,10 +610,11 @@ Shader "Horora/Character" {
                                        * (1 - smoothstep(.29h,.65h,base.g));
                         half join = underChin * (1 - smoothstep(1.34,1.4,max(abs(face.x),face.y)));
                     #else
-                        float2 uv = i.uv;
                         float2 bounds = min(uv - float2(.36,.858),float2(.508,.995) - uv);
                         half neckUV = smoothstep(0,.009,min(bounds.x,bounds.y));
                         half highNeck = max(smoothstep(.425,.453,uv.x),1 - smoothstep(.89,.919,uv.y));
+                        neckUV = max(neckUV,strips);
+                        highNeck = lerp(highNeck,smoothstep(.425,.453,neckU),strips);
                         float2 roots = (uv - float2(.946,.433)) * float2(47,64);
                         half atRoots = 1 - smoothstep(.59,1.0,dot(roots,roots));
                         // A sliver below the right ear folds onto the ear island.

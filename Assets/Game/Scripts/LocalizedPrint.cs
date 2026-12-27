@@ -43,7 +43,7 @@ namespace Ponyeo {
                 "HororaArarak"=>"bubble.ararak","HororaLetGo"=>"bubble.letGo","HororaNani"=>"bubble.what",_=>null
             };
             bool pack=name.StartsWith("RxPrint",StringComparison.Ordinal);
-            if(!pack&&bubble==null&&name is not ("HospitalPlan2" or "MedicineMemo" or "GuardSchedule" or "Artwork" or "Park" or "Identity" or "ScopeReader"))return original;
+            if(!pack&&bubble==null&&name is not ("HospitalPlan2" or "MedicineMemo" or "GuardSchedule" or "Artwork" or "Park" or "Identity" or "ScopeReader" or "Someone"))return original;
             var source=bubble==null?original:Resources.Load<Texture2D>(balloons);
             int w=source.width,h=source.height;
             width=w;height=h;
@@ -52,6 +52,7 @@ namespace Ponyeo {
             if(name=="Identity"){width=285;height=90;}
             if(pack){width=530;height=name is "RxPrintAB" or "RxPrintIJ"?530:353;}
             if(bubble!=null){width=320;height=186;}
+            if(name=="Someone"){width=320;height=106;}
             if(name=="GuardSchedule"){width=1536;height=1024;}
             if(name=="MedicineMemo"){width=1024;height=1536;}
             if(name=="HospitalPlan2"){width=1127;height=1396;}
@@ -69,6 +70,11 @@ namespace Ponyeo {
                 Quad(new Rect(0,0,width,height),new Rect(0,0,1,1));
                 if(pack)Pack(name);
                 else if(bubble!=null)Balloon(GameText.Get(bubble));
+                else if(name=="Someone"){
+                    // Sample blank paper above the handwriting, preserving the outline and tail.
+                    Quad(new Rect(54,28,218,45),new Rect(.24f,.75f,.52f,.10f));
+                    Line(GameText.Get("bubble.whisper"),new Rect(40,30,240,38),Color.black);
+                }
                 else if(name=="HospitalPlan2")Plan(source);
                 else if(name=="MedicineMemo"){if(mode==3)Memo();}
                 else if(name=="ScopeReader"){

@@ -28,7 +28,7 @@ Shader "Hidden/Horora/WardSkin" {
             Tags {"LightMode"="UniversalForwardOnly"}
             HLSLPROGRAM
             #pragma target 3.5
-            #pragma shader_feature_local _ _MATRON_FABRIC _PETAL_HAIR
+            #pragma shader_feature_local _ _MATRON_FABRIC _PETAL_HAIR _PETAL_COTTON
             #pragma vertex SkinVertex
             #pragma fragment SkinFragment
             #pragma multi_compile_local _ _NORMALMAP
@@ -72,16 +72,30 @@ Shader "Hidden/Horora/WardSkin" {
                 half4 ramp=WardRamp(data.normalWS,lamp.direction,face,cool);
                 half3 h=SafeNormalize(data.viewDirectionWS+lamp.direction);
                 half gloss=saturate(skin.smoothness);
+                #if defined(_PETAL_HAIR)
+                    // Reflect a narrow band across the fibres; break up the band
+                    // with a second, warmer and more diffuse reflection.
+                    float3 strand=data.tangentToWorld[0];
+                    float d=dot(strand,h);
+                    float shift=(gloss-.34)*.26;
+                    float key=d-.025+shift;
+                    float bounce=d+.175+.5*shift;
+                    half visible=saturate(dot(data.normalWS,lamp.direction)*1.15+.08);
+                    half3 sheen=half3(.94,.94,1)*exp2(-49*key*key)+half3(.35,.29,.27)*exp2(-27*bounce*bounce);
+                    return (skin.albedo*ramp.rgb+visible*sheen*(.0019+.086*gloss*gloss))*lamp.color*attenuation;
+                #else
                 half spec=smoothstep(.936+.049*gloss,.968+.028*gloss,dot(data.normalWS,h));
                 #if defined(_MATRON_FABRIC)
                     // Soft highlights on gauze and skin, narrow ones on rubber.
                     spec=lerp(.12*pow(saturate(dot(data.normalWS,h)),32),pow(saturate(dot(data.normalWS,h)),55),smoothstep(.06,.29,gloss));
-                #elif defined(_PETAL_HAIR)
-                    spec=pow(saturate(dot(data.normalWS,h)),40)*.18;
+                #endif
+                #if defined(_PETAL_COTTON)
+                    spec*=lerp(.05,1,smoothstep(.04,.11,gloss));
                 #endif
                 half3 shine=lerp(half3(.79,.91,1),skin.albedo,skin.metallic);
                 half3 lit=skin.albedo*ramp.rgb+shine*spec*ramp.a*(.032+.31*gloss*gloss);
                 return lit*lamp.color*attenuation;
+                #endif
             }
 
             half3 WardLighting(InputData inputData, SurfaceData skin, half4 face) {
@@ -116,7 +130,7 @@ Shader "Hidden/Horora/WardSkin" {
                 return ambient+light/(1+.78*max(0,peak-.5))+skin.emission;
             }
 
-            #if defined(_MATRON_FABRIC) || defined(_PETAL_HAIR)
+            #if defined(_MATRON_FABRIC) || defined(_PETAL_HAIR) || defined(_PETAL_COTTON)
             #include "WardFabric.hlsl"
             Varyings SkinVertex(Attributes input, float3 scan:TEXCOORD3, out float3 bind:TEXCOORD11) {
                 bind=scan;
@@ -135,10 +149,15 @@ Shader "Hidden/Horora/WardSkin" {
                 #if defined(_MATRON_FABRIC)
                     MatronFabric(bind,skin);
                 #elif defined(_PETAL_HAIR)
-                    PetalHair(bind,skin);
+                    float3 hairFlow=PetalHair(bind,i.positionWS,skin);
+                #elif defined(_PETAL_COTTON)
+                    PetalCotton(bind,skin);
                 #endif
                 InputData data;
                 InitializeInputData(i,skin.normalTS,data);
+                #if defined(_PETAL_HAIR)
+                    data.tangentToWorld[0]=hairFlow;
+                #endif
                 float3 meshNormal=normalize(i.normalWS);
                 float facing=dot(meshNormal,data.viewDirectionWS);
                 // Keep a little surface relief without breaking up the shadow planes.
@@ -148,7 +167,14 @@ Shader "Hidden/Horora/WardSkin" {
                 half3 lit=WardLighting(data,skin,face);
                 [branch] if(_SpiderEyes>0) lit=SpiderEyes(lit,skin.albedo,i.positionWS,data.viewDirectionWS);
                 lit*=CostumeGradient(i.positionWS.y-GetObjectToWorldMatrix()._m13);
-                half4 color=half4(MixFog(InkContour(lit,facing,.91),data.fogCoord),1);
+                #if defined(_PETAL_HAIR)
+                    const half contour=.48;
+                #elif defined(_PETAL_COTTON)
+                    half contour=bind.y==0?.91:.52;
+                #else
+                    const half contour=.91;
+                #endif
+                half4 color=half4(MixFog(InkContour(lit,facing,contour),data.fogCoord),1);
                 if(_PetalEyes!=0){
                     float3 h=mul(_PetalHead,float4(i.positionWS,1)).xyz;
                     float2 d=float2(abs(h.x)-.0345,h.y-.100);

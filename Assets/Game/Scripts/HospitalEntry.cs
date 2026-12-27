@@ -5,9 +5,10 @@ namespace Ponyeo {
         internal const int AfterCall=8,AfterEmergency=9,AfterExamKey=10,GuardKey=11,PharmacyNote=12;
         internal const int Storage=13,Generator=14,UpstairsGate=15,KnightLanding=16,Neurology=17;
         internal const int ScopeTwo=18,ScopeExit=19,Film=20,Flowers=21,FiguresMedicine=22,FiguresPediatrics=23;
-        internal const int ScopeCleared=24,DressingBlocked=25,Last=DressingBlocked;
+        internal const int ScopeCleared=24,DressingBlocked=25,BloodDrawKey=26,Treatment=27,Last=Treatment;
 
-        internal static bool HasScopeRoute(int id)=>id is ScopeTwo or Film or ScopeExit or Flowers or FiguresMedicine or FiguresPediatrics or ScopeCleared or DressingBlocked;
+        internal static bool DressingSealed(int id)=>id is DressingBlocked or BloodDrawKey or Treatment;
+        internal static bool HasScopeRoute(int id)=>id is ScopeTwo or Film or ScopeExit or Flowers or FiguresMedicine or FiguresPediatrics or ScopeCleared||DressingSealed(id);
         internal static bool IsFirstFloorRoom(int id)=>id is AfterEmergency or AfterExamKey or GuardKey
             or PharmacyNote or Storage or Generator or UpstairsGate;
         internal static bool HasKnight(int id)=>id is KnightLanding or Neurology||HasScopeRoute(id);
@@ -17,7 +18,7 @@ namespace Ponyeo {
     internal enum EntryMode {
         NewGame, Load, AfterCall, AfterEmergency, AfterExamKey, AfterGuardKeys, AfterPharmacyNote,
         EnterStorage, AfterWarden, EnterGenerator, UpstairsGate, Outpatient, AfterNeurologyBoards,
-        EnterScopeTwo, ExitScopeOne, BraceFilm, AfterFlowers, AfterFigures, ClearScope, BlockDressing
+        EnterScopeTwo, ExitScopeOne, BraceFilm, AfterFlowers, AfterFigures, ClearScope, BlockDressing, AfterBloodDrawKey, EnterTreatment
     }
 
     // A preset seeds earlier discoveries. Loading that same checkpoint must keep
@@ -26,7 +27,8 @@ namespace Ponyeo {
         internal readonly EntryMode Mode;
         internal readonly int Id;
         internal bool Load=>Mode==EntryMode.Load;
-        internal bool ClearedScope=>Mode is EntryMode.ClearScope or EntryMode.BlockDressing;
+        internal bool HasBloodDrawKey=>Mode is EntryMode.AfterBloodDrawKey or EntryMode.EnterTreatment;
+        internal bool ClearedScope=>HasBloodDrawKey||Mode is EntryMode.ClearScope or EntryMode.BlockDressing;
         internal bool AfterFlowers=>Mode==EntryMode.AfterFlowers||ClearedScope;
         internal bool FiguresCleared=>AfterFlowers||Mode==EntryMode.AfterFigures;
         internal bool ExitScope=>FiguresCleared||Mode==EntryMode.ExitScopeOne;
@@ -64,6 +66,8 @@ namespace Ponyeo {
                 EntryMode.AfterFigures=>Checkpoint.FiguresPediatrics,
                 EntryMode.ClearScope=>Checkpoint.ScopeCleared,
                 EntryMode.BlockDressing=>Checkpoint.DressingBlocked,
+                EntryMode.AfterBloodDrawKey=>Checkpoint.BloodDrawKey,
+                EntryMode.EnterTreatment=>Checkpoint.Treatment,
                 _=>throw new System.ArgumentOutOfRangeException(nameof(mode))
             };
         }

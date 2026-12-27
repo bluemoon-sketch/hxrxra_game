@@ -22,7 +22,6 @@ namespace Ponyeo {
             public MatchStage stage;
             public int question,selected,retry=-1;
             public float lift;
-            public Rect close;
             public MapInk.Sketch number;
             public Vector2? pointer;
         }
@@ -66,12 +65,10 @@ namespace Ponyeo {
                     var mouse=Mouse.current;
                     bool click=mouse!=null&&mouse.leftButton.wasPressedThisFrame;
                     bool accept=k!=null&&(Down(Key.E)||k.enterKey.wasPressedThisFrame||k.spaceKey.wasPressedThisFrame);
-                    bool close=k!=null&&(BackPressed(k)||Down(Key.M));
                     if(mouse!=null){
                         var pos=mouse.position.ReadValue();
                         var point=new Vector2(uiBounds.xMin+pos.x*uiBounds.width/Screen.width,
                             uiBounds.yMax-pos.y*uiBounds.height/Screen.height);
-                        if(click&&state.close.Contains(point))close=true;
                         if(state.stage==MatchStage.Choose&&(click||point!=state.pointer)){
                             for(int i=0;i<3;i++)if(NumberChoice(i).Contains(point)){
                                 state.selected=i;
@@ -80,7 +77,6 @@ namespace Ponyeo {
                         }
                         state.pointer=point;
                     }
-                    if(close)yield break;
                     if(state.stage is MatchStage.Found or MatchStage.Compare){
                         if(elapsed<.18f||!(accept||click))continue;
                         elapsed=0;

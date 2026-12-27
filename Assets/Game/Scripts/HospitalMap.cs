@@ -647,6 +647,7 @@ namespace Ponyeo {
             "흉부외과"=>(crawlerLoot&CrawlerLoot.Escaped)!=0,
             "특수촬영실"=>filmProgress==FilmStage.Broken,
             "폐기능검사실"=>progress.lungCleared,
+            "여자 화장실" or "남자 화장실" or "채혈실"=>progress.treatmentEntered,
             "초음파실"=>collectedUltrasound==(1<<ultrasoundSpots.Length)-1&&(knownRoomMarks&(1<<1))!=0,
             "CT실"=>progress.dressingRouteShown||DressingRoutePending&&!CTGlass.InRoom(player.transform.position),
             "제1내시경실"=>exitedScopeOne&&(!scopeOne.Braced||!progress.dressingRouteShown&&!BlinkScopeCross),
@@ -692,6 +693,7 @@ namespace Ponyeo {
         };
         int mapIntroLine=-1;
         bool ShowingMapIntro=>(mapOpen||inventoryMapOpen)&&mapIntroLine>=0;
+        bool MapEventActive=>forcedClinicMap||ShowingMapIntro||dressingLine>=0||sketch!=null||matching!=null;
         Rect mapCloseButton;
 
         bool forcedClinicMap;
@@ -727,7 +729,7 @@ namespace Ponyeo {
                 if(advance&&DressingLineTime>=0)AdvanceDressingRoute();
                 return false;
             }
-            if(BackPressed(k)||Down(Key.M)||(click&&mapCloseButton.Contains(PadPointer())))return !forcedClinicMap;
+            if(!MapEventActive)return BackPressed(k)||Down(Key.M)||click&&mapCloseButton.Contains(PadPointer());
             if(ShowingMapIntro&&advance){
                 if(++mapIntroLine==secondFloorIntro.Length){
                     mapIntroLine=-1;
@@ -753,12 +755,11 @@ namespace Ponyeo {
             // The moving phone passes behind the text while sliding into place.
             if(matching!=null&&matching.lift>0)DrawMapPhone(matching.lift);
             if(speaking)opening.DrawMapShade(uiBounds);
-            var close=drawingOnly||forcedClinicMap?default:DrawSafeExit(Binding(Key.M),"닫기");
-            if(!drawingOnly&&matching==null)mapCloseButton=close;
+            mapCloseButton=MapEventActive?default:DrawSafeExit(Binding(Key.M),"닫기");
             var previous=GUI.matrix;
             // On narrow displays keep the plan clear of the controls and legend.
             float unit=Screen.width/uiBounds.width;
-            float right=drawingOnly||speaking||forcedClinicMap?Screen.width:(close.xMin-uiBounds.xMin-12)*unit;
+            float right=MapEventActive?Screen.width:(mapCloseButton.xMin-uiBounds.xMin-12)*unit;
             // Leave the entire plan above the speaker's name and between the puzzle controls.
             float height=speaking?Screen.height-244*unit:Screen.height;
             float scale=Mathf.Min(right/1127f,height/1396f)*.96f;
@@ -822,9 +823,9 @@ namespace Ponyeo {
             }
             GUI.matrix=previous;
             GUI.contentColor=Color.white;
-            if(matching!=null)DrawNumberMatch(close);
+            if(matching!=null)DrawNumberMatch();
             else if(sketch==null){
-                if(!forcedClinicMap)DrawLocationLegend(close,outside);
+                if(!MapEventActive)DrawLocationLegend(mapCloseButton,outside);
                 if(dressingLine>=0&&DressingLineTime>=0){
                     var line=dressingLines[dressingLine];
                     opening.DrawMapCaption(this,line.text,line.face,true);

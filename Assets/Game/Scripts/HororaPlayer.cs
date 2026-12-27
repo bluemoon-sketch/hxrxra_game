@@ -355,8 +355,13 @@ namespace Ponyeo {
             else view.cullingMask&=~PlayerMask;
         }
         static float CameraClearance(Vector3 origin,Vector3 arm,float radius){
-            if(!Physics.SphereCast(origin,radius,arm.normalized,out var hit,arm.magnitude,1,QueryTriggerInteraction.Ignore))return arm.magnitude;
-            return Mathf.Max(0,hit.distance-.035f);
+            float length=arm.magnitude;
+            if(length<.00001f)return 0;
+            var direction=arm/length;
+            float limit=WashroomMirror.CameraLimit(origin,direction,length,radius);
+            if(Physics.SphereCast(origin,radius,direction,out var hit,length,1,QueryTriggerInteraction.Ignore))
+                limit=Mathf.Min(limit,hit.distance);
+            return limit<length?Mathf.Max(0,limit-.035f):length;
         }
         void FollowCameraArm(Vector3 target,Vector3 arm,float radius,float dt,bool reset){
             bool overlap=Physics.CheckSphere(target,radius,1,QueryTriggerInteraction.Ignore);
@@ -484,6 +489,7 @@ namespace Ponyeo {
             }
 #endif
             if(!tour.InFlashback&&!tour.InWardenThrow&&!tour.HoldingMobile)SupportTorch();
+            if(tour.LungTorchAim.HasValue)AimLungTorch(tour.LungTorchAim.Value);
             if(tour.LookingForFigure){
                 PoseEquipment();
                 if(TorchEquipped&&leftPalm)AimHospitalTorch();

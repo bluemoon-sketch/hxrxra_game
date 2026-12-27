@@ -13,8 +13,14 @@ namespace Ponyeo {
             // These fixtures have their collision baked separately into Ward1.
             // Older Ward1 scenes have a curtain directly behind the west injection door.
             static bool EntryDrape(Vector3 p) => At(p, 9.35f, 27.77f);
-            // Keep the foot of the treatment bed just clear of the south wall trim.
-            const float treatmentShift = 21.25f - 22.37f;
+            // Leave a clear WardPath column on each side of the bed and a row
+            // at z=23.6 between the curtain tip and the sterilization table.
+            static Vector3 TreatmentOffset(Vector3 p) {
+                if (At(p, .07f, 22.37f) || At(p, .94f, 22.98f)) return Vector3.back * 1.12f;
+                if (At(p, 2.2f, 20.69f)) return Vector3.right * .44f;
+                if (At(p, -1.03f, 22.37f)) return new Vector3(-.67f, 0, -.20f);
+                return Vector3.zero;
+            }
             foreach (Transform item in floor) {
                 var p = item.localPosition;
                 if (p.x > 8 && p.z > 18.5f && p.z < 24.45f &&
@@ -23,15 +29,15 @@ namespace Ponyeo {
                 if (item.name == "Drape" && EntryDrape(p)) item.gameObject.SetActive(false);
                 if (item.name == "WardBed" && (At(p, 10.45f, 27.77f) || At(p, 13.35f, 27.77f)))
                     item.gameObject.SetActive(false);
-                if ((item.name == "WardBed" && At(p, .07f, 22.37f)) ||
-                    (item.name == "IVStand" && At(p, .94f, 22.98f)))
-                    item.localPosition = p + Vector3.forward * treatmentShift;
+                if (item.name is "WardBed" or "IVStand" or "DrugShelf" or "Drape")
+                    item.localPosition = p + TreatmentOffset(p);
                 if (item.name == "DrugShelf" && At(p, 2.2f, 20.69f))
                     item.localRotation = Quaternion.Euler(0, 180, 0);
             }
             foreach (var box in floor.Find("Collision").GetComponents<BoxCollider>()) {
                 var p = box.center;
-                if (At(p, .07f, 22.37f)) box.center = p + Vector3.forward * treatmentShift;
+                var offset = TreatmentOffset(p);
+                if (offset != Vector3.zero) box.center = p + offset;
                 if (At(p, 12.31f, 22.27f) || At(p, 12.38f, 23.13f) || At(p, 12.38f, 23.319f)
                     || At(p, 10.16f, 20.95f) || At(p, 9.06f, 20.95f)
                     || EntryDrape(p) || At(p, 10.45f, 27.77f) || At(p, 13.35f, 27.77f))

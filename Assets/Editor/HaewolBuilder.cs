@@ -209,7 +209,7 @@ public static class HaewolBuilder {
         var go=(GameObject)PrefabUtility.InstantiatePrefab(prefab,parent);
         go.name=n;
         foreach(var r in go.GetComponentsInChildren<Renderer>()){
-            string k=materials.ContainsKey(n)?n:n=="Rain"?"HW_Rain":"HW_"+r.name.Substring(n.Length+1).Split('.')[0];
+            string k=n is "WashroomWall" or "MensWindowWall" or "WomensWindowWall"?"Cladding":materials.ContainsKey(n)?n:n=="Rain"?"HW_Rain":"HW_"+r.name.Substring(n.Length+1).Split('.')[0];
             bool plant=n is "Elm" or "Ash" or "Sedge" or "Bracken" or "Hazel";
             r.sharedMaterial=materials[plant?"Grove"+k:k];
             if(plant||k=="HW_Mud"||k=="HW_Litter"){

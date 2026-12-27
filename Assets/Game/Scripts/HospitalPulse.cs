@@ -48,7 +48,7 @@ namespace Ponyeo {
             void SpiderBar(FluoroSpider spider){
                 if(!spider||!spider.isActiveAndEnabled||spider.Dead)return;
                 var root=spider.transform.position;
-                DrawHealthBar(player,uiBounds,root,root+Vector3.up*.85f,spider.Remaining,FluoroSpider.MaxHits,FluoroSpider.MaxHits);
+                DrawHealthBar(player,uiBounds,root,root+Vector3.up*.85f,spider.Remaining,spider.MaxHits,spider.MaxHits);
             }
             SpiderBar(filmLeft);
             SpiderBar(filmRight);

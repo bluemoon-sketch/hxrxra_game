@@ -96,11 +96,13 @@ namespace Ponyeo {
             yield return new WaitForSeconds(.65f);
 
             opening.Begin(player,ArrivalDialogue.Scene.MobileCall);
-            float began=Time.time;
+            // Hold the front three-quarter shot with the cat clear of Horora's phone.
+            var callEye=bedroom.TransformPoint(.56f,1.51f,1.27f);
+            var callAngle=bedroom.rotation*Quaternion.Euler(9.353f,-155.85f,-4.236f);
             while(opening.BlocksInput){
-                float drift=Mathf.Sin((Time.time-began)*.18f);
                 if(opening.Line<7){
-                    RoomCamera(new Vector3(.84f+.06f*drift,1.49f,.60f),new Vector3(-.04f,1.29f,-.13f),44);
+                    player.view.transform.SetPositionAndRotation(callEye,callAngle);
+                    player.view.fieldOfView=44;
                 }else if(opening.Line<10){
                     // Horora's reaction to the kidnapping. Keep the phone clear of the portrait.
                     RoomCamera(new Vector3(-.88f,1.49f,.76f),new Vector3(.19f,1.31f,-.045f),43);

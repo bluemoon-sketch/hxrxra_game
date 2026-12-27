@@ -42,11 +42,7 @@ namespace Ponyeo {
                 float y=320+(clear?12:-7)*(1-reveal);
                 var ink=clear?new Color(1,.96f,.86f,reveal):new Color(1,.60f,.56f,reveal);
                 var accent=clear?new Color(.93f,.83f,.63f,reveal):new Color(.94f,.32f,.30f,reveal);
-                for(int i=0;i<titleLetters.Length;i++){
-                    float x=640+(i-2.5f)*28+(i<2?-6:6);
-                    OptionText(new Rect(x-20,y-105,40,40),titleLetters[i],endingName,
-                        new Color(.8f,.83f,.85f,.9f*reveal));
-                }
+                OptionText(new Rect(340,y-105,600,40),gameTitle,endingName,new Color(.8f,.83f,.85f,.9f*reveal));
                 string heading=clear?"DEMO CLEAR":"GAME OVER";
                 OptionText(new Rect(341,y-57,600,120),heading,endingHeading,new Color(0,0,0,.85f*reveal));
                 OptionText(new Rect(340,y-60,600,120),heading,endingHeading,ink);

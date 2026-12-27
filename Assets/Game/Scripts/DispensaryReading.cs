@@ -201,7 +201,8 @@ namespace Ponyeo {
             pageScroll=DrawPageScroll(new Rect(1050,36,30,windowHeight),pageScroll,height);
             GUI.BeginGroup(new Rect(240,36,800,windowHeight));
             if(sheet)GUI.DrawTexture(new Rect(0,-pageScroll,800,height),sheet);
-            else if(openSheet is RecordId.RoomOrder or RecordId.LeeDraft)DrawClinicNote(openSheet.Value,pageScroll);
+            else if(inBloodSafe&&safeView==SafeView.Letter)DrawClinicNote(RecordId.BloodReport,pageScroll);
+            else if(openSheet is RecordId.RoomOrder or RecordId.LeeDraft or RecordId.BloodReport)DrawClinicNote(openSheet.Value,pageScroll);
             else if(openSheet==RecordId.ParkJournal)DrawParkJournal(pageScroll);
             else DrawLabPage(labSlot,pageScroll);
             GUI.EndGroup();

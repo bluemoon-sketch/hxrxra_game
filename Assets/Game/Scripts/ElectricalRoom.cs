@@ -34,7 +34,7 @@ namespace Ponyeo {
                 return delta.z>0&&delta.sqrMagnitude<=reach*reach;
             }
             if(DoorLocked(stairGate)&&InFront(badgeReader,1.58f))Offer(FocusKind.Reader,readerFace);
-            if(!InFront(powerLever,1.55f)||player.transform.position.x>7.68f)return;
+            if(!InFront(powerLever,1.55f)||player.transform.position.x>powerLever.position.x+.59f)return;
             Offer(FocusKind.Switch,switchPlate.transform);
             if(fuseCount>0&&!FusesFull)Offer(FocusKind.Switch,fusePanel.transform);
             aimingFuses=focus.root==fusePanel.transform;

@@ -48,7 +48,9 @@ namespace Ponyeo {
             (EntryMode.AfterFigures,"희생양을 찾아!  ·  점프스케어 직후"),
             (EntryMode.AfterFlowers,"소아청소년과  ·  무궁화 놀이 직후"),
             (EntryMode.ClearScope,"제1내시경실  ·  장애물 제거 직후"),
-            (EntryMode.BlockDressing,"탈의실  ·  문을 막은 직후")
+            (EntryMode.BlockDressing,"탈의실  ·  문을 막은 직후"),
+            (EntryMode.AfterBloodDrawKey,"폐기능검사실  ·  채혈실 열쇠 획득 직후"),
+            (EntryMode.EnterTreatment,"처치실  ·  진입 직후")
         };
         const string prefix="Myeongsuk.controls.";
 #endif
@@ -72,7 +74,7 @@ namespace Ponyeo {
         };
         public string Binding(Key action)=>KeyLabel(keys[Array.IndexOf(defaults,action)]);
         public bool Held(Key action){
-            if(action==Key.LeftShift&&Mouse.current!=null&&Mouse.current.rightButton.isPressed)return true;
+            if(action==Key.LeftShift&&!suppressMouseSprint&&Mouse.current?.rightButton.isPressed==true)return true;
             var k=Keyboard.current;var bound=keys[Array.IndexOf(defaults,action)];
             if(k[bound].isPressed)return true;
             Key alt=action switch{Key.W=>Key.UpArrow,Key.A=>Key.LeftArrow,Key.S=>Key.DownArrow,Key.D=>Key.RightArrow,Key.LeftShift=>Key.RightShift,Key.LeftCtrl=>Key.RightCtrl,_=>Key.None};
@@ -85,6 +87,10 @@ namespace Ponyeo {
             if(page==3)LeaveSettings();
             if(waiting>=0)waiting=-1;
             else if(page==2)page=1;
+            else if(page==1&&controlsFromSettings){
+                controlsFromSettings=false;
+                page=3;
+            }
             else if(page!=0)page=0;
             else {Resume(false);resumeFrame=Time.frameCount;}
         }
@@ -145,10 +151,14 @@ namespace Ponyeo {
                 return true;
             }
             if(!paused)return false;
-            if(MenuPromptOpen){MenuPromptKeys(k);return true;}
-            if(page==0){PauseKeys(k);return true;}
-            if(page==3)SettingKeys(k);
-            if(waiting>=0){
+            if(page==0)PauseKeys(k);
+            else MenuPageKeys(k);
+            return true;
+        }
+        void MenuPageKeys(Keyboard k){
+            if(MenuPromptOpen){MenuPromptKeys(k);return;}
+            if(page==3){SettingKeys(k);return;}
+            if(page==2&&waiting>=0){
                 foreach(var key in k.allKeys){
                     if(!key.wasPressedThisFrame||key.keyCode==Key.None||ReservedKey(key.keyCode))continue;
                     var other=Array.IndexOf(keys,key.keyCode);
@@ -156,7 +166,6 @@ namespace Ponyeo {
                     keys[waiting]=key.keyCode;SaveKeys();waiting=-1;break;
                 }
             }
-            return true;
         }
         [NonSerialized] GUIStyle title,caption,menuText,hospitalName,floorStamp;
         [NonSerialized] Texture2D hospitalMark,hospitalFloorTape,hospitalHeaderStroke,menuBrush;
@@ -188,13 +197,17 @@ namespace Ponyeo {
             };
             if(!hospitalMark)hospitalMark=Resources.Load<Texture2D>("HospitalMark");
             GUI.DrawTexture(new Rect(83,26,46,46),hospitalMark);
-            OptionText(new Rect(140,29,153,40),"명숙 종합병원",hospitalName,new Color(.91f,.94f,.95f));
+            menuMeasure.text=GameText.T("명숙 종합병원");
+            var nameRect=new Rect(140,29,Mathf.Ceil(hospitalName.CalcSize(menuMeasure).x)+2,40);
+            OptionText(nameRect,menuMeasure.text,hospitalName,new Color(.91f,.94f,.95f));
             if(!onTitle&&!cheatsOpen){
                 floorStamp??=new GUIStyle(hospitalName){fontSize=18,alignment=TextAnchor.MiddleCenter};
                 var saved=GUI.matrix;
-                GUI.matrix=saved*Matrix4x4.TRS(new Vector3(317,49,0),Quaternion.Euler(0,0,-4),Vector3.one);
-                DrawMenuTape(new Rect(-24,-13,48,26));
-                OptionText(new Rect(-24,-14,48,28),(level+1)+"F",floorStamp,new Color(.14f,.09f,.1f));
+                const float badgeGap=20,badgeHalfWidth=24;
+                var badgeCenter=new Vector3(nameRect.xMax+badgeGap+badgeHalfWidth,nameRect.center.y,0);
+                GUI.matrix=saved*Matrix4x4.TRS(badgeCenter,Quaternion.Euler(0,0,-4),Vector3.one);
+                DrawMenuTape(new Rect(-badgeHalfWidth,-13,badgeHalfWidth*2,26));
+                OptionText(new Rect(-badgeHalfWidth,-14,badgeHalfWidth*2,28),(level+1)+"F",floorStamp,new Color(.14f,.09f,.1f));
                 GUI.matrix=saved;
             }
             if(!hospitalHeaderStroke)hospitalHeaderStroke=Resources.Load<Texture2D>("HospitalHeaderStroke");
