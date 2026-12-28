@@ -6,12 +6,13 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class WardMonster {
         bool halfGrabUsed,forceGrab,holdingHorora;
-        internal const float SlamDamage=15;
+        internal const float SlamDamage=20;
 
         void BeginSurgeonHold(bool forced){
             halfGrabUsed|=forced;
             forceGrab=false;
             holdingHorora=true;
+            strideTravel=0;
             attacking=false;
             CancelBottle();
             surgeonChain=null;
@@ -38,7 +39,12 @@ namespace Ponyeo {
         internal void PullClose(Vector3 target){
             var d=Flat(target-transform.position);
             Turn(d,.15f);
-            if(d.magnitude>1.16f)body.Move(d.normalized*Mathf.Min(d.magnitude-1.16f,Time.deltaTime*5));
+            var before=transform.position;
+            if(d.magnitude>1.16f)MoveInTheatre(d.normalized*Mathf.Min(d.magnitude-1.16f,Time.deltaTime*5));
+            Stride(Flat(transform.position-before).magnitude,Time.deltaTime);
+        }
+        internal void SettleHoldFeet(){
+            if(surgeonStride!=null)surgeonStride.enabled=false;
         }
     }
 
@@ -46,6 +52,7 @@ namespace Ponyeo {
         SurgeonHold surgeonHold;
         bool surgeonSeizing;
         sealed class SurgeonHold {
+            internal const float Emerge=1.05f,Flare=1.96f,Contact=2.65f,Prompt=3f,Ready=.32f;
             internal readonly Transform enemy,face,hand,shoulder,pelvis;
             internal readonly HororaTumble.Limb arm,leftLeg,rightLeg;
             internal readonly Transform scissors;
@@ -53,7 +60,7 @@ namespace Ponyeo {
             internal readonly HororaTumble rig;
             internal readonly bool special;
             internal readonly string keys;
-            internal float time,progress,flash,release=-1,slam,bite,gape,push,drop;
+            internal float time,progress,flash,release=-1,slam,bite,gape,push,drop,drain,shock;
             internal int hits;
             internal bool failed,show;
             internal SurgeonSucker sucker;
@@ -124,7 +131,7 @@ namespace Ponyeo {
             float flail=t*1.11f+.05f*Mathf.Sin(t*9);
             h.rig.Hoist(height,amount,flail);
             var victim=player.transform;
-            chest.rotation=Quaternion.AngleAxis((12*Mathf.Sin(13*t)-19*h.bite+24*h.push)*effort,victim.right)
+            chest.rotation=Quaternion.AngleAxis((12*Mathf.Sin(13*t)-7*h.bite-12*h.drain-9*h.shock+24*h.push)*effort,victim.right)
                 *Quaternion.AngleAxis(14*Mathf.Sin(9*t)*effort,Vector3.up)*chest.rotation;
             h.scissors.rotation=Quaternion.AngleAxis(-44*amount,h.enemy.right)*h.scissors.rotation;
             if(impact>0){
@@ -145,10 +152,11 @@ namespace Ponyeo {
             var rest=Quaternion.LookRotation(new Vector3(.93f,.04f,.26f),new Vector3(-.12f,-.95f,.30f));
             h.hand.rotation=Quaternion.Slerp(h.hand.rotation,palm*Quaternion.Inverse(rest),amount);
             h.rig.PushGrip(h.hand.position,amount*(1-impact),t,h.push,h.flash);
-            h.face.rotation=Quaternion.AngleAxis(-9*h.push+6*h.bite+2*Mathf.Sin(t*5),h.enemy.right)*h.face.rotation;
+            h.face.rotation=Quaternion.AngleAxis(-9*h.push+4*h.bite+3*h.drain-6*h.gape+2*Mathf.Sin(t*5),h.enemy.right)*h.face.rotation;
             if(h.sucker!=null){
                 var neck=Vector3.Lerp(chest.position,head.position,.82f)-h.enemy.forward*.081f+h.enemy.right*.07f;
-                h.sucker.Pose(neck,player.view.transform.position,t,h.gape,h.bite,Mathf.Max(h.push,h.drop));
+                float extension=Mathf.SmoothStep(0,1,Mathf.InverseLerp(SurgeonHold.Emerge,SurgeonHold.Flare,t));
+                h.sucker.Pose(neck,player.view.transform.position,t,extension,h.gape,h.bite,Mathf.Max(h.push,h.drop));
             }
         }
 
@@ -195,12 +203,19 @@ namespace Ponyeo {
                         victim.rotation=Quaternion.Slerp(start,facing,Ease(t,0,.23f));
                         var desired=enemy.position+ahead*1.11f-enemy.right*.09f;
                         player.SlideAfterThrow(Vector3.ClampMagnitude(Vector3.ProjectOnPlane(desired-victim.position,Vector3.up),dt*3.7f));
-                    }
+                    }else if(t-dt<.52f)doctor.SettleHoldFeet();
                     if(special){
-                        if(t>=.72f&&h.release<0){
+                        // Show the struggling victim and the open sucker before it latches.
+                        // Contact alone deals no damage. Stay attached through all five beats.
+                        float latch=SurgeonHold.Contact;
+                        h.gape=Ease(t,SurgeonHold.Flare,2.21f)*(1-Ease(t,latch-.21f,latch));
+                        h.bite=Ease(t,latch-.24f,latch);
+                        h.shock=Ease(t,latch-.06f,latch)*(1-Ease(t,latch,latch+.22f));
+                        if(t>=SurgeonHold.Prompt&&h.release<0){
                             h.show=true;
-                            h.progress=Mathf.Clamp01((t-.72f)/3f);
-                            h.Beat(SurgeonKey());
+                            float rhythmTime=t-SurgeonHold.Prompt-SurgeonHold.Ready;
+                            h.progress=Mathf.Clamp01(rhythmTime/3f);
+                            if(rhythmTime>=0)h.Beat(SurgeonKey());
                             if(h.failed||h.hits==5){escaped=!h.failed;h.release=t;}
                         }
                         if(h.release>=0){
@@ -208,15 +223,18 @@ namespace Ponyeo {
                             h.show=end<.29f;
                             if(escaped){
                                 h.push=Ease(end,.05f,.31f);
+                                h.bite=1-Ease(end,.055f,.21f);
                                 h.drop=Ease(end,.24f,.56f);
                                 if(end>=.29f)break;
                             }else{
-                                h.gape=Ease(end,0,.065f)*(1-Ease(end,.14f,.23f));
-                                h.bite=Ease(end,.12f,.23f)*(1-Ease(end,.53f,.76f));
+                                h.drain=Ease(end,0,.23f)*(1-Ease(end,.53f,.76f));
+                                h.bite=1-Ease(end,.53f,.76f);
+                                h.shock=h.drain;
                                 if(end>=.23f&&!bitten){
                                     bitten=true;
+                                    doctor.SurgeonBurst(Vector3.Lerp(chest.position,head.position,.82f)-ahead*.08f,.31f);
                                     EnsureBiteInk();bloodAt=Time.time;
-                                    player.WardDamage(Resources.Load<AudioClip>("WardAudio/SurgeonDrain")??sound,26);
+                                    player.WardDamage(Resources.Load<AudioClip>("WardAudio/SurgeonDrain")??sound,30);
                                     player.Struggle();
                                 }
                                 if(end>=.79f)break;
@@ -228,6 +246,7 @@ namespace Ponyeo {
                         h.slam=Ease(cycle,.57f,.85f)*(1-Ease(cycle,.94f,1.29f));
                         if(slams<2&&t>=.85f+slams*.81f){
                             ++slams;h.flash=1;
+                            doctor.SurgeonSlamFX(victim.position);
                             player.WardDamage(sound,WardMonster.SlamDamage/3);
                         }
                         if(t>=2.10f)break;
@@ -235,10 +254,10 @@ namespace Ponyeo {
                     float low=h.slam;
                     var aim=Vector3.Lerp(h.face.position,head.position,.55f)-Vector3.up*.06f;
                     aim=Vector3.Lerp(aim,victim.position+Vector3.up*.67f,low);
-                    float wide=1-Ease(t,.39f,.92f);
+                    float wide=special?1-Ease(t,.94f,SurgeonHold.Flare):1-Ease(t,.39f,.92f);
                     aim-=Vector3.up*(.42f*wide+(special?0:.28f));
                     CameraAt(aim,(special?1.41f:2.53f)+.34f*low+1.24f*wide,
-                        .046f*h.flash*Mathf.Sin(76*t)+.034f*h.bite*Mathf.Sin(82*t),3*h.flash-5*low);
+                        .046f*h.flash*Mathf.Sin(76*t)+.034f*h.shock*Mathf.Sin(82*t),3*h.flash-5*low);
                     yield return null;
                 }
                 if(!Active())yield break;
@@ -260,6 +279,7 @@ namespace Ponyeo {
                         tumbleTime=r<.48f?r:.48f+(r-.48f)*1.54f;
                         if(!landed&&r>=.46f){
                             landed=true;
+                            doctor.SurgeonSlamFX(victim.position);
                             cues.PlayOneShot(Resources.Load<AudioClip>("Foley/HororaTumble"),.88f);
                             if(!special)player.WardDamage(sound,WardMonster.SlamDamage/3);
                         }

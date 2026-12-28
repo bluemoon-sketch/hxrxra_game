@@ -60,7 +60,7 @@ namespace Ponyeo {
             var trunk=patientHead.parent.parent;
             trunk.rotation=Quaternion.AngleAxis(53*hold-21*roar,right)*trunk.rotation;
             patientHead.rotation=Quaternion.AngleAxis(-17*hold+roar*(-11+5*Sin(time*27)),right)*patientHead.rotation;
-            hip.position+=Vector3.up*(-.21f*hold+.075f*roar);
+            hip.localPosition=hipRest+Vector3.up*(-.21f*hold+.075f*roar);
         }
         internal Vector3 Mouth=>patientHead.TransformPoint(0,-.038f,.157f)+Vector3.up*.116f+transform.forward*.045f;
         internal Vector3 SilkOrigin=>Spinneret;
@@ -75,197 +75,235 @@ namespace Ponyeo {
     }
 
     public sealed partial class HospitalTour {
-        SpiderIntro spiderIntro;
-        internal IEnumerator SpiderEntrance(WardMonster monster){
-            var nest=monster.nest;
+        bool orthoMap,orthoPlanPlayed;
+        float orthoInk;
+        System.Action silkScene;
+        string[] silkChoices;
+        Rect silkPanel;
+        int silkIndex;
+        internal bool mentionedFlyer;
+
+        bool CheckOrthoPlan(){
+            if(orthoPlanPlayed||level!=1||progress.checkpoint!=Checkpoint.Orthopedics||
+                BlockInput||player.Busy||!Entered||player.hp<=0)return false;
+            orthoPlanPlayed=true;
+            StartCoroutine(OrthoPlan());
+            return true;
+        }
+
+        IEnumerator SilkLine(ArrivalDialogue.Scene scene){
+            opening.Begin(player,scene);
+            while(opening.BlocksInput)yield return null;
+        }
+
+        IEnumerator OrthoPlan(){
             InSequence=true;
-            player.PrepareForBite();
-            float lens=player.view.fieldOfView;
-            bool complete=false;
             try{
-                var scene=spiderIntro=new SpiderIntro(this,monster);
-                while(scene.time<12.95f&&level==1&&!ending&&player.hp>0&&monster&&monster.isActiveAndEnabled){
-                    scene.Tick(Time.deltaTime);
+                yield return SilkLine(ArrivalDialogue.Scene.OrthoArrival);
+                orthoMap=true;
+                orthoInk=0;
+                float distance=0;
+                for(int i=4;i<liftRoute.Length;i++)distance+=Vector2.Distance(liftRoute[i-1],liftRoute[i]);
+                yield return new WaitForSeconds(.45f);
+                yield return Shot(distance/420,u=>orthoInk=distance*u);
+                yield return new WaitForSeconds(1.5f);
+                orthoMap=false;
+                yield return SilkLine(ArrivalDialogue.Scene.OrthoHurry);
+            }finally{
+                orthoMap=false;
+                InSequence=false;
+                resumeFrame=Time.frameCount;
+            }
+        }
+
+        bool TrySilkAmbush(){
+            if(level!=1||progress.checkpoint!=Checkpoint.Orthopedics||!orthoPlanPlayed||
+                (defeatedUpper&(1<<(int)UpperKind.Spider))!=0)return false;
+            foreach(var actor in upperActors){
+                if(!actor||!actor.nest||actor.gameObject.activeSelf||actor.nest.Introducing)continue;
+                actor.nest.BeginAmbush();
+                return true;
+            }
+            return false;
+        }
+
+        IEnumerator SilkChoice(string first,string second){
+            var locked=Cursor.lockState;
+            bool visible=Cursor.visible;
+            Cursor.lockState=CursorLockMode.None;
+            Cursor.visible=true;
+            silkIndex=0;
+            silkChoices=new[]{first,second};
+            silkPanel=ChoiceListPanel(silkChoices);
+            try{
+                yield return new WaitForSecondsRealtime(.18f);
+                while(true){
+                    var k=UnityEngine.InputSystem.Keyboard.current;
+                    var mouse=UnityEngine.InputSystem.Mouse.current;
+                    if(mouse!=null){
+                        int hover=ChoiceListRow(silkPanel,2,0).Contains(PadPointer())?0:
+                            ChoiceListRow(silkPanel,2,1).Contains(PadPointer())?1:-1;
+                        bool clicked=mouse.leftButton.wasPressedThisFrame;
+                        if(hover>=0&&(clicked||mouse.delta.ReadValue().sqrMagnitude>0))silkIndex=hover;
+                        if(clicked&&hover>=0)break;
+                    }
+                    if(k!=null){
+                        if(k.digit1Key.wasPressedThisFrame||k.numpad1Key.wasPressedThisFrame){silkIndex=0;break;}
+                        if(k.digit2Key.wasPressedThisFrame||k.numpad2Key.wasPressedThisFrame){silkIndex=1;break;}
+                        if(k.upArrowKey.wasPressedThisFrame||k.downArrowKey.wasPressedThisFrame||
+                            k.wKey.wasPressedThisFrame||k.sKey.wasPressedThisFrame)silkIndex=1-silkIndex;
+                        if(Down(UnityEngine.InputSystem.Key.E)||k.enterKey.wasPressedThisFrame||k.spaceKey.wasPressedThisFrame)break;
+                    }
                     yield return null;
                 }
-                complete=level==1&&!ending&&player.hp>0&&monster&&monster.isActiveAndEnabled;
-                if(complete)monster.BeginDenFight();
+                cues.PlayOneShot(padClick,.15f);
             }finally{
-                spiderIntro?.Dispose();
-                spiderIntro=null;
+                silkChoices=null;
+                Cursor.lockState=locked;
+                Cursor.visible=visible;
+            }
+            yield return null;
+        }
+
+        internal IEnumerator SpiderEntrance(WardMonster monster){
+            var nest=monster.nest;
+            var hero=player.transform;
+            var root=monster.transform;
+            var beam=player.flashlight;
+            float lens=player.view.fieldOfView,power=beam.intensity;
+            bool complete=false;
+            InSequence=true;
+            player.PrepareForBite();
+            var throat=new SpiderThroat(monster);
+            try{
+                int first=nest.SouthIndex;
+                var target=nest.Target(first);
+                var other=nest.Target(1-first);
+                var stand=orthoSouth.transform.position+Vector3.right*1.17f;
+                var spot=nest.Center;
+                var look=Quaternion.LookRotation(FlatDirection(spot-stand));
+                var face=Quaternion.LookRotation(FlatDirection(stand-spot));
+                Quaternion FireAt(Vector3 door)=>Quaternion.LookRotation(FlatDirection(spot-door));
+                var prior=hero.position;
+                var turn=hero.rotation;
+                root.SetPositionAndRotation(spot,FireAt(target));
+                monster.DenMotion("AttackWeb",1.1f);
+                player.Animate("Interact",.08f);
+                beam.enabled=true;
+                beam.intensity=3.5f;
+                float shake=0,ache=0,scream=0,faceDistance=0;
+                var close=target+new Vector3(2.05f,.18f,-.82f);
+                silkScene=()=>{
+                    monster.DenPose(ache,scream,Time.time);
+                    throat.Pose(.88f*scream,scream);
+                    // Track the head through the flinch-to-idle blend while the dialogue waits for input.
+                    if(faceDistance>0)CloseUp(faceDistance);
+                };
+                yield return Shot(.36f,u=>{
+                    hero.SetPositionAndRotation(Vector3.Lerp(prior,stand,Soft(u)),Quaternion.Slerp(turn,Quaternion.LookRotation(Vector3.left),Soft(u)));
+                    FilmShot(close,target,50);
+                });
+                yield return Shot(.92f,u=>{
+                    nest.Cast(first,monster.SilkOrigin,.92f*u);
+                    FilmShot(close,target,50-6*u,1.55f*Exp(-12*Abs(u-.32f)));
+                });
+                nest.StopShots();
+                player.Flinch();
+                var shoulder=stand+new Vector3(.26f,1.64f,-1.37f);
+                var across=spot+Vector3.up*1.12f-Vector3.right*.43f;
+                yield return Shot(.64f,u=>{
+                    hero.rotation=Quaternion.Slerp(Quaternion.LookRotation(Vector3.left),look,Soft(u));
+                    root.rotation=Quaternion.Slerp(FireAt(target),FireAt(other),Soft(u));
+                    FilmShot(Vector3.Lerp(close,shoulder,Soft(u)),Vector3.Lerp(target,across,Soft(u)),46+13*u);
+                });
+                player.yaw=look.eulerAngles.y;
+                player.Animate("Idle",.12f);
+                monster.DenMotion("AttackWeb",1.18f);
+                yield return Shot(1.55f,u=>{
+                    float age=1.55f*u-.44f;
+                    if(age>=0)nest.Cast(1-first,monster.SilkOrigin,age);
+                    float pan=Soft((age+.12f)/.6f);
+                    var eye=Vector3.Lerp(spot+new Vector3(1.32f,1.43f,-1.8f),other+new Vector3(2.55f,.19f,-.92f),pan);
+                    FilmShot(eye,Vector3.Lerp(monster.SilkOrigin,other,pan),58,Exp(-15*Abs(age-.29f)));
+                });
+                nest.StopShots();
+                monster.DenMotion("Idle");
+                void Wide(){
+                    FilmShot(shoulder,across,53);
+                    var source=stand+Vector3.up*1.37f+look*new Vector3(-.22f,0,.42f);
+                    beam.transform.SetPositionAndRotation(source,Quaternion.LookRotation(spot+Vector3.up*1.15f-source));
+                }
+                yield return Shot(.57f,u=>{root.rotation=Quaternion.Slerp(FireAt(other),face,Soft(u));Wide();});
+                yield return SilkLine(ArrivalDialogue.Scene.SilkProtest);
+                yield return SilkChoice("실종자 전단 이야기를 꺼냄","문답무용");
+                mentionedFlyer=silkIndex==0;
+                void CloseUp(float dist){
+                    var mouth=monster.Mouth;
+                    var eye=mouth+root.forward*dist+root.right*.19f+Vector3.up*.08f;
+                    FilmShot(eye,mouth-Vector3.up*.035f,45,shake);
+                }
+                IEnumerator Writhe(float amount){
+                    monster.DenMotion("HitHeavy",.84f);
+                    FilmSound("WardAudio/SpiderImpact",.42f);
+                    yield return Shot(1.16f,u=>{
+                        ache=amount*Sin(PI*u)*(.77f+.21f*Sin(22*u));
+                        shake=ache*.81f;
+                        faceDistance=1.25f-.21f*u;
+                    });
+                    ache=shake=0;
+                    monster.DenMotion("Idle");
+                    faceDistance=1.04f;
+                }
+                if(mentionedFlyer){
+                    yield return SilkLine(ArrivalDialogue.Scene.SuhyeonFlyer);
+                    yield return new WaitForSeconds(1);
+                    yield return Writhe(.7f);
+                    yield return SilkLine(ArrivalDialogue.Scene.SuhyeonCry);
+                    yield return Writhe(1);
+                    yield return SilkLine(ArrivalDialogue.Scene.SuhyeonRage);
+                }
+                FilmSound("WardAudio/SpiderRoar",.87f);
+                yield return Shot(1.28f,u=>{
+                    scream=Soft(u/.2f)*(1-Soft((u-.66f)/.34f));
+                    shake=scream*1.45f;
+                    faceDistance=1.23f-.45f*scream;
+                });
+                faceDistance=scream=shake=0;
+                Wide();
+                if(mentionedFlyer)yield return SilkLine(ArrivalDialogue.Scene.SuhyeonResolve);
+                else{
+                    opening.Begin(player,ArrivalDialogue.Scene.SilkDuel);
+                    while(opening.Active&&opening.Line<2)yield return null;
+                    if(player.Tool!=1)player.ToggleEquipment(1);
+                    windowStance=new WindowStance(player);
+                    silkScene=PoseWindowTaunt;
+                    float start=Time.time;
+                    do{
+                        tauntTime=Min(1.36f,Time.time-start);
+                        FilmShot(hero.TransformPoint(1.07f,1.24f,1.33f),hero.TransformPoint(0,1.29f,.15f),53);
+                        yield return null;
+                    }while(opening.BlocksInput||tauntTime<.55f);
+                }
+                complete=true;
+                monster.BeginDenFight();
+            }finally{
+                silkScene=null;
+                tauntTime=-1;
+                windowStance=null;
+                throat.Dispose();
                 if(nest)nest.EndEntrance(complete);
-                if(player&&player.view){
+                if(player&&!ending){
+                    beam.intensity=power;
+                    beam.enabled=player.lightOn;
                     player.view.fieldOfView=lens;
-                    if(!ending){
-                        InSequence=false;
-                        player.ShowEquipment(true);
-                        player.flashlight.enabled=player.lightOn;
-                        player.PlaceCamera(1);
-                    }
+                    player.ShowEquipment(true);
+                    player.PlaceCamera(1);
+                    resumeFrame=Time.frameCount;
+                    InSequence=false;
                 }
             }
         }
 
-        sealed class SpiderIntro {
-            readonly HospitalTour tour;
-            readonly WardMonster monster;
-            readonly SpiderNest nest;
-            readonly HororaPlayer hero;
-            readonly HororaTumble reaction;
-            readonly SpiderAcid acid;
-            readonly Camera camera;
-            readonly SpiderThroat throat;
-            readonly Light fill;
-            readonly Vector3 stand,axis,side,impact,retreat,stain;
-            readonly Quaternion facing;
-            readonly int first;
-            readonly AudioClip land,hiss,roar,shove;
-            internal float time;
-            internal SpiderIntro(HospitalTour owner,WardMonster actor){
-                tour=owner;monster=actor;nest=actor.nest;
-                hero=tour.player;camera=hero.view;
-                throat=new SpiderThroat(monster);
-                reaction=new HororaTumble(hero);
-                acid=new SpiderAcid(nest.transform);
-                // Keep both closing leaves clear. Stage the same action from either entry.
-                var p=hero.transform.position;
-                p.x=Clamp(p.x,nest.Center.x-2.04f,nest.Center.x+2.38f);
-                p.y=.022f;
-                stand=p;
-                var delta=Vector3.ProjectOnPlane(nest.Center-p,Vector3.up);
-                axis=delta.sqrMagnitude<.25f?Vector3.right:delta.normalized;
-                side=Vector3.Cross(Vector3.up,axis);
-                facing=Quaternion.LookRotation(-axis);
-                hero.Teleport(p);
-                hero.transform.rotation=Quaternion.LookRotation(axis);
-                hero.yaw=hero.transform.eulerAngles.y;
-                hero.pitch=7;
-                impact=P(0,0,.73f);
-                retreat=P(0,0,3.02f);
-                stain=P(.43f,-.01f,-.17f);
-                first=stand.z>nest.Center.z?0:1;
-                monster.transform.SetPositionAndRotation(nest.AboveHole,facing);
-                monster.DenMotion("Idle");
-                fill=new GameObject("Orthopedics reflected light").AddComponent<Light>();
-                fill.transform.SetParent(nest.transform,false);
-                fill.range=4.6f;
-                fill.color=new Color(.73f,.85f,.89f);
-                land=Resources.Load<AudioClip>("WardAudio/SpiderLand");
-                hiss=Resources.Load<AudioClip>("WardAudio/SpiderAcid");
-                roar=Resources.Load<AudioClip>("WardAudio/SpiderRoar");
-                shove=Resources.Load<AudioClip>("WardAudio/SpiderImpact");
-                tour.sujinYelp=Resources.Load<Texture2D>("HororaArarak");
-            }
-            Vector3 P(float x,float y,float z)=>stand+side*x+Vector3.up*y+axis*z;
-            float E(float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,time));
-            internal void Tick(float dt){
-                float previous=time;
-                time+=dt;
-                bool At(float t)=>previous<t&&time>=t;
-                if(At(.31f))monster.DenMotion("Descend",1.04f);
-                if(At(1.45f)){
-                    tour.cues.PlayOneShot(land,.74f);
-                    nest.Burst(impact,.85f);
-                }
-                if(At(1.78f))monster.DenMotion("Idle");
-                if(At(2.98f))tour.cues.PlayOneShot(hiss,.79f);
-                if(At(4.55f))tour.opening.Begin(hero,ArrivalDialogue.Scene.SpiderPush);
-                if(At(5.81f)){
-                    monster.DenMotion("HitHeavy");
-                    tour.cues.PlayOneShot(shove,.68f);
-                }
-                if(At(6.52f)){
-                    tour.opening.Next();
-                    monster.DenMotion("Idle");
-                    tour.cues.PlayOneShot(roar,.83f);
-                }
-                if(At(8.1f)){
-                    monster.DenMotion("AttackWeb",1.25f);
-                }
-                if(At(9.54f))monster.DenMotion("AttackWeb",1.25f);
-                if(At(10.96f)){
-                    monster.DenMotion("Idle");
-                    tour.opening.Begin(hero,ArrivalDialogue.Scene.SpiderChallenge);
-                }
-                if(At(12.85f))tour.opening.Next();
-            }
-            internal void Pose(){
-                float fall=E(.34f,1.46f);
-                var root=monster.transform;
-                var pos=Vector3.Lerp(nest.AboveHole,impact,E(.91f,1.46f));
-                pos.y=Lerp(nest.AboveHole.y,impact.y,fall);
-                float push=E(5.78f,6.36f);
-                pos=Vector3.Lerp(pos,retreat,push)+Vector3.up*(.88f*push*(1-push));
-                Quaternion Aim(int index)=>Quaternion.LookRotation(Vector3.ProjectOnPlane(retreat-nest.Target(index),Vector3.up));
-                var rotation=Quaternion.Slerp(facing,Aim(first),E(7.91f,8.48f));
-                rotation=Quaternion.Slerp(rotation,Aim(1-first),E(9.39f,9.94f));
-                root.SetPositionAndRotation(pos,Quaternion.Slerp(rotation,facing,E(10.77f,11.32f)));
-                float hold=E(1.29f,1.91f)*(1-E(5.77f,6.11f));
-                monster.DenPose(hold,E(6.47f,6.88f)*(1-E(7.49f,8.04f)),time);
-                // Lift the head off the collar, then split the throat on the first vocal hit.
-                float stretch=E(6.4f,6.76f)*(1-E(7.66f,8.06f));
-                float open=E(6.52f,6.72f)*(1-E(7.56f,7.96f));
-                open*=.95f+.035f*Sin(29*time)+.015f*Sin(47*time);
-                throat.Pose(stretch,open);
-                reaction.SpiderBrace(time);
-                acid.Sample(monster.Mouth,stain,time-1.98f);
-                tour.yelpScale=E(3.65f,3.74f)*(1+.13f*Sin(PI*E(3.65f,3.88f)))*(1-E(4.33f,4.48f));
-                if(time<1.58f)nest.Tether(monster.SilkOrigin,1,1-E(1.05f,1.55f));
-                else if(time<1.9f)nest.StopShots();
-                if(time>=8.51f&&time<9.94f)nest.Cast(first,monster.SilkOrigin,time-8.51f);
-                if(time>=9.94f&&time<11.39f)nest.Cast(1-first,monster.SilkOrigin,time-9.94f);
-                CameraShot();
-            }
-            void Shot(Vector3 eye,Vector3 target,float lens,float roll=0,float power=2.5f){
-                var line=eye-target;
-                if(Physics.SphereCast(target,.105f,line.normalized,out var hit,line.magnitude,1,QueryTriggerInteraction.Ignore))
-                    eye=target+line.normalized*Max(.16f,hit.distance-.05f);
-                camera.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(target-eye)*Quaternion.Euler(0,0,roll));
-                camera.fieldOfView=lens;
-                fill.transform.position=Vector3.Lerp(eye,target,.3f)+Vector3.up*.4f;
-                fill.intensity=power;
-            }
-            void CameraShot(){
-                var face=monster.SpiderHead;
-                if(time<1.06f){
-                    Shot(P(.49f,1.22f,.18f),Vector3.Lerp(nest.Center+Vector3.up*3.85f,face,E(.41f,1.05f)),56-6*E(0,.58f),-4,5.6f);
-                }else if(time<2.13f){
-                    float kick=Sin(time*83)*E(1.41f,1.46f)*(1-E(1.46f,1.77f));
-                    Shot(P(2.54f,1.04f,-.39f),P(0,1.47f-.77f*E(1.08f,1.69f)+.056f*kick,.45f),54,3*kick,4);
-                }else if(time<2.83f){
-                    Shot(P(.72f,.66f,-.47f),monster.Mouth-Vector3.up*(.084f+.15f*E(2.51f,2.83f)),39,-4,1.04f);
-                }else if(time<3.57f){
-                    Shot(stain+side*.54f+Vector3.up*.31f+axis*.18f,stain+Vector3.up*.073f,41,0,.52f);
-                }else if(time<4.56f){
-                    Shot(tour.head.position+side*.85f+axis*.22f+Vector3.up*.52f,tour.head.position+Vector3.up*.076f,42,3,1.34f);
-                }else if(time<6.53f){
-                    float wide=E(5.43f,6.41f);
-                    Shot(P(1.96f+wide*1.47f,.67f+wide*.68f,-.22f),P(0,.59f+wide*.27f,.22f+wide*.96f),49+wide*7,-4+wide*7,3.7f+wide);
-                }else if(time<8.1f){
-                    float roar=E(6.52f,6.86f);
-                    var throatCenter=face-Vector3.up*(.049f*roar);
-                    Shot(throatCenter-axis*(1.29f-.46f*roar)+side*.11f+Vector3.up*.11f,throatCenter,44,roar*Sin(time*49)*.89f,1.27f);
-                }else if(time<10.98f){
-                    int i=time<9.54f?first:1-first;
-                    float start=i==first?8.51f:9.94f;
-                    var end=nest.Target(i);
-                    var focus=Vector3.Lerp(monster.SilkOrigin,end,E(start-.17f,start+.4f));
-                    var eye=Vector3.Lerp(retreat+Vector3.right*1.38f+Vector3.up*1.65f+Vector3.forward*(i==0?1:-1),
-                        end+new Vector3(2.67f,.19f,i==0?1.03f:-1.03f),E(start-.2f,start+.61f));
-                    Shot(eye,focus,61,0,4.1f);
-                }else{
-                    Shot(P(.72f,1.36f,1.18f),P(0,1.31f,0),42,0,1.63f);
-                }
-            }
-            internal void Dispose(){
-                if(tour.opening&&tour.opening.Active&&tour.opening.Current is ArrivalDialogue.Scene.SpiderPush or ArrivalDialogue.Scene.SpiderChallenge)
-                    tour.opening.Next();
-                tour.sujinYelp=null;
-                tour.yelpScale=0;
-                throat.Dispose();
-                acid.Dispose();
-                if(fill)Destroy(fill.gameObject);
-            }
-        }
+        static Vector3 FlatDirection(Vector3 delta)=>Vector3.ProjectOnPlane(delta,Vector3.up).normalized;
     }
 }

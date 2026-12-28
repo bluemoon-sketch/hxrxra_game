@@ -59,7 +59,7 @@ namespace Ponyeo {
             (d.transform.localPosition-new Vector3(x,.026f,z)).sqrMagnitude<.0025f);
 
         HospitalDoor[] ivHallDoors;
-        HospitalDoor treatmentDoor;
+        HospitalDoor treatmentDoor,orthoNorth,orthoSouth;
         bool BlockedByIV(HospitalDoor door){
             if(level!=1||door.Open||(defeatedUpper&(1<<(int)UpperKind.IV))!=0)return false;
             // The checkpoint is inside the dressing room. Always allow exiting
@@ -76,8 +76,10 @@ namespace Ponyeo {
             medicineDoor=ClinicDoor(-5.5f,35.5f);
             ChainDoor(medicineDoor,DoorId.MedicineChain);
             ChainDoor(ClinicDoor(-11.6f,35.5f),DoorId.PediatricChain,DoorId.Pediatrics);
-            clinicLocks.Add(ClinicDoor(8.5f,27.7f),DoorId.OrthoNorth);
-            clinicLocks.Add(ClinicDoor(8.5f,22.2f),DoorId.OrthoSouth);
+            orthoNorth=ClinicDoor(8.5f,27.7f);
+            orthoSouth=ClinicDoor(8.5f,22.2f);
+            clinicLocks.Add(orthoNorth,DoorId.OrthoNorth);
+            clinicLocks.Add(orthoSouth,DoorId.OrthoSouth);
             scopeHall=ClinicDoor(5,27.7f);
             scopeExit=ClinicDoor(-5,27.7f);
             clinicLocks.Add(scopeHall,DoorId.Endoscopy2Hall);
@@ -180,10 +182,11 @@ namespace Ponyeo {
                 progress.treatmentEntered=progress.bloodSafeOpen=progress.ponyeoBloodSample=true;
                 releasedDoors.Add(DoorId.Treatment2F);
             }
-            if(entry.Mode==EntryMode.ClearDressing){
+            if(entry.ClearedDressing){
                 progress.ponyeoRecordRead=progress.trialNumberMatched=true;
                 releasedDoors.UnionWith(new[]{DoorId.OrthoNorth,DoorId.OrthoSouth});
             }
+            if(entry.Mode==EntryMode.EnterOrthopedics)progress.orthopedicsEntry=DoorId.None;
             if(entry.FiguresCleared){
                 releasedDoors.UnionWith(new[]{DoorId.MedicineChain,DoorId.PediatricChain});
                 defeatedUpper|=ScopePatientBit;
@@ -201,9 +204,20 @@ namespace Ponyeo {
             bool northLanding=descending||dest!=0;
             var entry=northLanding?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f);
             if(Checkpoint.ReachedDressing(checkpoint)){
-                if(checkpoint==Checkpoint.DressingCleared)StageDressingWatcher();
+                if(checkpoint is Checkpoint.DressingCleared or Checkpoint.Orthopedics){
+                    dressingNorth.Swing(1,DressingExitSide);
+                    if(checkpoint==Checkpoint.Orthopedics)internist.gameObject.SetActive(false);
+                    else{
+                        StageDressingWatcher();
+                        ResumeDressingChase();
+                    }
+                }
                 else SealDressingRoom();
-                if(checkpoint==Checkpoint.Treatment){
+                if(checkpoint==Checkpoint.Orthopedics){
+                    var door=progress.orthopedicsEntry==DoorId.OrthoSouth?orthoSouth:orthoNorth;
+                    if(progress.orthopedicsEntry!=DoorId.None)door.Swing(1,-Mathf.Sign(door.transform.forward.x));
+                    entry=door.transform.position+Vector3.right*1.05f;
+                }else if(checkpoint==Checkpoint.Treatment){
                     bool escaped=progress.trialNumberMatched&&HasOrthoKey;
                     if(!escaped)treatmentDoor.Swing(1,-Mathf.Sign(treatmentDoor.transform.forward.x));
                     entry=escaped?treatmentStand:treatmentDoor.transform.position+Vector3.right*1.05f;
@@ -242,8 +256,8 @@ namespace Ponyeo {
                 entry=new Vector3(door.transform.position.x,.03f,door.transform.position.z+1.1f);
             }
             player.Teleport(entry);
-            if(checkpoint is Checkpoint.BloodDrawKey or Checkpoint.Treatment){
-                player.yaw=checkpoint==Checkpoint.Treatment?90:96;
+            if(checkpoint is Checkpoint.BloodDrawKey or Checkpoint.Treatment or Checkpoint.Orthopedics){
+                player.yaw=checkpoint==Checkpoint.BloodDrawKey?96:90;
                 player.transform.rotation=Quaternion.Euler(0,player.yaw,0);
             }
             if(checkpoint is Checkpoint.DressingBlocked or Checkpoint.DressingCleared)player.pitch=6;

@@ -23,7 +23,7 @@ namespace Ponyeo {
             internist=actor.AddComponent<WatcherDoctor>();
             watcherSkin=actor.GetComponent<SkinnedMeshRenderer>();
             internist.Bind(this,DoorAt(0,18.5f),scopeTwo,scopeHall,
-                neuroDoor,thoracicDoor,DoorAt(-8.5f,24),DoorAt(-8.5f,17.9f),scopeOne,scopeExit);
+                neuroDoor,thoracicDoor,DoorAt(-8.5f,24),DoorAt(-8.5f,17.9f),scopeOne,scopeExit,dressingNorth);
         }
 
 #if !HORORA_DEMO
@@ -493,8 +493,18 @@ namespace Ponyeo {
         // Each zone except West has one entrance, stored at gates[zone-1].
         // The larger zone number identifies the door on either side of each branch.
         const int Outside=-1,West=0,Recovery=1,Scope=2,East=3,Neurology=4,Thoracic=5,Ultrasound=6,Fluoroscopy=7;
-        const int FirstScope=8,CTHall=9;
+        const int FirstScope=8,CTHall=9,Dressing=10;
         const float ImagingThreshold=-8.5f;
+
+        Rect dressingRoom,orthopedics,doctorExclusion;
+        bool reachedOrthopedics;
+        internal void PursueToOrthopedics(Rect dressing,Rect destination){
+            dressingRoom=dressing;
+            orthopedics=destination;
+            // Keep the whole capsule outside even if pushed toward the open door.
+            doctorExclusion=Rect.MinMaxRect(destination.xMin-Radius,destination.yMin-Radius,
+                destination.xMax+Radius,destination.yMax+Radius);
+        }
 
         static int NextZone(int from,int to){
             if(from==CTHall)return FirstScope;
@@ -503,8 +513,8 @@ namespace Ponyeo {
                 if(from==Recovery)return FirstScope;
                 to=Recovery;
             }
-            if(from==Ultrasound||from==Fluoroscopy)return West;
-            if(to==Ultrasound||to==Fluoroscopy){
+            if(from==Ultrasound||from==Fluoroscopy||from==Dressing)return West;
+            if(to==Ultrasound||to==Fluoroscopy||to==Dressing){
                 if(from==West)return to;
                 to=West;
             }
@@ -515,6 +525,7 @@ namespace Ponyeo {
 
         int Zone(Vector3 p){
             float x=p.x,z=p.z;
+            if(dressingRoom.Contains(new Vector2(x,z)))return Dressing;
             if(tour.ScopeReturnChase){
                 if(x>=-5&&x<0&&z>=24.5f&&z<31.8f)return FirstScope;
                 if(x>=-8.5f&&x< -5&&z>=25.45f&&z<31.8f)return CTHall;
@@ -532,7 +543,7 @@ namespace Ponyeo {
         }
 
         // Keep the entire navigation capsule in the corridor, including during a shove.
-        bool CanStand(Vector3 p)=>Zone(p)!=Outside;
+        bool CanStand(Vector3 p)=>Zone(p)!=Outside&&!doctorExclusion.Contains(new Vector2(p.x,p.z));
 
         bool Visible(Camera cam){
             bool Seen(Vector3 p){
@@ -594,8 +605,13 @@ namespace Ponyeo {
             var delta=tour.player.transform.position-frame.position;
             delta.y=0;
             delta-=frame.right*Mathf.Clamp(Vector3.Dot(delta,frame.right),-door.span*.5f,door.span*.5f);
+            // Only 3.5 m separate the last two doors. Allow pursuit once Horora
+            // has cleared the swinging leaf, before she enters Orthopedics.
+            float clearance=DoorClearance;
+            if(orthopedics.width>0&&door==gates[East-1]&&Zone(tour.player.transform.position)==East)
+                clearance=door.span/door.hinges.Length+playerBody.radius+playerBody.skinWidth+.15f;
             if(door==tour.PlayerDoor||door.Open||door.OpeningByMonster||door.Sealed||!door.isActiveAndEnabled||
-                delta.sqrMagnitude<DoorClearance*DoorClearance||
+                delta.sqrMagnitude<clearance*clearance||
                 (door!=gates[Scope-1]&&!tour.CanMonsterOpen(door))){
                 waitingDoor=null;
                 return false;
@@ -654,11 +670,11 @@ namespace Ponyeo {
             head.rotation=Quaternion.AngleAxis(-13*tucked,transform.up)*gaze;
             var elbow=rightHand.parent;
             var shoulder=elbow.parent;
-            // Lower the listening hand alongside the coat. Let the wrist follow
-            // the forearm so the cuff doesn't twist against the turning chest.
-            shoulder.localRotation=Quaternion.Slerp(shoulder.localRotation,Quaternion.Euler(46,-20,-22),tucked);
-            elbow.localRotation=Quaternion.Slerp(elbow.localRotation,Quaternion.Euler(36,-7,2),tucked);
-            rightHand.localRotation=Quaternion.Slerp(rightHand.localRotation,Quaternion.Euler(-9,0,0),tucked);
+            // The bind pose already bends the elbow. Keep the upper sleeve close
+            // to its bind axis and let the stethoscope hang vertically as the chest rolls.
+            shoulder.localRotation=Quaternion.Slerp(shoulder.localRotation,Quaternion.Euler(6,-12,-14),tucked);
+            elbow.localRotation=Quaternion.Slerp(elbow.localRotation,Quaternion.Euler(13,-4,2),tucked);
+            rightHand.rotation=Quaternion.Slerp(rightHand.rotation,basis,tucked);
         }
 
         // A swinging leaf or player shove can reach a previously frozen pose.
@@ -766,7 +782,7 @@ namespace Ponyeo {
         }
 
         internal bool CanPush(){
-            if(!isActiveAndEnabled||attacking||tour.WatcherHeld||tour.player.TurningBack||tour.player.hp<=0)return false;
+            if(!isActiveAndEnabled||reachedOrthopedics||attacking||tour.WatcherHeld||tour.player.TurningBack||tour.player.hp<=0)return false;
             var p=tour.player;
             var start=p.transform.position;
             var delta=transform.position-start;
@@ -895,6 +911,13 @@ namespace Ponyeo {
                 p.flashlight.transform.SetPositionAndRotation(p.torchLens.position,Quaternion.LookRotation(direction));
             }
             var pos=p.transform.position;
+            if(tour.level==1&&orthopedics.Contains(new Vector2(pos.x,pos.z)))reachedOrthopedics=true;
+            if(reachedOrthopedics){
+                // The chase ends on entry. Don't pop out of view if she's looking back.
+                Hold();
+                if(!Visible(p.view))gameObject.SetActive(false);
+                return;
+            }
             int to=Zone(pos);
             if(tour.level!=1||!tour.Entered||tour.WatcherHeld||tour.BlockMonsters||tour.Hidden||Time.deltaTime<=0||p.hp<=0||to==Outside){
                 Hold();return;

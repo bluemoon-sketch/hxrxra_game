@@ -232,6 +232,10 @@ namespace Ponyeo {
             }
             VoiceFrame(dt);
             if(dt<=0||wardenEscaping||holdingHorora)return;
+            if(upperKind==UpperKind.Surgeon&&OutsideTheatre()){
+                PatrolTheatre(dt);
+                return;
+            }
             if(forceGrab&&!tour.BlockMonsters&&!tour.Hidden&&tour.player.hp>0){
                 BeginSurgeonHold(true);
                 return;
@@ -396,9 +400,12 @@ namespace Ponyeo {
             speed*=pace;
             float alignment=Mathf.Clamp01(Vector3.Dot(transform.forward,step.normalized));
             var start=transform.position;
-            body.Move(Vector3.ClampMagnitude(step,speed*alignment*dt)+Vector3.down*(2*dt));
+            var motion=Vector3.ClampMagnitude(step,speed*alignment*dt)+Vector3.down*(2*dt);
+            if(upperKind==UpperKind.Surgeon)MoveInTheatre(motion);
+            else body.Move(motion);
             float rate=Flat(transform.position-start).magnitude/(speed*dt);
             if(rate<.12f)Play("Idle");
+            else if(upperKind==UpperKind.Surgeon)MoveSurgeonFeet(speed*rate);
             else if(Upper&&RegularPatient)WalkPatient(speed*rate);
             else{
                 string gait=ducking?"DuckWalk":running&&!Upper?"Run":"Walk";

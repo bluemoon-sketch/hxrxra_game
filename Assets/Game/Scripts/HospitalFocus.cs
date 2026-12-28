@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         enum FocusKind { None, Board, Neuro, Chip, Pawn, Map, Badge, GuardKey, PediatricKey, CrawlerReward, ExamKey, Lab, Medicine,
-            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push, MusicBox, RoomMark, Mannequins, MedicineFigure, Elevator, Wallet, ScopeBarricade, LungBooth, BloodSamples, TrialComputer, DressingBarricade }
+            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push, MusicBox, RoomMark, Mannequins, MedicineFigure, Elevator, Wallet, ScopeBarricade, LungBooth, BloodSamples, TrialComputer, DressingBarricade, Suhyeon }
 
         struct Focus {
             public FocusKind kind;
@@ -212,6 +212,7 @@ namespace Ponyeo {
             FindDoors(false);
             if(BlockInput){focus=default;showAim=false;return;}
             FindRoomMark();
+            FindSuhyeon();
             if(level==1&&watcherAwake&&internist&&internist.CanPush()){
                 focus=new Focus{kind=FocusKind.Push,root=internist.transform,mesh=watcherSkin};
                 showAim=true;
@@ -231,6 +232,7 @@ namespace Ponyeo {
                 case FocusKind.BloodSamples: InspectBloodSamples();break;
                 case FocusKind.TrialComputer: OpenTrialComputer();break;
                 case FocusKind.Push: StartCoroutine(PushWatcher());break;
+                case FocusKind.Suhyeon: StartCoroutine(DecideSuhyeon());break;
                 case FocusKind.RoomMark: StartCoroutine(SketchRoomMark(focus.index));break;
                 case FocusKind.Board: OpenBoard();break;
                 case FocusKind.Neuro: BeginChoice(neuroTarget);break;

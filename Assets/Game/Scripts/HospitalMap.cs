@@ -513,6 +513,12 @@ namespace Ponyeo {
         };
 
         static string LobbyName(int floor)=>floor==0?"외래 대기":"병동 로비";
+        internal Rect ClinicBoundsAt(Vector2 point){
+            int index=ClinicRoomIndex(point);
+            if(index==clinics.rooms.Length)throw new System.InvalidOperationException($"No clinic room at {point}");
+            var room=clinics.rooms[index];
+            return Rect.MinMaxRect(room.left,room.bottom,room.right,room.top);
+        }
         // The index after the last room denotes the connected corridor.
         int ClinicRoomIndex(Vector2 point){
             clinics??=JsonUtility.FromJson<ClinicPlan>(outpatientPlan.text);
@@ -694,7 +700,7 @@ namespace Ponyeo {
         };
         int mapIntroLine=-1;
         bool ShowingMapIntro=>(mapOpen||inventoryMapOpen)&&mapIntroLine>=0;
-        bool MapEventActive=>forcedClinicMap||ShowingMapIntro||dressingLine>=0||sketch!=null||matching!=null;
+        bool MapEventActive=>orthoMap||forcedClinicMap||ShowingMapIntro||dressingLine>=0||sketch!=null||matching!=null;
         Rect mapCloseButton;
 
         bool forcedClinicMap;
@@ -712,7 +718,7 @@ namespace Ponyeo {
             if(!CanViewMap)return;
             mapIntroLine=-1;
             if(!forcedClinicMap&&DressingRoutePending&&!CTGlass.InRoom(player.transform.position)){
-                BeginDressingRoute(automatic);
+                StartCoroutine(BeginDressingRoute(automatic));
             }else if(level==1&&!progress.secondFloorMapOpened){
                 mapIntroLine=0;
             }else if(CanMatchNumbers){
@@ -752,7 +758,7 @@ namespace Ponyeo {
             bool drawingOnly=sketch!=null&&matching==null;
             GUI.DrawTexture(drawingOnly?new Rect(0,0,Screen.width,Screen.height):uiBounds,Texture2D.whiteTexture);
             GUI.color=Color.white;
-            bool speaking=matching!=null||ShowingMapIntro||dressingLine>0||dressingLine==0&&DressingLineTime>=0;
+            bool speaking=orthoMap||matching!=null||ShowingMapIntro||dressingLine>0||dressingLine==0&&DressingLineTime>=0;
             // The moving phone passes behind the text while sliding into place.
             if(matching!=null&&matching.lift>0)DrawMapPhone(matching.lift);
             if(speaking)opening.DrawMapShade(uiBounds);
@@ -813,7 +819,7 @@ namespace Ponyeo {
                 Place(level==0?"↑ 2층":level==2?"↓ 2층  ↑ 4층":"↓ 3층",PlanPoint(1,40),teal,116);
                 if(level==0)Print("정문",new Vector2(564,1301),29,rust);
             }
-            if(dressingLine>=0)DrawDressingRoute(start,scale);
+            if(orthoMap||dressingLine>=0)DrawDressingRoute(start,scale);
             DrawMapNotes(start,scale,here);
             if(!outside){
                 var look=floors[level].transform.InverseTransformDirection(player.view.transform.forward);
@@ -827,7 +833,9 @@ namespace Ponyeo {
             if(matching!=null)DrawNumberMatch();
             else if(sketch==null){
                 if(!MapEventActive)DrawLocationLegend(mapCloseButton,outside);
-                if(dressingLine>=0&&DressingLineTime>=0){
+                if(orthoMap){
+                    opening.DrawMapCaption(this,"으음... 여기서 나가면 곧바로 엘리베이터야.",ArrivalDialogue.Serious,false);
+                }else if(dressingLine>=0&&DressingLineTime>=0){
                     var line=dressingLines[dressingLine];
                     opening.DrawMapCaption(this,line.text,line.face,true);
                 }else if(ShowingMapIntro)opening.DrawMapCaption(this,GameText.Get(secondFloorIntro[mapIntroLine]),mapIntroLine==0?ArrivalDialogue.Smile:ArrivalDialogue.Serious,true);

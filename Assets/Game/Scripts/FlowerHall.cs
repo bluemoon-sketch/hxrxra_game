@@ -74,7 +74,7 @@ namespace Ponyeo {
             GameObject hall=null;
             try{
                 FigureLights(false);
-                yield return WaitForTorch();
+                yield return WaitForTorch(autoLight:true);
                 hall=BuildFlowerCorridor();
                 beam.intensity=power*.55f;
                 var scareChord=Resources.Load<AudioClip>("Foley/FlowerScare");
@@ -138,7 +138,7 @@ namespace Ponyeo {
                 // Teleport and camera placement both restore the player layer. Black it out last.
                 FigureLights(false);
                 HangFarewell();
-                yield return WaitForTorch();
+                yield return WaitForTorch(autoLight:true);
 
                 ctDrop.gameObject.SetActive(true);
                 player.SetPlayerVisible(false);

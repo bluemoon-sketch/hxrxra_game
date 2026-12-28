@@ -8,6 +8,7 @@ namespace Ponyeo {
         // Centre and outward normal of the torn gauze at rest height 2.02 m.
         static readonly Vector3 Exit=new(.031f,-.17f,.111f);
         static readonly Vector3 Outward=new Vector3(.22f,-.66f,1).normalized;
+        static readonly int Flow=Shader.PropertyToID("_Flow");
         readonly Vector3[] vertices=new Vector3[Count];
         readonly Vector3[] normals=new Vector3[Count];
         readonly Vector4[] tangents=new Vector4[Count];
@@ -15,6 +16,9 @@ namespace Ponyeo {
         readonly GameObject root;
         readonly Mesh mesh;
         readonly Material flesh,maw,slime;
+        readonly float[] nextDrip={2.03f,2.25f,2.45f};
+        readonly Vector3[] previous=new Vector3[3];
+        SurgeonDrops drops;
 
         public SurgeonSucker(Transform head){
             root=new GameObject("Suction proboscis");
@@ -103,10 +107,11 @@ namespace Ponyeo {
             tris[i+3]=b;tris[i+4]=b+step;tris[i+5]=a+step;
         }
 
-        public void Pose(Vector3 target,Vector3 camera,float t,float gape,float bite,float drop){
-            float open=Mathf.SmoothStep(0,1,(t-.36f)/.46f)*(1-drop);
+        public void Pose(Vector3 target,Vector3 camera,float t,float extension,float gape,float bite,float drop){
+            float open=extension*(1-drop);
             root.SetActive(open>.01f);
             if(!root.activeSelf)return;
+            slime.SetVector(Flow,new Vector4(t,open,0,0));
             Vector3 reach=root.transform.InverseTransformPoint(target);
             var eye=root.transform.InverseTransformPoint(camera);
             var down=root.transform.InverseTransformDirection(Vector3.down);
@@ -184,12 +189,27 @@ namespace Ponyeo {
                     if(Vector3.Dot(vertices[row+j]-vertices[low],down)>0)low=row+j;
                 return vertices[low]-down*.002f;
             }
-            for(int i=0;i<3;i++){
+            for(int i=0;i<nextDrip.Length;i++){
                 var p=Underside(i==2?Segments+3:19+19*i);
-                float stretch=.5f+.5f*Mathf.Sin(5*t+4*i);
-                var drip=down*(.026f+i*.009f+(.03f+.02f*i)*stretch)
-                    -Outward*(.012f*Mathf.Sin(8*t+i)+.033f*bite);
-                Strand(i+2,p,p+drip*open,down,eye,open,0);
+                float period=i==0?.73f:i==1?.89f:.62f;
+                float phase=Mathf.Clamp01(1-(nextDrip[i]-t)/period);
+                var lag=Outward*(.012f*Mathf.Sin(8*t+i)+.033f*bite);
+                float threadLength=.054f+.015f*i;
+                var anchor=root.transform.TransformPoint(p);
+                if(t>=nextDrip[i]&&open>.92f&&drop==0){
+                    if(!drops)drops=new GameObject("Surgeon mucus drops").AddComponent<SurgeonDrops>();
+                    var motion=(anchor-previous[i])/Mathf.Max(.001f,Time.deltaTime);
+                    var beadOffset=down*(.014f+threadLength)-lag;
+                    drops.Emit(root.transform.TransformPoint(p+beadOffset*(.88f*open)),motion);
+                    nextDrip[i]=t+period;
+                    phase=0;
+                }
+                previous[i]=anchor;
+                // The thin thread recoils after its bead separates.
+                float recoil=1-Mathf.SmoothStep(0,1,phase/.14f);
+                float stretch=phase*phase+.63f*recoil;
+                var thread=down*(.014f+threadLength*stretch)-lag*(phase+.7f*recoil);
+                Strand(i+2,p,p+thread*open,down,eye,open,0,phase);
             }
             // Share the shading frame across the duplicated UV seam.
             for(int i=0;i<=Lip;i++){
@@ -231,7 +251,7 @@ namespace Ponyeo {
                 }
             }
         }
-        void Strand(int n,Vector3 from,Vector3 to,Vector3 down,Vector3 eye,float open,float sag){
+        void Strand(int n,Vector3 from,Vector3 to,Vector3 down,Vector3 eye,float open,float sag,float phase=1){
             var side=Vector3.Cross(to-from,eye-from).normalized;
             for(int i=0;i<=Steps;i++){
                 float u=i/(float)Steps;
@@ -241,7 +261,8 @@ namespace Ponyeo {
                 if(sag>0)width+=.006f*Mathf.Pow(u,6);
                 else {
                     float bead=(u-.88f)/.12f;
-                    width=(width+.0048f*Mathf.Sqrt(Mathf.Clamp01(1-bead*bead)))*(i==Steps?0:1);
+                    float growth=Mathf.SmoothStep(0,1,phase);
+                    width=(width*(1-.42f*growth*u)+.006f*growth*Mathf.Sqrt(Mathf.Clamp01(1-bead*bead)))*(i==Steps?0:1);
                 }
                 int k=Surface+2*(n*(Steps+1)+i);
                 vertices[k]=p-side*(open*width);

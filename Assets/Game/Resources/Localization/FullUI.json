@@ -2749,6 +2749,18 @@
    "zhHant": "擊敗看守後"
   },
   {
+   "id": "view.hospitalMenu.orthopedics_entry",
+   "ko": "정형외과  ·  진입 직후",
+   "en": "Orthopedics · Just entered",
+   "fr": "Orthopédie · Après l’entrée",
+   "it": "Ortopedia · Subito dopo l’ingresso",
+   "de": "Orthopädie · Nach Betreten",
+   "esES": "Traumatología · Nada más entrar",
+   "ja": "整形外科 · 入室直後",
+   "zhHans": "骨科 · 刚进入",
+   "zhHant": "骨科 · 剛進入"
+  },
+  {
    "id": "view.hospitalMenu.treatment_entry",
    "ko": "처치실  ·  진입 직후",
    "en": "Treatment · Just entered",

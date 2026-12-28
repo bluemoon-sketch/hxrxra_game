@@ -9,7 +9,10 @@ namespace Ponyeo {
         internal bool Upper=>upperKind!=UpperKind.None;
         internal bool Doctor=>upperKind is UpperKind.Surgeon or UpperKind.Internist;
         internal bool UpperBoss=>Doctor||upperKind==UpperKind.Spider;
-        internal int HealthDivisions=>Upper?maxHP:PatientKnockdownHits;
+        // Fifths of a hit preserve the exact 6:5 ratio even with a 52-hit Warden.
+        internal const int SurgeonHitCost=5,SurgeonHealth=WardenEscapeHits*6;
+        internal float BossDivisions=>upperKind==UpperKind.Surgeon?maxHP/(float)SurgeonHitCost:maxHP;
+        internal int HealthDivisions=>Upper?Mathf.CeilToInt(BossDivisions):PatientKnockdownHits;
         float ChaseSpeed=>upperKind switch {
             UpperKind.Surgeon=>2.24f, UpperKind.Spider=>3.18f,
             UpperKind.Oxygen when ChargingFromBed=>BreakoutSpeed,
@@ -111,6 +114,7 @@ namespace Ponyeo {
             waypoint=moveIndex=0;
             surgeonChain=null;
             nextCharge=nextCounter=nextHunt=nextBottle=0;
+            rushNextAtRange=false;
             halfGrabUsed=forceGrab=holdingHorora=false;
             nextRetch=0;
             retchBed=null;
@@ -129,6 +133,7 @@ namespace Ponyeo {
             upperKind==UpperKind.Oxygen&&tour&&tour.FreedOxygen(this));
         bool HasPatientFall=>upperKind is UpperKind.Oxygen or UpperKind.IV;
         void UpperHit(int units,int damage,bool flinch){
+            if(upperKind==UpperKind.Surgeon)units*=SurgeonHitCost;
             HP=Mathf.Max(0,HP-units);
             if(upperKind==UpperKind.Surgeon&&!halfGrabUsed&&HP<=maxHP/2){
                 HP=Mathf.Max(1,HP);
@@ -146,9 +151,14 @@ namespace Ponyeo {
             if(strokes!=null)foreach(var stroke in strokes)stroke.Hide();
             StopPounding();
             if(HP==0){
+                ReleaseSurgeonFX();
                 if(upperKind==UpperKind.Surgeon)CancelBottle();
                 if(!FatalUpper){KnockDown();return;}
-                if(nest){StopSpider();nest.Dissolve();}
+                if(nest){
+                    StopSpider();
+                    nest.Dissolve();
+                    if(tour.mentionedFlyer)tour.fallenSuhyeon=this;
+                }
                 tour.MarkDefeated(upperKind);
                 if(upperKind==UpperKind.Oxygen)tour.DefeatOxygen();
                 ClearDoors();
@@ -172,6 +182,10 @@ namespace Ponyeo {
         }
         void CollapseUpper(){
             collapse+=Time.deltaTime;
+            if(upperKind==UpperKind.Spider){
+                FoldSpider();
+                return;
+            }
             if(HasPatientFall){
                 BurnAfterFall(clips["Fall"].length);
                 return;
@@ -295,8 +309,23 @@ namespace Ponyeo {
             }
             float distance=delta.magnitude;
             if(nest&&TryVolley(visible,delta,distance))return;
-            if(upperKind==UpperKind.Surgeon&&visible){
+            if(upperKind==UpperKind.Surgeon&&(visible||Pursuing)){
+                if(SurgeonPathBlocked(delta)){
+                    var target=tour.player.transform.position;
+                    if(cooldown<=0&&Clear(target,1.66f)&&tour.SoundPathOpen(transform.position)&&
+                       SurgeonBottle.CanLob(transform.position,target)){
+                        Turn(delta,dt);
+                        if(!TryBottle(delta,true))Play("Idle");
+                    }else FollowRoute(dt);
+                    return;
+                }
+                if(!visible){FollowRoute(dt);return;}
+                // Beyond seven metres alternate throws and long rushes on the
+                // shared recovery timer. Resume pathfinding for blocked sightlines.
+                bool far=distance>SurgeonFarRange&&Clear(tour.player.transform.position,.73f);
+                if(far)Turn(delta,dt);
                 if(TryBottle(delta)||TrySurgeonCombo(delta))return;
+                if(far){Play("Idle");return;}
             }
             var next=Moves[moveIndex];
             if(upperKind==UpperKind.IV)next=drip[!retchBed&&distance<=drip[0].reach?0:1];
@@ -338,8 +367,10 @@ namespace Ponyeo {
             }else if(strike.clip=="AttackIV"){
                 contact=p.IVShove(transform.position,contactSound,strike.damage);
                 if(contact)backDirection=-d.normalized;
-            }else if(p.UpperImpact(this,contactSound,strike.damage)
-                &&upperKind is UpperKind.Oxygen or UpperKind.Cast)PatientImpactFX(target);
+            }else if(p.UpperImpact(this,contactSound,strike.damage)){
+                if(upperKind is UpperKind.Oxygen or UpperKind.Cast)PatientImpactFX(target);
+                else if(upperKind==UpperKind.Surgeon)SurgeonHitFX(target);
+            }
         }
     }
 

@@ -3,7 +3,7 @@ Shader "Horora/Character" {
         [MainTexture] _BaseMap("Texture", 2D) = "white" {}
         [MainColor] _BaseColor("Tint", Color) = (1,1,1,1)
         [NoScaleOffset] _FaceMap("Face light thresholds", 2D) = "black" {}
-        [NoScaleOffset] _Silk("Lock pigment, glint and roll (UV5)", 2D) = "gray" {}
+        [NoScaleOffset] _Silk("Hair pigment, glint and strokes (UV3)", 2D) = "gray" {}
         [NoScaleOffset] _RosePaint("Hand-painted hair (UV3)", 2D) = "black" {}
         [NoScaleOffset] _StrandMap("Hair and ear detail (UV2)", 2D) = "black" {}
         [NoScaleOffset] _PortraitDetail("Eyes and fringe shadow", 2D) = "black" {}
@@ -29,6 +29,254 @@ Shader "Horora/Character" {
         #include "HororaFade.hlsl"
         #define HORORA_SOFT_CHEEKS 1
         #include "../ActorToon.hlsl"
+
+        // Keep all draw passes on the same two UV sets. UV5 may be remapped
+        // by skinning when an outfit renderer is re-enabled within a frame.
+        float3 HairFlow(float2 atlas, float2 edge) {
+            float2 tile = floor(4*float2(atlas.x, 1-atlas.y));
+            return edge.x <= -1 && edge.y >= 1
+                ? float3(tile.x + 4*tile.y + .25, edge.y, frac(4*atlas.x)) : float3(0,0,0);
+        }
+
+        float RollBunch(float across,float t) {
+            float press = saturate((.735-across)*1.68);
+            return .034*press*(1-smoothstep(.29,.465,t))*smoothstep(.043,.162,t)
+                + .014*smoothstep(.30,.43,t)*(1-smoothstep(.44,.53,t));
+        }
+
+        // Silhouette corrections for the five painted views. Evaluate independently
+        // per camera (including mirrors). Only marked hair vertices move.
+        float3 StyleHair(float3 p,float3 flow,float2 edgeData,out float2 glint) {
+            glint = 0;
+            UNITY_BRANCH if (flow.y >= 1) {
+                // Live skins render in root bone space, model previews can use the
+                // exported centimetre frame with Z up instead.
+                bool imported = length(TransformObjectToWorldDir(float3(0,0,1),false)) > 10;
+                float3 up = imported ? float3(0,0,.0144) : float3(0,1.44,0);
+                float3 dir = TransformWorldToObjectDir(GetWorldSpaceNormalizeViewDir(TransformObjectToWorld(up)));
+                float forward = imported ? -dir.y : dir.z;
+                float q = 2*dir.x*saturate(forward);
+                float quarter = q*q;
+                float profile = saturate(dir.x*dir.x-forward*forward);
+                float t = frac(flow.y);
+                float farSide = saturate(-sign(p.x)*dir.x*2)*quarter;
+                // Keep the far brow covered. Roll the temple in below the eyes.
+                float h = imported ? p.z*100 : p.y;
+                float tuck = farSide*(1-smoothstep(1.407,1.473,h));
+                float2 offset = 0;
+                float drop = 0;
+                float nearSide = quarter-farSide;
+                float right = saturate(dir.x*2);
+                glint.y = quarter;
+                glint.x = flow.y<2 ? quarter*right : nearSide;
+                float side = sign(p.x);
+                float high = smoothstep(.06,.32,imported ? dir.z : dir.y);
+                float low = smoothstep(.28,.91,t);
+                // 4 = long tails, 3 = ear locks, 2 = cheek layers, 1 = fringe.
+                if (flow.y>=4 && flow.y<5) {
+                    float sweep = smoothstep(.105,.39,t)*(1-smoothstep(.41,.525,t));
+                    offset.y = .057*quarter*sweep;
+                    offset.x = .009*side*saturate(forward)*saturate(forward)*(1-quarter)*sweep;
+                    float root = smoothstep(.02,.18,t);
+                    float crown = root*(1-smoothstep(.21,.39,t));
+                    float lower = smoothstep(.25,.40,t)*(1-smoothstep(.43,.53,t));
+                    offset.x -= side*nearSide*(.022*crown-.006*lower+.015*(1-root));
+                    offset.y += nearSide*(.008*crown-.006*lower+.01*(1-root));
+                    offset.y -= farSide*.015*crown;
+                    offset.y += farSide*.023*lower;
+                    offset.y -= farSide*.061*smoothstep(.13,.31,t)*(1-smoothstep(.32,.49,t));
+                    float across = frac(-edgeData.x)*2;
+                    float roll = RollBunch(across,t);
+                    // Unpack the transverse brush position from the main lock.
+                    // Convert its lateral shift (metres) to the 330-unit paint span.
+                    glint.y = (across*560 - 150 + 2935.2*roll)/330;
+                    float pull = roll + .006*lower*smoothstep(.50,.72,across);
+                    offset.x -= side*nearSide*pull;
+                    offset.y += nearSide*pull;
+                    // At high elevation wrap the far root over the upper edge of the tie.
+                    float wrap = farSide*high*(1-smoothstep(.065,.218,t));
+                    offset.y += .044*wrap;
+                    offset.x -= side*.009*wrap;
+                    drop += nearSide*(.004-.006*smoothstep(.11,.32,across))*(1-smoothstep(.13,.22,t));
+                } else if (flow.y>=3 && flow.y<4 && flow.x<5) {
+                    offset.x -= side*nearSide*.014*low;
+                    drop += nearSide*.019*low;
+                } else if (flow.y>=2 && flow.y<3 && flow.x<10) {
+                    float edge = smoothstep(.42,.96,t);
+                    offset.y = -(.012*profile+.013*tuck)*edge;
+                    offset.x = side*(.0041*quarter-.021*tuck)*edge;
+                    float sweep = smoothstep(.48,.86,t);
+                    float curl = smoothstep(.74,.99,t);
+                    float blade = flow.x>=7 && flow.x<8 ? 1 : 0;
+                    offset.x += side*(nearSide*(-.013*sweep-.001*curl-.004*smoothstep(.16,.54,t)*(1-smoothstep(.57,.94,t))) + farSide*(.029*sweep-.014*curl));
+                    offset.y += nearSide*(.001*sweep - .003*curl) + farSide*(.026*sweep-.008*curl);
+                    drop += nearSide*(.008-.002*blade)*sweep;
+                } else if (flow.y>=1 && flow.y<2) {
+                    offset.y = -.0046*quarter*smoothstep(.32,.92,t);
+                    if (flow.x>=1 && flow.x<3) {
+                        float brow = smoothstep(1.43,1.48,h)*(1-smoothstep(1.50,1.56,h));
+                        offset.y += (.006+.016*profile)*farSide*brow;
+                    }
+                    if (flow.x>=2 && flow.x<3)
+                        offset.y -= (.021*profile+.012*tuck-.005*farSide)*smoothstep(.38,.83,t);
+                    if (flow.x<1 || flow.x>10) {
+                        float arc = .010*low-.005*smoothstep(.60,.98,t);
+                        offset.y -= quarter*arc;
+                        offset.x += dir.x*quarter*(.012*low-.009*smoothstep(.59,.94,t));
+                        drop += (.003-.009*dir.x)*quarter*low;
+                    } else if (flow.x<2) {
+                        float tip = smoothstep(.54,.97,t);
+                        offset.x += side*nearSide*(.022*smoothstep(.11,.63,t)-.006*tip);
+                        offset.y += .004*farSide*low;
+                        drop += quarter*(.007*low-.010*tip);
+                    } else if (flow.x<3) {
+                        offset.x += side*(-nearSide*.020*smoothstep(.10,.72,t)+farSide*.010*low);
+                        offset.y += farSide*.011*smoothstep(.58,.96,t);
+                        offset.y -= nearSide*.026*smoothstep(.14,.75,t);
+                    } else {
+                        offset.x += side*nearSide*(.008*low+.004*smoothstep(.72,.97,t));
+                        offset.y -= .001*quarter*low;
+                        drop += .006*quarter*low;
+                    }
+                }
+                // Use the painted cross-section to narrow the projected locks
+                // in three-quarter views. Fade out at the roots and tips.
+                if (flow.y<3 && flow.x<11) {
+                    float u = (flow.z-.5)*(2.0/.974); // 1.3% padding on either side.
+                    float band = smoothstep(.22,.48,t)*(1-smoothstep(.64,.985,t));
+                    float tip = smoothstep(.71,.98,t);
+                    float shift = 0;
+                    float2 viewAxis = float2(dir.x,forward)*1.4142;
+                    if (flow.y>=2) {
+                        float away = farSide*.005*smoothstep(.47,.72,t)*(1-smoothstep(.72,.97,t));
+                        offset.x -= side*away;
+                        offset.y -= away;
+                        drop -= .005*farSide*tip;
+                        float arc = smoothstep(.24,.67,t)*(1-smoothstep(.67,.94,t));
+                        if (flow.x>=7 && flow.x<8) {
+                            shift = nearSide*(.0031*arc-.0046*u*band-.003*tip);
+                        } else if (flow.x>=6 && flow.x<7) {
+                            shift = nearSide*(-.0011*arc-.001*u*band-.0085*smoothstep(.58,.88,t)+.002*tip);
+                            drop += nearSide*(.006*arc-.002*tip);
+                        } else if (flow.x>=8 && flow.x<9) {
+                            shift = nearSide*(.0006*arc-.0027*u*band-.010*tip);
+                            drop += nearSide*.009*tip;
+                        }
+                    } else if (flow.x<1 || flow.x>=10) {
+                        float sweep = smoothstep(.56,.96,t);
+                        float taper = smoothstep(.59,.84,t)*(1-smoothstep(.862,.981,t));
+                        float layerDepth = flow.x>=10 ? -.012 : .002+.009*right;
+                        float bow = smoothstep(.24,.64,t)*(1-smoothstep(.64,.94,t));
+                        float blend = saturate(.5-dir.x*u*1.2);
+                        offset.x += dir.x*quarter*(.006+.020*blend)*bow;
+                        offset.x -= .006*quarter*right*(1-blend)*taper;
+                        float turn = (.001+.009*right)*sweep;
+                        offset.x += quarter*(.0053*u*taper+(layerDepth*dir.x+.010*right)*sweep);
+                        offset.y += quarter*(layerDepth*sweep-turn);
+                        drop += quarter*((.0085*right-.002)*sweep+.002*smoothstep(.91,.98,t));
+
+                        // Bend the centre tip across the brow, easing off the width
+                        // correction before the final ring so the tip stays closed.
+                        float endArc = smoothstep(.62,.89,t);
+                        float curl = smoothstep(.885,.98,t);
+                        float across = lerp(.008,-.0048,right)*endArc;
+                        float taperEdge = endArc*(1-smoothstep(.86,.98,t));
+                        across += taperEdge*lerp(-.001*u,-.0002+.002*u,right);
+                        across += lerp(-.0025,.0103,right)*curl;
+                        offset.x -= quarter*across;
+                        float lift = smoothstep(.88,.94,t)*(1-smoothstep(.94,.98,t));
+                        drop += quarter*lerp(-.0023*endArc+.0006*curl-.0012*lift,
+                            .0026*smoothstep(.84,.98,t),right);
+                        if (flow.x<1) {
+                            // Open the painted part above the inner lock without moving its tip.
+                            float fan = smoothstep(.24,.59,t)*(1-smoothstep(.71,.93,t));
+                            float rootSweep = smoothstep(.23,.45,t)*(1-smoothstep(.45,.67,t));
+                            float part = smoothstep(.23,.52,t)*(1-smoothstep(.54,.81,t));
+                            float inner = .5-.5*u;
+                            float leftArc = .010*(1-.7*inner)*fan+.018*inner*part;
+                            float rightArc = lerp(.002,.0095,inner)*fan+.011*inner*rootSweep;
+                            offset.x += quarter*lerp(-leftArc,rightArc,right);
+                        }
+                    } else if (flow.x<2) {
+                        // Shape the opening over the near eye. Layer along the view
+                        // axis to keep the far brow from peeking through the lock.
+                        float brow = smoothstep(.49,.803,t)*(1-smoothstep(.803,.98,t));
+                        float roll = smoothstep(.20,.65,t)*(1-smoothstep(.70,.98,t));
+                        float arc = smoothstep(.25,.61,t)*(1-smoothstep(.62,.845,t));
+                        float bow = smoothstep(.29,.58,t)*(1-smoothstep(.58,.91,t));
+                        shift = nearSide*((.003-.0024*u)*brow-.0008*tip-(.0039-.0017*u)*band+.0064*bow);
+                        offset.x -= side*farSide*.002*low;
+                        offset.y += nearSide*(.003*band-.0018*brow)-farSide*.001*low;
+                        offset.x -= farSide*lerp((.016-.003*u)*roll-.003*tip, -.022*roll+.012*tip,right);
+                        offset.x += side*nearSide*(lerp(.006,.016,right)*arc+.002*roll+.0035*brow+.0025*right*tip);
+                        offset.x -= nearSide*.001*roll;
+                        drop += (nearSide*.00375+farSide*lerp(.005,.001,right))*tip;
+                        float cover = (.018*farSide-.004*nearSide)*smoothstep(.5,.70,t)*(1-smoothstep(.79,.96,t));
+                        offset += cover*viewAxis;
+                    } else if (flow.x>=3) {
+                        shift = nearSide*(-.0019*low-.0026*u*band-.0045*tip);
+                        offset.y -= nearSide*.0029*band;
+                        offset.x -= side*nearSide*.003*band;
+                        offset.x -= side*farSide*.0043*low;
+                        offset.y -= farSide*.004*low;
+                        drop -= nearSide*(flow.x>9 ? .011 : .004)*tip;
+                        // The two small locks (atlas 3 and 9) sit under the centre tip.
+                        // Stagger their ends so they separate before crossing the far lashes.
+                        float drift = smoothstep(.61,.93,t);
+                        float flick = smoothstep(.78,.98,t);
+                        float leaf = drift*(1-smoothstep(.89,.98,t));
+                        if (flow.x<4) {
+                            float bow = smoothstep(.27,.66,t)*(1-smoothstep(.66,1,t));
+                            shift += nearSide*(.0076*bow-.0018*tip);
+                            float under = farSide*right*smoothstep(.48,.76,t);
+                            offset.x -= side*.008*under;
+                            offset.y -= .001*under;
+                            float bend = flick*flick;
+                            float shoulder = smoothstep(.26,.60,t)*(1-smoothstep(.78,.98,t));
+                            float nearArc = lerp(.010*(drift+shoulder)+.003*bend+.005*flick+.002*leaf,
+                                -.0095*drift+.009*bend-.016*smoothstep(.28,.665,t),right);
+                            float farArc = lerp(.007*drift-.004*bend+(.0015*u-.001)*leaf+.013*shoulder-.0085*flick,
+                                -.006*drift+.015*bend-.004*shoulder+.0005*flick,right);
+                            offset.x -= nearSide*nearArc+farSide*farArc;
+                            drop -= nearSide*lerp(.003,.0018,right)*flick+farSide*(.0036*drift+.004*(1-right)*flick);
+                            float nearDepth = .005*smoothstep(.46,.68,t)*(1-smoothstep(.76,.92,t));
+                            float farDepth = .010*smoothstep(.11,.42,t)*(1-smoothstep(.49,.68,t))-.004*right*shoulder;
+                            offset -= (nearSide*nearDepth+farSide*farDepth)*viewAxis;
+                        } else if (flow.x>9) {
+                            shift -= nearSide*.009*tip;
+                            offset.y -= nearSide*.014*low;
+                            offset.x -= side*nearSide*.013*low;
+                            offset.x -= farSide*(.0115*drift-.0015*flick+.010*band-(.0033*u+.004)*leaf);
+                            offset.x += nearSide*.005*drift;
+                            drop -= farSide*.001*drift;
+                            // Reveal the narrow inner strand on the swept side only.
+                            float follow = nearSide*right;
+                            float curve = smoothstep(.66,1.06,t);
+                            offset.x += follow*(.036*smoothstep(.14,.51,t)-.014*curve+.004*u*leaf);
+                            offset.y += follow*.003*low;
+                            drop += follow*.0095*flick;
+                        }
+                    }
+                    offset.x += side*shift;
+                    offset.y -= shift;
+                }
+                // Roll the two high arcs outwards around the part.
+                if (flow.x>11 && flow.x<12 && flow.y<3) {
+                    float arc = smoothstep(.04,.98,t);
+                    offset.x += side*(.020*farSide-nearSide*(.044+.022*arc));
+                    offset.y += farSide*(.046+.16*arc-.011*high*(1-arc));
+                    offset.y += .014*nearSide*arc;
+                    drop = .001*quarter-.003*nearSide;
+                }
+                p += imported ? float3(offset.x,-offset.y,-drop)*.01 : float3(offset.x,-drop,offset.y);
+            }
+            return p;
+        }
+
+        float3 StyleHair(float3 p,float3 flow,float2 edgeData) {
+            float2 unused;
+            return StyleHair(p,flow,edgeData,unused);
+        }
 
         void ClipPlayer(float4 positionCS) {
             #ifndef _PONYEO
@@ -71,20 +319,27 @@ Shader "Horora/Character" {
                 half3 detail : TEXCOORD5;
                 float2 strandUV : TEXCOORD6;
                 float4 roseUV : TEXCOORD7;
-                float2 flow : TEXCOORD8;
+                float4 flow : TEXCOORD8;
             };
-            CharacterData CharacterVertex(float3 p:POSITION, float3 normal:NORMAL, float2 uv:TEXCOORD0, float2 strandUV:TEXCOORD1, float2 roseUV:TEXCOORD2, float2 edge:TEXCOORD3, float2 flow:TEXCOORD4, half4 paint:COLOR) {
+            CharacterData CharacterVertex(float3 p:POSITION, float3 normal:NORMAL, float2 uv:TEXCOORD0, float2 strandUV:TEXCOORD1, float2 roseUV:TEXCOORD2, float2 edge:TEXCOORD3, half4 paint:COLOR) {
                 CharacterData o;
-                o.world = TransformObjectToWorld(p);
+                float3 flow = HairFlow(roseUV, edge);
+                float2 glint;
+                o.world = TransformObjectToWorld(StyleHair(p,flow,edge,glint));
                 o.positionCS = TransformWorldToHClip(o.world);
                 o.normal = TransformObjectToWorldNormal(normal);
                 o.uv = TRANSFORM_TEX(uv, _BaseMap);
                 o.paint = 1 - paint.a;
                 o.detail = paint.rgb;
                 o.strandUV = strandUV;
-                // UV4.x carries strand roll or chin depth. UV4.y fades between hair roots (+) and jaw (-).
+                // UV4 on the painted locks encodes the crown blend as an
+                // integer and strand roll as a fraction. Leave jaw data intact.
+                if (flow.y >= 1) {
+                    float packed = -1 - edge.x;
+                    edge = float2(-1 - 2*frac(packed), floor(packed)/255);
+                }
                 o.roseUV = float4(roseUV,edge);
-                o.flow = flow;
+                o.flow = float4(flow.xy,glint);
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
@@ -297,42 +552,108 @@ Shader "Horora/Character" {
             }
             #endif
 
-            // UV5 runs around each lock and along its centreline in bind pose.
-            // Rows 1..5 identify fringe, cheek, long temple, tail and curl respectively.
-            // R is pigment, G picks out fine glints, B gives a soft turned edge.
-            half3 CombHair(float2 flow, float3 world, float3 n, float3 view, half cool, half root) {
-                float2 st = float2(flow.x, frac(flow.y));
-                float3 dx = ddx(world), dy = ddy(world);
-                float2 ux = ddx(st), uy = ddy(st);
-                half3 color = half3(1,1,1);
-                UNITY_BRANCH if (flow.y >= 1) {
-                    half3 brush = SAMPLE_TEXTURE2D_GRAD(_Silk, sampler_Silk, st, ux, uy).rgb;
-                    // Surface tangent at fixed U, independent of mirrored locks.
-                    float3 axis = SafeNormalize((dy*ux.x - dx*uy.x)*1e6);
-                    half facing = saturate(abs(dot(n, view)));
-                    half3 key = PortraitKey();
-                    half3 h = SafeNormalize(view + key);
-                    half rake = dot(axis,h);
-                    half sheen = exp2(-20*rake*rake) * smoothstep(-.35h,.88h,dot(n,key));
-                    half detail = saturate(1 - root) * smoothstep(.01h,.19h,st.y)
-                                * (1 - smoothstep(.89h,.995h,st.y));
-                    half tail = step(4,flow.y);
-                    half stroke = (brush.r-.50h) + (brush.b-.5h)*.83h;
-                    half gloss = (brush.g-.27h) * (.43h+sheen);
-                    half ink = 1 - smoothstep(.015h,.44h,facing);
-                    half turn = 1 - smoothstep(.04h,.84h,facing);
-                    half rim = ink * smoothstep(.06h,.85h,dot(n,key));
-                    half3 density = half3(.39h,.73h,.56h) * stroke
-                                  + half3(.13h,.20h,.16h) * gloss;
-                    half3 rose = half3(.18h,.29h,.23h) * ink + half3(.11h,.19h,.13h) * turn;
-                    half3 light = half3(.04h,.15h,.12h) * (sheen*(.57h+brush.g) + .77h*rim);
-                    half intensity = lerp(.61h,1.04h,max(cool,tail));
-                    // A single broad light band across the upper turn of each ponytail.
-                    half band = 1 - smoothstep(.02h,.095h,abs(st.y-.193h+.017h*(brush.g-.4h)));
-                    half upper = tail * (1 - step(5,flow.y)) * band;
-                    color = 1 + upper*(half3(.018h,.112h,.09h)*(.45h+brush.g));
-                    color *= 1 - half3(.085h,.077h,.052h) * (1-cool) * (1-root);
-                    color *= 1 + (density*intensity + light)*detail - rose*(1-root)*(.69h+.31h*tail);
+            // The mask tile identifies the lock. flow.y is type + root-to-tip distance.
+            half3 Atelier(half3 color,float4 flow,float4 uv,float3 world,float3 n,float3 view,half cool,half root,half cap) {
+                float2 ux=ddx(uv.xy), uy=ddy(uv.xy);
+                float3 dx=ddx(world), dy=ddy(world);
+                half3 tint=lerp(half3(1.402h,.341h,.450h),half3(1.14h,.263h,.393h),cool);
+                // The quarter-view brush is fixed to the bind pose of the tail.
+                // UV4.x carries the transverse coordinate on that mesh only.
+                float2 sideUV = float2(.25+.25*clamp(flow.w,.01,.99),max(.147,uv.y));
+                float2 sx=ddx(sideUV),sy=ddy(sideUV);
+                half3 dye=tint;
+                UNITY_BRANCH if(flow.y>=1) {
+                    half3 brush=SAMPLE_TEXTURE2D_GRAD(_Silk,sampler_Silk,uv.xy,ux,uy).rgb;
+                    half facing=saturate(abs(dot(n,view)));
+                    half edge=1-smoothstep(.035h,.56h,facing);
+                    half rim=1-smoothstep(.014h,.28h,facing);
+                    half tip=smoothstep(.65h,.985h,frac(flow.y));
+                    half tail=step(4,flow.y);
+                    float3 axis=SafeNormalize((dy*ux.x-dx*uy.x)*1e6);
+                    half3 key=PortraitKey();
+                    half rake=dot(axis,SafeNormalize(view+key));
+                    half gloss=exp2(-24*rake*rake);
+                    half weight=smoothstep(-.59h,.98h,dot(n,key));
+                    half turn=saturate(-uv.z-1);
+                    UNITY_BRANCH if (flow.y>=4 && flow.y<5) {
+                        turn = 0;
+                        half blend = flow.z*(1-smoothstep(.28h,.392h,frac(flow.y)));
+                        half3 wash = SAMPLE_TEXTURE2D_GRAD(_Silk,sampler_Silk,sideUV,sx,sy).rgb;
+                        brush = lerp(brush,wash,blend);
+                        dye *= 1+half3(.096h,-.012h,-.007h)*blend;
+                    }
+                    half value=brush.r-.50h + (brush.b-.50h)*.28h + tail*.017h;
+                    if(flow.x<1) {
+                        // Turn the centre brush into one sweeping highlight at +45 degrees.
+                        half pigment = .052h - .11h*abs(uv.x*8-1);
+                        value = lerp(value,pigment,.90h*flow.z);
+                    }
+                    half shadow=.235h*edge+.235h*rim+.095h*turn+.093h*(1-weight);
+                    half stroke=lerp(1.0h,.58h,tip)*shadow;
+                    half shine=brush.g*(.80h+.18h*weight+.13h*gloss);
+                    if (flow.y>=2 && flow.y<3 && flow.x<10) {
+                        stroke += flow.z*(.05h+.103h*edge)*smoothstep(.25h,.8h,frac(flow.y));
+                    }
+                    if (flow.y>=1 && flow.y<3 && flow.x<10) {
+                        float u = frac(uv.x*4);
+                        float fine = (u-.17-.12*frac(flow.y))*34;
+                        value += flow.z*(.069h*exp2(-fine*fine)-.045h*exp2(-.43*(fine+1.8)*(fine+1.8)));
+                    }
+                    if (flow.y>=2 && flow.y<3 && flow.x>=6 && flow.x<9) {
+                        float u = frac(uv.x*4);
+                        float t = frac(flow.y);
+                        float split = (u-.77+.22*smoothstep(.26,.91,t))*19;
+                        stroke *= 1 - .31h*flow.z*tip;
+                        half strength = flow.z*smoothstep(.26,.55,t)*(1-smoothstep(.80,.98,t));
+                        stroke += flow.z*(.14h*smoothstep(.56h,.94h,t)*smoothstep(.34h,.86h,u)
+                            +.15h*smoothstep(.71h,.96h,u));
+                        value += strength*(.13h*exp2(-.7*(split+1.65)*(split+1.65))
+                            -.195h*exp2(-split*split)-.092h*exp2(-.055*(split-2.35)*(split-2.35)));
+                    }
+                    if (flow.y>=1 && flow.y<2) {
+                        float u = frac(uv.x*4);
+                        float t = frac(flow.y);
+                        half strength = flow.w*smoothstep(.28,.68,t)*(1-smoothstep(.89,.983,t));
+                        float slope = smoothstep(.1,.62,t);
+                        float ink = (u-.19-.08*slope)*22;
+                        value += strength*(.065h*exp2(-.85*(ink-1.7)*(ink-1.7))-.09h*exp2(-ink*ink));
+                        value -= strength*.1h*(1-smoothstep(.022,.24,min(u,1-u)));
+                        if (flow.x<1) {
+                            float a = max(0,t-.445);
+                            float width = (u-.023-.74*a-21.2*a*a*a)*42;
+                            float sweep = smoothstep(.32,.46,t)*(1-smoothstep(.709,.758,t));
+                            half light = .37h*exp2(-.80*width*width);
+                            half dark = .24h*exp2(-.34*(width+1.95)*(width+1.95));
+                            value += flow.z*sweep*(light-dark);
+
+                            // The fine painted edge follows the same sweep as the tip.
+                            float seam = (u-.245-.64*smoothstep(.61,.925,t))*31;
+                            half sweepEdge = (flow.w-flow.z)*smoothstep(.48,.67,t)*(1-smoothstep(.87,.96,t));
+                            value += sweepEdge*(.059h*exp2(-.6*(seam+1.55)*(seam+1.55))-.153h*exp2(-seam*seam));
+                        }
+                        // Keep the small under-locks in the same pink as the centre sweep.
+                        if (flow.x<1 || (flow.x>=3 && flow.x<4) || (flow.x>9 && flow.x<10)) {
+                            half endFade = flow.w*smoothstep(.7,.98,t);
+                            stroke *= 1-.71h*endFade;
+                            value += .175h*endFade;
+                        }
+                        // Feather the contour into the pink body of each strand.
+                        if (flow.x<10) {
+                            half fringe = flow.w*smoothstep(.26,.60,t)*(1-smoothstep(.82,.98,t));
+                            half edgeTone = exp2(-80*min(u,1-u)*min(u,1-u));
+                            stroke *= 1-.72h*fringe;
+                            value += fringe*(.048h-.123h*edgeTone);
+                        }
+                    }
+                    half3 shade=half3(.77h,1.53h,1.27h)*value-half3(.58h,1.02h,.76h)*stroke;
+                    shade+=half3(.044h,.092h,.087h)*gloss*weight;
+                    shade+=half3(.094h,.92h,.78h)*shine;
+                    half3 crest=tint*(1+half3(.21h,.54h,.37h)*(.39h-turn));
+                    color=lerp(dye*max(.18h,1+shade),crest,root);
+                } else if(cap>.5h) {
+                    half ridge=saturate(-uv.z/.48h);
+                    half3 crest=tint*(1+half3(.21h,.54h,.37h)*(.39h-ridge));
+                    color=lerp(color,crest,root);
                 }
                 return color;
             }
@@ -726,59 +1047,8 @@ Shader "Horora/Character" {
                 #endif
                 #endif
                 #if !defined(_PONYEO) && !defined(_GARMENT)
-                    // Fixed UVs follow the modeled locks. Keep the existing
-                    // painted back and let the night lighting tint the hair.
-                    // Fitted bangs use the negative UV4 range for a smooth cross-section shade.
-                    if (i.roseUV.z < -.5 && i.roseUV.x > .001) {
-                        half4 tuft = SAMPLE_TEXTURE2D(_RosePaint,sampler_StrandMap,i.roseUV.xy);
-                        half roll = saturate(-1-i.roseUV.z);
-                        half grazing = saturate(abs(dot(n,view)));
-                        half keyLight = dot(n,PortraitKey());
-                        half rim = 1-smoothstep(.02h,.84h,grazing);
-                        half3 lightTint = lerp(half3(2.45h,1.15h,1.18h),half3(1.35h,1.01h,1.08h),cool);
-                        half3 tint = tuft.rgb*lightTint*(1-half3(.21h,.40h,.31h)*roll);
-                        color = lerp(color,tint,smoothstep(.08h,.74h,tuft.a)*lerp(.99h,.82h,cool));
-                        // Restrict rose ink to the turned edges, tapering into the painted gloss.
-                        half strength = 1 - smoothstep(.78h,.92h,i.roseUV.y);
-                        half edgeShade = 1 - smoothstep(.035h,.52h,grazing);
-                        half gloss = smoothstep(.19h,.54h,tuft.g) * cool;
-                        half softKey = smoothstep(-.72h,.91h,keyLight);
-                        half3 light = half3(.17h,.24h,.20h) * (softKey-.50h)
-                                    + half3(.22h,.25h,.19h) * gloss;
-                        half3 shade = half3(.21h,.38h,.31h) * (.54h*edgeShade+.65h*rim);
-                        color *= 1 + (light - shade)*strength;
-                    } else if (i.roseUV.x > .001 && i.roseUV.z > 0 && hairMask > .5h) {
-                        half4 pigment = SAMPLE_TEXTURE2D(_RosePaint,sampler_StrandMap,i.roseUV.xy);
-                        half light = smoothstep(-.06h,.55h,dot(n,view));
-                        half3 day = pigment.rgb * half3(2.94h,1.54h,1.516h);
-                        day *= lerp(half3(1,1,1),half3(1.06h,1.136h,1.128h),step(.60,i.roseUV.x));
-                        half3 night = pigment.rgb * half3(1.56h,1.26h,1.28h);
-                        color = lerp(color,lerp(day,night,cool),smoothstep(.025h,.15h,pigment.r) * pigment.a * lerp(.88h,.49h,cool) * light * i.roseUV.z);
-                    }
-                #endif
-                #if !defined(_PONYEO) && !defined(_GARMENT)
-                    // UV4.y is shared by the scalp and fitted locks in bind space.
-                    half partBlend = smoothstep(.005h,.99h,i.roseUV.w) * max(crown,step(i.roseUV.z,-.5h));
-                    // UV4.x continues the turned edge of each lock into the
-                    // same combed pattern on the scalp, independently of UV4.y.
-                    half ridge = i.roseUV.z < -.5h ? -1-i.roseUV.z : -i.roseUV.z/.48h;
-                    half relief = (.39h-saturate(ridge)) * .29h;
-                    half3 rootColor = lerp(half3(1.58h,.336h,.443h),half3(1.035h,.239h,.359h),cool);
-                    rootColor *= 1 + half3(.72h,1.85h,1.32h)*relief;
-                    color = lerp(color,rootColor,.94h*partBlend);
-                    #if !defined(_PORTRAIT) && !defined(_TAILOR)
-                        // The ponytails and scalp use different painted atlases. Share
-                        // the rose undertone in cool light, retaining the curl highlights.
-                        half lift = 1 - smoothstep(.055h,.39h,color.g);
-                        half roseValue = color.r + .135h * lift;
-                        half3 lockColor = half3(roseValue,lerp(color.g,roseValue*.234h,.55h*lift),lerp(color.b,roseValue*.369h,.51h*lift));
-                        color = lerp(color,lockColor,twinTail * cool);
-                        half keyLight = smoothstep(-.62h,.81h,dot(n,PortraitKey()));
-                        half gloss = smoothstep(.28h,.57h,base.g) * cool;
-                        color *= 1 + (half3(.22h,.31h,.25h)*(keyLight-.55h)
-                                   + half3(.12h,.18h,.145h)*gloss) * twinTail;
-                    #endif
-                    color *= CombHair(i.flow,i.world,n,view,cool,partBlend);
+                    half partBlend = smoothstep(.005h,.99h,i.roseUV.w) * max(crown,step(1,i.flow.y));
+                    color = Atelier(color, i.flow,i.roseUV,i.world,n,view,cool,partBlend,crown);
                 #endif
                 color *= PortraitExposure(_BaseColor.rgb);
                 #if defined(_SCREEN_SPACE_OCCLUSION)
@@ -803,9 +1073,14 @@ Shader "Horora/Character" {
             ColorMask R
             HLSLPROGRAM
             #pragma target 3.0
-            #pragma vertex DepthOnlyVertex
+            #pragma vertex HairDepth
             #pragma fragment CharacterDepth
             #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
+            Varyings HairDepth(Attributes input, float2 atlas:TEXCOORD2, float2 edge:TEXCOORD3) {
+                UNITY_SETUP_INSTANCE_ID(input);
+                input.position.xyz = StyleHair(input.position.xyz,HairFlow(atlas, edge),edge);
+                return DepthOnlyVertex(input);
+            }
             half CharacterDepth(Varyings input) : SV_Target {
                 ClipPlayer(input.positionCS);
                 return DepthOnlyFragment(input);
@@ -817,11 +1092,16 @@ Shader "Horora/Character" {
             Tags { "LightMode"="DepthNormalsOnly" }
             HLSLPROGRAM
             #pragma target 3.0
-            #pragma vertex DepthNormalsVertex
+            #pragma vertex HairNormals
             #pragma fragment CharacterNormals
             #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/UnlitDepthNormalsPass.hlsl"
+            Varyings HairNormals(Attributes input, float2 atlas:TEXCOORD2, float2 edge:TEXCOORD3) {
+                UNITY_SETUP_INSTANCE_ID(input);
+                input.positionOS.xyz = StyleHair(input.positionOS.xyz,HairFlow(atlas, edge),edge);
+                return DepthNormalsVertex(input);
+            }
             void CharacterNormals(Varyings input, out half4 normal : SV_Target0
                 #ifdef _WRITE_RENDERING_LAYERS
                 , out uint layers : SV_Target1

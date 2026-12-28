@@ -2,7 +2,8 @@ using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class WardMonster {
-        const float BottleMinRange=6f;
+        const float BottleMinRange=6f,SurgeonFarRange=7f;
+        bool rushNextAtRange;
         float nextBottle;
         bool throwingBottle;
         Vector3 vialTarget;
@@ -16,14 +17,26 @@ namespace Ponyeo {
             return Resources.Load<AudioClip>("WardAudio/Surgeon"+cue);
         }
 
-        bool TryBottle(Vector3 d){
+        bool SurgeonPathBlocked(Vector3 d){
+            if(d.sqrMagnitude<1.55f*1.55f||d.sqrMagnitude>=PursuitSight*PursuitSight)return false;
+            float radius=body.radius-body.skinWidth;
+            var from=transform.position+Vector3.up*(radius+body.stepOffset);
+            var to=transform.position+Vector3.up*(body.height-radius);
+            return Physics.CapsuleCast(from,to,radius,d.normalized,d.magnitude,1,QueryTriggerInteraction.Ignore);
+        }
+
+        bool TryBottle(Vector3 d,bool overCover=false){
             float distance=d.magnitude;
-            if(cooldown>0||Time.time<nextBottle||distance<BottleMinRange||distance>=PursuitSight||
-                Vector3.Dot(transform.forward,d.normalized)<.94f||!Clear(tour.player.transform.position,.73f))return false;
+            bool far=distance>SurgeonFarRange;
+            if(cooldown>0||distance>=PursuitSight||tour.player.hp<=0||
+               Vector3.Dot(transform.forward,d.normalized)<.94f)return false;
+            if(!overCover&&((far?rushNextAtRange:Time.time<nextBottle)||distance<BottleMinRange||
+               !Clear(tour.player.transform.position,.73f)))return false;
             // Commit to the distant spot even if the player rushes in during wind-up.
             vialTarget=tour.player.transform.position;
             transform.rotation=Quaternion.LookRotation(d);
             nextBottle=Time.time+9;
+            rushNextAtRange=true;
             attackTime=0;
             contact=false;
             surgeonChain=null;
@@ -70,19 +83,42 @@ namespace Ponyeo {
 
     public sealed class SurgeonBottle : MonoBehaviour {
         const float Radius=1.72f,Duration=5.5f;
+        const int MaxTicks=10;
+        int ticks;
         HospitalTour tour;
         Transform bottle;
         Vector3 start,goal;
         float age,flight,nextTick;
         bool broken;
         Material vapour;
+        SurgicalStroke spray;
         ParticleSystem ps;
+        static Vector3 Arc(Vector3 from,Vector3 to,float u)=>
+            Vector3.Lerp(from,to,u)+Vector3.up*(3.15f*u*(1-u));
+
+        // Predict the release near the extended hand. The moving bottle still
+        // checks the actual flight in case the player shuts a door mid-throw.
+        internal static bool CanLob(Vector3 origin,Vector3 target){
+            var dir=Vector3.ProjectOnPlane(target-origin,Vector3.up).normalized;
+            var hand=origin+Vector3.up*1.72f;
+            var start=hand+dir*.92f-Vector3.Cross(Vector3.up,dir)*.28f;
+            var goal=target+Vector3.up*.08f;
+            var last=hand;
+            for(int i=0;i<=12;i++){
+                var point=Arc(start,goal,i/12f);
+                var step=point-last;
+                if(Physics.SphereCast(last,.069f,step.normalized,out _,step.magnitude,1,QueryTriggerInteraction.Ignore))return false;
+                last=point;
+            }
+            return true;
+        }
         internal static void Launch(HospitalTour tour,Transform vial,Vector3 target){
             var root=new GameObject("Volatile medicine");
             root.transform.SetParent(vial.parent,false);
             var b=root.AddComponent<SurgeonBottle>();
             b.tour=tour;b.bottle=vial;
             root.transform.position=b.start=vial.position+vial.up*.129f;
+            b.spray=new SurgicalStroke(root.transform,5);
             vial.SetParent(root.transform,true);
             b.goal=target+Vector3.up*.08f;
             b.flight=Mathf.Clamp(Vector3.Distance(b.start,b.goal)*.135f,.59f,1.45f);
@@ -98,31 +134,35 @@ namespace Ponyeo {
             age+=dt;
             if(!broken){
                 float u=Mathf.Clamp01(age/flight);
-                var dest=Vector3.Lerp(start,goal,u)+Vector3.up*(3.15f*u*(1-u));
+                var dest=Arc(start,goal,u);
                 var step=dest-transform.position;
                 bool hit=Physics.SphereCast(transform.position,.069f,step.normalized,out var info,step.magnitude,1,QueryTriggerInteraction.Ignore);
                 transform.position=hit?info.point+info.normal*.085f:dest;
                 transform.Rotate(620*dt,0,155*dt);
+                spray.Trail(transform.position,Vector3.down*.092f,true,.48f);
                 if(hit||u>=1)Break();
                 return;
             }
             if(age>=Duration){Destroy(gameObject);return;}
+            spray.DrawBurst();
             float size=Mathf.SmoothStep(.38f,Radius,age/.67f);
             vapour.SetFloat("_Radius",size);
             vapour.SetFloat("_Fade",Mathf.Clamp01((Duration-age)/.7f));
-            if(age<nextTick)return;
+            if(ticks>=MaxTicks||age<nextTick)return;
             var p=tour.player;
             var d=p.transform.position-transform.position;
             if(Mathf.Abs(d.y)>1.4f||d.x*d.x+d.z*d.z>size*size||tour.Hidden||p.hp<=0||p.Dodging||
                Physics.Linecast(transform.position+Vector3.up*.58f,p.transform.position+Vector3.up*.74f,1,QueryTriggerInteraction.Ignore))return;
             nextTick=age+.5f;
-            p.WardDamage(null,3,cameraKick:false);
+            ticks++;
+            p.WardDamage(null,2,cameraKick:false);
         }
 
         void Break(){
             broken=true;age=0;
             Destroy(bottle.gameObject);
             transform.rotation=Quaternion.identity;
+            spray.Burst(transform.position,Vector3.up,.91f);
             var sound=Resources.Load<AudioClip>("WardAudio/SurgeonBreak");
             if(sound)tour.cues.PlayOneShot(sound,.76f);
             vapour=new Material(Resources.Load<Shader>("SurgeonFumes"));
@@ -158,6 +198,6 @@ namespace Ponyeo {
             if(emitted>=1){Emit((int)emitted);emitted%=1;}
         }
         void OnDisable(){if(gameObject.activeSelf&&!gameObject.activeInHierarchy)Destroy(gameObject);}
-        void OnDestroy(){if(vapour)Destroy(vapour);}
+        void OnDestroy(){spray?.Release();if(vapour)Destroy(vapour);}
     }
 }

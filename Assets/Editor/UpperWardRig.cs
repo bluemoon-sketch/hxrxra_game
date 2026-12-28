@@ -151,6 +151,7 @@ public sealed partial class UpperWardRig
             int id=(int)kind;
             BakeClip("Idle",new[]{3.4f,3.8f,2.6f,2.8f,3.2f,3.6f}[id]);
             BakeClip("Walk",new[]{1.47f,1.3f,.87f,1.1f,1.43f,1.23f}[id]);
+            if(Chief)BakeClip("Run",.8f);
             if(kind==Kind.OxygenPatient){
                 BakeClip("Launch",10f/30);
                 BakeClip("Run",16f/30);

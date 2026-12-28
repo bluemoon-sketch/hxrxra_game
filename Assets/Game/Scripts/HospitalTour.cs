@@ -120,6 +120,7 @@ namespace Ponyeo {
             Cursor.lockState=showCursor?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=showCursor;
         }
         void OnDestroy(){
+            ReleaseSuhyeonMaterials();
             FlushProgress();
 #if UNITY_EDITOR
             reviewing=false;
@@ -226,7 +227,7 @@ namespace Ponyeo {
                 if(gripped)return;
             }
             if(intruder&&intruder.gameObject.activeSelf){PoseNeuroSpider();return;}
-            if(spiderIntro!=null){spiderIntro.Pose();return;}
+            if(silkScene!=null){silkScene();return;}
             if(lounge!=null){PoseLoungePlayer();return;}
             if(onTitle){PoseTitleIdle();return;}
             if(inspectingItem)RenderItemView();
@@ -513,6 +514,8 @@ namespace Ponyeo {
             CheckStorageEntry();
             CheckGeneratorEntry();
             CheckTreatmentEntry();
+            CheckOrthopedicsEntry();
+            if(CheckOrthoPlan())return;
             CheckScopeCrossings();
             ScanInteractions();
         }
@@ -535,6 +538,13 @@ namespace Ponyeo {
 
         // Cutscene effects are drawn in screen coordinates before the scaled UI.
         bool DrawSceneOverlay(){
+            if(orthoMap||silkChoices!=null){
+                if(hud.Begin()){
+                    if(orthoMap)DrawFloorMap();
+                    else DrawChoiceList(silkPanel,silkChoices,silkIndex);
+                }
+                return true;
+            }
             if(trialComputerScene&&inspectingItem)return false;
             if(lungBound&&!ending){
                 GripGauge.Draw((float)lungClicks/lungTaps,lungPull);

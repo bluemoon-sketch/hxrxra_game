@@ -146,6 +146,7 @@ namespace Ponyeo {
             }
             if(nest)StopSpider();
             ReleasePatientFX();
+            ReleaseSurgeonFX();
             footfalls.Stop();
             StopPattern();
             ClearDoors();

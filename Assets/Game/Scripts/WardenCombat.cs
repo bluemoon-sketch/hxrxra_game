@@ -509,8 +509,8 @@ namespace Ponyeo {
                 UpperKind.Surgeon=>"수술전문의",UpperKind.Internist=>"내과의사",UpperKind.Spider=>"거미 환자",_=>"워든"
             };
             bool segmented=boss.Upper||boss==thoracicHunter;
-            int divisions=segmented?boss.maxHP:WardMonster.WardenEscapeHits;
-            float health=segmented?(float)boss.HP/divisions:boss.WardenHealth;
+            float divisions=segmented?boss.BossDivisions:WardMonster.WardenEscapeHits;
+            float health=segmented?(float)boss.HP/boss.maxHP:boss.WardenHealth;
             if(displayedBoss!=boss){displayedBoss=boss;trailingHealth=health;}
             trailingHealth=Mathf.MoveTowards(Mathf.Max(health,trailingHealth),health,Time.deltaTime*.075f);
             float y=uiBounds.yMin+43;

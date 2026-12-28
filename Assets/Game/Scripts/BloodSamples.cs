@@ -20,6 +20,9 @@ namespace Ponyeo {
         void PrepareBloodSamples(){
             var room=southSuite.transform.Find("Blood draw");
             sampleRack=room.Find("TubeCaddy");
+            var syringe=EmptySyringe(room);
+            syringe.localPosition=sampleRack.localPosition+new Vector3(.12f,.018f,-.155f);
+            syringe.localRotation=Quaternion.Euler(0,63,0);
             room.Find("LabPapers").gameObject.SetActive(false);
             var bounds=sampleRack.GetComponentInChildren<MeshRenderer>().bounds;
             rackGlint=PickupSparkle(sampleRack,bounds.center+Vector3.up*bounds.extents.y,!progress.ponyeoBloodSample);

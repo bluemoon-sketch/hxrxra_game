@@ -3,6 +3,46 @@ using UnityEngine.Rendering;
 
 namespace Ponyeo {
     public sealed partial class WardMonster {
+        // The roster's parent shares the floor plan's local X/Z coordinates.
+        // Standalone preview actors have no assigned room.
+        internal Rect theatreBounds;
+        bool OutsideTheatre(){
+            if(theatreBounds.width<=0)return false;
+            if(tour.level!=1)return true;
+            var p=transform.parent.InverseTransformPoint(tour.player.transform.position);
+            return !theatreBounds.Contains(new Vector2(p.x,p.z));
+        }
+
+        void PatrolTheatre(float dt){
+            if(Pursuing||attacking||surgeonChain!=null||throwingBottle||closedDoors.Count>0||sweep!=Sweep.None){
+                ClearDoors();
+                path.Reset();
+                Pursuing=attacking=contact=false;
+                CancelBottle();
+                surgeonChain=null;
+                RenderPipelineManager.beginCameraRendering-=DrawSurgeonWarning;
+                recover=idle=0;
+                Play("Idle",.1f,true);
+            }
+            if(tour.BlockMonsters)return;
+            cooldown-=dt;
+            FollowRoute(dt);
+        }
+
+        // Stop the entire controller inside the room even if a committed
+        // rush misses the player or a grab pulls towards the open threshold.
+        void MoveInTheatre(Vector3 step){
+            if(theatreBounds.width>0){
+                var frame=transform.parent;
+                var p=frame.InverseTransformPoint(transform.position+step);
+                float r=body.radius;
+                p.x=Mathf.Clamp(p.x,theatreBounds.xMin+r,theatreBounds.xMax-r);
+                p.z=Mathf.Clamp(p.z,theatreBounds.yMin+r,theatreBounds.yMax-r);
+                step=frame.TransformPoint(p)-transform.position;
+            }
+            body.Move(step);
+        }
+
         // Reuse the baked contact poses. A new tool starts winding up during the
         // previous tool's follow-through, without restarting the attack voice.
         static readonly string[] chargeCuts={"AttackScalpel","AttackForceps","AttackHeavySaw","AttackScalpel","AttackHeavyCross"};
@@ -14,13 +54,38 @@ namespace Ponyeo {
         static readonly float CounterCos=Mathf.Cos(68*Mathf.Deg2Rad);
         string[] surgeonChain;
         int cutIndex;
-        float nextCharge,nextCounter,nextHunt,chargeLimit,strideTravel;
+        float nextCharge,nextCounter,nextHunt,chargeLimit,chargeTravel,strideTravel;
         bool Hunting=>surgeonChain==huntCuts;
         bool WideCut=>Hunting&&cutIndex>=3;
         float ArcReach=>Hunting?(WideCut?2.23f:1.67f):CounterReach;
         float ArcCos=>Hunting?Mathf.Cos((WideCut?78:31)*Mathf.Deg2Rad):CounterCos;
         float CutAt(int index)=>Hunting?huntTimes[index]:FirstCut+index*CutInterval;
+        public const float SurgeonWalkStep=.56f,SurgeonRunStep=.91f,SurgeonRunStance=.73f;
         AnimationState surgeonStride;
+        void MoveSurgeonFeet(float speed){
+            bool run=speed>(Motion=="Run"?1.24f:1.52f);
+            string gait=run?"Run":"Walk";
+            if(Motion!=gait){
+                Play(gait,.09f);
+                leftFoot=rightFoot=default;
+            }
+            var state=clips[gait];
+            state.speed=state.length*speed/(2*(run?SurgeonRunStep:SurgeonWalkStep));
+        }
+
+        void PlantSurgeonFeet(){
+            if(Time.deltaTime<=0)return;
+            bool overlay=surgeonStride!=null&&surgeonStride.enabled&&surgeonStride.weight>.5f;
+            if(!overlay&&Motion is not ("Walk" or "Run")){
+                leftFoot=rightFoot=default;
+                return;
+            }
+            var state=overlay?surgeonStride:clips[Motion];
+            float phase=2*Mathf.Repeat(state.normalizedTime,1);
+            float stance=state.clip.name=="Run"?SurgeonRunStance:1;
+            leftFoot.Pose(hip,"LegL0",phase,stance);
+            rightFoot.Pose(hip,"LegR0",Mathf.Repeat(phase+1,2),stance);
+        }
         bool RushingSurgeon=>surgeonChain==chargeCuts;
         float FirstCut=>RushingSurgeon?.55f:.23f;
         float CutInterval=>RushingSurgeon?.22f:.19f;
@@ -28,9 +93,12 @@ namespace Ponyeo {
         bool TrySurgeonCombo(Vector3 delta){
             float distance=delta.magnitude;
             bool rush=distance>=2.28f;
+            bool far=distance>SurgeonFarRange;
             bool hunt=!rush&&distance>CounterReach;
+            bool rushBlocked=far ? (!rushNextAtRange||distance>=PursuitSight)
+                                 : (distance>ChargeTravel+ChargeReach||Time.time<nextCharge);
             if(cooldown>0||recover>0||tour.BlockMonsters||tour.Hidden||tour.player.hp<=0||
-               (rush?distance>ChargeTravel+ChargeReach||Time.time<nextCharge:
+               (rush?rushBlocked:
                      hunt?Time.time<nextHunt:Time.time<nextCounter)||
                Vector3.Dot(transform.forward,delta.normalized)<(rush?.985f:.55f)||
                !Clear(tour.player.transform.position,.73f)||!tour.SoundPathOpen(transform.position))return false;
@@ -39,10 +107,18 @@ namespace Ponyeo {
             strikeForward=rush?delta.normalized:transform.forward;
             transform.rotation=Quaternion.LookRotation(strikeForward);
             if(rush){
-                chargeLimit=ChargeTravel+ChargeReach;
+                chargeTravel=far?distance-.87f:ChargeTravel;
+                chargeLimit=chargeTravel+ChargeReach;
+                if(theatreBounds.width>0){
+                    var frame=transform.parent;
+                    var origin=frame.InverseTransformPoint(strikeOrigin);
+                    var dir=frame.InverseTransformVector(strikeForward);
+                    if(dir.z>.0001f)chargeLimit=Mathf.Min(chargeLimit,(theatreBounds.yMax-origin.z)/dir.z);
+                }
                 if(Physics.Raycast(strikeOrigin+Vector3.up*.73f,strikeForward,out var hit,
                                    chargeLimit,1,QueryTriggerInteraction.Ignore))chargeLimit=hit.distance;
                 nextCharge=Time.time+7;
+                rushNextAtRange=false;
             }else if(hunt){
                 nextHunt=Time.time+8;
                 if(!clips.GetClip("AttackSawReturn"))clips.AddClip(clips.GetClip("AttackHeavySaw"),"AttackSawReturn");
@@ -81,8 +157,9 @@ namespace Ponyeo {
                 warning.SetFloat("_SwipeCos",ArcCos);
                 warning.SetFloat("_Progress",Mathf.InverseLerp(start,CutAt(cutIndex),attackTime));
             }else warning.SetFloat("_Progress",Mathf.Clamp01(attackTime/(RushingSurgeon?ChargeWindup:FirstCut)));
+            var center=RushingSurgeon?strikeOrigin+strikeForward*(chargeLimit*.5f):strikeOrigin;
             var draw=new RenderParams(warning){
-                camera=tour.player.view,worldBounds=new Bounds(strikeOrigin,Vector3.one*13),receiveShadows=false
+                camera=tour.player.view,worldBounds=new Bounds(center,Vector3.one*13),receiveShadows=false
             };
             Graphics.RenderPrimitives(draw,MeshTopology.Triangles,6);
         }
@@ -96,13 +173,13 @@ namespace Ponyeo {
                 strikeForward=transform.forward;
                 var before=transform.position;
                 if(Vector3.Dot(strikeForward,d)>.98f)
-                    body.Move(strikeForward*Mathf.Min(dt*.88f,d.magnitude-.98f));
+                    MoveInTheatre(strikeForward*Mathf.Min(dt*.88f,d.magnitude-.98f));
                 Stride(Flat(transform.position-before).magnitude,to-from);
                 return;
             }
             if(!RushingSurgeon||to<=ChargeWindup)return;
             float Travel(float t)=>t<FirstCut?1.1f*Mathf.InverseLerp(ChargeWindup,FirstCut,t):
-                Mathf.Lerp(1.1f,ChargeTravel,(t-FirstCut)/((chargeCuts.Length-1)*CutInterval));
+                Mathf.Lerp(1.1f,chargeTravel,(t-FirstCut)/((chargeCuts.Length-1)*CutInterval));
             float step=Travel(to)-Travel(from);
             if(step<=0)return;
             // Keep the original line even if the player sidesteps. Don't slide along a wall.
@@ -113,7 +190,7 @@ namespace Ponyeo {
             if(ahead>=0&&Mathf.Abs(Vector3.Dot(delta,transform.right))<=ChargeWidth)
                 step=Mathf.Min(step,ahead-.87f);
             var start=transform.position;
-            if(step>0)body.Move(strikeForward*step);
+            if(step>0)MoveInTheatre(strikeForward*step);
             float moved=Vector3.Dot(transform.position-start,strikeForward);
             if(moved<step*.65f)chargeLimit=along+moved+ChargeReach;
             Stride(moved,to-from);
@@ -121,9 +198,11 @@ namespace Ponyeo {
 
         void Stride(float moved,float dt){
             strideTravel+=moved;
-            if(surgeonStride==null){
-                clips.AddClip(clips.GetClip("Walk"),"SurgeonStride");
-                surgeonStride=clips["SurgeonStride"];
+            string name=Hunting?"HuntSteps":"RushSteps";
+            if(surgeonStride==null||surgeonStride.name!=name){
+                if(surgeonStride!=null)surgeonStride.enabled=false;
+                if(!clips.GetClip(name))clips.AddClip(clips.GetClip(Hunting?"Walk":"Run"),name);
+                surgeonStride=clips[name];
                 surgeonStride.layer=1;
                 surgeonStride.speed=0;
                 surgeonStride.weight=0;
@@ -131,7 +210,7 @@ namespace Ponyeo {
                 surgeonStride.AddMixingTransform(hip.Find("LegL0"));
             }
             surgeonStride.enabled=true;
-            surgeonStride.normalizedTime=Mathf.Repeat(strideTravel/(Hunting?.92f:1.48f),1);
+            surgeonStride.normalizedTime=Mathf.Repeat(strideTravel/(2*(Hunting?SurgeonWalkStep:SurgeonRunStep)),1);
             surgeonStride.weight=Mathf.MoveTowards(surgeonStride.weight,moved>.0001f?1:0,dt*13);
         }
 
@@ -148,7 +227,11 @@ namespace Ponyeo {
                !Clear(target,player.Crouched?.75f:1.06f)||!tour.SoundPathOpen(transform.position))return;
             // Only the finisher locks movement. Every cut can be dodged independently.
             bool last=cutIndex==surgeonChain.Length-1;
-            if(player.ComboImpact(this,contactSound,RushingSurgeon?20:WideCut?18:10,last))contact=true;
+            float damage=RushingSurgeon?7:Hunting?(WideCut?10:7):8;
+            if(player.ComboImpact(this,contactSound,damage,last)){
+                contact=true;
+                SurgeonHitFX(target);
+            }
         }
 
         void PoseSawSweep(){

@@ -8,11 +8,14 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import surgeon_hands
 import json
+import heapq
 import os
 import bpy
 import bmesh
 import numpy as np
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.interpolate import poly_3d_calc
 
 root = Path(__file__).resolve().parents[1]
 src = Path(os.getenv("UPPER_WARD_SOURCE",root/"ArtSource/Tripo/UpperWard"))
@@ -44,6 +47,8 @@ material('Oxide',(.07,.05,.04))
 material('Lining',(.022,.008,.007))
 for name,color in surgeon_hands.finishes.items():
     material(name,color)
+material('Scrub binding',(.028,.058,.053))
+material('Turned hem',(.021,.042,.039))
 m = materials['Scan']
 m.use_nodes = True
 node = m.node_tree.nodes.new("ShaderNodeTexImage")
@@ -153,7 +158,10 @@ def refine(edge):
     x,y,z = (edge.verts[0].co + edge.verts[1].co)*.5
     mask = -320<x<-25 and 1850<y<2140 and 465<z<700
     coat = -440<x<330 and 1810<y<2330 and 225<z<450
-    return (mask and edge.calc_length()>7) or (coat and edge.calc_length()>21)
+    sleeve = abs(x)>258 and 1430<y<2330 and -180<z<430
+    arm = abs(x)>465 and y>1020
+    return ((mask and edge.calc_length()>7) or (coat and edge.calc_length()>21)
+            or ((sleeve or arm) and edge.calc_length()>13))
 bmesh.ops.subdivide_edges(bm,edges=[e for e in bm.edges if refine(e)],cuts=1,use_grid_fill=True)
 # Split stretched quads along a non-collinear diagonal at the subdivision boundary.
 bmesh.ops.triangulate(bm,faces=list(bm.faces),quad_method='BEAUTY',ngon_method='EAR_CLIP')
@@ -190,8 +198,124 @@ for vert in bm.verts:
     tex.append(tuple(vert[u_layer])[:2])
     ns.append(tuple(vert[n_layer].normalized()))
     inf.append(pairs)
-export('Surgeon | fitted scan',pts,[[a.index for a in f.verts] for f in bm.faces],tex,inf,'Scan',ns)
+polys = [[a.index for a in f.verts] for f in bm.faces]
 bm.free()
+
+def tailor_sleeves(points, triangles, normals, influences):
+    # Weld only for the curvature pass. Every UV island retains its own indices.
+    p, remap = np.unique(np.asarray(points), axis=0, return_inverse=True)
+    remap = remap.ravel()
+    n = np.zeros_like(p)
+    np.add.at(n,remap,normals)
+    n /= np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-6)
+    faces = remap[np.asarray(triangles)]
+    edges = np.vstack((faces[:,[0,1]],faces[:,[1,2]],faces[:,[2,0]]))
+    a,b = np.unique(np.sort(edges,axis=1),axis=0).T
+    count = np.maximum(1,np.bincount(np.r_[a,b],minlength=len(p)))[:,None]
+    def fade(d):
+        u = np.clip(d,0,1)
+        return u*u*(3-2*u)
+    x,y,z = p.copy().T
+    side = fade((abs(x)-260)/100)*fade((y-1400)/160)*fade((2335-y)/70)
+    coat = side*fade((460-z)/60)*fade((635-abs(x))/95)
+    arm = fade((abs(x)-475)/85)*fade((y-1020)/160)
+    area = np.maximum(coat,arm)
+    # Remove the large angular steps on the outer shoulders and elbows without
+    # rounding off the deep creases or pulling the apron away from its binding.
+    for factor in (.64,.58,-.45,.52):
+        total = np.zeros_like(p)
+        np.add.at(total,a,p[b])
+        np.add.at(total,b,p[a])
+        delta = total/count-p
+        offset = np.sum(delta*n,axis=1)
+        p += (np.clip(offset,-5,5)*factor*area)[:,None]*n
+    # Short gathered folds radiate from the underarm, fading above the shoulder.
+    across = abs(x)+.36*z+.14*y
+    fold = np.sin(.080*across+1.5*np.sin(.024*y)+.7*np.sin(.032*z))
+    pinch = np.exp(-((fold+.90)/.27)**2)
+    gather = coat*fade((abs(x)-300)/100)*fade((580-abs(x))/100)
+    gather *= fade((z+40)/115)*fade((365-z)/95)
+    p += n*(gather*(2.4*fold-1.65*pinch))[:,None]
+
+    # The hanging lips of the left scrub sleeves were bound to the pelvis
+    # and chest. Follow the fabric surface, not the nearby arm or apron.
+    graph = {}
+    for i,j in zip(a,b):
+        if x[i]>-245 or not 1280<y[i]<2090: continue
+        length = np.linalg.norm(p[i]-p[j])
+        graph.setdefault(i,[]).append((j,length))
+        graph.setdefault(j,[]).append((i,length))
+    def fit_arm(bone,hem):
+        dist = np.full(len(p),np.inf)
+        queue = []
+        for anchor in hem:
+            i = int(np.argmin(np.sum((p-anchor)**2,axis=1)))
+            dist[i] = 0
+            heapq.heappush(queue,(0,i))
+        while queue:
+            cost,i = heapq.heappop(queue)
+            if cost>dist[i]: continue
+            for j,length in graph.get(i,()):
+                d = cost+length
+                if d<dist[j] and d<240:
+                    dist[j] = d
+                    heapq.heappush(queue,(d,j))
+        bind = fade((222-dist)/208)
+        # A hard attachment at the lip inverts the underside as the arm rises.
+        # Blend down the entire fold and keep its root attached to the torso.
+        bind *= (.74 if bone==19 else .28)
+        # Smooth across UV splits, otherwise neighbouring strips of the
+        # underarm can turn inside out on the lifting pose.
+        selected = np.flatnonzero(bind[remap]>0)
+        local,idx = np.unique(remap[selected],return_inverse=True)
+        lookup = np.full(len(p),-1)
+        lookup[local] = np.arange(len(local))
+        ia,ib = lookup[a],lookup[b]
+        keep = (ia>=0)&(ib>=0)
+        ia,ib = ia[keep],ib[keep]
+        mix = np.zeros((len(local),len(joints)))
+        for k,i in zip(selected,idx):
+            for bidx,w in influences[k]:
+                mix[i,bidx] += w
+        mix /= mix.sum(axis=1,keepdims=True)
+        mix *= 1-bind[local,None]
+        mix[:,bone] += bind[local]
+        degree = np.maximum(1,np.bincount(np.r_[ia,ib],minlength=len(local)))[:,None]
+        alpha = .72*fade(bind[local,None]/.24)
+        for _ in range(12):
+            total = np.zeros_like(mix)
+            np.add.at(total,ia,mix[ib])
+            np.add.at(total,ib,mix[ia])
+            mix += alpha*(total/degree-mix)
+        # Keep the rolled edge on the upper arm. Fade towards the shoulder
+        # and let the existing elbow weights take over beyond the opening.
+        for k,i in zip(selected,idx):
+            influences[k] = [(j,w) for j,w in enumerate(mix[i]) if w>1e-6]
+        if bone==19:
+            lift = bind*fade((1560-y)/180)
+            p[:] += lift[:,None]*np.array([-12,64,26])
+            # Pull the remaining triangular gusset up into the armpit.
+            gusset = np.linalg.norm((p-[-351,1474,139])/[128,96,105],axis=1)
+            p[:,1] += 39*fade(1-gusset)*fade((225-dist)/95)
+            # Bury the old solid lip under the folded cloth without narrowing
+            # the exposed arm. Restrict the tuck to the traced fabric island.
+            axis = np.array([-.52,-.765,.38])
+            axis /= np.linalg.norm(axis)
+            delta = p-np.array([-449,1475,208])
+            radial = delta-(delta@axis)[:,None]*axis
+            tuck = bind*fade((np.linalg.norm(radial,axis=1)-52)/26)
+            p[:] -= .22*tuck[:,None]*radial
+        else:
+            p[:] += (bind*fade((1840-y)/118))[:,None]*np.array([-4,25,23])
+    fit_arm(19,[(-367,1412,212),(-374,1381,193),(-424,1381,151),(-457,1401,140),
+                (-479,1425,138),(-487,1470,131),(-478,1510,123),(-489,1443,152),
+                (-485,1467,160),(-369,1462,227),(-494,1495,171),(-442,1495,100)])
+    fit_arm(13,[(-508,1706,206),(-590,1763,222),(-474,1741,275),(-483,1733,221),
+                (-534,1753,186),(-596,1795,230),(-595,1828,253)])
+    return p[remap].tolist()
+
+pts = tailor_sleeves(pts,polys,ns,inf)
+export('Surgeon | fitted scan',pts,polys,tex,inf,'Scan',ns)
 print("Scan",len(out),len(faces))
 
 # Sweep closed bevel profiles on the traced paths. UV.x stores the material region
@@ -221,6 +345,89 @@ def loft(name,mat,rings,loop=False):
 
 def ellipse(width,height,count=8):
     return [(width*cos(2*pi*i/count),height*sin(2*pi*i/count)) for i in range(count)]
+
+# Follow the two exposed sleeve folds in the grab close-up. Sample the same
+# skin influences as the cloth under each cross section, including at the pit.
+surface = BVHTree.FromPolygons(pts,polys)
+def sleeve_binding(name,anchors):
+    path = []
+    for a,b in zip(anchors,anchors[1:]):
+        a,b = Vector(a),Vector(b)
+        steps = max(1,round((b-a).length/4))
+        for i in range(steps):
+            loc,_,idx,_ = surface.find_nearest(a.lerp(b,i/steps))
+            face = polys[idx]
+            weights = poly_3d_calc([Vector(pts[j]) for j in face],loc)
+            bones = {}
+            n = Vector()
+            for j,w in zip(face,weights):
+                n += Vector(ns[j])*w
+                for bone,value in inf[j]:
+                    bones[bone] = bones.get(bone,0)+value*w
+            path.append((loc,n.normalized(),bones))
+    # Smooth position, normal and weights together so the trim follows a bend
+    # without inheriting the sawtooth changes of the underlying triangle edges.
+    for _ in range(3):
+        filtered = []
+        for i in range(len(path)):
+            pos,normal,bones = Vector(),Vector(),{}
+            for j,blend in ((-2,.1),(-1,.24),(0,.32),(1,.24),(2,.1)):
+                point,n,weights = path[max(0,min(i+j,len(path)-1))]
+                pos += point*blend
+                normal += n*blend
+                for bone,value in weights.items():
+                    bones[bone] = bones.get(bone,0)+value*blend
+            filtered.append((pos,normal.normalized(),bones))
+        path = filtered
+    rings = []
+    dist = 0
+    for i,(p,n,wt) in enumerate(path):
+        if i: dist += (p-path[i-1][0]).length
+        tangent = path[min(i+2,len(path)-1)][0]-path[max(i-2,0)][0]
+        across = tangent.cross(n).normalized()
+        fade = smooth(min(i,len(path)-1-i)/10)
+        center = p+n*(5.7*fade-5.4)
+        rings.append([(center+(across*dx+n*dy)*(.3+.7*fade),dx/5,dist,list(wt.items()))
+                      for dx,dy in ellipse(5,3.5,12)])
+    loft(name,'Scrub binding',rings)
+
+sleeve_binding('Scrubs / upper arm folded seam',[
+    (-453,2018,244),(-470,2009,231),(-494,1991,232),(-516,1969,226),(-543,1937,227),
+    (-572,1907,230),(-581,1874,219),(-590,1832,222),(-592,1812,226),(-596,1792,237),
+    (-593,1784,244)])
+del surface
+
+def auxiliary_sleeve():
+    # Fit an open tube over the fused rim of the scan. The cross section turns
+    # back inside the sleeve, leaving the arm free inside a shadowed lining.
+    axis = Vector((-.52,-.765,.38)).normalized()
+    base = Vector((-449,1475,208))
+    ex = Vector((0,0,1)).cross(axis).normalized()
+    ey = axis.cross(ex)
+    profile = [(-130,-30,-1),(-96,-3,-1),(-72,7,-1),(-54,9,-1),(-37,6,-1),
+               (-16,5,-1),(2,2,-1),(17,-1,-.68),(25,-3,-.45),(29,-3,-.30),
+               (33,-1,-.14),(36,-1,0),(39,-3,.08),(40,-6,.16),
+               (38,-9,.28),(32,-10,.46),(18,-11,.78),(-6,-13,1),(-21,-16,1)]
+    rings = []
+    for k in range(80):
+        angle = k*2*pi/80
+        c,s = cos(angle),sin(angle)
+        radial = ex*c+ey*s
+        row = []
+        for t,offset,u in profile:
+            end = smooth((t+112)/142)
+            lower = (1-s)*.5
+            drape = 6*sin(3*angle+.009*t)+3*sin(7*angle-.013*t)+1.4*cos(13*angle+.021*t)
+            radius = 89+6*c+3*s+offset+drape
+            position = base+axis*(t+end*(9*c-12*s))+radial*radius
+            w = .64+.17*s-.09*c
+            w = min(.98,max(.25,w))*(1-end)+(.97-.06*lower)*end
+            hip = (1-w)*lower*.74
+            row.append((position,u,angle*90,[(19,w),(0,hip),(1,1-w-hip)]))
+        rings.append(row)
+    loft('Scrubs / open turned sleeve','Turned hem',rings,True)
+
+auxiliary_sleeve()
 
 def tube(name,material,path,radius,cyclic=False,sides=8):
     rings = []

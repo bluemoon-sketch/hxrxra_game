@@ -40,10 +40,12 @@ namespace Ponyeo {
         public int ctFrontHits,ctSideHits;
         public float ctFrontImpact,ctSideImpact;
         public bool mannequinClueRead;
+        public bool figureTorchHintSeen;
         public bool ponyeoWallet;
         public bool ponyeoBloodSample;
         public bool bloodSafeOpen;
         public bool treatmentEntered;
+        public DoorId orthopedicsEntry;
         public bool ponyeoRecordRead;
         public bool trialNumberMatched;
         public bool childDrawing,secondFloorMap,secondFloorMapOpened;

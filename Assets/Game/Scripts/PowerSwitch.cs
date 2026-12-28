@@ -381,9 +381,10 @@ namespace Ponyeo {
                     pool.enabled=false;
                     continue;
                 }
-                // Already broken on arrival: stairs, CT / Scope I, CT scan bay, fluoroscopy corridor, medicine and treatment rooms.
+                // These fixtures, including both orthopedics bays, are already broken on arrival.
                 if((at.x,at.z) is (0f,33.65f) or (-6.25f,29f) or (-12.25f,28.9f) or
-                    (-6.25f,18f) or (-5.75f,38.75f) or (-1.25f,2.5f)){
+                    (-6.25f,18f) or (-5.75f,38.75f) or (-1.25f,2.5f) or
+                    (12.25f,21.55f) or (12.25f,28.2f)){
                     BreakTubes(lens,pool);
                     continue;
                 }

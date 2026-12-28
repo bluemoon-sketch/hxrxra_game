@@ -397,6 +397,7 @@ namespace Ponyeo {
                 return;
             }
             canClose=choice.Open;
+            if(use&&choice==orthoSouth&&!canClose&&pos.x>=choice.transform.position.x&&TrySilkAmbush())return;
             if(use)StartCoroutine(OpenDoor(choice));
         }
         IEnumerator TryHandle(ArrivalDialogue.Scene reaction){

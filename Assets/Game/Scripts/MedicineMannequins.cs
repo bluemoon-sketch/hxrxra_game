@@ -41,6 +41,8 @@ namespace Ponyeo {
         Texture2D figurePage;
         bool figureBlackout;
         bool FindingTraitor=>progress.mannequinOdd>0;
+        // The saved index picks the altered model. Either room's half of that pair is valid.
+        int TraitorSpot=>(progress.mannequinOdd-1)%figureSpots.Length;
 
         bool FigureSearchPending=>progress.mannequinPair>=0&&progress.mannequinRounds<3&&!releasedDoors.Contains(DoorId.CT);
 
@@ -121,7 +123,7 @@ namespace Ponyeo {
                 (model,yaw,pitch,turn,tilt)=traitorRoomPoses[spotIndex];
                 if(index+1==progress.mannequinOdd)
                     (model,yaw,pitch,turn,tilt)=("Signal",180f,0f,0f,32f);
-                else if(model=="Signal"&&(progress.mannequinOdd-1)%figureSpots.Length==spotIndex)
+                else if(model=="Signal"&&TraitorSpot==spotIndex)
                     model="Folded";
             }
             var body=Instantiate(mannequins.transform.Find(model),anchor,true);
@@ -169,8 +171,8 @@ namespace Ponyeo {
             InSequence=true;
             try{
                 bool first=FindingTraitor;
-                bool correct=first?index+1==progress.mannequinOdd:index%figureSpots.Length==progress.mannequinPair-1;
-                if(!correct){
+                int answerSpot=first?TraitorSpot:progress.mannequinPair-1;
+                if(index%figureSpots.Length!=answerSpot){
                     yield return FigureStrike(medicineFigures[index]);
                     if(player.hp<=0)yield break;
                     int misses=++progress.mannequinMistakes;
@@ -200,7 +202,7 @@ namespace Ponyeo {
                     PopulatePediatrics();
                     MarkProgressChanged();
                 }else ShowFigureBook("FindMeSketch");
-                yield return WaitForTorch();
+                yield return WaitForTorch(autoLight:false);
                 if(!first){
                     yield return FigureChildEscape(left?-11.6f:-5.5f);
                     progress.mannequinPair=-1;
@@ -213,9 +215,25 @@ namespace Ponyeo {
             }
         }
 
-        IEnumerator WaitForTorch(){
-            yield return null;
-            while(!ReadControls||paused||Keyboard.current==null||!(Down(Key.F)||Down(Key.Digit1)))yield return null;
+        IEnumerator WaitForTorch(bool autoLight){
+            double deadline=Time.timeAsDouble+3;
+            bool prompted=false;
+            while(true){
+                yield return null;
+                if(paused)continue;
+                if(ReadControls&&Keyboard.current!=null&&(Down(Key.F)||Down(Key.Digit1)))break;
+                if(prompted||Time.timeAsDouble<deadline)continue;
+                if(autoLight)break;
+                if(!ReadControls)continue;
+                prompted=true;
+                opening.Begin(player,progress.figureTorchHintSeen
+                    ?ArrivalDialogue.Scene.FigureTorchReminder:ArrivalDialogue.Scene.FigureTorchHint);
+                if(!progress.figureTorchHintSeen){
+                    progress.figureTorchHintSeen=true;
+                    MarkProgressChanged();
+                }
+            }
+            if(prompted&&opening.Active)opening.Finish();
             FigureLights(true);
         }
 

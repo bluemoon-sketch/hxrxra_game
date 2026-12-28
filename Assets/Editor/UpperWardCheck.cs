@@ -57,7 +57,7 @@ public sealed partial class UpperWardRig
                 var animation=go.GetComponent<Animation>();
                 var files=AnimationUtility.GetAnimationClips(go);
                 bool patient=k is Kind.OxygenPatient or Kind.CastPatient or Kind.IVPatient;
-                if(files.Length!=Moves[(int)k].Length+(k==Kind.OxygenPatient?9:patient?7:5)||animation.clip.name!="Idle")
+                if(files.Length!=Moves[(int)k].Length+(k==Kind.OxygenPatient?9:patient?7:k==Kind.Surgeon?6:5)||animation.clip.name!="Idle")
                     throw new Exception("Clip count or default "+k);
                 var rig=go.GetComponentsInChildren<Transform>().Skip(1).ToArray();
                 var feet=rig.Where(t=>t.name.StartsWith("Leg")&&t.name.EndsWith("Tip")).ToArray();
@@ -123,7 +123,7 @@ public sealed partial class UpperWardRig
             }
             finally { UnityEngine.Object.DestroyImmediate(sample); UnityEngine.Object.DestroyImmediate(go); }
         }
-        if(count!=61||attacks!=21) throw new Exception("Missing motion");
+        if(count!=62||attacks!=21) throw new Exception("Missing motion");
         Debug.Log($"2F verified {count} clips including {attacks} attacks.");
     }
 }

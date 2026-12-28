@@ -54,6 +54,56 @@ half3 SurgeonReflector(float2 q,float dirt,float grain,float brushed) {
     return half3(.79,.9,.96)*steel*lerp(half3(1,1,1),half3(.47,.28,.19),dirt);
 }
 
+float surgeonVolume(float3 p) {
+    float2 stepUV=float2(23,57);
+    float2 a=p.xy+stepUV*floor(p.z);
+    float f=frac(p.z);
+    return lerp(surgeonNoise(a),surgeonNoise(a+stepUV),f*f*(3-2*f));
+}
+
+// Cuff planes measured on the four forearms in bind space. Keep the rolled edge
+// independent of the blurry colour boundary baked into the original scan.
+void SurgeonForearm(float3 p,inout half3 albedo,inout half gloss,inout half metal) {
+    bool upper=p.y>1.52;
+    float3 cuff,axis;
+    if(p.x<0) {
+        cuff=upper?float3(-.655,1.753,.516):float3(-.543,1.164,.356);
+        axis=upper?float3(-.223,.517,.827):float3(-.143,-.820,.554);
+    } else {
+        cuff=upper?float3(.736,1.987,.385):float3(.680,1.370,.345);
+        axis=upper?float3(.023,.863,.504):float3(.503,-.783,.367);
+    }
+    float3 d=p-cuff;
+    float h=dot(d,axis);
+    float radius=length(d-axis*h);
+    float mask=(1-smoothstep(.085,.145,radius))*smoothstep(-.266,-.157,h);
+    if(mask<=0)return;
+    float2 uv=float2(d.x+.57*d.z-.44*d.y,h+.32*d.x);
+    float patch=surgeonVolume(d*32);
+    float mottling=surgeonVolume(d*97+.6*patch);
+    float pores=surgeonVolume(d*385);
+    float freckles=smoothstep(.72,.97,pores+.1*(patch-.5));
+    float vessel=abs(surgeonVolume(d*20+.30*mottling)-.52);
+    float capillary=(1-smoothstep(.004,.043,vessel))*smoothstep(.46,.74,patch);
+    float rim=h+.009+.0028*sin(74*uv.x+6*d.z)+.0015*(mottling-.5);
+    float fold=rim+.009*sin(41*uv.x+13*h)+.003*patch;
+    float creases=sin(240*fold+1.2*patch)*exp2(-19*abs(rim-.031));
+    float band=exp2(-245*abs(rim-.004))-.78*exp2(-265*abs(rim-.009));
+    float rubber=.90+.17*(pores-.5)+.16*mottling+.16*creases+.88*band;
+    rubber+=.08*sin(126*fold+2*patch)*smoothstep(.072,.14,h);
+    half3 latex=half3(.014,.015,.020)*rubber;
+    float bruise=smoothstep(.26,.83,patch*.6+.4*mottling);
+    half3 skin=lerp(half3(.172,.15,.169),half3(.1,.074,.089),bruise);
+    skin=lerp(skin,clamp(albedo,half3(.08,.06,.07),half3(.24,.21,.23)),.45*smoothstep(.028,.108,-rim));
+    skin*=1+.15*(pores-.5)-.20*freckles;
+    skin*=lerp(half3(1,1,1),half3(.80,.71,.79),capillary);
+    skin*=1-.53*exp2(-132*abs(rim));
+    float glove=smoothstep(-.0007,.0007,rim);
+    albedo=lerp(albedo,lerp(skin,latex,glove),mask);
+    gloss=lerp(gloss,lerp(.059,.27+.08*band,glove),mask);
+    metal*=1-mask;
+}
+
 void SurgeonSurface(float3 p,float2 scanUV,inout half3 albedo,inout half gloss,inout half metal) {
     float2 uv=p.xy+p.z*float2(.48,-.62);
     float pixel=max(length(ddx(uv)),length(ddy(uv)));
@@ -72,7 +122,21 @@ void SurgeonSurface(float3 p,float2 scanUV,inout half3 albedo,inout half gloss,i
         float region=floor(scanUV.x);
         gloss=.2;
         metal=0;
-        if(region>=9) {
+        if(region==16) {
+            float section=(frac(scanUV.x)-.5)*2.5;
+            float inside=smoothstep(.06,.87,section);
+            float dye=.57+.60*surgeonVolume(p*38)+.30*surgeonVolume(p*153);
+            float seam=exp2(-65*abs(section+.43))*smoothstep(-.42,.04,thread);
+            float crease=exp2(-22*abs(section+.31));
+            albedo=half3(.023,.040,.037)*(dye+.62*fabric+.24*grain-.35*crease)*(1-.88*inside)
+                  +half3(.051,.060,.048)*seam;
+            albedo*=lerp(half3(1,1,1),half3(.54,.38,.31),dirt);
+            gloss=.058;
+        } else if(region==15) {
+            albedo=half3(.019,.033,.032)*(.86+fabric+.35*grain+.29*grime-.28*edge)
+                  +half3(.064,.072,.054)*stitch;
+            gloss=.065;
+        } else if(region>=9) {
             // The glove is continuous across the finger joints, but the instruments
             // are rigid. Keep the scraped finish and grind lines on the metal only.
             if(region<11) {
@@ -133,6 +197,11 @@ void SurgeonSurface(float3 p,float2 scanUV,inout half3 albedo,inout half gloss,i
     float tool=limb*smoothstep(.056,.102,albedo.r)*
         max(smoothstep(.704,.786,p.z),(1-smoothstep(1.0,1.10,p.y))*step(0,p.x));
     float glove=limb*(1-smoothstep(.036,.079,albedo.r));
+    // The underside of the scrub sleeve is as dark as the scanned rubber.
+    // Limit the rubber finish to the hands and forearms.
+    float sleeve=smoothstep(1.31,1.40,p.y)*(1-smoothstep(.13,.21,p.z))
+                 *(1-smoothstep(1.61,1.72,p.y))*smoothstep(.31,.4,-p.x);
+    glove*=1-sleeve;
     float apron=(1-limb)*smoothstep(.12,.255,p.z)*(1-smoothstep(1.90,1.99,p.y))*(1-green);
     float cloth=max(green,apron);
     albedo*=lerp(half3(1,1,1),half3(.62,1.08,.97),green);
@@ -144,6 +213,22 @@ void SurgeonSurface(float3 p,float2 scanUV,inout half3 albedo,inout half gloss,i
     albedo=lerp(albedo,albedo*half3(.69,.87,1.02)*tarnish,tool);
     gloss=.078+.31*glove+.48*tool;
     metal=.82*tool;
+
+    if(abs(p.x)>.427 && p.y>.78)
+        SurgeonForearm(p,albedo,gloss,metal);
+    if(sleeve>0) {
+        float dye=.65+.46*surgeonVolume(p*35)+.22*surgeonVolume(p*211);
+        albedo=lerp(albedo,half3(.019,.033,.031)*dye,.70*sleeve);
+    }
+    if(abs(p.x)>.27 && p.y>1.36 && green>.01) {
+        float2 twill=float2(p.x+.63*p.y-.38*p.z,p.z+.74*p.y-.18*p.x);
+        float nap=surgeonNoise(twill*197);
+        float worn=smoothstep(.50,.83,grime+.19*nap);
+        float stitchGrain=.07*weave(202*twill.x)+.06*weave(218*twill.y);
+        albedo*=lerp(half3(1,1,1),half3(.65,.48,.37),worn*green);
+        albedo*=1+green*(stitchGrain+.27*(nap-.5));
+        gloss=lerp(gloss,.068,green);
+    }
 
     float eye=length(float2((abs(face.x)-.063)*.77,face.y));
     float socket=(1-smoothstep(.014,.053,eye))*front;

@@ -57,6 +57,13 @@ namespace Ponyeo {
             internist.transform.rotation=Quaternion.LookRotation(Vector3.back);
         }
 
+        void ResumeDressingChase(){
+            watcherAwake=ScopeReturnChase=true;
+            internist.PursueToOrthopedics(ClinicBoundsAt(new Vector2(dressingStand.x,dressingStand.z)),Orthopedics(out _));
+        }
+
+        float DressingExitSide=>-Sign(dressingNorth.transform.forward.z);
+
         void SealDressingRoom(){
             dressingNorth.Swing(0,1);
             dressingNorth.Braced=true;
@@ -224,6 +231,10 @@ namespace Ponyeo {
             float lens=player.view.fieldOfView,power=beam.intensity,angle=beam.spotAngle;
             bool torch=player.TorchEquipped,lit=player.lightOn;
             try{
+                if(action==BarricadeAction.ClearDressing){
+                    opening.Begin(player,ArrivalDialogue.Scene.ClearDressing);
+                    while(opening.BlocksInput)yield return null;
+                }
                 player.PrepareForBite();
                 player.SetRoomTorch(false);
                 beam.enabled=true;
@@ -233,12 +244,18 @@ namespace Ponyeo {
                 if(action==BarricadeAction.ClearDressing){
                     yield return ReturnDressingProp(dressingLockers,lockersHome,true);
                     yield return ReturnDressingProp(dressingHamper,hamperHome,false);
+                    barricade=null;
                     dressingNorth.Braced=false;
                     crossingIntoDressing=false;
                     Physics.SyncTransforms();
                     player.Teleport(dressingStand);
                     player.pitch=6;
+                    player.SetRoomTorch(true);
                     yield return Shot(.52f,u=>FilmShot(new(-3.68f,1.65f,11.39f+.22f*u),new(-2.48f,1.15f,14.85f),46));
+                    opening.Begin(player,ArrivalDialogue.Scene.LeaveDressing);
+                    while(opening.BlocksInput)yield return null;
+                    yield return RevealDressingWatcher();
+                    ResumeDressingChase();
                     SaveEntry(Checkpoint.DressingCleared);
                     yield break;
                 }
@@ -353,6 +370,53 @@ namespace Ponyeo {
                 InSequence=false;
                 resumeFrame=Time.frameCount;
             }
+        }
+
+        IEnumerator RevealDressingWatcher(){
+            var body=player.transform;
+            var beam=player.flashlight;
+            var sill=dressingNorth.transform.position;
+            var approach=new Vector3(sill.x,dressingStand.y,sill.z-.56f);
+            StageDressingWatcher();
+            var face=internist.Portrait;
+            var shoulder=approach+new Vector3(.5f,1.58f,-1.04f);
+            player.UpdateGait(1.75f,false);
+            yield return Shot(.83f,u=>{
+                body.position=Vector3.Lerp(dressingStand,approach,u);
+                FilmShot(shoulder-Vector3.forward*(1-u)*1.55f,sill+Vector3.up*1.32f,49);
+            });
+            player.Animate("Interact",.08f);
+            doorAudio.Interior(cues,dressingNorth,false);
+            yield return Shot(.51f,u=>{
+                dressingNorth.Swing(Clamp01((u-.38f)/.62f),DressingExitSide);
+                FilmShot(shoulder+Vector3.forward*.24f*u,sill+Vector3.up*1.32f,49-4*u);
+            });
+            Physics.SyncTransforms();
+
+            // Cut through the open leaves to the live face, then catch Horora stumbling back.
+            FilmSound("Foley/NeuroFigureSting",.57f);
+            yield return Shot(.65f,u=>{
+                float snap=Soft(u/.16f);
+                float kick=snap*Exp(-9*Max(0,u-.16f));
+                var eye=face.Center+face.Forward*(.79f-.24f*snap+.06f*u);
+                beam.intensity=.56f;
+                FilmShot(eye,face.Center,47-7*snap+3*u,2.3f*kick);
+            });
+            beam.intensity=4.2f;
+            player.Flinch();
+            try{
+                yield return Shot(.86f,u=>{
+                    flinch=Soft(u/.13f)*(1-Soft((u-.26f)/.62f));
+                    if(u>.22f)player.UpdateGait(1.7f,false,true);
+                    float back=.28f*Soft(u/.31f)+.45f*Soft((u-.21f)/.43f)+.27f*Soft((u-.59f)/.41f);
+                    body.position=Vector3.Lerp(approach,dressingStand,back);
+                    var eye=shoulder+new Vector3(.31f,.09f,-.52f-1.22f*back);
+                    FilmShot(eye,Vector3.Lerp(body.position+Vector3.up*1.39f,face.Center,.62f),52,1.4f*flinch);
+                });
+            }finally{flinch=0;}
+            player.Animate("Idle",.10f);
+            opening.Begin(player,ArrivalDialogue.Scene.DressingStartle);
+            while(opening.BlocksInput)yield return null;
         }
 
         IEnumerator ReturnDressingProp(Transform unit,Pose home,bool tall){

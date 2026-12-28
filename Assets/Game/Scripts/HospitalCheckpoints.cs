@@ -27,6 +27,7 @@ namespace Ponyeo {
             Checkpoint.DressingBlocked or Checkpoint.DressingCleared=>"2F 탈의실",
             Checkpoint.BloodDrawKey=>"2F 폐기능검사실",
             Checkpoint.Treatment=>"2F 처치실",
+            Checkpoint.Orthopedics=>"2F 정형외과",
             Checkpoint.FiguresMedicine=>"2F 내과",
             Checkpoint.FiguresPediatrics or Checkpoint.Flowers=>"2F 소아청소년과",
             2 or 3 or Checkpoint.KnightLanding=>"2F 계단",
@@ -45,6 +46,19 @@ namespace Ponyeo {
             if(offset.x<.25f||offset.x>1.6f||Mathf.Abs(offset.z)>treatmentDoor.span*.5f)return;
             progress.treatmentEntered=true;
             SaveEntry(Checkpoint.Treatment);
+        }
+
+        void CheckOrthopedicsEntry(){
+            if(level!=1||!Entered||progress.checkpoint==Checkpoint.Orthopedics||progress.orthopedicsEntry!=DoorId.None||!HasOrthoKey)return;
+            var pos=player.transform.position;
+            bool Inside(HospitalDoor door){
+                var offset=pos-door.transform.position;
+                return door.Open&&offset.x>=0&&offset.x<=1.6f&&Mathf.Abs(offset.z)<=door.span*.5f;
+            }
+            if(Inside(orthoNorth))progress.orthopedicsEntry=DoorId.OrthoNorth;
+            else if(Inside(orthoSouth))progress.orthopedicsEntry=DoorId.OrthoSouth;
+            else return;
+            SaveEntry(Checkpoint.Orthopedics);
         }
 
         void CheckGeneratorEntry(){

@@ -3,10 +3,11 @@ using UnityEngine;
 namespace Ponyeo {
     public sealed partial class WardMonster {
         // Reuse the combat shader with a separate hand history for each of the two claws.
-        sealed class Swipe {
+        internal sealed class Swipe {
             internal readonly Vector4[] path=new Vector4[40];
             internal int count;
             internal void Push(Vector3 tip,Vector3 span){
+                if(count>0&&Time.time-path[0].w>.15f)count=0;
                 if(count<2||path[0].w-path[2].w>=.009f){
                     count=Mathf.Min(count+1,20);
                     System.Array.Copy(path,0,path,2,(count-1)*2);
@@ -82,7 +83,7 @@ namespace Ponyeo {
                     for(int i=0;i<2;i++){
                         bool sweep=Motion switch {
                             "AttackLatch"=>u>.24f&&u<.44f,
-                            "AttackTwin"=>u>.295f+i*.085f&&u<.55f+i*.085f,
+                            "AttackTwin"=>i==0?u>.305f&&u<.49f:u>.49f&&u<.69f,
                             "AttackHammer"=>i==1&&attackTime>2.6f&&attackTime<2.94f,
                             "AttackSweep"=>i==1&&u>.32f&&u<.53f,
                             _=>false

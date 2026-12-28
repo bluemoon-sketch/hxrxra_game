@@ -41,6 +41,14 @@ namespace Ponyeo {
             PatientParticles plume;
             float impactTime;
             internal float stamp,clawHeight,withdraw,thrust,extension;
+            float load,lash,lag;
+            // Chamber the elbows first. The wrists fold on the way up and
+            // unfurl just before the claws strike the bar or the tiles.
+            internal void Overhead(float wind,float fall,float flick){
+                load=wind*(1-fall);
+                lash=4*fall*(1-fall);
+                lag=wind*(1-flick);
+            }
             internal void ThrowDust(Vector3 hit){
                 // CastRush's floor puffs are world-space. Leave them behind as the spider runs.
                 dust=new Material(Resources.Load<Shader>("CastRush"));
@@ -63,11 +71,31 @@ namespace Ponyeo {
             }
             void PlantClaw(Transform tip,float side){
                 var mid=tip.parent;
-                var target=root.position+root.forward*(1.06f-.39f*withdraw)
-                    +root.right*((.33f+.17f*withdraw)*side);
-                target.y=clawHeight+side*.17f*withdraw;
-                SolveArm(mid.parent,mid,tip,Vector3.Lerp(tip.position,target,stamp),tip.rotation,
-                    root.right*side+Vector3.up*(.57f+.53f*withdraw));
+                var arm=mid.parent;
+                var upper=arm.localRotation;
+                var lower=mid.localRotation;
+                var wrist=tip.localRotation;
+                float fold=Max(withdraw,load);
+                var forward=Vector3.ProjectOnPlane(root.forward,Vector3.up).normalized;
+                var target=root.position+forward*(1.06f-.29f*load+.32f*lash)
+                    +root.right*((.33f+.10f*load+.08f*lash)*side);
+                target.y=clawHeight+side*.075f*load+.09f*lag;
+                // The body pitches during the hop. Keep the recoiling hands
+                // in front of the shoulders, clear of the upper legs behind them.
+                var guard=arm.position+forward*.42f+root.right*(side*.23f)+Vector3.up*(.11f+side*.085f);
+                target=Vector3.Lerp(target,guard,withdraw);
+                // Bring the pole behind the rising wrist so the elbows bow out
+                // instead of straightening both arms throughout the lift.
+                var pole=root.right*side+Vector3.up*(.48f-1.27f*fold)-root.forward*(.35f*fold);
+                // Reserve enough reach to unfold into the strike, even when
+                // the torso dips below the authored world-space claw height.
+                float length=Vector3.Distance(arm.position,mid.position)+Vector3.Distance(mid.position,tip.position);
+                target=arm.position+Vector3.ClampMagnitude(target-arm.position,length*(.986f-.29f*fold));
+                SolveArm(arm,mid,tip,target,tip.rotation,pole);
+                arm.localRotation=Quaternion.Slerp(upper,arm.localRotation,stamp);
+                mid.localRotation=Quaternion.Slerp(lower,mid.localRotation,stamp);
+                var curl=Quaternion.Euler(19+39*lag-31*lash,side*(9-21*fold),-side*(13+15*fold));
+                tip.localRotation=Quaternion.Slerp(wrist,curl,stamp);
             }
             internal void Pose(){
                 if(dust){
@@ -76,6 +104,8 @@ namespace Ponyeo {
                     else plume.Hide();
                 }
                 if(stamp>0){
+                    var chest=left.parent.parent.parent;
+                    chest.localRotation*=Quaternion.Euler(-9*load+8*lash,7*load-5*lash,-6*load);
                     PlantClaw(left,-1);
                     PlantClaw(right,1);
                 }
@@ -359,9 +389,11 @@ namespace Ponyeo {
                     facing*Quaternion.Euler(9*coil-6*air-14*rise+21*crouch,-12*coil,6*air));
                 rig.roll=-19+42*hop-50*lift+27*hit;
                 rig.gape=.82f*lift*(1-E(slam,turn));
-                rig.stamp=E(0,.1f)*(1-E(slam+.11f,turn));
+                float chop=E(slam-.235f,slam);
+                rig.stamp=E(0,.17f)*(1-E(slam+.11f,turn));
+                rig.Overhead(lift,chop,E(slam-.15f,slam+.025f));
                 rig.withdraw=E(.055f,.22f)*(1-lift);
-                rig.clawHeight=1.19f+.17f*air-.14f*coil+.67f*lift-1.82f*hit;
+                rig.clawHeight=1.19f+.17f*air-.14f*coil+.67f*lift-1.82f*chop;
                 if(On(.095f))FilmSound("WardAudio/SpiderRake",.33f);
                 if(On(evaded))FilmSound("WardAudio/SpiderLand",.36f);
                 if(On(slam)){
@@ -448,6 +480,7 @@ namespace Ponyeo {
                 rig.thrust=rake;
                 rig.extension=dart;
                 rig.stamp=E(1.20f,1.54f)-E(2.08f,2.33f);
+                rig.Overhead(0,0,0);
                 rig.withdraw=1-lunge;
                 rig.clawHeight=1.23f+.39f*(1-lunge)+.23f*pry;
                 rig.gape=.65f*dart+.91f*lunge+.38f*reel;
@@ -533,6 +566,12 @@ namespace Ponyeo {
                 float force=E(block+.08f,block+.27f);
                 filmRecoil=.47f*E(parry,1.3f)*(1-E(1.3f,1.45f))+force*(1-.42f*E(4.26f,4.52f));
                 clawContact=E(block-.13f,block);
+                float raise=E(2.89f,3.57f);
+                float chop=E(3.65f,block);
+                rig.stamp=raise*(1-clawContact);
+                rig.withdraw=0;
+                rig.Overhead(raise,chop,E(3.73f,block));
+                rig.clawHeight=1.20f+.61f*raise-.61f*chop;
                 rig.snap=bite;
                 rig.gape=.92f*E(.72f,1.06f)*(1-E(1.23f,1.43f))+E(2.92f,3.58f)*(1-E(4.02f,4.38f));
                 rig.roll=28*Sin(PI*rig.sweep)-54*bite+16*Pulse(first)-23*Pulse(second)

@@ -8,14 +8,14 @@ public sealed partial class UpperWardRig
         => Rise(t,start,peak)*(1-Rise(t,hold,end));
 
     // Lock the wrist to a short contact arc. The rest of the gesture stays FK.
-    void Contact(string arm,Vector3 target,float weight)
+    void Contact(string arm,Vector3 target,float weight,Vector3? pole=null)
     {
         if(weight<=0) return;
         var a=bone[arm];
         var b=bone[arm+"Mid"];
         var before=a.rotation;
         var forearm=b.rotation;
-        Reach(arm,target,V(arm.EndsWith("R")?1:-1,-.6f,-.15f),false);
+        Reach(arm,target,pole??V(arm.EndsWith("R")?1:-1,-.6f,-.15f),false);
         var after=b.rotation;
         a.rotation=Quaternion.Slerp(before,a.rotation,weight);
         b.rotation=Quaternion.Slerp(forearm,after,weight);
@@ -23,6 +23,7 @@ public sealed partial class UpperWardRig
 
     void Pose(string move,float u)
     {
+        if(Chief && (move=="Walk"||move=="Run")){SurgeonGait(u,move=="Run");return;}
         if(move=="Launch"&&kind==Kind.OxygenPatient){OxygenLaunch(u);return;}
         if(move=="Run"&&kind==Kind.OxygenPatient){OxygenSprint(u);return;}
         bool walk=move=="Walk", idle=move=="Idle";
@@ -312,18 +313,37 @@ public sealed partial class UpperWardRig
                     }
                     break;
                 case "AttackTwin":
-                    float wind=Beat(u,0,.26f,.32f,.51f);
-                    float follow=Beat(u,.32f,.59f,.68f,1);
-                    Body(-9*wind+16*follow,-23*wind+25*follow,6*wind-9*follow,.11f*follow,.08f*follow);
+                    // Plant, rake diagonally down with the right, then uncoil into a left backslash.
+                    float wind=Beat(u,0,.25f,.285f,.44f);
+                    float dip=Beat(u,.275f,.435f,.465f,.625f);
+                    float follow=Beat(u,.47f,.65f,.69f,.96f);
+                    float recoil=Beat(u,.68f,.79f,.805f,1);
+                    float twist=31*wind-29*dip+34*follow-6*recoil;
+                    hip.position+=V(.075f*wind-.092f*dip+.066f*follow,
+                        -.09f*wind-.18f*dip-.048f*follow-.084f*recoil,
+                        -.052f*wind+.17f*dip+.135f*follow+.05f*recoil);
+                    Rotate("Hip",0,.19f*twist);
+                    Rotate("Chest",-13*wind+26*dip+4*follow+12*recoil,.81f*twist,11*wind-13*dip+10*follow);
+                    Rotate("Head",8*wind-22*dip-8*recoil,-.71f*twist,-6*wind+9*dip-15*follow);
                     foreach(int s in Sides){
                         var a="Arm"+Side(s);
-                        float delay=s==1?0:.088f;
-                        float cut=Rise(u,.255f+delay,.61f+delay);
-                        float angle=Lerp(81,-37,cut)*Deg2Rad;
-                        float sweep=Beat(u,.04f,.27f,.64f+delay,1);
-                        Contact(a,V(s*1.16f*Sin(angle),1.28f+s*.19f+.17f*wind-.22f*cut,
-                            .33f+1.03f*Cos(angle)),sweep);
-                        Rotate(a+"Tip",-22*sweep,0,-s*20*follow);
+                        bool right=s>0;
+                        float cut=right?Rise(u,.265f,.517f):Rise(u,.418f,.73f);
+                        float sweep=right?Beat(u,0,.245f,.49f,.82f):Beat(u,.16f,.43f,.7f,1);
+                        float angle=Lerp(78,-37,cut)*Deg2Rad;
+                        float height=right?Lerp(1.82f,.69f,cut):Lerp(.98f,1.6f,cut);
+                        // Pull the elbow back while the hand opens to the side. A purely
+                        // lateral pole lines up with the wrist during the left wind-up.
+                        var goal=V(s*1.13f*Sin(angle),height,.31f+1.12f*Cos(angle));
+                        var origin=bone[a].position;
+                        var reach=goal-origin;
+                        float limit=bone[a+"Mid"].localPosition.magnitude+bone[a+"Tip"].localPosition.magnitude;
+                        // Ease into extension instead of locking the elbow at full reach.
+                        float excess=Max(0,reach.magnitude/limit-.72f);
+                        if(excess>0)goal=origin+reach.normalized*limit*(.72f+.26f*(1-Exp(-excess/.26f)));
+                        Contact(a,goal,sweep,V(.62f*s,-.86f,-.85f));
+                        float snap=right?Beat(u,.342f,.418f,.444f,.56f):Beat(u,.525f,.606f,.64f,.77f);
+                        Rotate(a+"Tip",14*sweep-35*snap,-s*14*snap,s*(12*sweep-26*cut*sweep));
                     }
                     break;
                 case "AttackHammer":
@@ -477,6 +497,37 @@ public sealed partial class UpperWardRig
         }
     }
     static float BeatNod(float u) => Beat(u,.22f,.28f,.3f,.44f)-.6f*Beat(u,.41f,.48f,.49f,.61f);
+
+    // Linear stance followed by a bent-knee recovery. The two pairs of
+    // arms counter-swing in opposition to keep the tools apart.
+    void SurgeonGait(float u,bool run)
+    {
+        float phase=2*PI*u,drive=Cos(phase),lean=Sin(phase);
+        float step=run?Ponyeo.WardMonster.SurgeonRunStep:Ponyeo.WardMonster.SurgeonWalkStep;
+        float stance=run?Ponyeo.WardMonster.SurgeonRunStance:1;
+        float load=Cos(phase*2-(run?1.45f:.35f));
+        var hips=bone["Hip"];
+        hips.position=bind["Hip"]+V(-(run?.032f:.046f)*lean,run?-.105f-.041f*load:-.058f-.023f*load,0);
+        hips.rotation=Quaternion.Euler(run?5:0,(run?10:6)*drive,-3*lean);
+        Rotate("Chest",run?5+3*load:2*load,-(run?20:12)*drive,5*lean);
+        Rotate("Head",run?-8-3*load:3*load,6*drive,-4*lean);
+        foreach(int side in Sides){
+            string leg="Leg"+Side(side)+"0";
+            float t=Repeat(2*u+(side>0?1:0),2);
+            float swing=InverseLerp(stance,2,t);
+            float lift=Sin(PI*swing);
+            var foot=bind[leg+"Tip"];
+            foot.x=side*((run?.22f:.26f)+.036f*lift);
+            foot.z=step*(stance*.5f-t+2*Rise(swing,0,1));
+            float roll=(run?29:13)*Sin(2*PI*swing)*lift;
+            SprintFoot(leg,foot,side,.22f,(run?.196f:.118f)*lift*lift,roll);
+            float arc=side*drive*(run?21:12);
+            Rotate("Arm"+Side(side),arc,0,side*3*lean);
+            Rotate("Arm"+Side(side)+"Mid",-.42f*arc);
+            Rotate("Aux"+Side(side),-arc,side*4*lean,side*(run?8:3));
+            Rotate("Aux"+Side(side)+"Mid",(run?-18:-6)+.42f*arc);
+        }
+    }
 
     void SprintFoot(string leg,Vector3 foot,int side,float spread,float lift,float roll)
     {

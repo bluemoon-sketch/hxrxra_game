@@ -13,6 +13,8 @@ Shader "Hidden/Horora/HororaStrike" {
             float4 _Path[40];
             float _Samples;
             float _Hostile;
+            float _Surgical; // scalpel, forceps, saw, grasp, vial, contact, floor
+            float4 _Gleam;
             float4 _Stroke; // time, end of swing (-1 for impact), strength, unarmed
             float4 _Hit;    // world point and variation angle
             float3 _Normal;
@@ -36,7 +38,40 @@ Shader "Hidden/Horora/HororaStrike" {
                 float3 right=UNITY_MATRIX_V[0].xyz, up=UNITY_MATRIX_V[1].xyz;
                 float time=_Stroke.x, weight=_Stroke.z;
                 float3 world;
-                if(_Stroke.y>0){
+                if(_Surgical>0 && _Stroke.y>0 && q>=6*(uint)_Samples){
+                    // A glint on the steel just before release. Subsequent quads
+                    // stay on their recorded segment when the wrist changes course.
+                    int chip=(int)q-6*(int)_Samples-1;
+                    if(chip<0){
+                        float size=_Gleam.w*(.21+weight*.18);
+                        world=_Gleam.xyz+size*(right*uv.x+up*uv.y);
+                        o.data=float2(_Gleam.w,0);
+                        o.layer=4;
+                    }else{
+                        int n=2*(chip/2);
+                        float4 tip=_Path[n], prev=_Path[n+2];
+                        float seed=tip.w*97.1+(chip%2)*14.67;
+                        float a=hash(seed),b=hash(seed+31),c=hash(seed+9);
+                        float dt=max(.001,tip.w-prev.w);
+                        float t=max(0,time-tip.w);
+                        float life=saturate(t/(.115+.089*b));
+                        float3 tangent=(tip.xyz-prev.xyz)/dt;
+                        float speed=length(tangent);
+                        float3 drift=tangent*(min(speed,11)/max(speed,.001)*(.12+.27*c))
+                            +float3(3*a-1.5,2.8*b-.82,3*c-1.5);
+                        float3 p=lerp(prev.xyz,tip.xyz,a)+_Path[n+1].xyz*(.56*c*c-.24)+drift*t;
+                        p.y-=5.8*t*t;
+                        float3 dir=drift-float3(0,11.6*t,0);
+                        float2 d=normalize(float2(dot(dir,right),dot(dir,up))+.0001);
+                        float3 along=right*d.x+up*d.y, across=up*d.x-right*d.y;
+                        float fade=(1-life)*smoothstep(.002,.024,t)*smoothstep(.25,2.6,speed);
+                        fade*=step(a,saturate(dt*(_Surgical==3?46:27)));
+                        float len=_Surgical==5?.024:.035+.092*b;
+                        world=p+sqrt(fade)*(along*uv.x*len+across*uv.y*(.008+.012*c));
+                        o.data=float2(fade,b);
+                        o.layer=5;
+                    }
+                }else if(_Stroke.y>0){
                     // Three subdivisions of a quadratic B-spline per pose. Clamp the ends
                     // so the bright lip still touches the live tip during a fast reversal.
                     uint segment=q/2;
@@ -47,6 +82,7 @@ Shader "Hidden/Horora/HororaStrike" {
                     float4 tip=a*_Path[prev]+b*_Path[n]+c*_Path[next];
                     float3 span=a*_Path[prev+1].xyz+b*_Path[n+1].xyz+c*_Path[next+1].xyz;
                     float age=saturate((time-tip.w)/lerp(.117,.145,weight));
+                    if(_Surgical>0)age=saturate((time-tip.w)/(.146+.048*weight));
                     float width=(1-age*age)*(1+.21*weight);
                     // Anchor v=0 on a shared vertex row, independent of the quad diagonal.
                     float v=corner.y*(q%2==0?-.27:1);
@@ -56,13 +92,26 @@ Shader "Hidden/Horora/HororaStrike" {
                         span=-up*(.18+.095*weight);
                         v=corner.y*(q%2==0?-.55:.72);
                     }
+                    if(_Surgical>0){
+                        // Use a stable side of the projected path for the narrow blades.
+                        // The saw stays on its actual cutting plane through the return swing.
+                        float3 velocity=a*(_Path[prev].xyz-_Path[n].xyz)+c*(_Path[n].xyz-_Path[next].xyz);
+                        float2 dir=float2(dot(velocity,right),dot(velocity,up));
+                        float3 side=up*dir.x-right*dir.y;
+                        side*=rsqrt(max(.00001,dot(side,side)));
+                        if(_Surgical<=2)span=side*length(span)*(_Surgical==1?-.79:.72);
+                        float born=tip.w-_Path[2*((int)_Samples-1)].w;
+                        width*=smoothstep(0,.055,born)*(1-smoothstep(.4,1,age));
+                        width*=.36+.64*smoothstep(0,.09,age);
+                    }
                     world=tip.xyz+v*span*width;
                     uv=float2(age,v);
-                    o.data=float2(1-smoothstep(_Stroke.y-.015,_Stroke.y+.135,time),0);
+                    o.data=float2(1-smoothstep(_Stroke.y-.015,_Stroke.y+(_Surgical>0?.173:.135),time),tip.w);
                     o.layer=0;
                 }else if(q==0){
                     float size=(.23+.48*sqrt(saturate(time/.16)))*weight;
                     world=_Hit.xyz+(right*uv.x+up*uv.y)*size;
+                    if(_Surgical==7)world=_Hit.xyz+float3(uv.x,0,uv.y)*weight;
                     o.layer=1;
                     o.data=0;
                 }else{
@@ -152,6 +201,74 @@ Shader "Hidden/Horora/HororaStrike" {
                     white=float3(.97,.22,.07);
                 }
                 float nearFade=smoothstep(.15,.58,rcp(i.pos.w));
+                if(_Surgical>0){
+                    nearFade=smoothstep(.18,.72,i.pos.w)*smoothstep(.045,.19,rcp(i.pos.w));
+                    bool vial=_Surgical==5;
+                    bool saw=_Surgical==3, grasp=_Surgical==4;
+                    float3 accent=_Surgical==1?float3(.20,.59,1):float3(.89,.036,.055);
+                    float3 steel=_Surgical==1?float3(.74,.96,1):float3(1,.82,.76);
+                    if(_Surgical==7){
+                        float r=length(uv), t=saturate(time/.39);
+                        float a=atan2(uv.y,uv.x);
+                        float wind=sin(17*a+8*r)*.26+sin(29*a-4*r)*.17+sin(51*a)*.12;
+                        float radius=.09+.85*(1-pow(1-t,3));
+                        float d=r-radius*(1+.09*wind);
+                        float rim=exp2(-abs(d)*51)*saturate(.57+wind);
+                        float dust=exp2(-abs(d+.055)*13)*saturate(.65+wind);
+                        float fade=(1-t)*(1-smoothstep(.88,1,r))*nearFade;
+                        return half4((float3(.87,.55,.33)*rim+float3(.24,.19,.15)*dust)*fade,.34*dust*fade);
+                    }
+                    if(saw){accent=float3(.91,.046,.009);steel=float3(1,.56,.19);}
+                    if(vial){
+                        hue=float3(.17,.58,.026);
+                        white=float3(.74,1,.38);
+                        steel=white;accent=hue;
+                    }
+                    if(i.layer==4){
+                        float2 p=float2(.94*uv.x+.34*uv.y,.94*uv.y-.34*uv.x);
+                        float r=length(p);
+                        float rays=exp2(-abs(p.y)*70-abs(p.x)*4)+.6*exp2(-abs(p.x)*60-abs(p.y)*9);
+                        float3 shine=steel*(rays+1.7*exp2(-r*27))+accent*.68*exp2(-r*6);
+                        if(grasp)shine=accent*exp2(-r*6);
+                        return half4(shine*i.data.x*nearFade*(1-smoothstep(.72,1,r)),0);
+                    }
+                    if(i.layer==5){
+                        float streak=saturate(1-abs(uv.x)-uv.y*uv.y);
+                        float alpha=streak*i.data.x*nearFade;
+                        float3 tint=lerp(accent,steel,smoothstep(.25,.9,i.data.y));
+                        if(grasp)tint=accent*.47;
+                        return half4(tint*alpha*1.78,alpha*.22);
+                    }
+                    if(i.layer==0){
+                        float age=uv.x, v=uv.y;
+                        float w=clamp(fwidth(v),.014,.11);
+                        float fade=(1-smoothstep(.04,1,age))*i.data.x*nearFade;
+                        float wave=sin(43*v+age*7)+.54*sin(87*v-11*age);
+                        float mist=smoothstep(-.27,-.02,v)*(1-smoothstep(.02,.91,v));
+                        float width=(saw?.017:.033)+w;
+                        float edge=1-smoothstep(0,width,abs(v));
+                        float rim=exp2(-abs(v)*11)*smoothstep(-.27,-.12,v);
+                        float cut=1-smoothstep(0,width,abs(v-.14-.21*age));
+                        float3 color=steel*(1.47*edge+.44*cut)+accent*(.54*rim+.24*mist);
+                        if(_Surgical==2){
+                            float gap=abs(v-.28-.38*age);
+                            float split=1-smoothstep(0,width,gap);
+                            color=steel*(edge+split)+accent*(.48*rim+.43*exp2(-gap*12)+.18*mist);
+                        }else if(saw){
+                            float teeth=pow(saturate(.5+.5*sin(i.data.y*257+v*5)),3);
+                            float fray=.15*wave+.42*teeth;
+                            float rake=1-smoothstep(.01,.05,abs(v-.14-.05*wave-.19*age));
+                            float tear=mist*smoothstep(-.21,.22,.31-v+fray-.21*age);
+                            color=steel*(1.31*edge+.43*rake*teeth)+accent*(.65*rim+.19*mist+.51*tear);
+                        }else if(grasp){
+                            float claw=abs(frac((v+.06)*3.15)-.5);
+                            color=accent*mist*(.19+.76*exp2(-claw*11));
+                        }else if(vial){
+                            color=hue*(mist*(.55+.18*wave)+.45*rim)+white*.35*edge;
+                        }
+                        return half4(color*fade,.25*mist*fade);
+                    }
+                }
                 if(i.layer==0){
                     float age=uv.x, v=uv.y;
                     float power=(1-age)*i.data.x*nearFade;
@@ -175,6 +292,13 @@ Shader "Hidden/Horora/HororaStrike" {
                     float rim=abs(r-.21-.68*t-.025*sin(7*angle));
                     float shock=exp2(-rim*35)*(.52+.48*cos(3*angle+t*4));
                     float3 light=white*(bloom*4+rays*3)+hue*(shock*1.45+bloom*2);
+                    if(_Surgical==6){
+                        float slash=abs(uv.y+.58*uv.x);
+                        float nick=abs(uv.y-.37*uv.x);
+                        float crossCut=(exp2(-slash*56)+.51*exp2(-nick*72))*saturate(1-r);
+                        light=white*(bloom*2.5+rays)+hue*(shock*.74+bloom*1.3)
+                            +float3(1,.75,.55)*crossCut*1.64;
+                    }
                     return half4(light*nearFade*(1-t)*(1-t)*(1-smoothstep(.87,1,r)),0);
                 }
                 float fade=nearFade*i.data.x;
@@ -186,6 +310,7 @@ Shader "Hidden/Horora/HororaStrike" {
                 float ink=1-smoothstep(.39,.98,dot(uv,uv)+.19*sin(uv.x*8)*uv.y);
                 float alpha=fade*ink;
                 float3 red=lerp(float3(.062,.001,.005),float3(.69,.018,.009),i.data.y);
+                if(_Surgical==5)red=lerp(float3(.045,.13,.005),hue,i.data.y);
                 return half4(red*alpha,alpha);
             }
             ENDHLSL

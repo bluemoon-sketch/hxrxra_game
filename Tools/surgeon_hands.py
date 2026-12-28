@@ -134,7 +134,7 @@ class Glove:
         for d,r in [(-107,43),(-101,56),(-98,61),(-94,64),(-89,64),(-84,60),(-83,55),
                     (-78,56),(-68,54),(-63,49),(-66,39)]:
             row = []
-            for u,h in circle(24):
+            for u,h in circle(48):
                 p = self.origin+axis*(d+4*u+2*u*h)+(u*a+h*b)*(r+1.9*sin(u*7+d*.11))
                 row.append((p,(r-54)/16,d,[(self.bone-1,1)]))
             rings.append(row)

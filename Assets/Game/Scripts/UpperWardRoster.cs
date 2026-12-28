@@ -40,6 +40,7 @@ namespace Ponyeo {
                 var monster=actor.AddComponent<WardMonster>();
                 monster.tour=tour;
                 monster.upperKind=kind;
+                if(kind==UpperKind.Surgeon)monster.theatreBounds=tour.ClinicBoundsAt(start);
                 monster.maxHP=hits;
                 monster.patrol=System.Array.ConvertAll(route,World);
                 return monster;
@@ -48,7 +49,7 @@ namespace Ponyeo {
             // The internist is a sight-driven threat, outside the combat roster.
             tour.PlaceWatcher(internist,group.transform);
             var monsters=new[]{
-                Spawn(surgeon,UpperKind.Surgeon,52,.42f,2.22f,
+                Spawn(surgeon,UpperKind.Surgeon,WardMonster.SurgeonHealth,.42f,2.22f,
                     new(10.5f,10.8f),new(10.5f,12.6f),new(8.9f,12.3f),new(10.5f,10.8f)),
                 Spawn(spider,UpperKind.Spider,24,.46f,1.63f,nest.StartPoint,nest.Route),
                 Spawn(oxygen,UpperKind.Oxygen,15,.32f,1.72f,

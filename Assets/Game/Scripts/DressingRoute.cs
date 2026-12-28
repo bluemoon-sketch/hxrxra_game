@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -43,7 +44,10 @@ namespace Ponyeo {
         float DressingLineTime=>Time.unscaledTime-dressingAt;
         bool BlinkScopeCross=>dressingLine==5||dressingLine==4&&DressingLineTime>=0;
 
-        void BeginDressingRoute(bool automatic){
+        IEnumerator BeginDressingRoute(bool automatic){
+            // Let the dialogue own input until the map is actually visible.
+            opening.Begin(player,ArrivalDialogue.Scene.PlanRoute);
+            while(opening.Active)yield return null;
             forcedClinicMap=true;
             autoDressingMap=automatic;
             dressingLine=0;
@@ -89,10 +93,11 @@ namespace Ponyeo {
                 if(dressingLine==0&&time<0)return;
                 var ink=new Color(.77f,.088f,.046f);
                 Vector2 Trace(float width,Color color){
-                    float reach=dressingLine==0?time*520:float.PositiveInfinity;
-                    var tip=start+liftRoute[0]*scale;
+                    float reach=orthoMap?orthoInk:dressingLine==0?time*520:float.PositiveInfinity;
+                    int first=orthoMap?3:0;
+                    var tip=start+liftRoute[first]*scale;
                     float edge=width*scale;
-                    for(int i=1;i<liftRoute.Length&&reach>0;i++){
+                    for(int i=first+1;i<liftRoute.Length&&reach>0;i++){
                         var delta=liftRoute[i]-liftRoute[i-1];
                         float length=delta.magnitude;
                         var end=tip+delta*scale*Mathf.Min(1,reach/length);

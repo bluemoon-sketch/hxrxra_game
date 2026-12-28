@@ -35,15 +35,8 @@ namespace Ponyeo {
             guardian=boss;
             boss.gameObject.SetActive(false);
         }
-        internal bool Inside(Vector3 pos){
-            var p=new Vector2(pos.x,pos.z);
-            return area.Contains(p)&&(p-area.center).sqrMagnitude<=16;
-        }
-        void Update(){
-            if(!guardian||Introducing||defeated||guardian.gameObject.activeSelf||tour.level!=1||
-               !tour.Entered||tour.BlockInput||tour.Hidden||tour.player.Busy||tour.player.hp<=0)return;
-            if(!Inside(tour.player.transform.position))return;
-            foreach(var d in exits)if(d.OpeningByMonster)return;
+        internal int SouthIndex=>exits[0].transform.position.z<exits[1].transform.position.z?0:1;
+        internal void BeginAmbush(){
             Introducing=true;
             guardian.gameObject.SetActive(true);
             tour.StartCoroutine(tour.SpiderEntrance(guardian));

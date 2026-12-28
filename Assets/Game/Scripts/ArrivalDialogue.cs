@@ -22,7 +22,9 @@ namespace Ponyeo {
             MusicBox, ChildEscaped, FlowerGame, Mannequins, LeeDraft, MedicineFigures, LandingBeds, Elevator, WatcherGlance, RoomOrder,
             FlowerFarewell, WalletMemory, WalletFound, TraitorHint, TraitorRooms, ScapegoatHint, ScapegoatRooms, LeaveCT,
             LungKnocks, LungVictory, ClearIVHall, LungFlirt, LungDrips, LungThreat, BloodSample, TrialPlot,
-            TrialVow, TrialBang, TreatmentSealed }
+            TrialVow, TrialBang, TreatmentSealed, FigureTorchHint, FigureTorchReminder, PlanRoute,
+            ClearDressing, LeaveDressing, DressingStartle,
+            OrthoArrival, OrthoHurry, SilkProtest, SuhyeonFlyer, SuhyeonCry, SuhyeonRage, SuhyeonResolve, SilkDuel }
         // 한 감정으로 이어지는 독백은 표정을 한 번만 정한다.
         static (string speaker,string text,int face)[] HororaLines(int face,params string[] texts)
             =>System.Array.ConvertAll(texts,text=>(Hero,text,face));
@@ -149,7 +151,7 @@ namespace Ponyeo {
         internal const int Laugh=1;
         const int Contempt=4,Shy=7;
         internal const int Angry=5;
-        const int CallerCalm=8,CallerSmile=9,CallerWorried=10,CallerSurprised=11;
+        const int CallerCalm=8,CallerSmile=9,CallerWorried=10,CallerSurprised=11,SpiderPain=12;
         static readonly (string speaker,string text,int face) operatingTable=
             ("포녀","그렇게 된 것 같아. 주변에 수술대가 보이고...\n약품이 든 선반이 보여.",CallerCalm);
         static readonly (string speaker,string text,int face)[] walletFound={
@@ -368,7 +370,8 @@ namespace Ponyeo {
             if(scene==Scene.PetMochi)lastMochiLine=PickLine(mochiLines.Length,lastMochiLine);
             hero=player;began=Time.unscaledTime;
             // Dialogue freezes the gameplay camera, including any previous wall fade.
-            hero.SetPlayerVisible(true);
+            // The quiz blackout must keep the player layer hidden behind the dialogue.
+            if(scene is not (Scene.FigureTorchHint or Scene.FigureTorchReminder))hero.SetPlayerVisible(true);
             if(scene is Scene.Entrance or Scene.TurnBack)hero.flashlight.enabled=false;
             foreach(var caption in canvas.GetComponentsInChildren<Text>(true))caption.font=DialogueFont;
             Line=0;canvas.gameObject.SetActive(true);
@@ -433,9 +436,14 @@ namespace Ponyeo {
             Scene.ScopeBarricade or Scene.MusicBox or Scene.Elevator or Scene.FlowerFarewell=>2,
             Scene.ChildEscaped or Scene.FlowerGame or Scene.Mannequins or Scene.LeaveCT or Scene.LungKnocks or Scene.ClearIVHall=>1,
             Scene.LungVictory=>1,
-            Scene.BloodSample or Scene.TrialPlot or Scene.TrialVow=>2,
+            Scene.BloodSample or Scene.TrialPlot or Scene.TrialVow or Scene.PlanRoute=>2,
             Scene.TrialBang=>1,
-            Scene.TreatmentSealed=>3,
+            Scene.TreatmentSealed or Scene.FigureTorchHint=>3,
+            Scene.FigureTorchReminder=>1,
+            Scene.ClearDressing or Scene.LeaveDressing or Scene.DressingStartle=>1,
+            Scene.OrthoArrival or Scene.SilkProtest=>1,
+            Scene.OrthoHurry or Scene.SuhyeonFlyer or Scene.SuhyeonCry or Scene.SuhyeonRage or Scene.SuhyeonResolve=>2,
+            Scene.SilkDuel=>3,
             Scene.MedicineFigures or Scene.TraitorHint or Scene.TraitorRooms or Scene.ScapegoatHint or Scene.ScapegoatRooms=>1,
             Scene.WatcherStone=>watcherStone.Length,
             Scene.WatcherGlance=>watcherGlance.Length,
@@ -504,6 +512,21 @@ namespace Ponyeo {
         }
         void Display(){
             var (name,text,cell)=Current switch{
+                Scene.OrthoArrival=>(Hero,"대체 어디까지 쫓아오려는 거야, 저 의사 양반은!",Angry),
+                Scene.OrthoHurry when Line==0=>(Hero,"미친 사이코들이 언제 포녀를 상대로 무슨 짓을 할지 몰라.",Worried),
+                Scene.OrthoHurry=>(Hero,"일분일초가 급하니... 더 이상 시간 낭비하면 안 되겠네.\n빨리 가자!",Serious),
+                Scene.SilkProtest=>(Hero,"당신, 정말!! 끝까지 이럴 거야?",Angry),
+                Scene.SuhyeonFlyer when Line==0=>(Hero,"벌괴녀, 당신! 실종자 전단에서 봤어.",Serious),
+                Scene.SuhyeonFlyer=>(Hero,"김수현이지? 가족이 애타게 찾고 있는 것 같던데!",Worried),
+                Scene.SuhyeonCry when Line==0=>("벌괴녀","오, 오빠....",SpiderPain),
+                Scene.SuhyeonCry=>("벌괴녀","아파! 괴로워, 고통스러워... 으아아아악!",SpiderPain),
+                Scene.SuhyeonRage when Line==0=>("벌괴녀","크르르르... 당신들도 이 고통을 느껴 봐야 해.",SpiderPain),
+                Scene.SuhyeonRage=>("벌괴녀","감히 내 몸으로 실험을 하다니, 절대 용서할 수 없어!",SpiderPain),
+                Scene.SuhyeonResolve when Line==0=>(Hero,"안 되겠어, 완전히 이성을 잃은 것 같아.",Serious),
+                Scene.SuhyeonResolve=>(Hero,"이빨 꽉 물어, 정신이 번쩍 들게 해 줄 테니!",Angry),
+                Scene.SilkDuel when Line==0=>(Hero,"그으래, 오늘 아주 그냥 끝장을 보자 이거지?",Contempt),
+                Scene.SilkDuel when Line==1=>(Hero,"지금까지 날 방해한 대가를 톡톡히 치러 보라구.",Angry),
+                Scene.SilkDuel=>(Hero,"간다, 깨살 1호!",Angry),
                 Scene.LandingBeds=>landingBeds[Line],
                 Scene.Elevator=>Line==0?(Hero,"3층까지 바하로 올라가서 구출한다!",Smile)
                     :(Hero,"라는 엔딩은 역시 없겠죠?",Worried),
@@ -516,6 +539,9 @@ namespace Ponyeo {
                 Scene.RoomOrder=>roomOrder[Line],
                 Scene.FilmChallenge=>filmChallenge[Line],
                 Scene.WatcherStartled=>(Hero,"깜짝 놀랐잖아요, 개야!",Angry),
+                Scene.ClearDressing=>(Hero,"좋아, 이 물건들 치우고 다시 정형외과로 직진이야.",Serious),
+                Scene.LeaveDressing=>(Hero,"자, 그럼 가보자!",Smile),
+                Scene.DressingStartle=>(Hero,"아 지인짜...\n아저씨, 아무리 봐도 적응 안된다구!!",Angry),
                 Scene.WatcherChallenge=>(Hero,"오늘도 한 명 더 올라갑니다, 주님! 하이얍~!",Angry),
                 Scene.ScopeBarricade=>Line==0?(Hero,"어휴, 이제 완벽해!",Smile):(Hero,"어디 보자, 내가 어디서 왔더라...",Curious),
                 Scene.MusicBox=>Line==0?(Hero,"오르골 소리가 너무 소름 끼쳐...!",Worried):(Hero,"당장 꺼버리자.",Serious),
@@ -524,6 +550,10 @@ namespace Ponyeo {
                 Scene.TraitorRooms=>(Hero,"소아청소년과와 내과에서, 자세가 다른 마네킹을 찾아야 해.",Serious),
                 Scene.ScapegoatHint=>(Hero,"한 마네킹만 자세가 같다는 뜻이 아닐까?",Curious),
                 Scene.ScapegoatRooms=>(Hero,"양쪽 방에서 똑같은 모양의 마네킹을 찾아야 해!",Serious),
+                Scene.FigureTorchHint when Line==0=>(Hero,"손전등이 갑자기 꺼졌어. F를 눌러 다시 불을 켜자!",Worried),
+                Scene.FigureTorchHint when Line==1=>(Hero,"그런데 왜 F냐고? 대부분 공포게임이 F더라구...?",Curious),
+                Scene.FigureTorchHint=>(Hero,"Fire의 F인걸까? 잘 모르겠어, 사실.",Shy),
+                Scene.FigureTorchReminder=>(Hero,"아무것도 안 보여. 손전등 불을 켜야 해.",Worried),
                 Scene.ClearIVHall=>(Hero,"일단 저 괴물부터 처치해야 해!",Serious),
                 Scene.LungKnocks=>(Hero,"저기 안에 누가 갇혀 있는 것 같은데?",Worried),
                 Scene.LungFlirt=>(Hero,"어딜 감히 무허가 플러팅 시도를 하는거예요!",Angry),
@@ -541,6 +571,8 @@ namespace Ponyeo {
                 Scene.TreatmentSealed=>(Hero,"일단 정형외과 열쇠 얻었어.",Serious),
                 Scene.LungVictory=>(Hero,"벌괴녀 너는 지인짜....!!\n만나기만 해봐. 아주 그냥 주겨!",Angry),
                 Scene.LeaveCT=>(Hero,"일단 열쇠를 얻었으니 사진사 아저씨는 촬영하게 두고,\n빠져나가자!",Smile),
+                Scene.PlanRoute when Line==0=>(Hero,"잠깐, 여기쯤에서 계획을 한 번 세워 보고 싶어.",Curious),
+                Scene.PlanRoute=>(Hero,"잠시 지도를 꺼낼게.",Serious),
                 Scene.Mannequins=>(Hero,"웬 마네킹들이... 여기 병원이잖아.\n불안불안한데...",Worried),
                 Scene.ChildEscaped=>(Hero,"우서?? 너 잡히면 한번 봐!",Angry),
                 Scene.FlowerGame=>(Hero,"아라... 저 자세는?!",Curious),
@@ -643,8 +675,9 @@ namespace Ponyeo {
             dialogue.resizeTextForBestFit=translated;
             if(translated){dialogue.resizeTextMinSize=23;dialogue.resizeTextMaxSize=dialogue.fontSize;}
             SetSpeakerColors(name==Hero);
-            portrait.enabled=name==Hero||name=="포녀";
+            portrait.enabled=name==Hero||name=="포녀"||cell==SpiderPain;
             var expression=cell switch{
+                SpiderPain=>Resources.Load<Texture2D>("SuhyeonPain"),
                 CallerCalm=>Resources.Load<Texture2D>("Flashback/PonyeoCall"),
                 CallerSmile=>Resources.Load<Texture2D>("Flashback/PonyeoSmile"),
                 CallerWorried=>Resources.Load<Texture2D>("Flashback/PonyeoWorried"),
@@ -755,6 +788,9 @@ namespace Ponyeo {
         public void Next(){
             if(!Active)return;
             if(++Line<Count){Display();return;}
+            Finish();
+        }
+        internal void Finish(){
             finished=Time.frameCount;canvas.gameObject.SetActive(false);
             if(Current==Scene.TurnBack)hero.flashlight.enabled=hero.lightOn;
         }
