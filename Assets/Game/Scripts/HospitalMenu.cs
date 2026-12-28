@@ -50,7 +50,8 @@ namespace Ponyeo {
             (EntryMode.ClearScope,"제1내시경실  ·  장애물 제거 직후"),
             (EntryMode.BlockDressing,"탈의실  ·  문을 막은 직후"),
             (EntryMode.AfterBloodDrawKey,"폐기능검사실  ·  채혈실 열쇠 획득 직후"),
-            (EntryMode.EnterTreatment,"처치실  ·  진입 직후")
+            (EntryMode.EnterTreatment,"처치실  ·  진입 직후"),
+            (EntryMode.ClearDressing,"탈의실  ·  장애물 제거 직후")
         };
         const string prefix="Myeongsuk.controls.";
 #endif

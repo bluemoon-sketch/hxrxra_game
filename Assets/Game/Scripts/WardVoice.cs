@@ -135,6 +135,10 @@ namespace Ponyeo {
         }
         void OnDisable(){
             if(crawlMotion!=null)UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering-=DrawCrawlerFloor;
+            if(upperKind==UpperKind.Surgeon){
+                UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering-=DrawSurgeonWarning;
+                CancelBottle();
+            }
             // Finish the unseen part of a retreat when the stairwell unloads 1F.
             if(!Upper&&!showcase&&tour&&tour.level==1&&(ReturningToPatrol||Pursuing||SearchingForPlayer)){
                 Pursuing=false;
@@ -152,7 +156,8 @@ namespace Ponyeo {
             fading=false;
             if(attack){
                 // The recorded sweep peaks at 50.5% of this species' attack animation.
-                throat.clip=attacks[nextAttack];
+                var cue=upperKind==UpperKind.Surgeon?SurgeonVoice():null;
+                throat.clip=cue?cue:attacks[nextAttack];
                 nextAttack=1-nextAttack;
                 throat.pitch=1;
                 throat.volume=.54f;

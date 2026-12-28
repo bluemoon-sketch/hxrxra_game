@@ -17,7 +17,7 @@ namespace Ponyeo {
         internal bool WatcherHeld=>waitingAtScope||scopeOne&&scopeOne.Braced||dressingNorth&&dressingNorth.Braced;
         BarricadePose barricade;
         HospitalDoor dressingNorth;
-        enum BarricadeAction { BlockScope, ClearScope, BlockDressing }
+        enum BarricadeAction { BlockScope, ClearScope, BlockDressing, ClearDressing }
         bool crossingIntoScope,crossingIntoDressing;
 
         void PrepareBarricade(){
@@ -42,16 +42,39 @@ namespace Ponyeo {
             Physics.SyncTransforms();
         }
 
+        Transform dressingLockers,dressingHamper;
+        Pose lockersHome,hamperHome;
+        void PrepareDressingBarricade(){
+            var changing=southSuite.transform.Find("Changing");
+            dressingLockers=changing.Find("GownLockers");
+            dressingHamper=changing.Find("LinenHamper");
+            lockersHome=new Pose(dressingLockers.position,dressingLockers.rotation);
+            hamperHome=new Pose(dressingHamper.position,dressingHamper.rotation);
+        }
+
+        void StageDressingWatcher(){
+            internist.StageAtDoor(dressingNorth.transform.position+new Vector3(.21f,-.01f,.79f));
+            internist.transform.rotation=Quaternion.LookRotation(Vector3.back);
+        }
+
         void SealDressingRoom(){
             dressingNorth.Swing(0,1);
             dressingNorth.Braced=true;
-            internist.StageAtDoor(dressingNorth.transform.position+new Vector3(.21f,-.01f,.79f));
-            internist.transform.rotation=Quaternion.LookRotation(Vector3.back);
-            var changing=southSuite.transform.Find("Changing");
+            StageDressingWatcher();
             var facing=Quaternion.Euler(0,180,0);
-            changing.Find("LinenHamper").SetPositionAndRotation(hamperAtDoor,facing);
-            changing.Find("GownLockers").SetPositionAndRotation(lockersAtDoor,facing);
+            dressingHamper.SetPositionAndRotation(hamperAtDoor,facing);
+            dressingLockers.SetPositionAndRotation(lockersAtDoor,facing);
             Physics.SyncTransforms();
+        }
+
+        void FindDressingBarricade(){
+            if(level!=1||!treatmentDoor.Braced||!dressingNorth.Braced)return;
+            var p=player.transform.position;
+            if(p.z>=dressingNorth.transform.position.z||p.x< -4.5f)return;
+            var bounds=dressingLockers.GetComponent<Collider>().bounds;
+            bounds.Encapsulate(dressingHamper.GetComponent<Collider>().bounds);
+            if(bounds.SqrDistance(p)<=1.65f*1.65f)
+                Offer(FocusKind.DressingBarricade,dressingLockers,area:bounds);
         }
 
         void FindScopeBarricade(){
@@ -92,7 +115,7 @@ namespace Ponyeo {
         }
 
         void CheckBarricade(){
-            if(CrossedEntrance(dressingNorth,-1,ref crossingIntoDressing))
+            if(!treatmentDoor.Braced&&CrossedEntrance(dressingNorth,-1,ref crossingIntoDressing))
                 StartCoroutine(MoveBarricade(BarricadeAction.BlockDressing));
             else if(!waitingAtScope&&!ScopeReturnChase&&scopeOne&&scopeOne.Side<0&&
                 CrossedEntrance(scopeOne,1,ref crossingIntoScope))
@@ -193,7 +216,7 @@ namespace Ponyeo {
 
         IEnumerator MoveBarricade(BarricadeAction action){
             bool dressing=action==BarricadeAction.BlockDressing;
-            if(!dressing)PrepareBarricade();
+            if(action is BarricadeAction.BlockScope or BarricadeAction.ClearScope)PrepareBarricade();
             InSequence=true;
             if(selectionOutline)ReleaseSelectionOutline();
             var body=player.transform;
@@ -207,6 +230,18 @@ namespace Ponyeo {
                 beam.intensity=5.2f;
                 beam.spotAngle=96;
                 barricade=new BarricadePose(player);
+                if(action==BarricadeAction.ClearDressing){
+                    yield return ReturnDressingProp(dressingLockers,lockersHome,true);
+                    yield return ReturnDressingProp(dressingHamper,hamperHome,false);
+                    dressingNorth.Braced=false;
+                    crossingIntoDressing=false;
+                    Physics.SyncTransforms();
+                    player.Teleport(dressingStand);
+                    player.pitch=6;
+                    yield return Shot(.52f,u=>FilmShot(new(-3.68f,1.65f,11.39f+.22f*u),new(-2.48f,1.15f,14.85f),46));
+                    SaveEntry(Checkpoint.DressingCleared);
+                    yield break;
+                }
                 if(action==BarricadeAction.ClearScope){
                     player.Animate("Idle",.08f);
                     yield return BarricadeCuts(scopeCabinet,cabinetHome.position,true,action);
@@ -271,11 +306,8 @@ namespace Ponyeo {
                 barricade.door=null;
                 if(dressing){
                     door.Braced=true;
-                    var changing=southSuite.transform.Find("Changing");
-                    var basket=changing.Find("LinenHamper");
-                    var lockers=changing.Find("GownLockers");
-                    yield return BarricadeCuts(basket,hamperAtDoor,false,action);
-                    yield return BarricadeCuts(lockers,lockersAtDoor,true,action);
+                    yield return BarricadeCuts(dressingHamper,hamperAtDoor,false,action);
+                    yield return BarricadeCuts(dressingLockers,lockersAtDoor,true,action);
                     SealDressingRoom();
                     var end=body.position;
                     player.UpdateGait(1.32f,false,true);
@@ -321,6 +353,46 @@ namespace Ponyeo {
                 InSequence=false;
                 resumeFrame=Time.frameCount;
             }
+        }
+
+        IEnumerator ReturnDressingProp(Transform unit,Pose home,bool tall){
+            var pose=barricade;
+            pose.unit=unit;
+            pose.tall=tall;
+            var start=unit.position;
+            var body=player.transform;
+            float distance=tall?.65f:.70f;
+            var grip=Vector3.up*(tall?1.21f:.89f);
+            var eye=start+new Vector3(tall?1.64f:-1.61f,1.52f,-1.99f);
+            player.Animate("Walk",.10f);
+            yield return Shot(tall?.92f:.76f,u=>{
+                if(u<.24f)pose.weight=Soft(u/.24f);
+                else if(pose.weight<1){
+                    pose.weight=1;
+                    FilmSound(tall?"Foley/ScopeCabinetBrace":"Foley/ScopeDrawerBrace",.54f);
+                    player.animationPlayer["Walk"].speed=-1.1f;
+                }
+                var pull=Soft((u-.24f)/.76f);
+                unit.position=start-Vector3.forward*(.55f*pull);
+                body.SetPositionAndRotation(unit.position+new Vector3(0,.015f,-distance),Quaternion.identity);
+                pose.drive=.22f*Sin(PI*pull);
+                FilmShot(eye,unit.position+grip-Vector3.forward*.30f,48);
+            });
+            // Cut on the movement, then show the last push into the original floor space.
+            var forward=-(home.rotation*Vector3.forward);
+            var facing=Quaternion.LookRotation(forward);
+            var camera=home.position+(tall?new Vector3(-1.93f,1.58f,-1.59f):new Vector3(1.72f,1.51f,1.48f));
+            player.Animate("Walk",.08f);
+            yield return Shot(.74f,u=>{
+                var push=Soft(u/.76f);
+                unit.SetPositionAndRotation(home.position-forward*(.48f*(1-push)),home.rotation);
+                body.SetPositionAndRotation(unit.position-forward*distance+Vector3.up*.015f,facing);
+                pose.drive=.55f+.45f*push;
+                pose.weight=1-Soft((u-.79f)/.21f);
+                FilmShot(camera,unit.position+grip-forward*.34f,51);
+            });
+            pose.unit=null;
+            pose.drive=pose.weight=0;
         }
 
         IEnumerator SpotScopeFurniture(){

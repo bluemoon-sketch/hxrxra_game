@@ -94,14 +94,14 @@ def counter_signs():
    else:
     size=(.352,.018,.284);origin=(x,8.977,2.014)
    base=len(vs)
-   if asset=='Ward1' and index==1:
-    # The number signs have disconnected UV islands. Preserve Rodin's winding
+   if asset=='Ward1':
+    # Both signs have disconnected UV islands. Preserve Rodin's winding
     # across seams, reversing both face and UV corners after a reflection.
     mirror=number==2
     for a,b,c in points*size:
-     vs.append((-x+(a-size[0]/2)*(-1 if mirror else 1),-origin[1]-b+size[1]/2,origin[2]+c))
+     vs.append((-origin[0]+(a-size[0]/2)*(-1 if mirror else 1),-origin[1]-b+size[1]/2,origin[2]+c))
     # The enamel repeats at unit scale. The detail map uses a 2x2 grid,
-    # with the first tile neutral for the other floors and counter stands.
+    # one neutral tile for other floors and one per counter (stand | number).
     order=(0,1,2) if mirror else (0,2,1)
     for j,face in enumerate(faces):
      fs.append(tuple(base+face[i] for i in order))
@@ -127,9 +127,8 @@ def save(meta=True):
   if not fs:continue
   d=bpy.data.meshes.new(k);d.from_pydata(vs,[],fs);d.update()
   bm=bmesh.new();bm.from_mesh(d)
-  if k=='Plate' and asset=='Ward1':
-   bmesh.ops.recalc_face_normals(bm,faces=[f for f in bm.faces if f.verts[0].co.z<2])
-  elif k not in ['Letter','Print','ExitPrint']:bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+  if k not in ['Letter','Print','ExitPrint'] and not (k=='Plate' and asset=='Ward1'):
+   bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
   # Compute outward normals on closed solids before removing the internal joins.
   if k in wall_caps:
    bm.faces.ensure_lookup_table()

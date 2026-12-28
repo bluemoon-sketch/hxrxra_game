@@ -50,7 +50,6 @@ namespace Ponyeo {
             else DrawTrialChart(mouse);
             if(ReadingPonyeo&&recallStage==RecallStage.None&&!trialChartTexture&&Event.current.type==EventType.Repaint)
                 MirrorTrialChart();
-            if(recallStage==RecallStage.None&&TrialExitReady)DrawTrialExit(mouse);
             // Top edge rests on the bezel below the LCD. The note stays put when the app changes pages.
             var memo=WardArt(ref trialMemo,"TrialMemo");
             GUI.color=new Color(0,0,0,.53f);
@@ -62,7 +61,7 @@ namespace Ponyeo {
             else DrawTrialReview();
         }
 
-        const float secondSignalDrop=.46f,interferenceDuration=.87f;
+        const float secondSignalDrop=.46f,interferenceDuration=.87f,nameSettleDuration=.9f;
         Texture2D trialStatic;
         AudioClip trialHiss;
 
@@ -103,19 +102,26 @@ namespace Ponyeo {
 
         void DrawTrialReview(){
             float t=ReviewElapsed;
-            if(reviewStage==ReviewStage.Familiar){
+            var (line,face)=reviewStage switch{
+                ReviewStage.Familiar=>("잠깐, 이 이름이랑 사진... 어디서 봤더라",ArrivalDialogue.Curious),
+                ReviewStage.Recognition=>("실종자 전단에서 봤던 그 사람이잖아...",ArrivalDialogue.Worried),
+                ReviewStage.SignalReaction=>("컴퓨터가 왜 이래, 갑자기... 어라라?",ArrivalDialogue.Curious),
+                ReviewStage.NameFound=>("포녀의 이름이 있어!",ArrivalDialogue.Worried),
+                ReviewStage.Antibody=>(antibodyFinding,ArrivalDialogue.Serious),
+                ReviewStage.OnlySubject=>(onlySubject,ArrivalDialogue.Worried),
+                ReviewStage.Transfer=>(transferOrder,ArrivalDialogue.Angry),
+                _=>(null,0)
+            };
+            if(line!=null){
                 ShadeTrialCaption();
-                opening.DrawMapCaption(this,"잠깐, 이 이름이랑 사진... 어디서 봤더라",ArrivalDialogue.Curious,true);
+                opening.DrawMapCaption(this,line,face,true);
             }else if(reviewStage==ReviewStage.Flyer){
                 SafeRect(uiBounds,new Color(.085f,.054f,.032f,.90f));
                 float h=656+26*Mathf.SmoothStep(0,1,t);
                 GUI.color=new Color(1,.86f,.66f);
                 GUI.DrawTexture(new Rect(350,360-h/2,580,h),SheetArt(RecordId.MissingSuhyeon),ScaleMode.ScaleToFit);
                 GUI.color=Color.white;
-            }else if(reviewStage==ReviewStage.Recognition){
-                ShadeTrialCaption();
-                opening.DrawMapCaption(this,"실종자 전단에서 봤던 그 사람이잖아...",ArrivalDialogue.Worried,true);
-            }else if(reviewStage==ReviewStage.Interference){
+            }else if(reviewStage==ReviewStage.Interference&&t<interferenceDuration){
                 float strength=SignalLoss(t);
                 int frame=(int)(t*40);
                 GUI.color=new Color(.83f,.96f,1,.9f*strength);
@@ -133,12 +139,23 @@ namespace Ponyeo {
             }
         }
 
-        void DrawTrialExit(Vector2 mouse){
-            if(trialExit.Contains(mouse))TrialBox(trialExit,new Color(1,1,1,.13f),5);
-            TrialBox(new Rect(1076,47,48,28),new Color(.87f,.95f,1,.62f),4);
-            TrialBox(new Rect(1077,48,46,26),trialNavy,3);
-            TrialLabel(new Rect(1076,47,48,28),"ESC",15,Color.white,false,TextAnchor.MiddleCenter);
-            TrialLabel(new Rect(1133,39,60,44),"나가기",17,Color.white);
+        // After the second static burst, only the new name drifts out of register.
+        void DrawSignalName(Rect rect,string name){
+            float t=ReviewElapsed-interferenceDuration;
+            float strength=1-Mathf.SmoothStep(0,1,t/nameSettleDuration);
+            float phase=t*16;
+            void Channel(float angle,Color color){
+                var echo=rect;
+                echo.x+=strength*8*Mathf.Cos(angle);
+                echo.y+=strength*3*Mathf.Sin(angle);
+                color.a=.78f*strength;
+                TrialLabel(echo,name,21,color,true);
+            }
+            Channel(phase,new Color(1,.06f,.18f));
+            Channel(phase+2.094f,new Color(0,.88f,.52f));
+            Channel(phase+4.189f,new Color(.1f,.32f,1));
+            rect.x+=2*strength*Mathf.Sin(phase);
+            TrialLabel(rect,name,21,trialInk);
         }
 
         void TrialBrand(float x,float y,Color cross,Color ink){
@@ -217,10 +234,12 @@ namespace Ponyeo {
                     if(!Reviewed(i))TrialBox(new Rect(90,row.center.y-3,6,6),trialTeal,3);
                     SafeRect(new Rect(row.x+19,row.yMax-1,row.width-38,1),trialLine);
                 }
-                TrialLabel(new Rect(105,row.y,131,row.height),member.name,21,selected?Color.white:trialInk,selected);
+                var nameRect=new Rect(105,row.y,131,row.height);
+                if(i==PonyeoIndex&&reviewStage==ReviewStage.Interference)DrawSignalName(nameRect,member.name);
+                else TrialLabel(nameRect,member.name,21,selected?Color.white:trialInk,selected);
                 if(i==PonyeoIndex&&!Reviewed(i)){
                     // Let the last row resolve through the static without disclosing the chart status.
-                    if(reviewStage==ReviewStage.Interference){
+                    if(reviewStage==ReviewStage.Interference&&ReviewElapsed<interferenceDuration){
                         float fade=Mathf.InverseLerp(secondSignalDrop,interferenceDuration,ReviewElapsed);
                         GUI.color=new Color(.76f,.95f,1,1-fade);
                         GUI.DrawTextureWithTexCoords(row,trialStatic,new Rect((int)(ReviewElapsed*30)*.37f,0,.27f,.08f));

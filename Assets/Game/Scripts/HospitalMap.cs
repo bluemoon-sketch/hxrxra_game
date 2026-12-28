@@ -608,9 +608,7 @@ namespace Ponyeo {
                     return;
                 }
                 foreach(var entry in clinicLocks){
-                    if(entry.Value==DoorId.BloodDraw&&treatmentDoor.Braced){
-                        DoorMark(entry.Key,MapInk.Cross);
-                    }else if((entry.Key==scopeOne||entry.Key==dressingNorth)&&entry.Key.Braced){
+                    if((entry.Key==scopeOne||entry.Key==dressingNorth||entry.Key==treatmentDoor)&&entry.Key.Braced){
                         if(entry.Key!=scopeOne||!BlinkScopeCross)DoorMark(entry.Key,MapInk.Cross);
                     }else if(knownLocks.Contains(entry.Value)||chains.TryGetValue(entry.Key,out var chain)&&knownLocks.Contains(chain.id))DoorMark(entry.Key,MapInk.Padlock);
                 }
@@ -650,6 +648,7 @@ namespace Ponyeo {
             "특수촬영실"=>filmProgress==FilmStage.Broken,
             "폐기능검사실"=>progress.lungCleared,
             "여자 화장실" or "남자 화장실" or "채혈실"=>progress.treatmentEntered,
+            "처치실"=>treatmentDoor.Braced,
             "초음파실"=>collectedUltrasound==(1<<ultrasoundSpots.Length)-1&&(knownRoomMarks&(1<<1))!=0,
             "CT실"=>progress.dressingRouteShown||DressingRoutePending&&!CTGlass.InRoom(player.transform.position),
             "제1내시경실"=>exitedScopeOne&&(!scopeOne.Braced||!progress.dressingRouteShown&&!BlinkScopeCross),

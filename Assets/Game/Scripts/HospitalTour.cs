@@ -242,6 +242,7 @@ namespace Ponyeo {
             if(crawlerScene){player.DrawBedImpact();PoseWindowTaunt();}
         }
         void PoseHospitalInteraction(){
+            if(surgeonHold!=null){PoseSurgeonHold();return;}
             if(trialSeat!=null){if(!paused)trialSeat.Apply();return;}
             if(!player.TorchEquipped&&InSequence&&trialComputerScene)player.PoseFreeArm();
             if(recovery!=null){
@@ -441,7 +442,7 @@ namespace Ponyeo {
             if(forcedClinicMap){if(ReadControls)HandleMapInput(k);return;}
             if(guidePage!=0){UpdateSurvivalGuide(k);return;}
             if(EatingCheese&&!paused)UpdateCheese();
-            if(player.hp<=0&&Entered&&!onTitle&&!ending&&!watcherStrike)ShowEnding(false);
+            if(player.hp<=0&&Entered&&!onTitle&&!ending&&!watcherStrike&&!surgeonSeizing)ShowEnding(false);
             if(ending){
                 UpdateEndingInput(k,clearedDemo,Time.unscaledTime-endingStarted);
                 return;
@@ -552,6 +553,10 @@ namespace Ponyeo {
                 return true;
             }
             if(!paused&&!onTitle&&!oxygenSequence)DrawBiteBlood();
+            if(!paused&&!ending&&surgeonHold is {show:true} rhythm){
+                SurgeonRhythmUI.Draw(rhythm.progress,rhythm.keys,rhythm.hits,rhythm.failed,rhythm.flash);
+                return true;
+            }
             if(!ending&&!cheatsOpen&&whisper>0){DrawWhisper();return true;}
             if(!ending&&!cheatsOpen&&yelpScale>0){DrawYelp();return true;}
             if(InSequence&&WaitAtFilmDoor&&!paused)hud.DrawSequenceSave();

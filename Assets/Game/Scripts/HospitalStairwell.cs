@@ -176,9 +176,13 @@ namespace Ponyeo {
                 progress.lungHeard=progress.lungCleared=true;
                 releasedDoors.Add(DoorId.BloodDraw);
             }
-            if(entry.Mode==EntryMode.EnterTreatment){
+            if(entry.EnteredTreatment){
                 progress.treatmentEntered=progress.bloodSafeOpen=progress.ponyeoBloodSample=true;
                 releasedDoors.Add(DoorId.Treatment2F);
+            }
+            if(entry.Mode==EntryMode.ClearDressing){
+                progress.ponyeoRecordRead=progress.trialNumberMatched=true;
+                releasedDoors.UnionWith(new[]{DoorId.OrthoNorth,DoorId.OrthoSouth});
             }
             if(entry.FiguresCleared){
                 releasedDoors.UnionWith(new[]{DoorId.MedicineChain,DoorId.PediatricChain});
@@ -196,8 +200,9 @@ namespace Ponyeo {
             ActivateLevel(dest);
             bool northLanding=descending||dest!=0;
             var entry=northLanding?new Vector3(1,.03f,39.35f):new Vector3(0,.03f,2.34f);
-            if(Checkpoint.DressingSealed(checkpoint)){
-                SealDressingRoom();
+            if(Checkpoint.ReachedDressing(checkpoint)){
+                if(checkpoint==Checkpoint.DressingCleared)StageDressingWatcher();
+                else SealDressingRoom();
                 if(checkpoint==Checkpoint.Treatment){
                     bool escaped=progress.trialNumberMatched&&HasOrthoKey;
                     if(!escaped)treatmentDoor.Swing(1,-Mathf.Sign(treatmentDoor.transform.forward.x));
@@ -241,7 +246,7 @@ namespace Ponyeo {
                 player.yaw=checkpoint==Checkpoint.Treatment?90:96;
                 player.transform.rotation=Quaternion.Euler(0,player.yaw,0);
             }
-            if(checkpoint==Checkpoint.DressingBlocked)player.pitch=6;
+            if(checkpoint is Checkpoint.DressingBlocked or Checkpoint.DressingCleared)player.pitch=6;
             if(checkpoint==Checkpoint.Flowers)player.pitch=flowerReturnPitch;
             if(northLanding){
                 player.yaw=checkpoint switch{Checkpoint.Film=>90,Checkpoint.ScopeTwo or Checkpoint.ScopeExit=>270,_=>180};
@@ -255,7 +260,7 @@ namespace Ponyeo {
             open=true;SealEntrance();
             if(Checkpoint.HasScopeRoute(id)){
                 enteredScopeTwo=true;
-                ScopeReturnChase=Checkpoint.DressingSealed(id);
+                ScopeReturnChase=Checkpoint.ReachedDressing(id);
                 exitedScopeOne=ScopeReturnChase||id is Checkpoint.ScopeExit or Checkpoint.Flowers or Checkpoint.FiguresMedicine or Checkpoint.FiguresPediatrics or Checkpoint.ScopeCleared;
                 bool atFilm=id==Checkpoint.Film;
                 EnterLevel(1,false,id);
@@ -333,6 +338,7 @@ namespace Ponyeo {
             }
             if(!southSuite){
                 southSuite=Instantiate(Resources.Load<GameObject>("SouthSuite"),floors[1].transform,false);
+                PrepareDressingBarricade();
                 PrepareBloodSamples();
                 PrepareBloodSafe();
                 PrepareStallPuzzle();

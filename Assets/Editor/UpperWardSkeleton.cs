@@ -94,7 +94,12 @@ public sealed partial class UpperWardRig
             w[i].weight0=file.ReadSingle();w[i].weight1=file.ReadSingle();
             w[i].weight2=file.ReadSingle();w[i].weight3=file.ReadSingle();
         }
-        var skin=new Mesh { name=kind.ToString(), vertices=v, normals=normal, uv=uv, triangles=triangles };
+        var skin=new Mesh { name=kind.ToString() };
+        if(len>65535) skin.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
+        skin.vertices=v;
+        skin.normals=normal;
+        skin.uv=uv;
+        skin.triangles=triangles;
         skin.boneWeights=w;
         skin.bindposes=joints.Take(originalCount).Select(j=>j.worldToLocalMatrix).ToArray();
         skin.RecalculateTangents();
@@ -131,10 +136,15 @@ public sealed partial class UpperWardRig
         var mesh=AssetDatabase.LoadAssetAtPath<Mesh>(prefix+".asset");
         string source=Environment.GetEnvironmentVariable("UPPER_WARD_SOURCE");
         if(!mesh || !string.IsNullOrEmpty(source))
-            mesh=ImportSkin(Path.Combine(source??"ArtSource/Tripo/UpperWard",kind+".skin"));
+        {
+            string folder=source??"ArtSource/Tripo/UpperWard";
+            string fitted=Path.Combine(folder,"SurgeonTailored.skin");
+            mesh=ImportSkin(Chief && File.Exists(fitted) ? fitted : Path.Combine(folder,kind+".skin"));
+        }
         if(hose!=null && mesh.bindposes.Length!=joints.Count)ReskinHose(mesh);
         if(mesh.bindposes.Length!=joints.Count) throw new InvalidOperationException(prefix);
         if(Spider && mesh.GetBlendShapeIndex("Throat")<0)BakeSpiderThroat(mesh);
+        if(Chief) SurgeonBake.Refine(mesh);
         var mat=AssetDatabase.LoadAssetAtPath<Material>(prefix+".mat");
         if(!mat)
         {
@@ -156,6 +166,11 @@ public sealed partial class UpperWardRig
             mat.SetFloat("_Cull",0);
             mat.doubleSidedGI=true;
             mat=Save(mat,prefix+".mat");
+        }
+        if(Chief && !mat.IsKeywordEnabled("_SURGEON_DETAIL"))
+        {
+            mat.EnableKeyword("_SURGEON_DETAIL");
+            EditorUtility.SetDirty(mat);
         }
         var renderer=root.AddComponent<SkinnedMeshRenderer>();
         renderer.sharedMesh=mesh;

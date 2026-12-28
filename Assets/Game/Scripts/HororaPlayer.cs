@@ -257,7 +257,6 @@ namespace Ponyeo {
         void Update(){
             if(stepElapsed>=stepDuration)stepDuration=0;
             if(!tour||tour.BlockInput)return;
-            if(HeldByMonster())return;
             if(ultimate&&!Bar)return;
             var k=Keyboard.current;var m=Mouse.current;if(k==null||m==null)return;
             bool input=tour.ReadControls;

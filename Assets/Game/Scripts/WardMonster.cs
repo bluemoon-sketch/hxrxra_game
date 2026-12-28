@@ -91,6 +91,10 @@ namespace Ponyeo {
             if(ducking&&motion=="Idle")motion="Crouch";
             if(ducking&&motion=="Attack")motion="DuckAttack";
             if(!restart&&motion==Motion)return;
+            if(surgeonStride!=null&&surgeonStride.enabled){
+                surgeonStride.enabled=false;
+                surgeonStride.weight=0;
+            }
             if(upperKind==UpperKind.Spider)SpiderMotionVoice(motion);
             else VoiceMotion(motion=="DuckAttack"||Upper&&motion.StartsWith("Attack")?"Attack":motion);
             bool gait=motion is "Walk" or "Run" or "DuckWalk";
@@ -99,7 +103,7 @@ namespace Ponyeo {
             clips[motion].normalizedTime=phase;
             clips.CrossFade(motion,fade);
         }
-        internal bool CanReceiveStrike=>isActiveAndEnabled&&!Stunned&&!IgnoresStrike&&!(tour&&tour.BlockInput)&&!PharmacyActor&&(!Upper||HP>0);
+        internal bool CanReceiveStrike=>isActiveAndEnabled&&!Stunned&&!IgnoresStrike&&!forceGrab&&!holdingHorora&&!(tour&&tour.BlockInput)&&!PharmacyActor&&(!Upper||HP>0);
         public void Hit(int damage,Vector3 point,int hitUnits=1){
             if(damage<=0||hitUnits<=0||!CanReceiveStrike)return;
             if(TryGetComponent<WardPartitions>(out var surface))surface.FlashAt(point,damage>=38);
@@ -227,7 +231,11 @@ namespace Ponyeo {
                 return;
             }
             VoiceFrame(dt);
-            if(dt<=0||wardenEscaping)return;
+            if(dt<=0||wardenEscaping||holdingHorora)return;
+            if(forceGrab&&!tour.BlockMonsters&&!tour.Hidden&&tour.player.hp>0){
+                BeginSurgeonHold(true);
+                return;
+            }
 
             if(Stunned){Recover(dt);return;}
             if(nest&&UpdateSpider(dt))return;

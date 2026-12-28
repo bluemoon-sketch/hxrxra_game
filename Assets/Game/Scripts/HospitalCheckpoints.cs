@@ -24,7 +24,7 @@ namespace Ponyeo {
             Checkpoint.Film=>"2F 특수촬영실",
             Checkpoint.ScopeExit=>"2F 제1내시경실 앞 복도",
             Checkpoint.ScopeCleared=>"2F 제1내시경실",
-            Checkpoint.DressingBlocked=>"2F 탈의실",
+            Checkpoint.DressingBlocked or Checkpoint.DressingCleared=>"2F 탈의실",
             Checkpoint.BloodDrawKey=>"2F 폐기능검사실",
             Checkpoint.Treatment=>"2F 처치실",
             Checkpoint.FiguresMedicine=>"2F 내과",

@@ -31,7 +31,7 @@ namespace Ponyeo {
             new("AttackHeavySaw",.46f,.58f,1.83f,34,32),
             new("AttackForceps",.45f,.55f,1.68f,28,17),
             new("AttackHeavyCross",.45f,.62f,1.71f,76,28),
-            new("AttackGrab",.41f,.48f,1.49f,30,26)
+            new("AttackGrab",.41f,.48f,1.49f,30,SlamDamage)
         }, medicine={
             new("AttackStethoscope",.45f,.57f,1.54f,38,17),
             new("AttackNeck",.46f,.56f,1.36f,32,23),
@@ -109,6 +109,9 @@ namespace Ponyeo {
             transform.SetPositionAndRotation(home,homeFacing);
             breakoutDistance=0;
             waypoint=moveIndex=0;
+            surgeonChain=null;
+            nextCharge=nextCounter=nextHunt=nextBottle=0;
+            halfGrabUsed=forceGrab=holdingHorora=false;
             nextRetch=0;
             retchBed=null;
             if(!hip){
@@ -127,6 +130,11 @@ namespace Ponyeo {
         bool HasPatientFall=>upperKind is UpperKind.Oxygen or UpperKind.IV;
         void UpperHit(int units,int damage,bool flinch){
             HP=Mathf.Max(0,HP-units);
+            if(upperKind==UpperKind.Surgeon&&!halfGrabUsed&&HP<=maxHP/2){
+                HP=Mathf.Max(1,HP);
+                forceGrab=true;
+                return;
+            }
             if(HP>0){
                 Track(tour.player.transform.position);
                 if(upperKind==UpperKind.Spider){
@@ -138,6 +146,7 @@ namespace Ponyeo {
             if(strokes!=null)foreach(var stroke in strokes)stroke.Hide();
             StopPounding();
             if(HP==0){
+                if(upperKind==UpperKind.Surgeon)CancelBottle();
                 if(!FatalUpper){KnockDown();return;}
                 if(nest){StopSpider();nest.Dissolve();}
                 tour.MarkDefeated(upperKind);
@@ -151,6 +160,10 @@ namespace Ponyeo {
             }
             // The doctors commit to the wind-up.
             if(attacking&&UpperBoss)return;
+            if(upperKind==UpperKind.Surgeon){
+                var delta=Flat(tour.player.transform.position-transform.position);
+                if(delta.magnitude<=CounterReach&&TrySurgeonCombo(delta))return;
+            }
             attacking=false;
             left=!left;
             Play(damage>=38?"HitHeavy":left?"HitLeft":"HitRight",.035f,true);
@@ -185,6 +198,7 @@ namespace Ponyeo {
         }
         void StartUpperStrike(Strike move,float distance){
             breakoutDistance=0;
+            surgeonChain=null;
             strike=move;
             attacking=true;contact=false;attackTime=0;
             leapDistance=Mathf.Clamp(distance-.94f,0,2.65f);
@@ -237,6 +251,8 @@ namespace Ponyeo {
         }
         void UpperCombat(float dt,bool visible,Vector3 delta){
             if(attacking){
+                if(throwingBottle){AdvanceBottle(dt);return;}
+                if(surgeonChain!=null){AdvanceSurgeonCombo(dt);return;}
                 if(upperKind==UpperKind.IV&&strike.clip=="AttackIV"&&contact&&attackTime>=.72f){
                     BackAway(dt);
                     return;
@@ -279,6 +295,9 @@ namespace Ponyeo {
             }
             float distance=delta.magnitude;
             if(nest&&TryVolley(visible,delta,distance))return;
+            if(upperKind==UpperKind.Surgeon&&visible){
+                if(TryBottle(delta)||TrySurgeonCombo(delta))return;
+            }
             var next=Moves[moveIndex];
             if(upperKind==UpperKind.IV)next=drip[!retchBed&&distance<=drip[0].reach?0:1];
             if(upperKind==UpperKind.Cast)next=plaster[distance>=2?1:0];
@@ -306,34 +325,30 @@ namespace Ponyeo {
                 d.magnitude>strike.reach||Vector3.Dot(transform.forward,d.normalized)<strike.cosine||
                 !Clear(target,.73f)||!Clear(target,p.Crouched?.75f:1.06f)||!tour.SoundPathOpen(transform.position))return;
             contact=true;
+            if(strike.clip=="AttackGrab"){
+                if(p.CanBeDrained&&!tour.InSequence)BeginSurgeonHold(false);
+                return;
+            }
             if(strike.clip=="AttackLatch"){
                 if(p.CanBeDrained)tour.StartCoroutine(tour.OxygenDrain(this,strike.damage,contactSound));
                 return;
             }
             if(upperKind==UpperKind.Scope){
-                contact=p.UpperImpact(this,contactSound,strike.damage,false);
+                contact=p.UpperImpact(this,contactSound,strike.damage);
             }else if(strike.clip=="AttackIV"){
                 contact=p.IVShove(transform.position,contactSound,strike.damage);
                 if(contact)backDirection=-d.normalized;
-            }else if(p.UpperImpact(this,contactSound,strike.damage,strike.clip=="AttackGrab")
+            }else if(p.UpperImpact(this,contactSound,strike.damage)
                 &&upperKind is UpperKind.Oxygen or UpperKind.Cast)PatientImpactFX(target);
         }
     }
 
     public partial class HororaPlayer {
-        WardMonster captor;
-        Vector3 grabStart;
-        float grabbedAt;
-        internal bool CanBeDrained=>!captor&&!Dodging&&!ultimate&&Time.time>=staggerUntil;
-        internal bool UpperImpact(WardMonster attacker,AudioClip sound,float damage,bool grab){
+        internal bool CanBeDrained=>!Dodging&&!ultimate&&Time.time>=staggerUntil;
+        internal bool UpperImpact(WardMonster attacker,AudioClip sound,float damage){
             if(Dodging||Time.time<staggerUntil||tour.BlockMonsters||tour.Hidden||hp<=0)return false;
             WardDamage(sound,damage);
-            grab=grab&&hp>0&&!ultimate&&!tour.InSequence;
-            WardRecoil(attacker.transform.position,grab?1.1f:damage>=20?.55f:.38f);
-            if(!grab)return true;
-            captor=attacker;
-            grabbedAt=Time.time;
-            grabStart=transform.position;
+            WardRecoil(attacker.transform.position,damage>=20?.55f:.38f);
             return true;
         }
         const float ShoveDuration=.48f;
@@ -357,20 +372,6 @@ namespace Ponyeo {
             shoveTime=Mathf.Max(0,shoveTime-dt);
             float b=shoveTime/ShoveDuration;
             return recoil*(2*(a*a-b*b))+Vector3.up*(.86f*(b*(1-b)-a*(1-a)));
-        }
-        bool HeldByMonster(){
-            if(!captor)return false;
-            float t=Time.time-grabbedAt;
-            if(!captor.isActiveAndEnabled||captor.HP<=0||captor.Motion!="AttackGrab"||t>=.99f){
-                captor=null;
-                return false;
-            }
-            float lift=Mathf.SmoothStep(0,1,t/.55f)*(1-Mathf.SmoothStep(0,1,(t-.72f)/.27f));
-            var grip=captor.transform.position+captor.transform.forward*.82f+Vector3.up*.48f;
-            // Move through the controller so a wall or equipment can stop the pull.
-            motor.Move(Vector3.Lerp(grabStart,grip,lift)-transform.position);
-            gravity=0;
-            return true;
         }
     }
 }

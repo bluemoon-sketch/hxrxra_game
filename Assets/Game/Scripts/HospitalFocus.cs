@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         enum FocusKind { None, Board, Neuro, Chip, Pawn, Map, Badge, GuardKey, PediatricKey, CrawlerReward, ExamKey, Lab, Medicine,
-            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push, MusicBox, RoomMark, Mannequins, MedicineFigure, Elevator, Wallet, ScopeBarricade, LungBooth, BloodSamples, TrialComputer }
+            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push, MusicBox, RoomMark, Mannequins, MedicineFigure, Elevator, Wallet, ScopeBarricade, LungBooth, BloodSamples, TrialComputer, DressingBarricade }
 
         struct Focus {
             public FocusKind kind;
@@ -184,6 +184,7 @@ namespace Ponyeo {
             FindBloodSamples();
             FindTrialComputer();
             FindScopeBarricade();
+            FindDressingBarricade();
             if(TryStaffBadge(false))Offer(FocusKind.Badge,deskBadge.transform);
             FindGuardKeys();
             FindThoracicItems();
@@ -225,6 +226,7 @@ namespace Ponyeo {
         void UseFocus(){
             switch(focus.kind){
                 case FocusKind.ScopeBarricade: StartCoroutine(MoveBarricade(BarricadeAction.ClearScope));break;
+                case FocusKind.DressingBarricade: StartCoroutine(MoveBarricade(BarricadeAction.ClearDressing));break;
                 case FocusKind.LungBooth: StartCoroutine(LungScene(true));break;
                 case FocusKind.BloodSamples: InspectBloodSamples();break;
                 case FocusKind.TrialComputer: OpenTrialComputer();break;
@@ -321,6 +323,9 @@ namespace Ponyeo {
                     if(Chained(lastDoor))chains[lastDoor].loop.GetComponentsInChildren(false,focusParts);
                     else foreach(var hinge in lastDoor.hinges)
                         focusParts.Add(hinge.GetComponentInChildren<MeshFilter>());
+                }else if(focus.kind==FocusKind.DressingBarricade){
+                    focusParts.Add(dressingLockers.GetComponentInChildren<MeshFilter>());
+                    focusParts.Add(dressingHamper.GetComponentInChildren<MeshFilter>());
                 }else if(focus.kind==FocusKind.ScopeBarricade){
                     focusParts.Add(scopeCabinet.GetComponentInChildren<MeshFilter>());
                     focusParts.Add(scopeDrawers.GetComponentInChildren<MeshFilter>());

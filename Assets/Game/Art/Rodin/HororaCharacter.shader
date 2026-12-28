@@ -125,6 +125,16 @@ Shader "Horora/Character" {
                     lockShade *= lerp(half3(.86,.75,.80),1,smoothstep(.02,.36,dot(n,view)));
                     shade.rgb = lerp(shade.rgb,lockShade,temple);
                     shade.a *= 1-.45*temple;
+                #elif !defined(_PONYEO) && !defined(_GARMENT)
+                    // The ponytail atlas already contains the ribbon highlight.
+                    // Interpolate across the toon ramp to avoid wedges on curved locks.
+                    if (paint > .005h) {
+                        half3 dark = LightRamp(ROW_HAIR,.26h,cool).rgb;
+                        half3 lit = LightRamp(ROW_HAIR,.80h,cool).rgb;
+                        half wrap = smoothstep(.18h,.88h,light);
+                        shade = half4(lerp(dark,lit,.29h+.71h*wrap),0);
+                        ink = .10h;
+                    }
                 #endif
                 half3 color = base * shade.rgb;
                 // A broad ribbon on hair and a smaller, subdued cloth highlight.
@@ -260,7 +270,7 @@ Shader "Horora/Character" {
                 float u = (uv.x - .5) * 992;
                 float x = abs(u);
                 float y = (1 - uv.y) * 1586 - 4.1;
-                float blur = 5 + min(fwidth(x),4.0);
+                float blur = 8 + min(fwidth(x),4.0);
                 float bend = max(y-148,0.0);
                 float taper = max(y-158,0.0);
                 float inner = 39 - .0034 * bend * bend;
@@ -268,17 +278,17 @@ Shader "Horora/Character" {
                 float outer = 71.5 - .008 * taper * taper;
                 float temple = 71 + .45 * (y-154);
                 half root = 1 - smoothstep(0,blur+1,x-inner);
-                half shadow = lerp(root,painted,smoothstep(147,167,y)) * (1-smoothstep(39,46,x));
+                half shadow = lerp(root,painted,smoothstep(143,171,y)) * (1-smoothstep(31,47,x));
 
                 // Overlapping silhouettes cast once. Fade the side shadows above the lashes.
                 float tip = 204.6 - .015 * (u-17) * (u-17);
-                half centre = (1-smoothstep(-3,5,y-tip)) * (1-smoothstep(14,25,x));
+                half centre = (1-smoothstep(-13,6,y-tip)) * (1-smoothstep(14,25,x));
                 half swept = 1 - smoothstep(0,blur+1.5,max(sweep-x,x-outer));
                 half side = 1 - smoothstep(1,blur+5,temple-x);
-                shadow = max(shadow,centre * .80h);
+                shadow = max(shadow,centre * .68h);
                 shadow = max(shadow,swept * (1-smoothstep(173,193,y)));
                 shadow = max(shadow,side * (1-smoothstep(183,204,y)));
-                return shadow * smoothstep(96,118,y) * (1-smoothstep(98,109,x));
+                return shadow * (1-.55h*smoothstep(155,204,y)) * smoothstep(96,118,y) * (1-smoothstep(98,109,x));
             }
             #endif
 
@@ -286,7 +296,11 @@ Shader "Horora/Character" {
                 ClipPlayer(i.positionCS);
                 float3 view = GetWorldSpaceNormalizeViewDir(i.world);
                 float3 n = normalize(i.normal);
-                n *= dot(n,view)<0 ? -1 : 1;
+                // The portrait has authored outward normals. Flipping them at a
+                // grazing angle draws a moving highlight across the cheek.
+                #if !defined(_PORTRAIT) || defined(_PONYEO)
+                    n *= dot(n,view)<0 ? -1 : 1;
+                #endif
                 half3 base = SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).rgb;
                 half cool = 1-smoothstep(.14,.67,_BaseColor.g);
                 #ifdef _GARMENT
@@ -471,7 +485,7 @@ Shader "Horora/Character" {
                         half3 fill = base * LightRamp(ROW_FACE,.94,cool).rgb * half3(1.13h,1.04h,1.015h);
                         color = lerp(color, max(color,fill), jaw * .33h);
                         half cast = FringeShadow(i.uv, portrait.a * patchWeight) * (1 - _HideFringeShadow);
-                        color *= 1 - half3(.19h,.604h,.52h) * cast * lerp(1.0h,.69h,cool);
+                        color *= 1 - half3(.18h,.51h,.43h) * cast * lerp(1.0h,.57h,cool);
                         // The fringe shares the face atlas, but its separate UV island
                         // must use the same light ramp as the locks at the temples.
                         if (i.uv.x < .33 && i.uv.y > .78)
@@ -643,7 +657,7 @@ Shader "Horora/Character" {
                             half depth = saturate(i.roseUV.z - 2);
                             half3 litChin = LightRamp(ROW_FACE,.94h,cool).rgb * half3(.92h,.508h,.445h);
                             litChin *= 1 + half3(.87h,.46h,.35h) * warmth;
-                            color = lerp(color,litChin,jawFit * lerp(.56h,1.0h,baseFit));
+                            color = lerp(color,litChin,jawFit * lerp(.68h,1.0h,baseFit));
                             join = lerp(join,depth,jawFit);
                         }
                     #endif
@@ -673,31 +687,52 @@ Shader "Horora/Character" {
                     if (i.roseUV.z < -.5 && i.roseUV.x > .001) {
                         half4 tuft = SAMPLE_TEXTURE2D(_RosePaint,sampler_StrandMap,i.roseUV.xy);
                         half roll = saturate(-1-i.roseUV.z);
-                        half rim = 1-smoothstep(.05h,.75h,abs(dot(n,view)));
+                        half grazing = saturate(abs(dot(n,view)));
+                        half keyLight = dot(n,PortraitKey());
+                        half rim = 1-smoothstep(.02h,.84h,grazing);
                         half3 lightTint = lerp(half3(2.45h,1.15h,1.18h),half3(1.35h,1.01h,1.08h),cool);
-                        half3 tint = tuft.rgb*lightTint*(1-half3(.17h,.38h,.29h)*(.77h*roll+.23h*rim));
+                        half3 tint = tuft.rgb*lightTint*(1-half3(.21h,.40h,.31h)*roll);
                         color = lerp(color,tint,smoothstep(.08h,.74h,tuft.a)*lerp(.99h,.82h,cool));
                         // Restrict rose ink to the turned edges, tapering into the painted gloss.
-                        half grazing = abs(dot(n,view));
-                        half strandInk = 1 - smoothstep(.045h,.39h,grazing);
-                        half veil = 1 - smoothstep(.24h,.79h,grazing);
                         half strength = 1 - smoothstep(.78h,.92h,i.roseUV.y);
-                        color *= 1 - half3(.315h,.53h,.42h) * ((strandInk + .40h*veil)*strength);
+                        half edgeShade = 1 - smoothstep(.035h,.52h,grazing);
+                        half gloss = smoothstep(.19h,.54h,tuft.g) * cool;
+                        half softKey = smoothstep(-.72h,.91h,keyLight);
+                        half3 light = half3(.17h,.24h,.20h) * (softKey-.50h)
+                                    + half3(.22h,.25h,.19h) * gloss;
+                        half3 shade = half3(.21h,.38h,.31h) * (.54h*edgeShade+.65h*rim);
+                        color *= 1 + (light - shade)*strength;
                     } else if (i.roseUV.x > .001 && i.roseUV.z > 0 && hairMask > .5h) {
                         half4 pigment = SAMPLE_TEXTURE2D(_RosePaint,sampler_StrandMap,i.roseUV.xy);
-                        half light = smoothstep(-.12h,.36h,dot(n,view));
+                        half light = smoothstep(-.06h,.55h,dot(n,view));
                         half3 day = pigment.rgb * half3(2.94h,1.54h,1.516h);
                         day *= lerp(half3(1,1,1),half3(1.06h,1.136h,1.128h),step(.60,i.roseUV.x));
                         half3 night = pigment.rgb * half3(1.56h,1.26h,1.28h);
-                        color = lerp(color,lerp(day,night,cool),step(.01h,pigment.r) * pigment.a * lerp(.97h,.58h,cool) * light * i.roseUV.z);
+                        color = lerp(color,lerp(day,night,cool),smoothstep(.025h,.15h,pigment.r) * pigment.a * lerp(.88h,.49h,cool) * light * i.roseUV.z);
                     }
                 #endif
                 #if !defined(_PONYEO) && !defined(_GARMENT)
                     // UV4.y is shared by the scalp and fitted locks in bind space.
-                    half partBlend = smoothstep(.04h,.91h,i.roseUV.w) * max(crown,step(i.roseUV.z,-.5h));
-                    half3 rootColor = lerp(half3(1.56h,.308h,.406h),half3(1.02h,.265h,.38h),cool);
-                    rootColor *= 1 - half3(.33h,.91h,.74h)*saturate(i.roseUV.w-1);
+                    half partBlend = smoothstep(.005h,.99h,i.roseUV.w) * max(crown,step(i.roseUV.z,-.5h));
+                    // UV4.x continues the turned edge of each lock into the
+                    // same combed pattern on the scalp, independently of UV4.y.
+                    half ridge = i.roseUV.z < -.5h ? -1-i.roseUV.z : -i.roseUV.z/.48h;
+                    half relief = (.39h-saturate(ridge)) * .29h;
+                    half3 rootColor = lerp(half3(1.58h,.336h,.443h),half3(1.035h,.239h,.359h),cool);
+                    rootColor *= 1 + half3(.72h,1.85h,1.32h)*relief;
                     color = lerp(color,rootColor,.94h*partBlend);
+                    #if !defined(_PORTRAIT) && !defined(_TAILOR)
+                        // The ponytails and scalp use different painted atlases. Share
+                        // the rose undertone in cool light, retaining the curl highlights.
+                        half lift = 1 - smoothstep(.055h,.39h,color.g);
+                        half roseValue = color.r + .135h * lift;
+                        half3 lockColor = half3(roseValue,lerp(color.g,roseValue*.234h,.55h*lift),lerp(color.b,roseValue*.369h,.51h*lift));
+                        color = lerp(color,lockColor,twinTail * cool);
+                        half keyLight = smoothstep(-.62h,.81h,dot(n,PortraitKey()));
+                        half gloss = smoothstep(.28h,.57h,base.g) * cool;
+                        color *= 1 + (half3(.22h,.31h,.25h)*(keyLight-.55h)
+                                   + half3(.12h,.18h,.145h)*gloss) * twinTail;
+                    #endif
                 #endif
                 color *= PortraitExposure(_BaseColor.rgb);
                 #if defined(_SCREEN_SPACE_OCCLUSION)
@@ -705,6 +740,9 @@ Shader "Horora/Character" {
                     #if !defined(_PONYEO) && !defined(_GARMENT)
                         // Intersecting lock roots share a single painted shadow.
                         ao = lerp(ao,1.0h,partBlend);
+                        #if !defined(_PORTRAIT) && !defined(_TAILOR)
+                            ao = lerp(ao,1.0h,.55h*twinTail);
+                        #endif
                     #endif
                     color *= ao;
                 #endif

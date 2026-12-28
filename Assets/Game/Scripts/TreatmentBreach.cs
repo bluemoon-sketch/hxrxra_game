@@ -40,7 +40,6 @@ namespace Ponyeo {
                 head.localRotation=Quaternion.Euler(-18*lean,6-11*turn,12*lean);
                 var target=hole+new Vector3(.97f-.45f*lean,-.10f+.095f*lean,.09f-.14f*lean+.052f*turn);
                 actor.transform.position+=target-head.position;
-                glare.SetMatrix("_WorldToHead",head.worldToLocalMatrix);
                 glare.SetFloat("_Reveal",Soft((u-.12f)/.2f)*(1-Soft((u-.74f)/.16f)));
             }
 

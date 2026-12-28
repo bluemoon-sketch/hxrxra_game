@@ -12,15 +12,17 @@ namespace Ponyeo {
         float rejectedUntil,trialKeyUntil;
         char trialKey;
         int selectedSubject=-1;
-        enum ReviewStage { Chart, Familiar, Recalling, Flyer, Recognition, Interference }
+        enum ReviewStage {
+            Chart, Familiar, Recalling, Flyer, Recognition, Interference, SignalReaction, NameFound,
+            OpenRecord, Antibody, OnlySubject, Transfer
+        }
         ReviewStage reviewStage;
-        float reviewAt,trialExitAt,interferenceAt;
+        float reviewAt,interferenceAt;
         bool ponyeoListed;
         int reviewedSubjects;
         float ReviewElapsed=>Time.unscaledTime-reviewAt;
         static int PonyeoIndex=>trialSubjects.Length-1;
         int VisibleSubjects=>ponyeoListed?trialSubjects.Length:PonyeoIndex;
-        bool TrialExitReady=>Time.unscaledTime>=trialExitAt;
         bool Reviewed(int index)=>(reviewedSubjects&(1<<index))!=0;
         void SetReview(ReviewStage stage){
             reviewStage=stage;
@@ -30,6 +32,10 @@ namespace Ponyeo {
 
         // The clinical photo is in color. Only the printed missing-person flyer is grayscale.
         const int suhyeonPhoto=4,walletPhoto=5;
+        // Horora reads the chart verbatim. Only the dialogue uses fixed line breaks.
+        const string antibodyFinding="혈청에서 VX-254443 유래 이식 조직의\n분비물을 중화하는 항체가 확인됨.";
+        const string onlySubject="현재까지 동일 항체가 확인된 대상자는\n본인 1명에 한함.";
+        const string transferOrder="대상자를 본원으로 강제 이송하여\n정기 채혈과 실험을 재개할 필요가 있음.";
         static readonly (string name,string number,string personal,string intake,string status,
             string observation,string followUp,int photo)[] trialSubjects={
             ("강태식","TS-381064","남  /  46세","시설 관리직","추적 관찰",
@@ -48,8 +54,7 @@ namespace Ponyeo {
              "우측 손가락의 자발 운동이 중단되었으나 인접 병상의 환자가 손을 움직일 때 같은 동작을 보임.",
              "두 대상자를 서로 다른 병동으로 전동한 이후에도 동조 현상이 지속됨.",3),
             ("포녀","ES-"+ponyeoTrialNumber,"여  /  22세","대학생","채혈 대상",
-             "혈청에서 VX-254443 유래 이식 조직의 분비물을 중화하는 항체가 확인됨. 현재까지 동일 항체가 확인된 대상자는 본인 1명에 한함.",
-             "대상자를 본원으로 강제 이송하여 정기 채혈과 실험을 재개할 필요가 있음.",walletPhoto)
+             (antibodyFinding+" "+onlySubject).Replace('\n',' '),transferOrder.Replace('\n',' '),walletPhoto)
         };
 
         void PrepareTrialComputer(){
@@ -98,7 +103,7 @@ namespace Ponyeo {
             selectedSubject=-1;
             reviewedSubjects=0;
             ponyeoListed=false;
-            trialExitAt=interferenceAt=float.PositiveInfinity;
+            interferenceAt=float.PositiveInfinity;
             SetReview(ReviewStage.Chart);
             Resume(true);
         }
@@ -111,14 +116,11 @@ namespace Ponyeo {
                 trialMonitorGlint.SetActive(true);
                 return;
             }
-            // The cut back to the desk always recalls Ponyeo, even after browsing other charts.
-            selectedSubject=PonyeoIndex;
             StartCoroutine(TrialDiscovery());
         }
 
         static Rect TrialRow(int index)=>new(80,153+index*76,285,76);
         static Rect TrialDigit(int index)=>new(792+index%3*104,274+index/3*65,94,55);
-        static readonly Rect trialExit=new(1067,39,116,44);
         static readonly Rect trialCancel=new(1102,43,78,36);
 
         // The PC pauses the world. Only count time spent actually looking at a chart.
@@ -141,7 +143,25 @@ namespace Ponyeo {
                     return true;
                 case ReviewStage.Interference:
                     if(ReviewElapsed>=secondSignalDrop)ponyeoListed=true;
-                    if(ReviewElapsed>=interferenceDuration)SetReview(ReviewStage.Chart);
+                    if(ReviewElapsed>=interferenceDuration+nameSettleDuration)SetReview(ReviewStage.SignalReaction);
+                    return true;
+                case ReviewStage.SignalReaction:
+                    if(advance)SetReview(ReviewStage.NameFound);
+                    return true;
+                case ReviewStage.NameFound:
+                    if(advance)SetReview(ReviewStage.Chart);
+                    return true;
+                case ReviewStage.OpenRecord:
+                    if(ReviewElapsed>=.5f)SetReview(ReviewStage.Antibody);
+                    return true;
+                case ReviewStage.Antibody:
+                    if(advance)SetReview(ReviewStage.OnlySubject);
+                    return true;
+                case ReviewStage.OnlySubject:
+                    if(advance)SetReview(ReviewStage.Transfer);
+                    return true;
+                case ReviewStage.Transfer:
+                    if(advance)CloseTrialComputer();
                     return true;
             }
             if(ponyeoListed)return false;
@@ -172,10 +192,6 @@ namespace Ponyeo {
                 if(click&&trialCancel.Contains(cursor)){CloseTrialComputer();return;}
                 char ch=ReadPadKey(k,TrialDigit);
                 if(ch!=' ')PressTrialDigit(ch);
-                return;
-            }
-            if(TrialExitReady&&(BackPressed(k)||click&&trialExit.Contains(cursor))){
-                CloseTrialComputer();
                 return;
             }
             if(!click)return;
@@ -211,7 +227,7 @@ namespace Ponyeo {
             cues.PlayOneShot(padClick,.13f);
             if(!ReadingPonyeo||Reviewed(index))return;
             reviewedSubjects|=1<<index;
-            trialExitAt=Time.unscaledTime+1f;
+            SetReview(ReviewStage.OpenRecord);
             if(progress.ponyeoRecordRead)return;
             progress.ponyeoRecordRead=true;
             MarkProgressChanged();

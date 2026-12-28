@@ -246,6 +246,14 @@ namespace Ponyeo {
             leftArm.Reach(root,new Vector3(-.31f,height+1.33f,.31f),Vector3.left,amount);
             rightArm.Reach(root,new Vector3(.33f,height+1.29f,.35f),Vector3.right,amount);
         }
+        internal void PushGrip(Vector3 grip,float amount,float time,float push,float effort){
+            var local=root.InverseTransformPoint(grip);
+            float shove=.068f*Mathf.Sin(time*18)+.10f*effort+.31f*push;
+            var force=local+Vector3.forward*shove;
+            leftArm.Reach(root,force+new Vector3(-.115f,.068f,0),new Vector3(-1,-.4f,0),amount);
+            rightArm.Reach(root,force+new Vector3(.054f,.017f,.04f),new Vector3(1,-.7f,0),amount);
+            spine.rotation=Quaternion.AngleAxis((8*Mathf.Sin(11*time)-16*push)*amount,root.forward)*spine.rotation;
+        }
         // Hold the soles on the tiles while she folds down over her right hand.
         public void BendForChip(float bend,float gaze){
             // The long raincoat needs room above both knees. Share the bend

@@ -49,7 +49,7 @@ namespace Ponyeo {
         }
         void RestoreScopeDoors(bool skip,int checkpoint){
             bool atFilm=checkpoint==Checkpoint.Film;
-            bool inDressing=Checkpoint.DressingSealed(checkpoint);
+            bool inDressing=Checkpoint.ReachedDressing(checkpoint);
             var route=ScopeRoute();
             int state=progress.recoveryDoors;
             for(int i=0;i<route.Length;i++){

@@ -88,7 +88,7 @@ namespace Ponyeo {
                 if(entry.ExitScope)records.Add(RecordId.RoomOrder);
                 if(entry.FiguresCleared)records.Add(RecordId.LeeDraft);
             }
-            if(entry.Mode==EntryMode.EnterTreatment)records.Add(RecordId.BloodReport);
+            if(entry.EnteredTreatment)records.Add(RecordId.BloodReport);
         }
 
         void RestoreRecords(bool load){
