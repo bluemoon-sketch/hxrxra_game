@@ -1,0 +1,46 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>명숙 종합병원 · 긴 트윈테일 10종</title>
+<style>
+*{box-sizing:border-box}body{background:#0b101b;color:#edf3ff;font:16px/1.5 "Malgun Gothic",sans-serif;margin:0 auto;padding:4vw;max-width:1580px}header,nav,span,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{justify-content:space-between;margin:0 0 24px}h1{font-size:clamp(24px,3vw,38px);letter-spacing:-.06em;margin:6px 0}strong,b{color:#ff91a9;font:bold 14px monospace;letter-spacing:.1em}button{background:#192333;color:inherit;border:0;padding:10px 16px;border-radius:5px;font:inherit;font-size:14px;cursor:pointer}button[aria-pressed=true],button:hover{background:#f6ceda;color:#15121f}main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}a{color:inherit;text-decoration:none}img{display:block;width:100%;height:auto;border-radius:4px}a:hover img{outline:2px solid #ff91a9}span{margin:12px 0;font-weight:bold}small{margin-left:auto;color:#a9b8ce;font-weight:400}dialog{color:inherit;border:0;background:#0b101b;padding:12px;max-width:98vw;max-height:99dvh}dialog::backdrop{background:#040610f5}dialog img{height:min(82dvh,73vw);width:auto;max-width:100%;object-fit:contain}footer{margin:12px 0 0}footer a{font-size:14px;text-decoration:underline}footer nav{gap:6px}@media(max-width:740px){main{grid-template-columns:1fr}footer{font-size:13px}button{padding:8px 12px}}
+</style>
+<header><div><strong>MYEONGSUK GENERAL HOSPITAL &nbsp; / &nbsp; 03</strong><h1>명숙 종합병원 · 긴 트윈테일</h1></div><nav><button data-filter="all" aria-pressed="true">전체 10</button><button data-filter="ko">한글 4</button><button data-filter="en">영문 6</button></nav></header>
+<main><a href="01-Matron.png" data-lang="en"><img src="01-Matron.png" alt="수간호사의 추격" width="1402" height="1122"><span><b>01</b>수간호사의 추격<small>아치형 세리프</small></span></a>
+<a href="02-Oxygen.png" data-lang="en"><img src="02-Oxygen.png" alt="산소마스크 환자" width="1402" height="1122"><span><b>02</b>산소마스크 환자<small>붉은 붓글씨</small></span></a>
+<a href="03-Teddy.png" data-lang="ko"><img src="03-Teddy.png" alt="깜짝이야!" width="1402" height="1122"><span><b>03</b>깜짝이야!<small>둥근 손글씨</small></span></a>
+<a href="04-Reception.png" data-lang="ko"><img src="04-Reception.png" alt="03번 창구" width="1402" height="1122"><span><b>04</b>03번 창구<small>법랑 간판체</small></span></a>
+<a href="05-Stairs.png" data-lang="ko"><img src="05-Stairs.png" alt="비상계단" width="1402" height="1122"><span><b>05</b>비상계단<small>세로 붓글씨</small></span></a>
+<a href="06-CT.png" data-lang="en"><img src="06-CT.png" alt="CT 촬영실" width="1402" height="1122"><span><b>06</b>CT 촬영실<small>스텐실과 심전도</small></span></a>
+<a href="07-Spider.png" data-lang="en"><img src="07-Spider.png" alt="천장의 거미환자" width="1402" height="1122"><span><b>07</b>천장의 거미환자<small>뾰족한 세리프</small></span></a>
+<a href="08-Playroom.png" data-lang="en"><img src="08-Playroom.png" alt="소아과 놀이방" width="1402" height="1122"><span><b>08</b>소아과 놀이방<small>연결형 필기체</small></span></a>
+<a href="09-LastLift.png" data-lang="ko"><img src="09-LastLift.png" alt="닫히는 승강기" width="1402" height="1122"><span><b>09</b>닫히는 승강기<small>입체 기울임꼴</small></span></a>
+<a href="10-NightShift.png" data-lang="en"><img src="10-NightShift.png" alt="거울 속 수간호사" width="1402" height="1122"><span><b>10</b>거울 속 수간호사<small>가는 세리프</small></span></a></main>
+<dialog aria-label="시안 확대"><img alt=""><footer><div id="caption"></div><a target="_blank" rel="noopener">원본 PNG</a><nav><button id="compare">이전 머리 보기</button><button aria-label="이전">←</button><button aria-label="다음">→</button><button>닫기</button></nav></footer></dialog>
+<script>
+const items=[...document.querySelectorAll('main a')],filters=[...document.querySelectorAll('header button')],dialog=document.querySelector('dialog'),preview=dialog.querySelector('img')
+let current
+function show(item){
+ current=item
+ compare.textContent="이전 머리 보기"
+ preview.src=item.href
+ preview.alt=item.querySelector('img').alt
+ document.querySelector('#caption').textContent=item.querySelector('b').textContent+' · '+preview.alt
+ dialog.querySelector('a').href=item.href
+ if(!dialog.open)dialog.showModal()
+}
+items.forEach(item=>item.onclick=e=>{if(e.ctrlKey||e.metaKey)return;e.preventDefault();show(item)})
+filters.forEach(btn=>btn.onclick=()=>{filters.forEach(x=>x.setAttribute('aria-pressed',String(x===btn)));items.forEach(item=>item.hidden=btn.dataset.filter!=='all'&&btn.dataset.filter!==item.dataset.lang)})
+function move(n){const visible=items.filter(x=>!x.hidden);show(visible[(visible.indexOf(current)+n+visible.length)%visible.length])}
+const [compare,prev,next,exit]=dialog.querySelectorAll('button')
+compare.onclick=()=>{
+ const original=preview.src===current.href
+ preview.src=original?'../02-BlueHour/'+current.getAttribute('href'):current.href
+ dialog.querySelector('a').href=preview.src
+ compare.textContent=original?'긴 트윈테일 보기':'이전 머리 보기'
+}
+prev.onclick=()=>move(-1)
+next.onclick=()=>move(1)
+exit.onclick=()=>dialog.close()
+dialog.onkeydown=e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)}
+dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
+</script></html>
+
+

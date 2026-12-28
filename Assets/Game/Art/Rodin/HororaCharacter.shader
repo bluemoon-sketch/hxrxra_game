@@ -628,6 +628,18 @@ Shader "Horora/Character" {
                         // boundary where the scalp stops using the second UV set.
                         half join = max(max(neckUV * highNeck,atRoots),underEar) * smoothstep(.095h,.224h,base.g);
                     #endif
+                    #if defined(_PORTRAIT)
+                        // At the tip, UV longitude fans out from one point. Shade
+                        // the underside by bind depth instead of that singularity.
+                        if (i.roseUV.z > 1.5 && i.roseUV.x <= .001) {
+                            half jawFit = smoothstep(.735h,.86h,face.y);
+                            half depth = saturate(i.roseUV.z - 2);
+                            half3 litChin = LightRamp(ROW_FACE,.94h,cool).rgb * half3(.92h,.54h,.475h);
+                            litChin *= 1 + half3(.87h,.46h,.35h) * warmth;
+                            color = lerp(color,litChin,jawFit);
+                            join = lerp(join,depth,jawFit);
+                        }
+                    #endif
                     join *= smoothstep(.18h,.48h,base.r) * (1 - hairMask);
                     half3 shadowSkin = lerp(half3(.68h,.27h,.23h),half3(.48h,.165h,.165h),cool);
                     shadowSkin *= .95h + .16h * dot(n,PortraitKey());
@@ -650,7 +662,15 @@ Shader "Horora/Character" {
                 #if !defined(_PONYEO) && !defined(_GARMENT)
                     // Fixed UVs follow the modeled locks. Keep the existing
                     // painted back and let the night lighting tint the hair.
-                    if (i.roseUV.x > .001 && i.roseUV.z > 0 && hairMask > .5h) {
+                    // Fitted bangs use the negative UV4 range for a smooth cross-section shade.
+                    if (i.roseUV.z < -.5 && i.roseUV.x > .001) {
+                        half4 tuft = SAMPLE_TEXTURE2D(_RosePaint,sampler_StrandMap,i.roseUV.xy);
+                        half roll = saturate(-1-i.roseUV.z);
+                        half rim = 1-smoothstep(.05h,.75h,abs(dot(n,view)));
+                        half3 lightTint = lerp(half3(2.45h,1.15h,1.18h),half3(1.35h,1.01h,1.08h),cool);
+                        half3 tint = tuft.rgb*lightTint*(1-half3(.17h,.38h,.29h)*(.77h*roll+.23h*rim));
+                        color = lerp(color,tint,smoothstep(.08h,.74h,tuft.a)*lerp(.99h,.82h,cool));
+                    } else if (i.roseUV.x > .001 && i.roseUV.z > 0 && hairMask > .5h) {
                         half4 pigment = SAMPLE_TEXTURE2D(_RosePaint,sampler_StrandMap,i.roseUV.xy);
                         half light = smoothstep(-.12h,.36h,dot(n,view));
                         half3 day = pigment.rgb * half3(2.94h,1.54h,1.516h);

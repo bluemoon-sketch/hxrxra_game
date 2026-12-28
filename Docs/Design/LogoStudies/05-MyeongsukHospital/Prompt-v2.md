@@ -1,0 +1,8 @@
+# MYEONGSUK HOSPITAL · 02
+
+Built-in ImageGen
+
+Professional game cover English localization, lettering-only edit of this exact illustration, same 5:4 landscape framing. Remove ALL original Korean lettering and restore its dark background. Build a new EXTREMELY LEGIBLE, bold high contrast two line wordmark in the upper left across the entire space ABOVE the doctor's head, from x=4% to x=60% of canvas, y=6% to y=32%. Extend the near-black shadow softly across that whole area behind the English lettering so it can overlay the hospital door. No box. Keep it clear of Horora's pink hair, the doctor and the stairs. Leave generous safe margins. Title reads exactly:
+MYEONGSUK
+HOSPITAL
+First line MYEONGSUK (nine separate capitals M Y E O N G S U K) in bright scarlet vermilion, second line HOSPITAL in warm ivory. Two perfectly horizontal straight lines. Both lines big and about equal width; strong dark navy keyline and small solid black shadow behind each character. Type design: confident chunky upright block capitals with broad solid strokes, clearly open counters, distinct G with a bar, conventional S, round O, generous gaps of dark space between ALL letters. Like hand-painted bold title lettering for a Korean horror film, with a touch of weathered dry brush texture on the outer edges only. PRIORITY is comfortable instant reading even in a tiny thumbnail. No cursive, NO diagonal, no slanted skinny strokes, no overlaps or long spikes, no other words or symbols, no GENERAL. Preserve the supplied artwork as-is outside the title, in particular the exact pink twin-tail character's face, expression, hair, flashlight, long-neck doctor with stethoscope, stairs, railings, lighting and cel art. No cropping or reframing.
