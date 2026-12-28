@@ -2,8 +2,10 @@ using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class WardMonster {
+        const float BottleMinRange=6f;
         float nextBottle;
         bool throwingBottle;
+        Vector3 vialTarget;
         Transform vial,vialWrist;
         HororaTumble.Limb vialArm;
 
@@ -15,9 +17,11 @@ namespace Ponyeo {
         }
 
         bool TryBottle(Vector3 d){
-            if(cooldown>0||Time.time<nextBottle||d.magnitude<3.65f||d.magnitude>7.4f||
-                (d.magnitude<=ChargeTravel+ChargeReach&&Time.time>=nextCharge)||
+            float distance=d.magnitude;
+            if(cooldown>0||Time.time<nextBottle||distance<BottleMinRange||distance>=PursuitSight||
                 Vector3.Dot(transform.forward,d.normalized)<.94f||!Clear(tour.player.transform.position,.73f))return false;
+            // Commit to the distant spot even if the player rushes in during wind-up.
+            vialTarget=tour.player.transform.position;
             transform.rotation=Quaternion.LookRotation(d);
             nextBottle=Time.time+9;
             attackTime=0;
@@ -58,7 +62,6 @@ namespace Ponyeo {
             vial.rotation=transform.rotation*Quaternion.Euler(53*release-27*load,0,12);
             vial.position=vialWrist.TransformPoint(.063f,-.165f,.093f)-vial.up*.129f;
             if(attackTime<.81f)return;
-            var vialTarget=tour.player.transform.position;
             SurgeonBottle.Launch(tour,vial,vialTarget);
             vial=null;contact=true;
             SurgeonCue("Laugh");
@@ -82,7 +85,7 @@ namespace Ponyeo {
             root.transform.position=b.start=vial.position+vial.up*.129f;
             vial.SetParent(root.transform,true);
             b.goal=target+Vector3.up*.08f;
-            b.flight=Mathf.Clamp(Vector3.Distance(b.start,b.goal)*.135f,.59f,1.02f);
+            b.flight=Mathf.Clamp(Vector3.Distance(b.start,b.goal)*.135f,.59f,1.45f);
         }
 
         void Update(){

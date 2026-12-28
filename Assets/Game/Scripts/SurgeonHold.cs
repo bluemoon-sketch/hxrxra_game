@@ -53,7 +53,7 @@ namespace Ponyeo {
             internal readonly HororaTumble rig;
             internal readonly bool special;
             internal readonly string keys;
-            internal float time,progress,flash,release=-1,slam,bite,push,drop;
+            internal float time,progress,flash,release=-1,slam,bite,gape,push,drop;
             internal int hits;
             internal bool failed,show;
             internal SurgeonSucker sucker;
@@ -86,7 +86,7 @@ namespace Ponyeo {
                 }
                 a[4]=a[Random.Range(0,3)];
                 keys=new string(a);
-                sucker=new SurgeonSucker(enemy);
+                sucker=new SurgeonSucker(face);
             }
             internal void Beat(char input){
                 if(failed||hits==5)return;
@@ -147,9 +147,8 @@ namespace Ponyeo {
             h.rig.PushGrip(h.hand.position,amount*(1-impact),t,h.push,h.flash);
             h.face.rotation=Quaternion.AngleAxis(-9*h.push+6*h.bite+2*Mathf.Sin(t*5),h.enemy.right)*h.face.rotation;
             if(h.sucker!=null){
-                var mouth=h.face.TransformPoint(-.012f,-.157f,.142f);
                 var neck=Vector3.Lerp(chest.position,head.position,.82f)-h.enemy.forward*.081f+h.enemy.right*.07f;
-                h.sucker.Pose(mouth,neck,h.enemy.right,t,h.bite,Mathf.Max(h.push,h.drop));
+                h.sucker.Pose(neck,player.view.transform.position,t,h.gape,h.bite,Mathf.Max(h.push,h.drop));
             }
         }
 
@@ -212,7 +211,8 @@ namespace Ponyeo {
                                 h.drop=Ease(end,.24f,.56f);
                                 if(end>=.29f)break;
                             }else{
-                                h.bite=Ease(end,.06f,.24f)*(1-Ease(end,.53f,.76f));
+                                h.gape=Ease(end,0,.065f)*(1-Ease(end,.14f,.23f));
+                                h.bite=Ease(end,.12f,.23f)*(1-Ease(end,.53f,.76f));
                                 if(end>=.23f&&!bitten){
                                     bitten=true;
                                     EnsureBiteInk();bloodAt=Time.time;

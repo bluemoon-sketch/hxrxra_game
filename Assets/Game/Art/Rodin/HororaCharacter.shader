@@ -3,6 +3,7 @@ Shader "Horora/Character" {
         [MainTexture] _BaseMap("Texture", 2D) = "white" {}
         [MainColor] _BaseColor("Tint", Color) = (1,1,1,1)
         [NoScaleOffset] _FaceMap("Face light thresholds", 2D) = "black" {}
+        [NoScaleOffset] _Silk("Lock pigment, glint and roll (UV5)", 2D) = "gray" {}
         [NoScaleOffset] _RosePaint("Hand-painted hair (UV3)", 2D) = "black" {}
         [NoScaleOffset] _StrandMap("Hair and ear detail (UV2)", 2D) = "black" {}
         [NoScaleOffset] _PortraitDetail("Eyes and fringe shadow", 2D) = "black" {}
@@ -48,6 +49,8 @@ Shader "Horora/Character" {
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
+            TEXTURE2D(_Silk);
+            SAMPLER(sampler_Silk);
             TEXTURE2D(_RosePaint);
             TEXTURE2D(_StrandMap);
             SAMPLER(sampler_StrandMap);
@@ -68,8 +71,9 @@ Shader "Horora/Character" {
                 half3 detail : TEXCOORD5;
                 float2 strandUV : TEXCOORD6;
                 float4 roseUV : TEXCOORD7;
+                float2 flow : TEXCOORD8;
             };
-            CharacterData CharacterVertex(float3 p:POSITION, float3 normal:NORMAL, float2 uv:TEXCOORD0, float2 strandUV:TEXCOORD1, float2 roseUV:TEXCOORD2, float2 edge:TEXCOORD3, half4 paint:COLOR) {
+            CharacterData CharacterVertex(float3 p:POSITION, float3 normal:NORMAL, float2 uv:TEXCOORD0, float2 strandUV:TEXCOORD1, float2 roseUV:TEXCOORD2, float2 edge:TEXCOORD3, float2 flow:TEXCOORD4, half4 paint:COLOR) {
                 CharacterData o;
                 o.world = TransformObjectToWorld(p);
                 o.positionCS = TransformWorldToHClip(o.world);
@@ -80,6 +84,7 @@ Shader "Horora/Character" {
                 o.strandUV = strandUV;
                 // UV4.x carries strand roll or chin depth. UV4.y fades between hair roots (+) and jaw (-).
                 o.roseUV = float4(roseUV,edge);
+                o.flow = flow;
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
@@ -291,6 +296,46 @@ Shader "Horora/Character" {
                 return shadow * (1-.55h*smoothstep(155,204,y)) * smoothstep(96,118,y) * (1-smoothstep(98,109,x));
             }
             #endif
+
+            // UV5 runs around each lock and along its centreline in bind pose.
+            // Rows 1..5 identify fringe, cheek, long temple, tail and curl respectively.
+            // R is pigment, G picks out fine glints, B gives a soft turned edge.
+            half3 CombHair(float2 flow, float3 world, float3 n, float3 view, half cool, half root) {
+                float2 st = float2(flow.x, frac(flow.y));
+                float3 dx = ddx(world), dy = ddy(world);
+                float2 ux = ddx(st), uy = ddy(st);
+                half3 color = half3(1,1,1);
+                UNITY_BRANCH if (flow.y >= 1) {
+                    half3 brush = SAMPLE_TEXTURE2D_GRAD(_Silk, sampler_Silk, st, ux, uy).rgb;
+                    // Surface tangent at fixed U, independent of mirrored locks.
+                    float3 axis = SafeNormalize((dy*ux.x - dx*uy.x)*1e6);
+                    half facing = saturate(abs(dot(n, view)));
+                    half3 key = PortraitKey();
+                    half3 h = SafeNormalize(view + key);
+                    half rake = dot(axis,h);
+                    half sheen = exp2(-20*rake*rake) * smoothstep(-.35h,.88h,dot(n,key));
+                    half detail = saturate(1 - root) * smoothstep(.01h,.19h,st.y)
+                                * (1 - smoothstep(.89h,.995h,st.y));
+                    half tail = step(4,flow.y);
+                    half stroke = (brush.r-.50h) + (brush.b-.5h)*.83h;
+                    half gloss = (brush.g-.27h) * (.43h+sheen);
+                    half ink = 1 - smoothstep(.015h,.44h,facing);
+                    half turn = 1 - smoothstep(.04h,.84h,facing);
+                    half rim = ink * smoothstep(.06h,.85h,dot(n,key));
+                    half3 density = half3(.39h,.73h,.56h) * stroke
+                                  + half3(.13h,.20h,.16h) * gloss;
+                    half3 rose = half3(.18h,.29h,.23h) * ink + half3(.11h,.19h,.13h) * turn;
+                    half3 light = half3(.04h,.15h,.12h) * (sheen*(.57h+brush.g) + .77h*rim);
+                    half intensity = lerp(.61h,1.04h,max(cool,tail));
+                    // A single broad light band across the upper turn of each ponytail.
+                    half band = 1 - smoothstep(.02h,.095h,abs(st.y-.193h+.017h*(brush.g-.4h)));
+                    half upper = tail * (1 - step(5,flow.y)) * band;
+                    color = 1 + upper*(half3(.018h,.112h,.09h)*(.45h+brush.g));
+                    color *= 1 - half3(.085h,.077h,.052h) * (1-cool) * (1-root);
+                    color *= 1 + (density*intensity + light)*detail - rose*(1-root)*(.69h+.31h*tail);
+                }
+                return color;
+            }
 
             half4 CharacterForward(CharacterData i, FRONT_FACE_TYPE garmentFace : FRONT_FACE_SEMANTIC) : SV_Target {
                 ClipPlayer(i.positionCS);
@@ -733,6 +778,7 @@ Shader "Horora/Character" {
                         color *= 1 + (half3(.22h,.31h,.25h)*(keyLight-.55h)
                                    + half3(.12h,.18h,.145h)*gloss) * twinTail;
                     #endif
+                    color *= CombHair(i.flow,i.world,n,view,cool,partBlend);
                 #endif
                 color *= PortraitExposure(_BaseColor.rgb);
                 #if defined(_SCREEN_SPACE_OCCLUSION)
