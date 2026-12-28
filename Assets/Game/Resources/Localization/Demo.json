@@ -1,0 +1,88 @@
+{
+ "entries": [
+  {
+   "id": "demo.live",
+   "ko": "호로라 라이브",
+   "en": "Horora Live",
+   "fr": "Horora en direct",
+   "it": "Horora in diretta",
+   "de": "Horora live",
+   "esES": "Horora en directo",
+   "ja": "ホロラの生配信",
+   "zhHans": "霍萝拉的直播",
+   "zhHant": "霍蘿拉的直播"
+  },
+  {
+   "id": "demo.youtube",
+   "ko": "호로라 유튜브",
+   "en": "Horora on YouTube",
+   "fr": "Horora sur YouTube",
+   "it": "Horora su YouTube",
+   "de": "Horora auf YouTube",
+   "esES": "Horora en YouTube",
+   "ja": "ホロラのYouTube",
+   "zhHans": "霍萝拉的YouTube",
+   "zhHant": "霍蘿拉的YouTube"
+  },
+  {
+   "id": "demo.clear",
+   "ko": "DEMO CLEAR",
+   "en": "DEMO CLEAR",
+   "fr": "DÉMO TERMINÉE",
+   "it": "DEMO COMPLETATA",
+   "de": "DEMO GESCHAFFT",
+   "esES": "DEMO COMPLETADA",
+   "ja": "体験版クリア",
+   "zhHans": "试玩版通关",
+   "zhHant": "體驗版通關"
+  },
+  {
+   "id": "demo.credit",
+   "ko": "Special Thanks to",
+   "en": "Special Thanks to",
+   "fr": "Remerciements spéciaux à",
+   "it": "Un grazie speciale a",
+   "de": "Besonderer Dank an",
+   "esES": "Un agradecimiento especial a",
+   "ja": "スペシャルサンクス",
+   "zhHans": "特别鸣谢",
+   "zhHant": "特別感謝"
+  },
+  {
+   "id": "demo.fun",
+   "ko": "재미있게 플레이했을까나?",
+   "en": "Sooo… did you have fun?",
+   "fr": "Alors, tu as passé un bon moment ?",
+   "it": "Allora, ti è piaciuto giocare?",
+   "de": "Na, hat’s Spaß gemacht?",
+   "esES": "A ver, ¿te lo has pasado bien?",
+   "ja": "楽しんでもらえたかな？",
+   "zhHans": "玩得开心吗？",
+   "zhHant": "玩得開心嗎？"
+  },
+  {
+   "id": "demo.release",
+   "ko": "정식 버전은 2027년 5월에 출시 예정이래.\n게다가 완전 무료야!",
+   "en": "I hear the full game’s coming out in May 2027.\nAnd it’s totally free!",
+   "fr": "Il paraît que le jeu complet sortira en mai 2027.\nEt il sera entièrement gratuit !",
+   "it": "Pare che il gioco completo uscirà a maggio 2027.\nE sarà gratis al cento per cento!",
+   "de": "Die Vollversion soll im Mai 2027 erscheinen.\nUnd sie ist komplett kostenlos!",
+   "esES": "Dicen que el juego completo saldrá en mayo de 2027.\n¡Y será totalmente gratis!",
+   "ja": "製品版は2027年5月にリリース予定なんだって。\nしかも、完全無料だよ！",
+   "zhHans": "听说正式版预计在2027年5月推出。\n而且完全免费哦！",
+   "zhHant": "聽說正式版預計在2027年5月推出。\n而且完全免費喔！"
+  },
+  {
+   "id": "demo.support",
+   "ko": "후원은 이 천재 스트리머 호로라에게 해달라구!",
+   "en": "And if you’re feeling generous, tip yours truly,\nHorora, the genius streamer!",
+   "fr": "Et si tu veux faire un don, pense à moi,\nHorora, ta streameuse de génie !",
+   "it": "E se vuoi fare una donazione, falla a me,\nHorora, la tua geniale streamer!",
+   "de": "Und wenn du was spenden willst, dann bitte an mich,\nHorora, deine geniale Streamerin!",
+   "esES": "¡Y si quieres hacer un donativo, que sea para mí,\nHorora, tu streamer más genial!",
+   "ja": "投げ銭はこの天才配信者、ホロラによろしくねっ！",
+   "zhHans": "想打赏的话，记得打赏给我这个天才主播霍萝拉哦！",
+   "zhHant": "想斗內的話，記得斗內給我這個天才實況主霍蘿拉喔！"
+  }
+ ]
+}

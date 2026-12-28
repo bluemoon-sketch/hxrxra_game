@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace Ponyeo {
     public sealed partial class HospitalTour {
         enum FocusKind { None, Board, Neuro, Chip, Pawn, Map, Badge, GuardKey, PediatricKey, CrawlerReward, ExamKey, Lab, Medicine,
-            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push, MusicBox, RoomMark, Mannequins, MedicineFigure, Elevator, Wallet, ScopeBarricade, LungBooth, BloodSamples }
+            Cheese, Sheet, Schedule, Reader, GeneratorFuse, Switch, Safe, Locker, Door, Push, MusicBox, RoomMark, Mannequins, MedicineFigure, Elevator, Wallet, ScopeBarricade, LungBooth, BloodSamples, TrialComputer }
 
         struct Focus {
             public FocusKind kind;
@@ -182,6 +182,7 @@ namespace Ponyeo {
             FindDressingKey();
             FindLungBooth();
             FindBloodSamples();
+            FindTrialComputer();
             FindScopeBarricade();
             if(TryStaffBadge(false))Offer(FocusKind.Badge,deskBadge.transform);
             FindGuardKeys();
@@ -226,6 +227,7 @@ namespace Ponyeo {
                 case FocusKind.ScopeBarricade: StartCoroutine(MoveBarricade(BarricadeAction.ClearScope));break;
                 case FocusKind.LungBooth: StartCoroutine(LungScene(true));break;
                 case FocusKind.BloodSamples: InspectBloodSamples();break;
+                case FocusKind.TrialComputer: OpenTrialComputer();break;
                 case FocusKind.Push: StartCoroutine(PushWatcher());break;
                 case FocusKind.RoomMark: StartCoroutine(SketchRoomMark(focus.index));break;
                 case FocusKind.Board: OpenBoard();break;
@@ -241,6 +243,10 @@ namespace Ponyeo {
                     break;
                 case FocusKind.GuardKey: TakeGuardKey(focus.index);break;
                 case FocusKind.CrawlerReward:
+                    if((ItemView)focus.index==ItemView.OrthoKey){
+                        StartCoroutine(EscapeTreatment());
+                        break;
+                    }
                     focus.root.gameObject.SetActive(false);
                     Resume(true);
                     BeginItemView((ItemView)focus.index);

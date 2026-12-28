@@ -366,7 +366,9 @@ namespace Ponyeo {
         float StrikeTime=>clips["Attack"].length*.505f;
         void MoveToward(Vector3 goal,float dt,bool seekDoors=false){
             int queued=closedDoors.Count;
-            var next=path.Next(transform.position,goal,tour,seekDoors?closedDoors:null);
+            bool closing=Pursuing&&tour&&tour.level==0&&(voice is WardVoice.Matron or WardVoice.WardPatient)
+                &&Flat(goal-tour.player.transform.position).sqrMagnitude<.01f;
+            var next=path.Next(transform.position,goal,tour,seekDoors?closedDoors:null,closing);
             if(closedDoors.Count>queued){
                 CancelRush();
                 return;

@@ -199,8 +199,9 @@ namespace Ponyeo {
             if(Checkpoint.DressingSealed(checkpoint)){
                 SealDressingRoom();
                 if(checkpoint==Checkpoint.Treatment){
-                    treatmentDoor.Swing(1,-Mathf.Sign(treatmentDoor.transform.forward.x));
-                    entry=treatmentDoor.transform.position+Vector3.right*1.05f;
+                    bool escaped=progress.trialNumberMatched&&HasOrthoKey;
+                    treatmentDoor.Swing(escaped?0:1,-Mathf.Sign(treatmentDoor.transform.forward.x));
+                    entry=treatmentDoor.transform.position+Vector3.right*(escaped?-1.08f:1.05f);
                 }else entry=checkpoint==Checkpoint.BloodDrawKey?new Vector3(-13.54f,.025f,12.19f):dressingStand;
                 northLanding=false;
                 if(player.Tool!=1)player.ToggleEquipment(1);
@@ -335,6 +336,7 @@ namespace Ponyeo {
                 PrepareBloodSamples();
                 PrepareBloodSafe();
                 PrepareStallPuzzle();
+                PrepareTrialComputer();
             }
             if(!hallWaiting){
                 hallWaiting=Instantiate(Resources.Load<GameObject>("HallWaiting"),floors[1].transform,false);

@@ -28,7 +28,7 @@ Shader "Hidden/Horora/WardSkin" {
             Tags {"LightMode"="UniversalForwardOnly"}
             HLSLPROGRAM
             #pragma target 3.5
-            #pragma shader_feature_local _ _MATRON_FABRIC _PETAL_HAIR _PETAL_COTTON
+            #pragma shader_feature_local _ _MATRON_FABRIC _PETAL_HAIR _PETAL_COTTON _CRAWLER_DETAIL
             #pragma vertex SkinVertex
             #pragma fragment SkinFragment
             #pragma multi_compile_local _ _NORMALMAP
@@ -46,6 +46,9 @@ Shader "Hidden/Horora/WardSkin" {
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
             #include "../Art/ActorToon.hlsl"
             #include "SpiderEyes.hlsl"
+            #if defined(_CRAWLER_DETAIL)
+                #include "CrawlerFace.hlsl"
+            #endif
             float4 _WardHit;
             float4 _DrainPulse;
             float _PetalEyes;
@@ -130,7 +133,7 @@ Shader "Hidden/Horora/WardSkin" {
                 return ambient+light/(1+.78*max(0,peak-.5))+skin.emission;
             }
 
-            #if defined(_MATRON_FABRIC) || defined(_PETAL_HAIR) || defined(_PETAL_COTTON)
+            #if defined(_MATRON_FABRIC) || defined(_PETAL_HAIR) || defined(_PETAL_COTTON) || defined(_CRAWLER_DETAIL)
             #include "WardFabric.hlsl"
             Varyings SkinVertex(Attributes input, float3 scan:TEXCOORD3, out float3 bind:TEXCOORD11) {
                 bind=scan;
@@ -148,6 +151,8 @@ Shader "Hidden/Horora/WardSkin" {
                 InitializeStandardLitSurfaceData(i.uv,skin);
                 #if defined(_MATRON_FABRIC)
                     MatronFabric(bind,skin);
+                #elif defined(_CRAWLER_DETAIL)
+                    CrawlerSurface(bind,skin);
                 #elif defined(_PETAL_HAIR)
                     float3 hairFlow=PetalHair(bind,i.positionWS,skin);
                 #elif defined(_PETAL_COTTON)
@@ -166,8 +171,13 @@ Shader "Hidden/Horora/WardSkin" {
                 half4 face=SAMPLE_TEXTURE2D(_FaceMap,sampler_FaceMap,i.uv);
                 half3 lit=WardLighting(data,skin,face);
                 [branch] if(_SpiderEyes>0) lit=SpiderEyes(lit,skin.albedo,i.positionWS,data.viewDirectionWS);
+                #if defined(_CRAWLER_DETAIL)
+                    lit=CrawlerFeatures(lit,bind,facing);
+                #endif
                 lit*=CostumeGradient(i.positionWS.y-GetObjectToWorldMatrix()._m13);
-                #if defined(_PETAL_HAIR)
+                #if defined(_CRAWLER_DETAIL)
+                    half contour=bind.x>1.5?.35:.91;
+                #elif defined(_PETAL_HAIR)
                     const half contour=.48;
                 #elif defined(_PETAL_COTTON)
                     half contour=bind.y==0?.91:.52;
@@ -205,8 +215,8 @@ Shader "Hidden/Horora/WardSkin" {
                 if(remaining>0){
                     float heat=saturate(remaining*7.4);
                     float3 offset=i.positionWS-_WardHit.xyz;
-                    float spot=exp2(-6.4*dot(offset,offset));
-                    color.rgb+=heat*heat*(half3(.91,.047,.015)*spot
+                    float spot=exp2(-9.0*dot(offset,offset));
+                    color.rgb+=.55*heat*heat*(half3(.91,.047,.015)*spot
                         +half3(1,.55,.22)*spot*spot*heat);
                 }
                 if(_BurnAge>0){

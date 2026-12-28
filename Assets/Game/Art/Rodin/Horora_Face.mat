@@ -34,6 +34,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: 744ea8cf36b7bfa47b0d743b27c3e37d, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _RosePaint:
+        m_Texture: {fileID: 2800000, guid: af8eb57b7b0f46a0b9f7382027bcff2f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _ActorLUT:
         m_Texture: {fileID: 2800000, guid: c60edde0f14586b40abaef13ab88197a, type: 3}
         m_Scale: {x: 1, y: 1}

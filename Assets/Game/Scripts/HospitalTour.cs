@@ -131,6 +131,7 @@ namespace Ponyeo {
             patientActor?.Release();
             ReleaseSelectionOutline();
             ReleaseStaffBadge();
+            ReleaseTrialDisplay();
             ReleaseInjectionRoom();
             ReleaseTray();
             GameText.Changed-=RefreshLanguage;
@@ -140,6 +141,7 @@ namespace Ponyeo {
             if(paused)Time.timeScale=1;
             Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
         }
+#if !HORORA_DEMO
         void ChangeOutfit(){
             // Register the new renderers with the room lighting and outline
             // cache once, even when the first change happens inside the flat.
@@ -149,6 +151,7 @@ namespace Ponyeo {
             try{player.ToggleOutfit();}
             finally{room?.LightCharacter(player.visual);}
         }
+#endif
         public void SetAtmosphere(bool dark){
             inside=dark;
             RenderSettings.fog=true;RenderSettings.fogMode=FogMode.ExponentialSquared;
@@ -239,6 +242,21 @@ namespace Ponyeo {
             if(crawlerScene){player.DrawBedImpact();PoseWindowTaunt();}
         }
         void PoseHospitalInteraction(){
+            if(trialSeat!=null){if(!paused)trialSeat.Apply();return;}
+            if(!player.TorchEquipped&&InSequence&&trialComputerScene)player.PoseFreeArm();
+            if(recovery!=null){
+                recovery.Apply();
+                if(lungBrace>0)PoseLungRecoil();
+                return;
+            }
+            if(surgeonDodge!=null){
+                if(paused)return;
+                if(doorPull>0)surgeonDodge.SlamDoors(doorPull,doorAngle,doorGap);
+                else if(keyReach>0)surgeonDodge.GrabFloorKey(orthoDrop.position,keyReach);
+                else if(startle+listen+braceWall>0)surgeonDodge.WallStartle(startle,listen,braceWall);
+                else surgeonDodge.EvadeReach(dodgeArm,shieldFace);
+                return;
+            }
             if(lungBrace>0){PoseLungRecoil();return;}
             if(barricade!=null){barricade.Apply();return;}
             if(filmLookUp>0){
@@ -450,6 +468,7 @@ namespace Ponyeo {
                 return;
             }
             if(powerPadOpen){UpdatePowerPad(k);return;}
+            if(trialComputerOpen){UpdateTrialComputer(k);return;}
             if(viewingSamples){UpdateBloodSamples(k);return;}
             if(inspectingItem){UpdateItemView(k);return;}
             if(openSheet.HasValue){UpdateOpenSheet(k);return;}
@@ -468,7 +487,9 @@ namespace Ponyeo {
                 if(opening.BlocksInput)opening.Frame(ReadControls);
                 else if(exploring&&ReadControls){
                     if((InventoryOpen||!paused)&&HandleInventory(k))return;
+#if !HORORA_DEMO
                     if(!paused&&!InventoryOpen&&Time.frameCount!=resumeFrame&&Down(Key.T))ChangeOutfit();
+#endif
                     HandleMenu(k);
                 }
                 return;
@@ -482,7 +503,9 @@ namespace Ponyeo {
             if(InSequence)return;
             if(!BlockInput&&Down(Key.C))EatCheese();
             if(FlowerGame)return;
+#if !HORORA_DEMO
             if(!BlockInput&&!InventoryOpen&&Down(Key.T))ChangeOutfit();
+#endif
             if(!BlockInput&&ResumeCrawlerEncounter())return;
             if(level==0&&inside!=(z>.35f))SetAtmosphere(z>.35f);
             CheckHallBlocks();
@@ -511,6 +534,7 @@ namespace Ponyeo {
 
         // Cutscene effects are drawn in screen coordinates before the scaled UI.
         bool DrawSceneOverlay(){
+            if(trialComputerScene&&inspectingItem)return false;
             if(lungBound&&!ending){
                 GripGauge.Draw((float)lungClicks/lungTaps,lungPull);
                 return true;
@@ -545,6 +569,7 @@ namespace Ponyeo {
             }
             if(scopeView!=ScopeView.None&&!InventoryOpen){DrawScopeTerminal();return true;}
             if(powerPadOpen){DrawPowerPad();return true;}
+            if(trialComputerOpen){DrawTrialComputer();return true;}
             if(viewingSamples){DrawBloodSamples();return true;}
             if(inspectingItem){DrawItemView();return true;}
             if(openSheet.HasValue){DrawOpenSheet();return true;}

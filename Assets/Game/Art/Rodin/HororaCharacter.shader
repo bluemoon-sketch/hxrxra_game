@@ -3,6 +3,7 @@ Shader "Horora/Character" {
         [MainTexture] _BaseMap("Texture", 2D) = "white" {}
         [MainColor] _BaseColor("Tint", Color) = (1,1,1,1)
         [NoScaleOffset] _FaceMap("Face light thresholds", 2D) = "black" {}
+        [NoScaleOffset] _RosePaint("Hand-painted hair (UV3)", 2D) = "black" {}
         [NoScaleOffset] _StrandMap("Hair and ear detail (UV2)", 2D) = "black" {}
         [NoScaleOffset] _PortraitDetail("Eyes and fringe shadow", 2D) = "black" {}
         [NoScaleOffset] _ActorLUT("Actor lighting", 2D) = "white" {}
@@ -46,6 +47,7 @@ Shader "Horora/Character" {
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
+            TEXTURE2D(_RosePaint);
             TEXTURE2D(_StrandMap);
             SAMPLER(sampler_StrandMap);
             half4 _FabricTint;
@@ -64,8 +66,9 @@ Shader "Horora/Character" {
                 half fog : TEXCOORD4;
                 half3 detail : TEXCOORD5;
                 float2 strandUV : TEXCOORD6;
+                float3 roseUV : TEXCOORD7;
             };
-            CharacterData CharacterVertex(float3 p:POSITION, float3 normal:NORMAL, float2 uv:TEXCOORD0, float2 strandUV:TEXCOORD1, half4 paint:COLOR) {
+            CharacterData CharacterVertex(float3 p:POSITION, float3 normal:NORMAL, float2 uv:TEXCOORD0, float2 strandUV:TEXCOORD1, float2 roseUV:TEXCOORD2, float2 edge:TEXCOORD3, half4 paint:COLOR) {
                 CharacterData o;
                 o.world = TransformObjectToWorld(p);
                 o.positionCS = TransformWorldToHClip(o.world);
@@ -74,6 +77,7 @@ Shader "Horora/Character" {
                 o.paint = 1 - paint.a;
                 o.detail = paint.rgb;
                 o.strandUV = strandUV;
+                o.roseUV = float3(roseUV,edge.x);
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
@@ -642,6 +646,18 @@ Shader "Horora/Character" {
                         color = ink * LightRamp(ROW_HAIR,.78,cool).rgb * lerp(1.0h,.86h,cool);
                     }
                 #endif
+                #endif
+                #if !defined(_PONYEO) && !defined(_GARMENT)
+                    // Fixed UVs follow the modeled locks. Keep the existing
+                    // painted back and let the night lighting tint the hair.
+                    if (i.roseUV.x > .001 && i.roseUV.z > 0 && hairMask > .5h) {
+                        half4 pigment = SAMPLE_TEXTURE2D(_RosePaint,sampler_StrandMap,i.roseUV.xy);
+                        half light = smoothstep(-.12h,.36h,dot(n,view));
+                        half3 day = pigment.rgb * half3(2.94h,1.54h,1.516h);
+                        day *= lerp(half3(1,1,1),half3(1.06h,1.136h,1.128h),step(.60,i.roseUV.x));
+                        half3 night = pigment.rgb * half3(1.56h,1.26h,1.28h);
+                        color = lerp(color,lerp(day,night,cool),step(.01h,pigment.r) * pigment.a * lerp(.97h,.58h,cool) * light * i.roseUV.z);
+                    }
                 #endif
                 color *= PortraitExposure(_BaseColor.rgb);
                 #if defined(_SCREEN_SPACE_OCCLUSION)

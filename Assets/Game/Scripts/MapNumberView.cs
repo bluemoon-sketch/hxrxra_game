@@ -2,7 +2,6 @@ using UnityEngine;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        [System.NonSerialized] GUIStyle matchLabel;
         Texture2D mapPhone;
 
         void DrawMapPhone(float lift){
@@ -20,16 +19,6 @@ namespace Ponyeo {
 
         float MatchLeft=>(uiBounds.xMin+440)*.5f-150;
         Rect NumberChoice(int index)=>new(MatchLeft+index*100,160,100,76);
-
-        void MapLabel(Rect area,string text,int size,Color color,TextAnchor anchor=TextAnchor.MiddleLeft,bool bold=false){
-            matchLabel??=new GUIStyle(style){
-                font=GameFonts.Current,padding=new RectOffset(),wordWrap=false
-            };
-            matchLabel.fontSize=size;
-            matchLabel.alignment=anchor;
-            matchLabel.fontStyle=bold?FontStyle.Bold:FontStyle.Normal;
-            HospitalHud.OptionText(area,text,matchLabel,color);
-        }
 
         void DrawNumberMatch(){
             var state=matching;
@@ -49,24 +38,15 @@ namespace Ponyeo {
             opening.DrawMapCaption(this,line,face,intro);
             if(intro)return;
             float left=MatchLeft;
-            MapLabel(new Rect(left,112,300,36),$"{state.question+1:00}  /  {numberQuestions.Length:00}",18,Color.white,TextAnchor.MiddleCenter);
+            ChoiceLabel(new Rect(left,112,300,36),$"{state.question+1:00}  /  {numberQuestions.Length:00}",18,Color.white,TextAnchor.MiddleCenter);
 
-            // A strip from the same paper as the confirmation prompt, with a pen circle for focus.
-            if(!promptPaper)promptPaper=Resources.Load<Texture2D>("MenuPromptPaper");
-            if(!promptRing)promptRing=Resources.Load<Texture2D>("MenuPromptRing");
-            GUI.DrawTextureWithTexCoords(new Rect(left,NumberChoice(0).y,300,76),promptPaper,new Rect(.06f,.31f,.88f,.28f));
+            DrawChoicePaper(new Rect(left,NumberChoice(0).y,300,76));
             for(int i=0;i<3;i++){
                 var area=NumberChoice(i);
                 if(i!=0)SafeRect(new Rect(area.x,area.y+14,1,48),promptRule);
-                bool selected=i==state.selected;
-                if(selected)GUI.DrawTexture(new Rect(area.x+8,area.y+10,84,56),promptRing);
-                MapLabel(area,q.choices[i].ToString(),32,selected?new Color32(160,38,41,255):promptInk,TextAnchor.MiddleCenter,true);
+                DrawChoiceNumber(area,q.choices[i]-'0',32,i==state.selected);
             }
-            if(state.stage==MatchStage.Choose){
-                MapLabel(new Rect(left+25,249,100,36),"←   →",19,Color.white,TextAnchor.MiddleCenter);
-                DrawInteractionKey(new Rect(left+151,250,34,34),true);
-                MapLabel(new Rect(left+194,249,72,36),"선택",18,Color.white);
-            }
+            if(state.stage==MatchStage.Choose)DrawChoiceHint(left+150,249,false);
         }
     }
 }

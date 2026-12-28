@@ -178,8 +178,10 @@ public sealed class WardRig {
         }
         SmoothSkin(v,mesh.triangles,weights);
         mesh.vertices=v;mesh.normals=n;mesh.tangents=tan;
+        mesh.boneWeights=weights;
+        if(species==1)mesh=CrawlerFaceBake.Refine(mesh);
         mesh.bindposes=bones.Select(b=>b.worldToLocalMatrix).ToArray();
-        mesh.boneWeights=weights;mesh.RecalculateBounds();
+        mesh.RecalculateBounds();
         var r=root.AddComponent<SkinnedMeshRenderer>();
         r.sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/Game/Materials/Hospital/"+root.name+".mat");
         if(species==0){

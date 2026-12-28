@@ -68,7 +68,7 @@ namespace Ponyeo {
                 new[]{"hh   pppiiih","bbCC GG","aaaff  jjjll","IJ  hhE"," oobb  aaakk"});
             Stock(Fixture("Glass",10.49f,.47f,180),casework,.87f,
                 new[]{"ggg mm","dd ooo","bb aah"," fffkk"});
-            Stock(Fixture("Glass",9.24f,.47f,180),casework,.87f,
+            Stock(Fixture("Glass",9.34f,.47f,180),casework,.87f,
                 new[]{"aa ddd","kkcc e","HHbb","ooo jj"});
             Stock(Fixture("Shelves",11.68f,7.02f,0),tall,1.57f,
                 new[]{" lll  ecckkk","GGB  Aa","ooo mm  hhhf","ii C HH","jnnn  ppfffg"});
@@ -96,9 +96,9 @@ namespace Ponyeo {
                     sparkle.transform.localScale*=.42f;
                 }
             }
-            Display(9.73f,6.94f,0,0);
+            Display(9.98f,6.94f,0,0);
             Display(15.38f,3.42f,90,3);
-            Display(13.42f,.54f,180,6);
+            Display(13.66f,.54f,180,6);
         }
 
         void FindMedicines(){

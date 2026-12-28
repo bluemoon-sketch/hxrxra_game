@@ -93,6 +93,7 @@ public static class HaewolBuilder {
         foreach(string n in names){
             var patient=Surface(n,Color.white,Art+n+".png");
             patient.shader=wardSkin;
+            if(n=="Crawler")patient.EnableKeyword("_CRAWLER_DETAIL");
             ActorShadingBake.Bind(patient,n);
         }
         foreach(string n in new[]{"Sanatorium","Wheelchair","Monitor"})Surface(n,Color.white,Art+n+".png");
@@ -106,7 +107,12 @@ public static class HaewolBuilder {
         Surface("HW_Pebble",new Color(.32f,.31f,.29f),Art+"Peeling.png");
         Surface("HW_Litter",new Color(.34f,.232f,.13f),Art+"ForestFloor.png");
         Surface("HW_Sign",new Color(.115f,.174f,.19f),Art+"AgedSign.png");
-        Surface("HW_Plate",Color.white,Art+"CounterSigns.png").SetFloat("_Smoothness",.236f);
+        var plate=Surface("HW_Plate",Color.white,Art+"CounterSigns.png");
+        plate.SetFloat("_Smoothness",.236f);
+        plate.SetTexture("_DetailAlbedoMap",AssetDatabase.LoadAssetAtPath<Texture2D>(Art+"CounterWear.png"));
+        plate.SetTextureScale("_DetailAlbedoMap",Vector2.one*.5f);
+        plate.SetFloat("_DetailAlbedoMapScale",2.5f);
+        plate.EnableKeyword("_DETAIL_SCALED");
         foreach(string n in new[]{"Washbasin","Toilet","DrugShelf","Soap","LobbyBench","Reception","Files","OfficeSeat","Telephone","EntryFrame","Privacy","Sash","WashPanel","Waste","PharmacyCounter","Compound","PharmaCase","Portico","Cladding","Stall","RecordsCart"}){
             var fixture=Surface(n,n is "WashPanel" or "Stall"?new Color(.49f,.646f,.61f):n=="Cladding"?new Color(.76f,.802f,.77f):n=="LobbyBench"?new Color(.61f,.802f,.784f):Color.white,Art+n+".png");
             fixture.SetFloat("_Smoothness",n is "Toilet" or "Washbasin"?.39f:.176f);

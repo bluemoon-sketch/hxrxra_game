@@ -44,6 +44,8 @@ namespace Ponyeo {
         public bool ponyeoBloodSample;
         public bool bloodSafeOpen;
         public bool treatmentEntered;
+        public bool ponyeoRecordRead;
+        public bool trialNumberMatched;
         public bool childDrawing,secondFloorMap,secondFloorMapOpened;
         public DoorId[] knownLocks,releasedDoors,inspectedTerminals;
         public bool hasTerminalHistory;

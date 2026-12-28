@@ -8,21 +8,21 @@ namespace Ponyeo {
         static readonly Key[] defaults={Key.W,Key.S,Key.A,Key.D,Key.LeftShift,Key.LeftCtrl,Key.Space,Key.E,Key.F,Key.Q,Key.Digit1,Key.Digit2,Key.Digit3,Key.M,Key.I,Key.C,
 #if !HORORA_DEMO
             Key.R,
-#endif
             Key.T,
+#endif
         };
         static readonly string[] commands={"앞으로","뒤로","왼쪽","오른쪽","달리기","앉기","회피 / 전진","상호작용","손전등 전원","깨살 권법","손전등 전원 (보조)","깨살 1호 장착 / 해제","깨살 3호 장착 / 해제","지도 열기 / 닫기","인벤토리 열기 / 닫기","치즈 먹기",
 #if !HORORA_DEMO
             "궁극기",
-#endif
             "복장 변경",
+#endif
         };
         readonly Key[] keys=(Key[])defaults.Clone();
         int page,waiting=-1,resumeFrame=-1;
 #if HORORA_DEMO
         const string prefix="Myeongsuk.demo.controls.";
         const bool cheatsOpen=false;
-        static bool ReservedKey(Key key)=>key is Key.Tab or Key.F1;
+        static bool ReservedKey(Key key)=>key is Key.Tab or Key.F1 or Key.F2 or Key.R or Key.T;
 #else
         static bool ReservedKey(Key key)=>key is Key.Tab or Key.F1 or Key.F2;
         int cheatFloor;

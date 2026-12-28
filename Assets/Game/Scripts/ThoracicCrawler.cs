@@ -64,6 +64,7 @@ namespace Ponyeo {
             }
             OfferDrop(ctDrop,ItemView.CTKey);
             if(bloodDrawDrop)OfferDrop(bloodDrawDrop,ItemView.BloodDrawKey);
+            if(orthoDrop)OfferDrop(orthoDrop,ItemView.OrthoKey);
             if((crawlerLoot&CrawlerLoot.Escaped)==0)return;
             OfferDrop(scopeDrop,ItemView.EndoscopyKey);
             OfferDrop(ringDrop,ItemView.DiamondRing);

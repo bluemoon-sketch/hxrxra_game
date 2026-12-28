@@ -108,7 +108,7 @@ namespace Ponyeo {
             Put("GuardFan",-15.35f,.766f,27.18f,115);
             Put("StampPad",-14.94f,.766f,26.90f,68);
             Put("CashLedger",-15.22f,.766f,25.93f,80);
-            Chair(-14.18f,26.68f,104);
+            Chair(-14.32f,26.68f,104);
             seat.gameObject.SetActive(false);
             Put("SmallSack",-15.43f,.002f,27.92f,11,true);
             Put("GuardKeys",-11.85f,1.48f,29.868f,180);

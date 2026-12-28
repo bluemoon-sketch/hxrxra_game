@@ -89,7 +89,7 @@ namespace Ponyeo {
             transform.rotation=Quaternion.Slerp(startRotation,Quaternion.Euler(0,goalYaw,0),u);
             if(u>=1)TurningBack=false;
         }
-        public void Teleport(Vector3 p){ResetCombo();ResetIdleTurn();LateralBlend=0;cameraDistance=-1;SetPlayerVisible(true);motor.enabled=false;Stance(false);TurningBack=waitForRelease=false;crouchBlend=0;transform.position=p;motor.enabled=true;gravity=0;movement=movementSmooth=Vector3.zero;yaw=travelYaw=turnSpeed=lensBlend=0;pitch=5;hitPending=false;nextStep=attackUntil=0;transform.rotation=Quaternion.identity;Animate("Idle",.04f);}
+        public void Teleport(Vector3 p){hitDuration=0;ResetCombo();ResetIdleTurn();LateralBlend=0;cameraDistance=-1;SetPlayerVisible(true);motor.enabled=false;Stance(false);TurningBack=waitForRelease=false;crouchBlend=0;transform.position=p;motor.enabled=true;gravity=0;movement=movementSmooth=Vector3.zero;yaw=travelYaw=turnSpeed=lensBlend=0;pitch=5;hitPending=false;nextStep=attackUntil=0;transform.rotation=Quaternion.identity;Animate("Idle",.04f);}
         Quaternion MovementFacing(Vector3 direction){
             // Lateral strides turn the legs in FootContact. Keep the torch and view facing forward.
             var facing=Quaternion.Euler(0,yaw,0);
@@ -419,6 +419,30 @@ namespace Ponyeo {
             var above=target+Vector3.up*CameraClearance(target,Vector3.up*.51f,radius);
             return (above-target).sqrMagnitude>(raised-target).sqrMagnitude?above:raised;
         }
+        float hitStarted,hitDuration,hitDegrees;
+        float HitEnvelope(float age){
+            if(age>=hitDuration||hitDuration<=0)return 0;
+            float remaining=1-age/hitDuration;
+            return hitDegrees*remaining*remaining;
+        }
+        void KickHitCamera(float damage){
+            float power=Mathf.Clamp01(damage/34f);
+            float degrees=Mathf.Lerp(.32f,2.8f,power);
+            // A swarm cannot stack impulses or cancel the peak of a heavier hit.
+            if(degrees<=HitEnvelope(Time.time-hitStarted))return;
+            hitStarted=Time.time;
+            hitDuration=Mathf.Lerp(.12f,.34f,power);
+            hitDegrees=degrees;
+        }
+        Quaternion HitCameraRotation(Quaternion aim){
+            float age=Time.time-hitStarted;
+            float strength=HitEnvelope(age);
+            if(strength<=0)return aim;
+            // Immediate kick, then a damped rebound around the current aim.
+            var kick=new Vector3(-Mathf.Cos(58*age),.46f*Mathf.Sin(74*age),.58f*Mathf.Cos(43*age));
+            return aim*Quaternion.Euler(kick*strength);
+        }
+
         public void PlaceCamera(float dt){
             var target=transform.position+Vector3.up*(1.42f-.35f*Mathf.SmoothStep(0,1,crouchBlend));
             bool playing=tour&&tour.FlowerGame;
@@ -456,7 +480,8 @@ namespace Ponyeo {
                 float alignment=Mathf.InverseLerp(.5f,.86f,Vector3.Dot(aim*Vector3.forward,look.normalized));
                 aim=Quaternion.Slerp(aim,Quaternion.LookRotation(look),approach*alignment);
             }
-            view.transform.SetPositionAndRotation(pos,aim);
+            // Keep the camera arm, flashlight and mouse angles stable during a hit.
+            view.transform.SetPositionAndRotation(pos,HitCameraRotation(aim));
             if(tour&&flashlight)flashlight.transform.SetPositionAndRotation(pos,aim);
             if(hidden)SetPlayerVisible(true);
             // Use arm compression before the safety slide so lifting the camera

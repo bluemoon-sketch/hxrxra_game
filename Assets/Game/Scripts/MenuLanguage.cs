@@ -47,7 +47,7 @@ namespace Ponyeo {
                 title,caption,menuText,hospitalName,floorStamp,titleOption,optionLabel,optionValue,optionChoice,
                 promptQuestion,promptSelection,pauseLabel,controlLabel,controlHeading,controlKey,
                 keyText,actionLabel,cancelLabel,itemTitle,itemBody,pickupName,pickupText,pickupHint,
-                guideHeading,guideBody,mapText,matchLabel,recordLabel,orderInk,inventoryTabLabel,
+                guideHeading,guideBody,mapText,choiceLabel,recordLabel,orderInk,inventoryTabLabel,
                 journalInk,sheetText,trialDisplay,bossName
             })if(label!=null)label.font=font;
             // Include hidden dialogue and phone panels. Leave other canvases' fonts alone.

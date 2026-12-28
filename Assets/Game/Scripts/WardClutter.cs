@@ -60,6 +60,19 @@ namespace Ponyeo {
             OnDesk("ChartSorter", 3.503f, 9.852f, -9f);
             OnDesk("StampPad", 3.33f, 10.215f, 21f);
 
+            // The inward-opening east leaf used to seal off the space behind
+            // the certificates desk. Move that station as a unit, including both chair boxes.
+            var floor = floors[0].transform;
+            var shift = Vector3.left * .94f;
+            bool Certificates(Vector3 p) => p.x > 2 && p.x < 3.9f && p.z > 9.5f && p.z < 11.1f;
+            foreach (Transform item in floor) {
+                if (item.name is "DoctorDesk" or "DoctorPC" or "Telephone" or "OfficeSeat" or "ChartSorter" or "StampPad") {
+                    if (Certificates(item.localPosition)) item.localPosition += shift;
+                }
+            }
+            foreach (var box in floor.Find("Collision").GetComponents<BoxCollider>())
+                if (Certificates(box.center)) box.center += shift;
+
             Place(0, "WiltedPot", new Vector3(-4.28f, 0f, 9.91f), 42f, 1.03f);
             Place(0, "WiltedPot", new Vector3(4.28f, 0f, 14.37f), -107f, 0.82f);
 

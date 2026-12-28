@@ -139,6 +139,7 @@ namespace Ponyeo {
                 }else yield return HearBooth();
             }finally{
                 lungBound=false;
+                recovery=null;
                 lungBrace=lungKnee=lungPush=yelpScale=0;
                 sujinYelp=null;
                 if(player&&cam&&!ending){
@@ -216,8 +217,8 @@ namespace Ponyeo {
             player.SetPlayerVisible(true);
             player.Animate("Idle",.05f);
             sujinYelp=Resources.Load<Texture2D>("HororaArarak");
-            const float kick=.77f,rebound=kick+.25f,impact=rebound+.60f,settle=impact+.46f;
-            bool strike=false,step=false,slam=false;
+            const float kick=.77f,rebound=kick+.25f,impact=rebound+.60f,settle=impact+.84f;
+            bool strike=false,slam=false;
             yield return Shot(settle,u=>{
                 float t=u*settle;
                 float catchWeight=Soft(t/.23f);
@@ -225,17 +226,13 @@ namespace Ponyeo {
                 float fall=Clamp01((t-rebound)/(impact-rebound));
                 float bounce=Sin(PI*Clamp01((t-impact)/.19f));
                 float jolt=Sin(PI*Clamp01((t-kick)/.16f));
-                lungBrace=catchWeight*(1-Soft((t-impact)/.43f));
+                lungBrace=catchWeight*(1-Soft((t-kick-.16f)/.34f));
                 lungKnee=Soft((t-.51f)/.29f)*(1-Soft((t-kick-.08f)/.28f));
                 lungPush=shove*(1-Soft((t-rebound)/.38f));
                 yelpScale=Soft((t-.13f)/.07f)*(1+.18f*Sin(PI*Soft((t-.13f)/.23f)))*(1-Soft((t-.88f)/.17f));
                 if(!strike&&t>=kick){
                     strike=true;
                     FilmSound("Foley/KickHitA",.56f);
-                }
-                if(!step&&t>=kick+.27f){
-                    step=true;
-                    player.UpdateGait(1.78f,false,true);
                 }
                 if(!slam&&t>=impact){
                     slam=true;
@@ -251,16 +248,27 @@ namespace Ponyeo {
                 rotation=Quaternion.Slerp(rotation,lungFlat,fall*fall)*Quaternion.Euler(-3*bounce,0,0);
                 lungPatient.SetPositionAndRotation(feet,rotation);
 
-                var position=Vector3.Lerp(stand,brace,catchWeight);
-                float stagger=.18f*Soft((t-kick)/.36f)+.48f*Soft((t-kick-.25f)/.52f)+.34f*Soft((t-kick-.63f)/.58f);
-                body.position=Vector3.Lerp(position,back,stagger);
+                if(t<kick)body.position=Vector3.Lerp(stand,brace,catchWeight);
+                else{
+                    // The kicking foot lands first. A short skid, two hurried catches,
+                    // then a much slower correction as the patient's weight hits the floor.
+                    recovery??=new HororaTumble.Recovery(new HororaTumble(player),brace,back,facing,true,
+                        (.35f,.16f,.085f,15,.45f),(.54f,.38f,-.075f,-11,.72f),
+                        (.77f,.63f,.16f,24,.96f),(1.06f,.81f,.11f,8,.28f),
+                        (1.39f,.98f,-.05f,-13,.48f),(1.63f,1,0,0,0));
+                    recovery.Move(t-kick,.44f*Soft((t-rebound)/.17f)*(1-Soft((t-impact)/.33f)),cues);
+                }
                 var mid=Vector3.Lerp(feet+rotation*Vector3.up*1.03f,body.position+Vector3.up*1.02f,.52f);
-                var eye=Vector3.Lerp(side,new(-11.74f,2.06f,12.49f),Soft((t-kick)/1.26f));
-                // Clear the spirometry monitor on the way out to the wide shot.
-                eye.y+=.82f*Sin(PI*Soft((t-kick)/1.03f));
-                var look=Vector3.Lerp(mid,back+Vector3.up*.96f,Soft((t-impact)/.46f));
-                FilmShot(eye,look,56+9*shove+5*fall,1.6f*jolt+.95f*bounce);
+                // Cut on the kick instead of flying the lens through the spirometer.
+                if(t<rebound)FilmShot(side,mid,56+9*shove,1.6f*jolt);
+                else{
+                    float follow=Soft((t-rebound)/1.08f);
+                    var eye=Vector3.Lerp(new Vector3(-12.08f,1.72f,13.06f),new(-11.74f,1.76f,12.49f),follow);
+                    var look=Vector3.Lerp(mid,body.position+Vector3.up*.84f,.22f+.65f*follow);
+                    FilmShot(eye,look,65+5*fall,.95f*bounce);
+                }
             });
+            recovery=null;
             player.Animate("Idle",.09f);
             player.yaw=facing.eulerAngles.y;
             player.pitch=23;

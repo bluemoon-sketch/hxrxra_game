@@ -30,17 +30,18 @@ namespace Ponyeo {
             WardDamage(impact);
             WardRecoil(source);
         }
-        internal void WardDamage(AudioClip impact,float damage=15f,float volume=.65f){
+        internal void WardDamage(AudioClip impact,float damage=15f,float volume=.65f,bool cameraKick=true){
             if(Dodging)return;
+            // Scripted bites, throws and drains own the camera during their sequences.
+            if(cameraKick&&damage>0&&hp>0&&(!tour||!tour.InSequence))KickHitCamera(damage);
             hp=Mathf.Max(0,hp-damage);
             if(hp<.001f)hp=0;
             if(impact)tour.cues.PlayOneShot(impact,volume);
         }
-        internal bool BileContact(float damage,AudioClip impact){
+        internal bool BileContact(float damage,AudioClip impact,bool firstContact=true){
             if(Dodging||tour.BlockMonsters||tour.Hidden||hp<=0||Time.time<staggerUntil)return false;
             // Do not force recoil or lock movement while the player is trying to sidestep.
-            WardDamage(impact,damage);
-            if(impact)shakeUntil=Time.time+.13f;
+            WardDamage(impact,damage,cameraKick:firstContact);
             return true;
         }
         internal void WardRecoil(Vector3 source,float duration=.38f){
@@ -49,7 +50,6 @@ namespace Ponyeo {
             hitPending=false;attackUntil=0;
             recoil=Vector3.ProjectOnPlane(transform.position-source,Vector3.up).normalized;
             staggerUntil=Time.time+duration;
-            shakeUntil=Time.time+.21f;
             Timed("Hit",duration,.035f);
         }
         bool Bar=>Tool!=0;

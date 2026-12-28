@@ -21,7 +21,8 @@ namespace Ponyeo {
             DutyLog, PharmacyShapes, PharmacyAfterBadge, PharmacyAfterKeypad, SpiderPush, SpiderChallenge, PowerRestored, StairCollapse, KnightPickup, TrialRecruitment, MissingSuhyeon, NeuroDark, NeuroUnease, NeuroLeave, NeuroLocked, NeuroHint, NeuroSpider, OxygenDefeated, CrawlerEscaped, ScopeReset, Luminol, WatcherChallenge, WatcherStone, WatcherBravado, WatcherStartled, WatcherDoubt, InspectChain, FilmChallenge, Crescent, MarkDoors, ScopeBarricade,
             MusicBox, ChildEscaped, FlowerGame, Mannequins, LeeDraft, MedicineFigures, LandingBeds, Elevator, WatcherGlance, RoomOrder,
             FlowerFarewell, WalletMemory, WalletFound, TraitorHint, TraitorRooms, ScapegoatHint, ScapegoatRooms, LeaveCT,
-            LungKnocks, LungVictory, ClearIVHall, LungFlirt, LungDrips, LungThreat, BloodSample }
+            LungKnocks, LungVictory, ClearIVHall, LungFlirt, LungDrips, LungThreat, BloodSample, TrialPlot,
+            TrialVow, TrialBang }
         // 한 감정으로 이어지는 독백은 표정을 한 번만 정한다.
         static (string speaker,string text,int face)[] HororaLines(int face,params string[] texts)
             =>System.Array.ConvertAll(texts,text=>(Hero,text,face));
@@ -145,7 +146,8 @@ namespace Ponyeo {
         // Keep the same face across a thought. Change it when Horora's reaction shifts.
         internal const int Curious=0,Serious=2,Smile=3,Worried=6;
         // Contempt는 남자 화장실 악취처럼 강한 혐오감이나 경멸을 드러내는 대사에만 사용한다.
-        const int Laugh=1,Contempt=4,Shy=7;
+        internal const int Laugh=1;
+        const int Contempt=4,Shy=7;
         internal const int Angry=5;
         const int CallerCalm=8,CallerSmile=9,CallerWorried=10,CallerSurprised=11;
         static readonly (string speaker,string text,int face) operatingTable=
@@ -431,7 +433,8 @@ namespace Ponyeo {
             Scene.ScopeBarricade or Scene.MusicBox or Scene.Elevator or Scene.FlowerFarewell=>2,
             Scene.ChildEscaped or Scene.FlowerGame or Scene.Mannequins or Scene.LeaveCT or Scene.LungKnocks or Scene.ClearIVHall=>1,
             Scene.LungVictory=>1,
-            Scene.BloodSample=>2,
+            Scene.BloodSample or Scene.TrialPlot or Scene.TrialVow=>2,
+            Scene.TrialBang=>1,
             Scene.MedicineFigures or Scene.TraitorHint or Scene.TraitorRooms or Scene.ScapegoatHint or Scene.ScapegoatRooms=>1,
             Scene.WatcherStone=>watcherStone.Length,
             Scene.WatcherGlance=>watcherGlance.Length,
@@ -527,6 +530,11 @@ namespace Ponyeo {
                 Scene.LungThreat=>(Hero,"너, 거기서 안내려 와?!",Angry),
                 Scene.BloodSample when Line==0=>(Hero,"포녀...의 혈액 샘플....??",Curious),
                 Scene.BloodSample=>(Hero,"뭐, 뭐야, 이게? 포녀, 무슨 짓을 당한거야?!",Worried),
+                Scene.TrialPlot when Line==0=>(Hero,"이 병원 뭐야, 도대체?",Worried),
+                Scene.TrialPlot=>(Hero,"아예 그냥 포녀를 납치하려는 계획을\n대놓고 써놨잖아!",Angry),
+                Scene.TrialVow when Line==0=>(Hero,"내가 그렇게 둘 줄알구?",Angry),
+                Scene.TrialVow=>(Hero,"조금만 기다려, 포녀.\n내가 다 부서놓고서라도 구해줄테니깐!",Serious),
+                Scene.TrialBang=>(Hero,"잠깐, 아직 안부섰는데...?",Curious),
                 Scene.LungVictory=>(Hero,"벌괴녀 너는 지인짜....!!\n만나기만 해봐. 아주 그냥 주겨!",Angry),
                 Scene.LeaveCT=>(Hero,"일단 열쇠를 얻었으니 사진사 아저씨는 촬영하게 두고,\n빠져나가자!",Smile),
                 Scene.Mannequins=>(Hero,"웬 마네킹들이... 여기 병원이잖아.\n불안불안한데...",Worried),
@@ -720,7 +728,7 @@ namespace Ponyeo {
                     GUI.matrix=Matrix4x4.identity;
                 }
                 mapCaption??=new GUIStyle(GUI.skin.label){
-                    font=DialogueFont,alignment=TextAnchor.MiddleLeft,wordWrap=false,
+                    font=DialogueFont,alignment=TextAnchor.MiddleLeft,wordWrap=false,richText=true,
                     padding=new RectOffset(),normal={textColor=Color.white},hover={textColor=Color.white}
                 };
                 mapCaption.font=DialogueFont;

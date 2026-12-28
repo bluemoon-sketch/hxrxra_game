@@ -378,7 +378,7 @@ namespace Ponyeo {
         }
         GUIStyle orderInk;
         Texture2D leeDraftDoodle;
-        void DrawClinicNote(RecordId id,float scroll){
+        void DrawClinicNote(RecordId id,float scroll,float highlight=0){
             orderInk??=new GUIStyle(style){
                 alignment=TextAnchor.MiddleLeft,wordWrap=false,richText=true,padding=new RectOffset()
             };
@@ -404,7 +404,7 @@ namespace Ponyeo {
             Line(484,21,"<b>작성자</b>",19,green);
             Line(564,21,id==RecordId.RoomOrder?"내과 전문의  서형철":"내과 전문의  이승민",19,ink);
             if(id==RecordId.BloodReport){
-                const string printedSubjectId="<color=#000000><b>ES-928417</b></color>";
+                const string printedSubjectId="<color=#000000><b>ES-"+ponyeoTrialNumber+"</b></color>";
                 Line(62,96,"<b>이식 경과 보고서</b>",31,green);
                 Line(62,154,"<b>관리번호</b>    VX-254443",19,ink);
                 Line(466,154,"<b>작성일</b>    2027년 5월 12일",19,ink);
@@ -415,6 +415,12 @@ namespace Ponyeo {
                 Line(62,300,"일부 환자에서 이식 조직의 손상 소견 없이",21,ink);
                 Line(62,334,"다발성 장기 기능 저하가 관찰됨.",21,ink);
                 Line(62,390,"<b>2. 혈액 검체 분석 결과</b>",22,green);
+                if(highlight>0){
+                    GUI.color=Color.white;
+                    orderInk.fontSize=21;
+                    float width=orderInk.CalcSize(new GUIContent(printedSubjectId)).x;
+                    SafeRect(new Rect(58,437-scroll,(width+8)*highlight,27),new Color(1,.78f,.16f,.78f));
+                }
                 Line(62,432,printedSubjectId+"<color=#13243B>의 혈청에서 VX-254443 유래 이식 조직의</color>",21,Color.white);
                 Line(62,466,"분비물에 대한 중화항체가 확인됨.",21,ink);
                 Line(62,500,"보고일 기준 해당 항체 투여군의 생존율은 80% 이상임.",21,ink);

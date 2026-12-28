@@ -63,25 +63,45 @@ namespace Ponyeo {
         static bool WithinReach(Vector3 cell,Vector3 goal,float distanceSquared)=>
             distanceSquared<=1.2f*1.2f&&!Physics.Linecast(cell+Vector3.up,goal+Vector3.up,1,QueryTriggerInteraction.Ignore);
 
-        public Vector3 Next(Vector3 start,Vector3 end,HospitalTour tour=null,List<(HospitalDoor door,float side)> route=null){
+        public Vector3 Next(Vector3 start,Vector3 end,HospitalTour tour=null,List<(HospitalDoor door,float side)> route=null,
+            bool closePursuit=false){
             start.y=end.y=0;
             if(!Blocked(start,end)){Reset();return end;}
             if(Time.time<refresh)return next;
             refresh=Time.time+.32f;
+            // At a corner the player's centre can be unreachable even with a clear
+            // approach to contact distance. Reuse the search buffers at 10 cm spacing.
+            // Keep door planning on the full floor grid if the local approach fails.
+            if(closePursuit&&(start-end).sqrMagnitude<3.5f*3.5f&&FindStep(start,end,null,null,true))
+                return next;
+            FindStep(start,end,tour,route,false);
+            return next;
+        }
+
+        bool FindStep(Vector3 start,Vector3 end,HospitalTour tour,List<(HospitalDoor door,float side)> route,bool local){
+            const int center=Depth/2*Width+Width/2;
+            var origin = local ? new Vector3(Mathf.Floor(start.x*10)+.5f,0,Mathf.Floor(start.z*10)+.5f)*.1f : start;
+            Vector3 Point(int i)=>local?origin+new Vector3(i%Width-Width/2,0,i/Width-Depth/2)*.1f:World(i);
             System.Array.Fill(from,-1);
-            int seed=CellAt(start);
+            int seed=local?center:CellAt(start);
             queue[0]=from[seed]=seed;
             int best=seed,tail=1,head=0;
             float closest=(start-end).sqrMagnitude;
             crossings.Clear();
             while(true){
                 if(head==tail){
+                    if(local)return false;
                     if(route==null||!tour||WithinReach(World(best),end,closest))break;
                     ExtendThroughDoors(tour,route,ref tail);
                     if(head==tail)break;
                 }
                 int i=queue[head++];
-                float dist=(World(i)-end).sqrMagnitude;
+                var cell=Point(i);
+                float dist=(cell-end).sqrMagnitude;
+                if(local&&dist<.52f*.52f&&WithinReach(cell,end,dist)){
+                    best=i;
+                    break;
+                }
                 if(crossings.Count>0){
                     // Only commit a route that actually reaches the target side.
                     // Otherwise retain the best reachable cell from the open area.
@@ -89,14 +109,16 @@ namespace Ponyeo {
                         for(int j=i;j!=seed;j=from[j])
                             if(crossings.TryGetValue(j,out var entry))route.Insert(0,entry);
                         Reset();
-                        return start;
+                        next=start;
+                        return true;
                     }
                 }else if(dist<closest){closest=dist;best=i;}
-                if(crossings.Count==0&&dist<Cell*Cell*.55f)break;
+                if(!local&&crossings.Count==0&&dist<Cell*Cell*.55f)break;
                 foreach(int dir in Directions){
                     int j=i+dir;
                     if(j<Width||j>=Count-Width||j%Width==0||j%Width==Width-1||from[j]!=-1)continue;
-                    var p=World(j);
+                    var p=Point(j);
+                    if(local&&(p-start).sqrMagnitude>4*4){from[j]=-2;continue;}
                     if(permitted!=null&&!permitted(p)){from[j]=-2;continue;}
                     if(Physics.CheckCapsule(p+bottom,p+top,Radius,1,QueryTriggerInteraction.Ignore)){
                         from[j]=-2;continue;
@@ -104,10 +126,10 @@ namespace Ponyeo {
                     from[j]=i;queue[tail++]=j;
                 }
             }
-            while(best!=seed&&from[best]!=seed&&Blocked(start,World(best)))best=from[best];
-            next=best==seed?start:World(best);
+            while(best!=seed&&from[best]!=seed&&Blocked(start,Point(best)))best=from[best];
+            next=best==seed?start:Point(best);
             if(best!=seed)refresh=Time.time+Mathf.Min(.32f,Vector3.Distance(start,next)/2.58f);
-            return next;
+            return true;
         }
     }
 }

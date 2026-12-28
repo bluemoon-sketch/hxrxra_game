@@ -59,6 +59,131 @@ namespace Ponyeo {
                 *Quaternion.AngleAxis(19*curl+12*recoil,root.up)*head.rotation;
         }
 
+        // A catch step carries the weight to one foot while the other stays on its
+        // previous tile. The torso follows the landing a little later than the foot.
+        internal sealed class Recovery {
+            readonly HororaTumble rig;
+            readonly Vector3 origin,travel;
+            readonly Quaternion facing;
+            readonly (float time,float distance,float lateral,float twist,float dip)[] steps;
+            readonly bool rightFirst;
+            readonly Vector3 leftStart,rightStart;
+            Vector3 left,right;
+            float weight,roll,dip,guard,twist;
+            int next;
+
+            public Recovery(HororaTumble rig,Vector3 from,Vector3 to,Quaternion facing,bool rightFirst,
+                params (float,float,float,float,float)[] steps){
+                this.rig=rig;
+                origin=from;
+                travel=to-from;
+                this.facing=facing;
+                this.rightFirst=rightFirst;
+                this.steps=steps;
+                // The first foot may still be raised from the knee strike.
+                leftStart=new Vector3(-.115f,.09f,.025f);
+                rightStart=new Vector3(.115f,.09f,-.02f);
+            }
+
+            public void Move(float time,float cover,AudioSource cues){
+                float Smooth(float u)=>Mathf.SmoothStep(0,1,u);
+                var side=facing*Vector3.right;
+                var position=origin;
+                float last=0;
+                guard=cover;
+                left=origin+facing*leftStart;
+                right=origin+facing*rightStart;
+                roll=dip=twist=0;
+                weight=Smooth(time/.12f);
+                for(int i=0;i<steps.Length;i++){
+                    var beat=steps[i];
+                    bool onRight=(i%2==0)==rightFirst;
+                    float phase=Mathf.Clamp01((time-last)/(beat.time-last));
+                    float land=Smooth(phase*1.25f);
+                    float shift=Smooth(phase);
+                    var target=origin+travel*beat.distance+side*beat.lateral;
+                    var lift=Vector3.up*((i==0?.105f:.071f)*4*land*(1-land));
+                    if(onRight)right=Vector3.Lerp(right,target+facing*rightStart,land)+lift;
+                    else left=Vector3.Lerp(left,target+facing*leftStart,land)+lift;
+                    position=Vector3.Lerp(position,target,shift);
+                    twist=Mathf.Lerp(twist,beat.twist,shift);
+                    roll=Mathf.Lerp(roll,(onRight?-1:1)*beat.dip,shift);
+                    dip=Mathf.Lerp(dip,beat.dip,land);
+                    if(i==next&&phase>=.8f){
+                        if(beat.dip>.20f)cues.PlayOneShot(Resources.Load<AudioClip>("WardAudio/Steps/HororaStep"+(i%6)),.25f+.31f*beat.dip);
+                        next++;
+                    }
+                    if(phase<1)break;
+                    last=beat.time;
+                }
+                rig.root.SetPositionAndRotation(position,facing*Quaternion.Euler(0,twist*.44f,0));
+            }
+
+            public void Apply(){
+                var root=rig.root;
+                rig.hips.position+=root.TransformDirection(-.048f*roll,-.15f*dip,-.04f*dip);
+                rig.leftLeg.Reach(root,root.InverseTransformPoint(left),new Vector3(-.32f,0,1),weight,true);
+                rig.rightLeg.Reach(root,root.InverseTransformPoint(right),new Vector3(.32f,0,1),weight,true);
+                rig.spine.rotation=Quaternion.AngleAxis(18*roll,root.forward)*
+                    Quaternion.AngleAxis(twist,root.up)*Quaternion.AngleAxis(27*dip-15*guard,root.right)*rig.spine.rotation;
+                rig.head.rotation=Quaternion.AngleAxis(-.86f*twist,root.up)*
+                    Quaternion.AngleAxis(-14*dip,root.right)*rig.head.rotation;
+                float catchLeft=Mathf.Clamp01(-roll),catchRight=Mathf.Clamp01(roll);
+                rig.leftArm.Reach(root,new Vector3(-.2f-.41f*catchLeft,1.28f-.47f*catchLeft,.28f-.35f*catchLeft),
+                    new Vector3(-1,-1,0),Mathf.Max(guard,catchLeft));
+                rig.rightArm.Reach(root,new Vector3(.16f+.48f*catchRight,1.32f-.38f*catchRight,.26f-.43f*catchRight),
+                    new Vector3(1,-1,0),Mathf.Max(guard,catchRight));
+            }
+        }
+
+        internal void WallStartle(float flinch,float listen,float brace){
+            var l=leftLeg.FootPosition(root);
+            var r=rightLeg.FootPosition(root);
+            float weight=Mathf.Max(flinch,brace);
+            hips.position+=root.TransformDirection(.04f*flinch-.09f*brace,-.08f*weight,-.06f*weight);
+            leftLeg.Reach(root,l,new Vector3(-.45f,0,1),weight,true);
+            rightLeg.Reach(root,r,new Vector3(.35f,0,1),weight,true);
+            spine.rotation=Quaternion.AngleAxis(-13*flinch+17*brace,root.right)*
+                Quaternion.AngleAxis(10*flinch-32*brace,root.up)*spine.rotation;
+            head.rotation=Quaternion.AngleAxis(21*listen-9*flinch+15*brace,root.up)*
+                Quaternion.AngleAxis(12*flinch-10*listen-15*brace,root.right)*head.rotation;
+            rightArm.Reach(root,new Vector3(.15f,1.18f+.18f*brace,.24f),new Vector3(1,-1,0),weight);
+            leftArm.Reach(root,new Vector3(-.38f,.92f,.09f-.29f*brace),new Vector3(-1,-1,0),weight);
+        }
+
+        internal void SlamDoors(float weight,float angle,float gap){
+            float wide=.82f-.55f*Mathf.Cos(angle);
+            float forward=gap+.55f*Mathf.Sin(angle)-.06f;
+            spine.rotation=Quaternion.AngleAxis(weight*16,root.right)*spine.rotation;
+            leftArm.Reach(root,new Vector3(-wide,1.12f,forward),new Vector3(-1,-1,0),weight);
+            rightArm.Reach(root,new Vector3(wide,1.08f,forward),new Vector3(1,-1,0),weight);
+        }
+
+        internal void GrabFloorKey(Vector3 key,float reach){
+            var l=leftLeg.FootPosition(root);
+            var r=rightLeg.FootPosition(root);
+            hips.position+=root.TransformDirection(.055f*reach,-.205f*reach,.048f*reach);
+            leftLeg.Reach(root,l,new Vector3(-.46f,0,1),reach,true);
+            rightLeg.Reach(root,r,new Vector3(.54f,0,1),reach,true);
+            spine.rotation=Quaternion.AngleAxis(55*reach,root.right)*spine.rotation;
+            head.rotation=Quaternion.AngleAxis(-17*reach,root.right)*head.rotation;
+            rightArm.Reach(root,root.InverseTransformPoint(key+Vector3.up*.047f),new Vector3(1,.3f,-1),reach);
+            leftArm.Reach(root,new Vector3(-.31f,.40f,.26f),new Vector3(-1,.25f,-1),reach);
+        }
+
+        internal void EvadeReach(float duck,float guard){
+            var l=leftLeg.FootPosition(root);
+            var r=rightLeg.FootPosition(root);
+            hips.position+=root.TransformDirection(-.08f*duck,-.185f*duck,-.06f*duck);
+            leftLeg.Reach(root,l,new Vector3(-.28f,0,1),duck,true);
+            rightLeg.Reach(root,r,new Vector3(.28f,0,1),duck,true);
+            spine.rotation=Quaternion.AngleAxis(-16*guard+39*duck,root.right)*
+                Quaternion.AngleAxis(27*duck,root.forward)*spine.rotation;
+            head.rotation=Quaternion.AngleAxis(-14*duck-6*guard,root.right)*head.rotation;
+            leftArm.Reach(root,new Vector3(-.26f,1.31f-.22f*duck,.22f),new Vector3(-1,-1,0),guard);
+            rightArm.Reach(root,new Vector3(.12f,1.40f-.23f*duck,.23f),new Vector3(.92f,-.7f,.51f),guard);
+        }
+
         // Brace on both feet, then drive the open right palm forward at chest height.
         internal void PushDoctor(float time,float distance){
             float E(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,time));

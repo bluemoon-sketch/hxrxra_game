@@ -260,6 +260,9 @@ namespace Ponyeo {
             float headerY=uiBounds.y+uiBounds.height*.145f;
             Lettering(new Rect(100,headerY-66,1080,132),gameTitle,titleType,ivory);
             Lettering(new Rect(180,headerY+48,920,56),gameSubtitle,subtitleType,new Color(1,.66f,.54f));
+#if HORORA_DEMO
+            if(page==0&&!startRequested)DrawChannels();
+#endif
             var mouse=Event.current.mousePosition;
             bool moved=lastTitleMouse.HasValue&&lastTitleMouse.Value!=mouse;
             if(Event.current.type==EventType.Repaint)lastTitleMouse=mouse;

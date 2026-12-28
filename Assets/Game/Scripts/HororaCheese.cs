@@ -18,8 +18,8 @@ namespace Ponyeo {
         const int cheesePerLoad=3;
         // Locations are save bits. Keep the four loose loads, table and shelf slots in order.
         static readonly Vector3[] linenSpots={
-            new(-3.85f,.988f,38.48f),new(-6.38f,.644f,37.02f),
-            new(-6.37f,.407f,39.79f),new(-2.65f,.75f,35.18f),
+            new(-3.85f,.988f,38.48f),new(-5.91f,.644f,37.02f),
+            new(-6.37f,.407f,39.35f),new(-2.48f,.75f,35.18f),
             new(-4.90f,.853f,41.29f),
             new(-6.48f,.901f,41.32f),new(-7.385f,1.296f,40.38f),
             new(-7.505f,.956f,38.12f),new(-2.335f,1.30f,36.38f)

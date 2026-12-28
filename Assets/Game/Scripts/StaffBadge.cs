@@ -66,7 +66,7 @@ namespace Ponyeo {
             int key=System.Array.FindIndex(guardKeys,k=>k.view==kind);
             if(kind==ItemView.Wallet){
                 PrepareWalletView();
-            }else if(medicine||key>=0||kind is ItemView.DiamondRing or ItemView.EndoscopyKey or ItemView.CTKey or ItemView.DressingKey or ItemView.BloodDrawKey or ItemView.TreatmentKey or ItemView.PediatricKey or ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.Fuse or ItemView.RustyExamKey or ItemView.CleanExamKey or ItemView.Cheese){
+            }else if(medicine||key>=0||kind is ItemView.DiamondRing or ItemView.EndoscopyKey or ItemView.CTKey or ItemView.DressingKey or ItemView.BloodDrawKey or ItemView.TreatmentKey or ItemView.OrthoKey or ItemView.PediatricKey or ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.Fuse or ItemView.RustyExamKey or ItemView.CleanExamKey or ItemView.Cheese){
                 // Read the imported mesh even when unequipped. Ignore the player's hand pose.
                 var part=medicine?medicine:key>=0?hangingKeys[key]:kind switch{
                     ItemView.Cheese=>Resources.Load<GameObject>("Cheese/Wedge").GetComponentInChildren<MeshRenderer>(),
@@ -74,6 +74,7 @@ namespace Ponyeo {
                     ItemView.EndoscopyKey=>scopeDrop.GetComponentInChildren<MeshRenderer>(true),
                     ItemView.DressingKey=>dressingDrop.GetComponentInChildren<MeshRenderer>(true),
                     ItemView.TreatmentKey=>treatmentKeyMesh.GetComponent<MeshRenderer>(),
+                    ItemView.OrthoKey=>orthoDrop.GetComponentInChildren<MeshRenderer>(true),
                     ItemView.BloodDrawKey=>bloodDrawDrop.GetComponentInChildren<MeshRenderer>(true),
                     ItemView.CTKey=>ctDrop.GetComponentInChildren<MeshRenderer>(true),
                     ItemView.PediatricKey=>pediatricKey.GetComponentInChildren<MeshRenderer>(true),
@@ -97,7 +98,7 @@ namespace Ponyeo {
                     ItemView.DiamondRing=>Quaternion.Euler(-31,-26,12),
                     ItemView.PharmacyKey or ItemView.StorageKey or ItemView.InjectionKey or
                     ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.EndoscopyKey or ItemView.CTKey or ItemView.DressingKey or ItemView.BloodDrawKey or ItemView.TreatmentKey or
-                    ItemView.RustyExamKey or ItemView.CleanExamKey=>Quaternion.AngleAxis(180,Vector3.up)*Quaternion.AngleAxis(-24,Vector3.forward),
+                    ItemView.OrthoKey or ItemView.RustyExamKey or ItemView.CleanExamKey=>Quaternion.AngleAxis(180,Vector3.up)*Quaternion.AngleAxis(-24,Vector3.forward),
                     ItemView.Fuse=>Quaternion.AngleAxis(-24,Vector3.forward),
                     ItemView.PediatricKey=>Quaternion.Euler(0,180,0),
                     ItemView.Medicine=>Quaternion.identity,
@@ -145,6 +146,12 @@ namespace Ponyeo {
                 BeginCrawlerEncounter();
             }else if(rotatingItem==ItemView.DressingKey){
                 ReleaseDoor(DoorId.DressingNorth);
+                PlayItemPickup(rotatingItem);
+            }else if(rotatingItem==ItemView.OrthoKey){
+                Unlock(DoorId.OrthoNorth);
+                Unlock(DoorId.OrthoSouth);
+                SaveReleasedDoors();
+                FlushProgress();
                 PlayItemPickup(rotatingItem);
             }else if(rotatingItem==ItemView.BloodDrawKey){
                 ReleaseDoor(DoorId.BloodDraw,Checkpoint.BloodDrawKey);
@@ -262,6 +269,7 @@ namespace Ponyeo {
                 if(rotatingItem==ItemView.EndoscopyKey)SafeText(new Rect(370,30,540,46),scopeKeyName,26,Color.white);
                 if(rotatingItem==ItemView.DressingKey)SafeText(new Rect(370,30,540,46),dressingKeyName,26,Color.white);
                 if(rotatingItem==ItemView.TreatmentKey)SafeText(new Rect(370,30,540,46),"처치실 열쇠",26,Color.white);
+                if(rotatingItem==ItemView.OrthoKey)SafeText(new Rect(370,30,540,46),orthoKeyName,26,Color.white);
                 if(rotatingItem==ItemView.BloodDrawKey)SafeText(new Rect(370,30,540,46),bloodDrawKeyName,26,Color.white);
                 if(rotatingItem==ItemView.CTKey)SafeText(new Rect(370,30,540,46),ctKeyName,26,Color.white);
                 if(rotatingItem==ItemView.PediatricKey)SafeText(new Rect(370,30,540,46),pediatricKeyName,26,Color.white);

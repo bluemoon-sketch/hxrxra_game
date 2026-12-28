@@ -13,13 +13,31 @@ namespace Ponyeo {
             // These fixtures have their collision baked separately into Ward1.
             // Older Ward1 scenes have a curtain directly behind the west injection door.
             static bool EntryDrape(Vector3 p) => At(p, 9.35f, 27.77f);
-            // Leave a clear WardPath column on each side of the bed and a row
-            // at z=23.6 between the curtain tip and the sterilization table.
-            static Vector3 TreatmentOffset(Vector3 p) {
+            // Move the baked boxes with their meshes. Leave a walkable WardPath
+            // cell between each fixture and the wall, even with the door swung in.
+            static Vector3 AisleOffset(Vector3 p) {
+                // Keep the urinals and their divider together against the opposite
+                // partition, clear of the first men's stall door when it swings out.
+                if (At(p, -15.554f, 1.43f) || At(p, -15.554f, 2.27f))
+                    return Vector3.right * 5.14f;
+                if (At(p, -15.509f, 1.851f)) return Vector3.right * 5.05f;
+                if (At(p, -9.45f, 29.483f)) return Vector3.left * .22f; // Guard lockers
+                if (At(p, -9.78f, 41.483f)) return Vector3.right * .24f; // Generator locker
+                if (At(p, 10.087f, 8.057f)) return Vector3.right * .16f; // Dispensary shelf
+                if (At(p, -14.94f, 12.95f)) return Vector3.right * .24f; // Exam 1 curtain
+                if (At(p, 12.25f, 27.77f)) return Vector3.left * .30f; // Injection divider
+                if (At(p, 14.89f, 35.63f)) return Vector3.forward * .92f; // Storage crate
+                if (At(p, -14.2f, 24.55f)) return new Vector3(.22f, 0, -.08f); // Guard rack
+                // Treatment bed, IV pole, drug shelf and curtain.
                 if (At(p, .07f, 22.37f) || At(p, .94f, 22.98f)) return Vector3.back * 1.12f;
                 if (At(p, 2.2f, 20.69f)) return Vector3.right * .44f;
                 if (At(p, -1.03f, 22.37f)) return new Vector3(-.67f, 0, -.20f);
                 return Vector3.zero;
+            }
+            static Vector3 AisleScale(Vector3 p) {
+                if (At(p, -14.2f, 24.55f)) return new Vector3(.78f, 1, .8f);
+                if (At(p, 2.2f, 20.69f)) return new Vector3(.91f, 1, 1);
+                return Vector3.one;
             }
             foreach (Transform item in floor) {
                 var p = item.localPosition;
@@ -29,19 +47,51 @@ namespace Ponyeo {
                 if (item.name == "Drape" && EntryDrape(p)) item.gameObject.SetActive(false);
                 if (item.name == "WardBed" && (At(p, 10.45f, 27.77f) || At(p, 13.35f, 27.77f)))
                     item.gameObject.SetActive(false);
-                if (item.name is "WardBed" or "IVStand" or "DrugShelf" or "Drape")
-                    item.localPosition = p + TreatmentOffset(p);
+                if (item.name is "WardBed" or "IVStand" or "DrugShelf" or "Drape" or "SupplyCrate" or "SupplyRack"
+                    or "TallUrinal" or "Privacy" or "HideLocker") {
+                    item.localPosition = p + AisleOffset(p);
+                    item.localScale = Vector3.Scale(item.localScale, AisleScale(p));
+                }
+                if (item.name == "TallUrinal" && p.x < -15 && p.z < 3)
+                    item.localRotation = Quaternion.Euler(0, 90, 0);
+                if (item.name == "Washbasin" && (At(p, -14.95f, 5.499f) || At(p, -13.61f, 5.499f)))
+                    item.localPosition = p + Vector3.back * .065f;
                 if (item.name == "DrugShelf" && At(p, 2.2f, 20.69f))
                     item.localRotation = Quaternion.Euler(0, 180, 0);
             }
             foreach (var box in floor.Find("Collision").GetComponents<BoxCollider>()) {
                 var p = box.center;
-                var offset = TreatmentOffset(p);
-                if (offset != Vector3.zero) box.center = p + offset;
+                var offset = AisleOffset(p);
+                if (At(p, -14.95f, 5.399f) || At(p, -13.61f, 5.399f)) offset = Vector3.back * .065f;
+                if (offset != Vector3.zero) {
+                    box.center = p + offset;
+                    box.size = Vector3.Scale(box.size, AisleScale(p));
+                }
                 if (At(p, 12.31f, 22.27f) || At(p, 12.38f, 23.13f) || At(p, 12.38f, 23.319f)
                     || At(p, 10.16f, 20.95f) || At(p, 9.06f, 20.95f)
                     || EntryDrape(p) || At(p, 10.45f, 27.77f) || At(p, 13.35f, 27.77f))
                     box.enabled = false;
+            }
+        }
+
+        // The old 1.996 m lintel blocked the 2.05 m patient even when the door was open.
+        // Raise the bottom of the header, keeping the top and the door pivot fixed.
+        static void RaiseStallHeaders(Transform floor) {
+            const float lift = .18f;
+            foreach (Transform item in floor) {
+                var p = item.localPosition;
+                if (p.x >= -8 || p.z <= 0 || p.z >= 10) continue;
+                if (item.name == "WashPanel" && p.y > 1.9f) {
+                    item.localPosition += Vector3.up * lift;
+                    item.localScale = Vector3.Scale(item.localScale, new Vector3(1, 1 - lift / (2.7f - p.y), 1));
+                }
+                if (item.TryGetComponent<HospitalDoor>(out var door) && door.stall)
+                    item.localScale = Vector3.Scale(item.localScale, new Vector3(1, 1 + lift / 1.84f, 1));
+            }
+            foreach (var box in floor.Find("Collision").GetComponents<BoxCollider>()) {
+                if (!At(box.center, -14.49f, 2.643f) && !At(box.center, -13.815f, 7.643f)) continue;
+                box.center += Vector3.up * (lift * .5f);
+                box.size -= Vector3.up * lift;
             }
         }
 
@@ -93,9 +143,9 @@ namespace Ponyeo {
             var loads = new GameObject("Laundry loads").transform;
             loads.SetParent(room, false);
             Prop(loads, "LinenHamper", new Vector3(-3.79f, 0, 38.53f), -39);
-            Prop(loads, "LinenBasket", new Vector3(-6.41f, 0, 37.03f), 27);
-            Prop(loads, "LinenBundle", new Vector3(-6.39f, 0, 39.83f), -12, .85f);
-            Prop(loads, "LinenSack", new Vector3(-2.65f, 0, 35.18f), 37);
+            Prop(loads, "LinenBasket", new Vector3(-5.94f, 0, 37.03f), 27);
+            Prop(loads, "LinenBundle", new Vector3(-6.39f, 0, 39.39f), -12, .85f);
+            Prop(loads, "LinenSack", new Vector3(-2.48f, 0, 35.18f), 37);
         }
 
         public static void Furnish(HospitalTour tour) {
@@ -108,10 +158,12 @@ namespace Ponyeo {
                     var p = item.localPosition;
                     if (p.x < -11 && Mathf.Abs(p.z - 9.299f) < .02f)
                         item.localScale = new Vector3(.76f, .96f, .76f);
-                    if (At(p, 3.978f, 10.067f)) item.localPosition = new Vector3(4.18f, p.y, p.z);
+                    if (At(p, 3.978f, 10.067f))
+                        item.localPosition = new Vector3(ward == floor.gameObject ? 1.04f : 4.18f, p.y, p.z);
                 }
             }
             ClearOldFurniture(floor);
+            RaiseStallHeaders(floor);
             StackRecords(floor);
             FurnishLinen(floor);
             var group = new GameObject("Clinical furnishings").transform;
@@ -121,7 +173,7 @@ namespace Ponyeo {
             Prop(group, "ExamCouch", new Vector3(12.08f, 0, 23.09f));
             Prop(group, "ExamCouch", new Vector3(13.97f, 0, 23.09f));
             Prop(group, "ExamLamp", new Vector3(13.02f, 0, 23.45f), -32);
-            Prop(group, "MedicineCart", new Vector3(15.35f, 0, 21.46f));
+            Prop(group, "MedicineCart", new Vector3(15.5f, 0, 21.46f));
             Prop(group, "EyeChart", new Vector3(10.4f, 1.15f, 18.654f), solid: false);
             Prop(group, "WeighScale", new Vector3(11.52f, 0, 19.08f), 180);
 
@@ -140,7 +192,7 @@ namespace Ponyeo {
             Prop(group, "Sterilizer", new Vector3(.061f, .713f, 24.44f), 180);
             Prop(group, "SharpsBin", new Vector3(-.553f, .713f, 24.226f), 172, solid: false);
             Prop(group, "UtilitySink", new Vector3(-1.65f, 0, 24.49f), 180);
-            Prop(group, "DressingCart", new Vector3(2.76f, 0, 21.74f), -8);
+            Prop(group, "DressingCart", new Vector3(2.51f, 0, 21.74f), -8);
 
             foreach (Transform worktop in floor) {
                 if (worktop.name != "Compound") continue;

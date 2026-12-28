@@ -33,6 +33,8 @@ namespace Ponyeo {
                 bodyMaterial.EnableKeyword("_NORMALMAP");
             }
             skin.sharedMaterial = bodyMaterial;
+            if (TryGetComponent<WardMonster>(out var actor) && actor.voice == WardVoice.Crawler && !GetComponent<CrawlerSaliva>())
+                gameObject.AddComponent<CrawlerSaliva>();
         }
 
         internal void SetFade(float amount) => bodyMaterial.SetFloat("_WardFade",amount);

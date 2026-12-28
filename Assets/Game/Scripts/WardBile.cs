@@ -107,7 +107,7 @@ namespace Ponyeo {
                 drop.splash=.001f;
                 bool player=impact.collider.gameObject==scene.player.gameObject;
                 if(player||impact.normal.y>.85f)WetFloor(drop.position);
-                if(player&&scene.player.BileContact(damagePerSecond*Interval,playedImpact?null:sound))
+                if(player&&scene.player.BileContact(damagePerSecond*Interval,playedImpact?null:sound,firstContact:!playedImpact))
                     playedImpact=true;
             }else drop.position+=step;
         }

@@ -208,9 +208,9 @@ namespace Ponyeo {
             head.localRotation=Quaternion.Euler(nod,look,roll);
 
             // The face hangs below the sternum. Keep the brow and hair off the contact plane.
-            float floor=root.InverseTransformPoint(head.TransformPoint(-.032f,-.536f,.25f)).y;
+            float floor=root.InverseTransformPoint(head.TransformPoint(.026f,-.508f,.034f)).y;
             floor=Min(floor,root.InverseTransformPoint(head.TransformPoint(.029f,-.498f,-.013f)).y);
-            floor=Min(floor,root.InverseTransformPoint(head.TransformPoint(-.064f,-.533f,.238f)).y);
+            floor=Min(floor,root.InverseTransformPoint(head.TransformPoint(-.028f,-.479f,.017f)).y);
             if(floor<.005f)hip.localPosition+=Vector3.up*(.005f-floor);
 
             for(int i=0;i<2;i++){

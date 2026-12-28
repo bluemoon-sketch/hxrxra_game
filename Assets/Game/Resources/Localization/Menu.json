@@ -1,6 +1,6 @@
 {
   "entries": [
-    {"id": "game.title", "ko": "명숙 종합병원\n포녀 실종사건", "en": "Myeongsuk General Hospital\nThe Disappearance of Ponyeo", "fr": "Hôpital général Myeongsuk\nLa disparition de Ponyeo", "it": "Ospedale Generale Myeongsuk\nLa scomparsa di Ponyeo", "de": "Myeongsuk-Klinikum\nDas Verschwinden von Ponyeo", "esES": "Hospital General Myeongsuk\nLa desaparición de Ponyeo", "ja": "ミョンスク総合病院\nポニョ失踪事件", "zhHans": "明淑综合医院\nPonyeo失踪事件", "zhHant": "明淑綜合醫院\nPonyeo失蹤事件"},
+    {"id": "game.title", "ko": "명숙 종합병원\n포녀 실종사건", "en": "Myeongsuk General Hospital\nThe Disappearance of Ponyeo", "fr": "Hôpital général Myeongsuk\nLa disparition de Ponyeo", "it": "Ospedale Generale Myeongsuk\nLa scomparsa di Ponyeo", "de": "Myeongsuk-Klinikum\nDas Verschwinden von Ponyeo", "esES": "Hospital General Myeongsuk\nLa desaparición de Ponyeo", "ja": "ミョンスク総合病院\nポニョ失踪事件", "zhHans": "明淑综合医院\n波女失踪事件", "zhHant": "明淑綜合醫院\n波女失蹤事件"},
     {"id": "menu.language", "ko": "언어", "en": "Language", "fr": "Langue", "it": "Lingua", "de": "Sprache", "esES": "Idioma", "ja": "言語", "zhHans": "语言", "zhHant": "語言"},
     {"id": "menu.newGame", "ko": "게임 시작", "en": "New Game", "fr": "Nouvelle partie", "it": "Nuova partita", "de": "Neues Spiel", "esES": "Nueva partida", "ja": "ニューゲーム", "zhHans": "新游戏", "zhHant": "新遊戲"},
     {"id": "menu.load", "ko": "불러오기", "en": "Load Game", "fr": "Charger", "it": "Carica", "de": "Spiel laden", "esES": "Cargar partida", "ja": "ロード", "zhHans": "读取存档", "zhHant": "載入存檔"},

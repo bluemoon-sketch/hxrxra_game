@@ -14,9 +14,22 @@ namespace Ponyeo {
         // Allow a fresh press only once the return action is visible.
         static float EndingActionTime(bool clear)=>clear?1.35f:1.15f;
         void UpdateEndingInput(Keyboard k,bool clear,float elapsed){
-            if(k==null||elapsed<EndingActionTime(clear))return;
-            if(Down(Key.E)||k.enterKey.wasPressedThisFrame||k.numpadEnterKey.wasPressedThisFrame)
-                ReturnFromEnding();
+            if(returningFromEnding||elapsed<EndingActionTime(clear))return;
+            bool advance=k!=null&&(Down(Key.E)||k.enterKey.wasPressedThisFrame||k.numpadEnterKey.wasPressedThisFrame);
+#if HORORA_DEMO
+            if(goodbyeLine>0)advance|=Mouse.current?.leftButton.wasPressedThisFrame==true||k?.spaceKey.wasPressedThisFrame==true;
+#endif
+            if(advance)AdvanceEnding(clear);
+        }
+
+        void AdvanceEnding(bool clear){
+#if HORORA_DEMO
+            if(clear&&goodbyeLine<goodbye.Length){
+                goodbyeLine++;
+                return;
+            }
+#endif
+            ReturnFromEnding();
         }
 
         void DrawEnding(bool clear,float elapsed){
@@ -38,12 +51,20 @@ namespace Ponyeo {
                     GUI.color=Color.white;
                 }
 
+#if HORORA_DEMO
+                var prior=GUI.matrix;
+                if(goodbyeLine>0){
+                    // Leave the lower third for the same portrait and prompt used in play.
+                    GUI.matrix=prior*Matrix4x4.TRS(new Vector3(640,0,0),Quaternion.identity,new Vector3(.79f,.79f,1))
+                        *Matrix4x4.Translate(new Vector3(-640,0,0));
+                }
+#endif
                 float reveal=Mathf.SmoothStep(0,1,(t-.15f)/.57f);
                 float y=320+(clear?12:-7)*(1-reveal);
                 var ink=clear?new Color(1,.96f,.86f,reveal):new Color(1,.60f,.56f,reveal);
                 var accent=clear?new Color(.93f,.83f,.63f,reveal):new Color(.94f,.32f,.30f,reveal);
                 OptionText(new Rect(340,y-105,600,40),gameTitle,endingName,new Color(.8f,.83f,.85f,.9f*reveal));
-                string heading=clear?"DEMO CLEAR":"GAME OVER";
+                string heading=clear?GameText.Get("demo.clear","DEMO CLEAR"):"GAME OVER";
                 OptionText(new Rect(341,y-57,600,120),heading,endingHeading,new Color(0,0,0,.85f*reveal));
                 OptionText(new Rect(340,y-60,600,120),heading,endingHeading,ink);
                 DrawEndingTrace(t,clear,accent);
@@ -53,9 +74,23 @@ namespace Ponyeo {
                     float fade=Mathf.SmoothStep(0,1,(t-.54f)/.4f);
                     OptionText(new Rect(340,458,600,52),"플레이 해주셔서 감사합니다",endingThanks,
                         new Color(1,.94f,.83f,fade));
+#if HORORA_DEMO
+                    DrawCredit(fade);
+#endif
                 }
+#if HORORA_DEMO
+                GUI.matrix=prior;
+                if(goodbyeLine>0){
+                    var line=goodbye[goodbyeLine-1];
+                    opening.DrawMapShade(uiBounds);
+                    opening.DrawMapCaption(this,GameText.Get(line.id),line.face,true);
+                }
+#endif
             }
-            if(elapsed>=ready&&DrawActionButton(clear?"타이틀로 복귀":"퀵 세이브로 복귀"))ReturnFromEnding();
+#if HORORA_DEMO
+            if(goodbyeLine>0)return;
+#endif
+            if(elapsed>=ready&&DrawActionButton(clear?"타이틀로 복귀":"퀵 세이브로 복귀"))AdvanceEnding(clear);
         }
 
         void DrawEndingEmblem(bool clear,Color accent){

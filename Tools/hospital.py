@@ -87,13 +87,28 @@ def counter_signs():
   texture.file_format='PNG';texture.save()
  vs,fs,coords=parts['Plate']
  for index,(points,faces,uv) in enumerate(counter_models):
-  for x in (-3.029,0,3.029):
+  for number,x in enumerate((-3.029,0,3.029),1):
    # Lettering follows the enamel inset, including the backward rake of the stand.
    if index==0:
     size=(.342,.149,.214);origin=(x-.72,8.802,1.055)
    else:
     size=(.352,.018,.284);origin=(x,8.977,2.014)
    base=len(vs)
+   if asset=='Ward1' and index==1:
+    # The number signs have disconnected UV islands. Preserve Rodin's winding
+    # across seams, reversing both face and UV corners after a reflection.
+    mirror=number==2
+    for a,b,c in points*size:
+     vs.append((-x+(a-size[0]/2)*(-1 if mirror else 1),-origin[1]-b+size[1]/2,origin[2]+c))
+    # The enamel repeats at unit scale. The detail map uses a 2x2 grid,
+    # with the first tile neutral for the other floors and counter stands.
+    order=(0,1,2) if mirror else (0,2,1)
+    for j,face in enumerate(faces):
+     fs.append(tuple(base+face[i] for i in order))
+     for i in order:
+      u,v=uv[3*j+i]
+      coords.append((u+number%2,v+number//2))
+    continue
    for a,b,c in points*size:
     vs.append((-origin[0]+a-size[0]/2,-origin[1]-b+size[1]/2,origin[2]+c))
    fs.extend(tuple(base+i for i in f) for f in faces)
@@ -112,7 +127,9 @@ def save(meta=True):
   if not fs:continue
   d=bpy.data.meshes.new(k);d.from_pydata(vs,[],fs);d.update()
   bm=bmesh.new();bm.from_mesh(d)
-  if k not in ['Letter','Print','ExitPrint']:bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+  if k=='Plate' and asset=='Ward1':
+   bmesh.ops.recalc_face_normals(bm,faces=[f for f in bm.faces if f.verts[0].co.z<2])
+  elif k not in ['Letter','Print','ExitPrint']:bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
   # Compute outward normals on closed solids before removing the internal joins.
   if k in wall_caps:
    bm.faces.ensure_lookup_table()
@@ -135,6 +152,13 @@ def save(meta=True):
    assert len(uv.data)==len(parts[k][2])
    for loop,coord in zip(uv.data,parts[k][2]):loop.uv=coord
    for f in d.polygons:f.use_smooth=True
+  if k=='Letter' and asset=='Ward1':
+   # Give just the three raised counter numbers different patches of worn ink.
+   for loop in d.loops:
+    x,y,z=d.vertices[loop.vertex_index].co
+    if abs(y+8.970)>.0005 or abs(z-2.13)>.12:continue
+    for center,u,v in [(3.029,.08,.07),(0,.17,.15),(-3.029,.263,.244)]:
+     if abs(x-center)<.17:uv.data[loop.index].uv=((x-center)*.66+u,(z-2.13)*.66+v)
   if k=='WardStone':
    for f in d.polygons:
     i,rot=patterns[f.index]
@@ -167,7 +191,7 @@ def join_wall_ends():
      vs[i]=tuple(v)
     wall_caps[material].append(index)
 
-def wall(axis,a,b,t,doors=(),*,jambs=(False,False),glazing=(),sealed=False):
+def wall(axis,a,b,t,doors=(),*,jambs=(False,False),glazing=(),sealed=False,sashes=()):
  along=0 if axis=='x' else 1
  def endpoint(at,direction):
   caps=[]
@@ -196,7 +220,27 @@ def wall(axis,a,b,t,doors=(),*,jambs=(False,False),glazing=(),sealed=False):
  pos=a
  for center,gap in sorted([*doors,*glazing])+[(b,0)]:
   width=center-gap/2-pos;mid=pos+width/2
-  if width>.02:
+  if sashes:
+   # The south windows sit above the continuous crash rail. Keep the closed
+   # wall collider across the glass, and cut only the plaster behind each sash.
+   assert axis=='x' and not doors and not glazing
+   bounds(mid,1.85,t,width,3.7,.18)
+   left=a
+   half=1.283
+   for x,y in sorted(sashes):
+    bottom,top=y+.048,y+1.412
+    assert left<x-half<x+half<b and bottom>1.312
+    slab((left+x-half)/2,1.85,x-half-left,3.7,.18,'Chalk')
+    slab(x,bottom/2,2*half,bottom,.18,'Chalk')
+    slab(x,(3.7+top)/2,2*half,3.7-top,.18,'Chalk')
+    prop('Sash',x,y,t+.21,180)
+    block(x,y+.741,t+.192,2.621,1.369,.011,'Window')
+    for side in (-1,1):
+     block(x+side*(half-.003),(bottom+top)/2+.002,t+.02,.04,top-bottom+.016,.30,'Chalk')
+    block(x,bottom-.016,t+.02,2*half+.044,.04,.30,'Chalk')
+    left=x+half
+   slab((left+b)/2,1.85,b-left,3.7,.18,'Chalk')
+  elif width>.02:
    slab(mid,1.85,width,3.7,.18,'Chalk',True)
   if (center,gap) in glazing:
    width+=gap
@@ -630,7 +674,9 @@ def roomset(floor):
    bounds(a,(bottom+top)/2,mid,.18,top-bottom,span)
    pos=mid+half
   wall('z',pos,42,a,jambs=(True,False))
- wall('x',-16,16,0,[(0,3.12)] if floor==0 else [])
+ # 2F south corridor and treatment room, with a higher sill behind the exam light.
+ south=((-6.25,1.31),(-1.25,1.65)) if floor==1 else ()
+ wall('x',-16,16,0,[(0,3.12)] if floor==0 else [],sashes=south)
  wall('x',-16,16,42,[(1,2.48)])
  # One row per X, one three-digit code per tile (atlas index + quarter turns).
  with open(SRC+'Tiles'+str(floor+1)+'.txt') as file:
