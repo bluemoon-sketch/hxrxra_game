@@ -22,7 +22,7 @@ namespace Ponyeo {
             MusicBox, ChildEscaped, FlowerGame, Mannequins, LeeDraft, MedicineFigures, LandingBeds, Elevator, WatcherGlance, RoomOrder,
             FlowerFarewell, WalletMemory, WalletFound, TraitorHint, TraitorRooms, ScapegoatHint, ScapegoatRooms, LeaveCT,
             LungKnocks, LungVictory, ClearIVHall, LungFlirt, LungDrips, LungThreat, BloodSample, TrialPlot,
-            TrialVow, TrialBang }
+            TrialVow, TrialBang, TreatmentSealed }
         // 한 감정으로 이어지는 독백은 표정을 한 번만 정한다.
         static (string speaker,string text,int face)[] HororaLines(int face,params string[] texts)
             =>System.Array.ConvertAll(texts,text=>(Hero,text,face));
@@ -435,6 +435,7 @@ namespace Ponyeo {
             Scene.LungVictory=>1,
             Scene.BloodSample or Scene.TrialPlot or Scene.TrialVow=>2,
             Scene.TrialBang=>1,
+            Scene.TreatmentSealed=>3,
             Scene.MedicineFigures or Scene.TraitorHint or Scene.TraitorRooms or Scene.ScapegoatHint or Scene.ScapegoatRooms=>1,
             Scene.WatcherStone=>watcherStone.Length,
             Scene.WatcherGlance=>watcherGlance.Length,
@@ -535,6 +536,9 @@ namespace Ponyeo {
                 Scene.TrialVow when Line==0=>(Hero,"내가 그렇게 둘 줄알구?",Angry),
                 Scene.TrialVow=>(Hero,"조금만 기다려, 포녀.\n내가 다 부서놓고서라도 구해줄테니깐!",Serious),
                 Scene.TrialBang=>(Hero,"잠깐, 아직 안부섰는데...?",Curious),
+                Scene.TreatmentSealed when Line==0=>(Hero,"방금 뭐였지...? 뭔가 손이 엄청 컸어!",Worried),
+                Scene.TreatmentSealed when Line==1=>(Hero,"진짜 조질 뻔 했네...",Worried),
+                Scene.TreatmentSealed=>(Hero,"일단 정형외과 열쇠 얻었어.",Serious),
                 Scene.LungVictory=>(Hero,"벌괴녀 너는 지인짜....!!\n만나기만 해봐. 아주 그냥 주겨!",Angry),
                 Scene.LeaveCT=>(Hero,"일단 열쇠를 얻었으니 사진사 아저씨는 촬영하게 두고,\n빠져나가자!",Smile),
                 Scene.Mannequins=>(Hero,"웬 마네킹들이... 여기 병원이잖아.\n불안불안한데...",Worried),

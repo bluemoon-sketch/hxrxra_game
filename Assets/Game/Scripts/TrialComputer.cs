@@ -12,9 +12,9 @@ namespace Ponyeo {
         float rejectedUntil,trialKeyUntil;
         char trialKey;
         int selectedSubject=-1;
-        enum ReviewStage { Chart, Flyer, Recognition, Interference }
+        enum ReviewStage { Chart, Familiar, Recalling, Flyer, Recognition, Interference }
         ReviewStage reviewStage;
-        float reviewAt,trialExitAt;
+        float reviewAt,trialExitAt,interferenceAt;
         bool ponyeoListed;
         int reviewedSubjects;
         float ReviewElapsed=>Time.unscaledTime-reviewAt;
@@ -98,7 +98,7 @@ namespace Ponyeo {
             selectedSubject=-1;
             reviewedSubjects=0;
             ponyeoListed=false;
-            trialExitAt=float.PositiveInfinity;
+            trialExitAt=interferenceAt=float.PositiveInfinity;
             SetReview(ReviewStage.Chart);
             Resume(true);
         }
@@ -124,14 +124,20 @@ namespace Ponyeo {
         // The PC pauses the world. Only count time spent actually looking at a chart.
         bool UpdateReview(Keyboard k,bool click){
             if(selectedSubject<0)return false;
+            bool advance=ReviewElapsed>.18f&&(click||k.eKey.wasPressedThisFrame||
+                k.enterKey.wasPressedThisFrame||k.spaceKey.wasPressedThisFrame);
             switch(reviewStage){
+                case ReviewStage.Familiar:
+                    if(advance)SetReview(ReviewStage.Recalling);
+                    return true;
+                case ReviewStage.Recalling:
+                    if(ReviewElapsed>=.7f)SetReview(ReviewStage.Flyer);
+                    return true;
                 case ReviewStage.Recognition:
-                    if(ReviewElapsed>.18f&&(click||k.eKey.wasPressedThisFrame||
-                        k.enterKey.wasPressedThisFrame||k.spaceKey.wasPressedThisFrame))
-                        SetReview(ReviewStage.Chart);
+                    if(advance)SetReview(ReviewStage.Chart);
                     return true;
                 case ReviewStage.Flyer:
-                    if(ReviewElapsed>=1f)SetReview(ReviewStage.Recognition);
+                    if(ReviewElapsed>=1.2f)SetReview(ReviewStage.Recognition);
                     return true;
                 case ReviewStage.Interference:
                     if(ReviewElapsed>=secondSignalDrop)ponyeoListed=true;
@@ -142,11 +148,14 @@ namespace Ponyeo {
             if(!Reviewed(selectedSubject)&&ReviewElapsed>=.55f){
                 reviewedSubjects|=1<<selectedSubject;
                 if(trialSubjects[selectedSubject].photo==suhyeonPhoto){
-                    SetReview(ReviewStage.Flyer);
+                    SetReview(ReviewStage.Familiar);
                     return true;
                 }
             }
-            if(reviewedSubjects==(1<<PonyeoIndex)-1&&ReviewElapsed>=3f){
+            // Once the last chart is read, revisiting another row must not restart the wait.
+            if(reviewedSubjects==(1<<PonyeoIndex)-1&&float.IsPositiveInfinity(interferenceAt))
+                interferenceAt=reviewAt+2.5f;
+            if(Time.unscaledTime>=interferenceAt){
                 SetReview(ReviewStage.Interference);
                 PlayTrialInterference();
                 return true;

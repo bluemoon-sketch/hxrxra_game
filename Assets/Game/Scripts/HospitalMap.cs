@@ -608,7 +608,9 @@ namespace Ponyeo {
                     return;
                 }
                 foreach(var entry in clinicLocks){
-                    if((entry.Key==scopeOne||entry.Key==dressingNorth)&&entry.Key.Braced){
+                    if(entry.Value==DoorId.BloodDraw&&treatmentDoor.Braced){
+                        DoorMark(entry.Key,MapInk.Cross);
+                    }else if((entry.Key==scopeOne||entry.Key==dressingNorth)&&entry.Key.Braced){
                         if(entry.Key!=scopeOne||!BlinkScopeCross)DoorMark(entry.Key,MapInk.Cross);
                     }else if(knownLocks.Contains(entry.Value)||chains.TryGetValue(entry.Key,out var chain)&&knownLocks.Contains(chain.id))DoorMark(entry.Key,MapInk.Padlock);
                 }

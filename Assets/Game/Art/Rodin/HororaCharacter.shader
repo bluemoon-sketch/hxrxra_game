@@ -26,6 +26,7 @@ Shader "Horora/Character" {
         #pragma shader_feature_local_fragment _PONYEO
         #include "Packages/com.unity.render-pipelines.universal/Shaders/UnlitInput.hlsl"
         #include "HororaFade.hlsl"
+        #define HORORA_SOFT_CHEEKS 1
         #include "../ActorToon.hlsl"
 
         void ClipPlayer(float4 positionCS) {
@@ -66,7 +67,7 @@ Shader "Horora/Character" {
                 half fog : TEXCOORD4;
                 half3 detail : TEXCOORD5;
                 float2 strandUV : TEXCOORD6;
-                float3 roseUV : TEXCOORD7;
+                float4 roseUV : TEXCOORD7;
             };
             CharacterData CharacterVertex(float3 p:POSITION, float3 normal:NORMAL, float2 uv:TEXCOORD0, float2 strandUV:TEXCOORD1, float2 roseUV:TEXCOORD2, float2 edge:TEXCOORD3, half4 paint:COLOR) {
                 CharacterData o;
@@ -77,7 +78,8 @@ Shader "Horora/Character" {
                 o.paint = 1 - paint.a;
                 o.detail = paint.rgb;
                 o.strandUV = strandUV;
-                o.roseUV = float3(roseUV,edge.x);
+                // UV4.x carries strand roll or chin depth. UV4.y fades between hair roots (+) and jaw (-).
+                o.roseUV = float4(roseUV,edge);
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
@@ -454,7 +456,11 @@ Shader "Horora/Character" {
                         float2 face = (float2(i.uv.x,1-i.uv.y)*float2(992,1586)-float2(495.5,214))/92;
                         // Detail patch spans 192 x 96 texels of the original portrait atlas.
                         float2 patchUV = (i.uv - float2(400.0/992,1-244.0/1586)) * float2(992.0/192,1586.0/96);
-                        half4 portrait = SAMPLE_TEXTURE2D(_PortraitDetail,sampler_PortraitDetail,patchUV);
+                        // Keep the stray paint just below the outer lash out of the skin sample.
+                        float2 portraitUV = patchUV;
+                        portraitUV.x += .032 * (1 - smoothstep(.02,.035,patchUV.x))
+                                              * smoothstep(.04,.13,patchUV.y) * (1 - smoothstep(.215,.253,patchUV.y));
+                        half4 portrait = SAMPLE_TEXTURE2D(_PortraitDetail,sampler_PortraitDetail,portraitUV);
                         half2 margin = smoothstep(0,.035,min(patchUV,1-patchUV));
                         half patchWeight = margin.x * margin.y * step(64.0,_PortraitDetail_TexelSize.z);
                         base = lerp(base,portrait.rgb,patchWeight);
@@ -632,11 +638,12 @@ Shader "Horora/Character" {
                         // At the tip, UV longitude fans out from one point. Shade
                         // the underside by bind depth instead of that singularity.
                         if (i.roseUV.z > 1.5 && i.roseUV.x <= .001) {
-                            half jawFit = smoothstep(.735h,.86h,face.y);
+                            half baseFit = smoothstep(.735h,.93h,face.y);
+                            half jawFit = max(baseFit,saturate(-i.roseUV.w));
                             half depth = saturate(i.roseUV.z - 2);
-                            half3 litChin = LightRamp(ROW_FACE,.94h,cool).rgb * half3(.92h,.54h,.475h);
+                            half3 litChin = LightRamp(ROW_FACE,.94h,cool).rgb * half3(.92h,.508h,.445h);
                             litChin *= 1 + half3(.87h,.46h,.35h) * warmth;
-                            color = lerp(color,litChin,jawFit);
+                            color = lerp(color,litChin,jawFit * lerp(.56h,1.0h,baseFit));
                             join = lerp(join,depth,jawFit);
                         }
                     #endif
@@ -670,6 +677,12 @@ Shader "Horora/Character" {
                         half3 lightTint = lerp(half3(2.45h,1.15h,1.18h),half3(1.35h,1.01h,1.08h),cool);
                         half3 tint = tuft.rgb*lightTint*(1-half3(.17h,.38h,.29h)*(.77h*roll+.23h*rim));
                         color = lerp(color,tint,smoothstep(.08h,.74h,tuft.a)*lerp(.99h,.82h,cool));
+                        // Restrict rose ink to the turned edges, tapering into the painted gloss.
+                        half grazing = abs(dot(n,view));
+                        half strandInk = 1 - smoothstep(.045h,.39h,grazing);
+                        half veil = 1 - smoothstep(.24h,.79h,grazing);
+                        half strength = 1 - smoothstep(.78h,.92h,i.roseUV.y);
+                        color *= 1 - half3(.315h,.53h,.42h) * ((strandInk + .40h*veil)*strength);
                     } else if (i.roseUV.x > .001 && i.roseUV.z > 0 && hairMask > .5h) {
                         half4 pigment = SAMPLE_TEXTURE2D(_RosePaint,sampler_StrandMap,i.roseUV.xy);
                         half light = smoothstep(-.12h,.36h,dot(n,view));
@@ -679,9 +692,21 @@ Shader "Horora/Character" {
                         color = lerp(color,lerp(day,night,cool),step(.01h,pigment.r) * pigment.a * lerp(.97h,.58h,cool) * light * i.roseUV.z);
                     }
                 #endif
+                #if !defined(_PONYEO) && !defined(_GARMENT)
+                    // UV4.y is shared by the scalp and fitted locks in bind space.
+                    half partBlend = smoothstep(.04h,.91h,i.roseUV.w) * max(crown,step(i.roseUV.z,-.5h));
+                    half3 rootColor = lerp(half3(1.56h,.308h,.406h),half3(1.02h,.265h,.38h),cool);
+                    rootColor *= 1 - half3(.33h,.91h,.74h)*saturate(i.roseUV.w-1);
+                    color = lerp(color,rootColor,.94h*partBlend);
+                #endif
                 color *= PortraitExposure(_BaseColor.rgb);
                 #if defined(_SCREEN_SPACE_OCCLUSION)
-                    color *= GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.positionCS)).directAmbientOcclusion;
+                    half ao = GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.positionCS)).directAmbientOcclusion;
+                    #if !defined(_PONYEO) && !defined(_GARMENT)
+                        // Intersecting lock roots share a single painted shadow.
+                        ao = lerp(ao,1.0h,partBlend);
+                    #endif
+                    color *= ao;
                 #endif
                 half fog = InitializeInputDataFog(float4(i.world,1), i.fog);
                 return half4(MixFog(color,fog),1);

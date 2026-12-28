@@ -103,7 +103,10 @@ namespace Ponyeo {
 
         void DrawTrialReview(){
             float t=ReviewElapsed;
-            if(reviewStage==ReviewStage.Flyer){
+            if(reviewStage==ReviewStage.Familiar){
+                ShadeTrialCaption();
+                opening.DrawMapCaption(this,"잠깐, 이 이름이랑 사진... 어디서 봤더라",ArrivalDialogue.Curious,true);
+            }else if(reviewStage==ReviewStage.Flyer){
                 SafeRect(uiBounds,new Color(.085f,.054f,.032f,.90f));
                 float h=656+26*Mathf.SmoothStep(0,1,t);
                 GUI.color=new Color(1,.86f,.66f);

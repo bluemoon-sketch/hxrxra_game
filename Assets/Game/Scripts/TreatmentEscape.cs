@@ -128,12 +128,15 @@ namespace Ponyeo {
                 room.Scatter(1);
                 surgeonDodge=null;
                 yield return FleeTreatment(floor,sill,exit,run,faceWall);
+                surgeonDodge=null;
+                yield return BlockTreatmentExit(sill);
             }finally{
                 Destroy(arm.actor);
+                barricade=null;
                 trialComputerScene=false;
                 surgeonDodge=null;
                 keyReach=doorPull=dodgeArm=shieldFace=yelpScale=0;
-                player.Teleport(HasOrthoKey?exit:start);
+                player.Teleport(HasOrthoKey?treatmentStand:start);
                 player.yaw=90;
                 player.pitch=8;
                 body.rotation=faceWall;

@@ -7,7 +7,8 @@ namespace Ponyeo {
         enum RecallStage { None, Choice, JournalAsk, WalletAsk, Journal, Wallet, Retry, Forget, Report, Anger }
         RecallStage recallStage;
         float recallAt;
-        int recallIndex;
+        int recallIndex,discardedChoices;
+        const float reportCaptionAt=.8f+.5f+.7f; // focus delay, zoom, reading pause
         Rect recallPanel;
         string[] recallChoices;
         TrialSeatPose trialSeat;
@@ -103,7 +104,7 @@ namespace Ponyeo {
                     "포녀의 지갑","기억이 안 난다"
                 };
                 recallPanel=ChoiceListPanel(recallChoices);
-                recallIndex=0;
+                recallIndex=discardedChoices=0;
                 SetRecall(RecallStage.Choice);
                 while(trialComputerOpen)yield return null;
                 yield return TreatmentBreach();
@@ -157,7 +158,15 @@ namespace Ponyeo {
             }
         }
 
+        bool Discarded(int i)=>(discardedChoices&(1<<i))!=0;
+        void StepRecall(int direction){
+            int count=recallChoices.Length;
+            do recallIndex=(recallIndex+direction+count)%count;
+            while(Discarded(recallIndex));
+        }
+
         void ChooseTrialRecall(int i){
+            if(Discarded(i))return;
             recallIndex=i;
             cues.PlayOneShot(padClick,.15f);
             SetRecall(i switch{
@@ -185,13 +194,14 @@ namespace Ponyeo {
                 var mouse=PadPointer();
                 int count=recallChoices.Length;
                 for(int i=0;i<count;i++){
+                    if(Discarded(i))continue;
                     bool over=ChoiceListRow(recallPanel,count,i).Contains(mouse);
                     if(click&&over||k[numberKeys[i+1]].wasPressedThisFrame||
                        k[Key.Numpad1+i].wasPressedThisFrame){ChooseTrialRecall(i);return;}
                     if(over&&Mouse.current?.delta.ReadValue().sqrMagnitude>0)recallIndex=i;
                 }
-                if(k.downArrowKey.wasPressedThisFrame)recallIndex=(recallIndex+1)%count;
-                if(k.upArrowKey.wasPressedThisFrame)recallIndex=(recallIndex+count-1)%count;
+                if(k.downArrowKey.wasPressedThisFrame)StepRecall(1);
+                if(k.upArrowKey.wasPressedThisFrame)StepRecall(-1);
                 if(enter)ChooseTrialRecall(recallIndex);
                 return;
             }
@@ -209,10 +219,12 @@ namespace Ponyeo {
                     break;
                 case RecallStage.Retry:
                 case RecallStage.Forget:
+                    discardedChoices|=1<<recallIndex;
+                    StepRecall(1);
                     SetRecall(RecallStage.Choice);
                     break;
                 case RecallStage.Report:
-                    if(RecallElapsed>=1.65f)SetRecall(RecallStage.Anger);
+                    if(RecallElapsed>=reportCaptionAt+.25f)SetRecall(RecallStage.Anger);
                     break;
                 case RecallStage.Anger:
                     SetRecall(RecallStage.None);
@@ -235,7 +247,7 @@ namespace Ponyeo {
             };
             ShadeTrialCaption();
             opening.DrawMapCaption(this,line,ArrivalDialogue.Curious,!choosing);
-            if(choosing)DrawChoiceList(recallPanel,recallChoices,recallIndex);
+            if(choosing)DrawChoiceList(recallPanel,recallChoices,recallIndex,discardedChoices);
         }
 
         void ShadeTrialCaption(){
@@ -246,7 +258,7 @@ namespace Ponyeo {
 
         void DrawTrialReport(){
             bool angry=recallStage==RecallStage.Anger;
-            float t=angry?2:RecallElapsed;
+            float t=angry?reportCaptionAt:RecallElapsed;
             float zoom=Mathf.SmoothStep(0,1,(t-.8f)/.5f);
             float scale=Mathf.Lerp(.64f,1.14f,zoom);
             SafeRect(uiBounds,new Color(.006f,.009f,.008f,.92f));
@@ -256,7 +268,7 @@ namespace Ponyeo {
             DrawClinicNote(RecordId.BloodReport,0,Mathf.SmoothStep(0,1,(t-.8f)/.32f));
             GUI.matrix=prior;
             GUI.color=Color.white;
-            if(t<1.4f)return;
+            if(t<reportCaptionAt)return;
             ShadeTrialCaption();
             opening.DrawMapCaption(this,angry?"포녀로 뭔가 실험을 하려는 거야, 이 악당들!!":
                 "이 문서에서 이야기한 "+recallId+"은\n포녀 이야기였어!",

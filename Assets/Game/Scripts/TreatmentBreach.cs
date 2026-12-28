@@ -14,6 +14,7 @@ namespace Ponyeo {
             readonly Transform shoulder,elbow,wrist;
             readonly Vector3 upper,lower;
             public readonly GameObject actor;
+            readonly Transform head;
             public SurgeonReach(Transform parent,Vector3 at,bool saw=false){
                 actor=Instantiate(Resources.Load<UpperWardRoster>("UpperWardRoster").surgeon,parent,false);
                 actor.name="Surgeon through partition";
@@ -21,6 +22,7 @@ namespace Ponyeo {
                 actor.GetComponent<Animation>().enabled=false;
                 var skin=actor.GetComponent<SkinnedMeshRenderer>();
                 skin.updateWhenOffscreen=true;
+                head=System.Array.Find(skin.bones,b=>b.name=="Head");
                 var limb=saw?"AuxR":"AuxL";
                 shoulder=System.Array.Find(skin.bones,b=>b.name==limb);
                 elbow=shoulder.Find(limb+"Mid");
@@ -28,6 +30,18 @@ namespace Ponyeo {
                 upper=elbow.localPosition;
                 lower=wrist.localPosition;
                 actor.SetActive(false);
+            }
+
+            public void Peer(Vector3 hole,Material glare,float u){
+                float lean=Soft(u/.35f)*(1-Soft((u-.73f)/.27f));
+                float turn=Soft((u-.34f)/.28f);
+                actor.SetActive(true);
+                actor.transform.rotation=Quaternion.Euler(0,-90,0);
+                head.localRotation=Quaternion.Euler(-18*lean,6-11*turn,12*lean);
+                var target=hole+new Vector3(.97f-.45f*lean,-.10f+.095f*lean,.09f-.14f*lean+.052f*turn);
+                actor.transform.position+=target-head.position;
+                glare.SetMatrix("_WorldToHead",head.worldToLocalMatrix);
+                glare.SetFloat("_Reveal",Soft((u-.12f)/.2f)*(1-Soft((u-.74f)/.16f)));
             }
 
             // AuxRTip includes the bone saw. Align its long axis and roll the flat of the
@@ -166,9 +180,35 @@ namespace Ponyeo {
             Hit(1.48f,stone,.89f);
             room.Crack(1);
             var detail=new Vector3(.35f,1.51f,2.00f);
-            yield return Shot(.91f,u=>Frame(detail,room.breach,47-6*Soft(u)));
-
+            yield return Shot(.52f,u=>Frame(detail,room.breach,47-6*Soft(u)));
+            Hit(1.32f,stone,.74f);
+            yield return Shot(.36f,u=>Frame(detail,room.breach,41));
             room.Crack(2);
+            Hit(1.56f,crash,.84f);
+            var close=room.breach-Vector3.right*1.06f;
+            yield return Shot(.86f,u=>{
+                room.Scatter(u,0,19);
+                Frame(Vector3.Lerp(detail,close,Soft(u)),room.breach,41-7*Soft(u));
+            });
+            var skin=arm.actor.GetComponent<SkinnedMeshRenderer>();
+            var original=skin.sharedMaterial;
+            var glare=sceneAssets.Own(new Material(Resources.Load<Shader>("SurgeonGlare")));
+            glare.SetTexture("_BaseMap",original.GetTexture("_BaseMap"));
+            skin.sharedMaterial=glare;
+            yield return Shot(1.76f,u=>{
+                arm.Peer(room.breach,glare,u);
+                Frame(close,room.breach,34-6*Soft(u));
+            });
+            arm.actor.SetActive(false);
+            skin.sharedMaterial=original;
+            arm.actor.transform.SetPositionAndRotation(room.breach+new Vector3(1.24f,-1.7f,-.17f),Quaternion.identity);
+            for(int i=0;i<2;i++){
+                Hit(1.15f+.18f*i,stone,.64f);
+                yield return Shot(.31f,u=>{
+                    room.Scatter(u*.31f,19+8*i,8);
+                    Frame(eye,aim,49);
+                });
+            }
             Hit(1.78f,crash,.94f);
             listen=braceWall=0;
             var away=new Vector3(-1.38f,.014f,2.81f);

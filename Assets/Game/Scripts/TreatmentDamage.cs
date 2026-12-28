@@ -20,6 +20,9 @@ namespace Ponyeo {
             readonly Texture2D plaster;
             readonly Color32[] pixels=new Color32[768*768];
             readonly SpriteRenderer decal;
+            readonly MeshFilter wall;
+            readonly Mesh fractured;
+            readonly Material rubble;
             readonly System.Random noise=new(928417);
             readonly Transform[] chips=new Transform[38];
             readonly Vector3[] drift=new Vector3[38];
@@ -67,6 +70,12 @@ namespace Ponyeo {
                 key.gameObject.SetActive(false);
 
                 var assets=tour.sceneAssets;
+                // Blender cut of the original chalk mesh, with a second slot for exposed concrete.
+                wall=tour.floors[1].transform.Find("Ward2/Ward2_Chalk").GetComponent<MeshFilter>();
+                fractured=Resources.Load<GameObject>("TreatmentFracture").GetComponentInChildren<MeshFilter>().sharedMesh;
+                rubble=assets.Own(new Material(wall.GetComponent<MeshRenderer>().sharedMaterial));
+                rubble.SetFloat("_Kind",2);
+                rubble.SetColor("_BaseColor",new Color(.44f,.40f,.36f));
                 plaster=assets.Own(new Texture2D(768,768,TextureFormat.RGBA32,true));
                 decal=new GameObject("Treatment wall fracture").AddComponent<SpriteRenderer>();
                 decal.transform.SetParent(parent,false);
@@ -113,18 +122,6 @@ namespace Ponyeo {
                 }
             }
 
-            void Gouge(float radius){
-                int r=CeilToInt(radius*1.55f);
-                for(int y=-r;y<=r;y++)for(int x=-r;x<=r;x++){
-                    float a=Atan2(y,x);
-                    float edge=radius*(1+.12f*Sin(5*a)+.095f*Cos(8*a)+.058f*Cos(19*a)+.035f*Sin(37*a));
-                    float depth=edge-Sqrt(x*x+y*y)+Range(-2,2);
-                    if(depth< -6)continue;
-                    byte tone=depth>12?(byte)0:(byte)(Range(38,90)+Max(0,-Sin(a))*67);
-                    Pigment(384+x,384+y,tone,depth>0?(byte)255:(byte)Range(60,196));
-                }
-            }
-
             public void Crack(int stage){
                 // Add branches without replacing any fracture the player already saw.
                 while(damage<stage){
@@ -134,7 +131,17 @@ namespace Ponyeo {
                         float angle=2*PI*(i+Range(-.28f,.28f))/count+damage*1.37f;
                         Fissure(384,384,angle,(int)Range(80+32*damage,130+39*damage),1.2f+.4f*damage,true);
                     }
-                    if(damage>=2)Gouge(50+damage*4);
+                    if(damage==2){
+                        var render=wall.GetComponent<MeshRenderer>();
+                        wall.sharedMesh=fractured;
+                        render.sharedMaterials=new[]{render.sharedMaterial,rubble};
+                    }
+                }
+                // Keep cracks on the plaster and out of the open sightline.
+                if(damage>=2){
+                    for(int y=-76;y<=76;y++)for(int x=-76;x<=76;x++){
+                        if(x*x+y*y<65*65)pixels[(384+y)*768+384+x]=default;
+                    }
                 }
                 plaster.SetPixels32(pixels);
                 plaster.Apply(true,stage==11);

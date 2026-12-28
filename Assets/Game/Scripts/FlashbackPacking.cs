@@ -48,7 +48,7 @@ namespace Ponyeo {
             var finish=new Material(supplies[1].sharedMaterial);
             finish.SetTexture("_BaseMap",Resources.Load<Texture2D>("Flashback/DisplayFinish"));
             wallDisplay.sharedMaterial=finish;
-            foreach(var model in new[]{supplies[0],supplies[1],wallDisplay})
+            foreach(var model in new[]{supplies[0],supplies[1]})
                 PickupSparkle(model.transform,model.bounds.center+Vector3.right*.05f);
             PickupSparkle(supplies[2].transform,supplies[2].bounds.center);
             cheeseGlint=PickupSparkle(supplies[3].transform,supplies[3].bounds.center,false);

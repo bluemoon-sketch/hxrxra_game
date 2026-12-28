@@ -94,7 +94,13 @@ half3 PortraitFace(half3 base, float3 world, half3 normalWS, half3 viewWS, float
     #endif
     half3 skin=base*shade*half3(1.13,1.04,1.015);
     skin+=base*map.b*half3(.15,.12,.14);
-    return InkContour(skin,dot(normalWS,viewWS),.64*(1-map.b));
+    #if defined(HORORA_SOFT_CHEEKS) && defined(_PORTRAIT) && !defined(_PONYEO)
+        // At grazing angles the nose bridge and cheek also face sideways.
+        // Retain their painted shading without drawing contours inside the face.
+        return skin;
+    #else
+        return InkContour(skin,dot(normalWS,viewWS),.64*(1-map.b));
+    #endif
 }
 
 #endif

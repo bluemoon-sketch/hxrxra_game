@@ -54,15 +54,21 @@ namespace Ponyeo {
             return new Rect(panel.x,panel.y+i*height,panel.width,height);
         }
 
-        void DrawChoiceList(Rect panel,string[] labels,int selected){
+        void DrawChoiceList(Rect panel,string[] labels,int selected,int discarded=0){
             DrawChoicePaper(panel);
             for(int i=0;i<labels.Length;i++){
                 var row=ChoiceListRow(panel,labels.Length,i);
                 if(i>0)SafeRect(new Rect(row.x+20,row.y,row.width-40,1),promptRule);
-                bool active=i==selected;
+                bool disabled=(discarded&(1<<i))!=0;
+                bool active=!disabled&&i==selected;
                 DrawChoiceNumber(new Rect(row.x+6,row.y,80,row.height),i+1,24,active);
-                ChoiceLabel(new Rect(row.x+choiceInset,row.y,row.width-choiceInset-choiceMargin,row.height),labels[i],choiceSize,
+                var label=new Rect(row.x+choiceInset,row.y,row.width-choiceInset-choiceMargin,row.height);
+                ChoiceLabel(label,labels[i],choiceSize,disabled?new Color32(118,108,99,255):
                     active?choiceRed:promptInk,TextAnchor.MiddleLeft,active);
+                if(disabled){
+                    float width=choiceLabel.CalcSize(new GUIContent(GameText.T(labels[i]))).x;
+                    SafeRect(new Rect(label.x-4,label.center.y-1,Mathf.Min(width,label.width)+8,2),choiceRed);
+                }
             }
             DrawChoiceHint(panel.center.x,panel.yMax+18,true);
         }
