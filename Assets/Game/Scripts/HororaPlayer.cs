@@ -503,7 +503,50 @@ namespace Ponyeo {
         }
         void LateUpdate(){
             UpdatePose();
+            UpdatePortrait();
         }
+
+        SkinnedMeshRenderer uniformPortrait, portraitBody;
+        Transform portraitHead;
+        int profileKey, quarterLeftKey, quarterRightKey;
+
+        // The three outfits share the same head bone, but each has its own mesh.
+        void UpdatePortrait(){
+            if(!view||!visual)return;
+            if(!uniformPortrait){
+                var body=visual.Find("Twins_Body");
+                if(!body||!body.TryGetComponent(out uniformPortrait))return;
+                portraitHead=System.Array.Find(uniformPortrait.bones,b=>b&&b.name=="Head");
+            }
+            if(!portraitHead)return;
+            var skin=OutfitBody??uniformPortrait;
+            if(skin!=portraitBody){
+                portraitBody=skin;
+                var mesh=skin.sharedMesh;
+                profileKey=mesh.GetBlendShapeIndex("FaceProfile");
+                quarterLeftKey=mesh.GetBlendShapeIndex("FaceQuarterL");
+                quarterRightKey=mesh.GetBlendShapeIndex("FaceQuarterR");
+            }
+            if(profileKey<0||quarterLeftKey<0||quarterRightKey<0)return;
+
+            // JawFit's yaw drivers use sin²(2a) and the negative half of cos(2a).
+            // Use the eye line as the pivot and fade towards the base pose overhead.
+            var eyeLine=portraitHead.position+portraitHead.up*.10f;
+            var ray=view.orthographic?-view.transform.forward:(view.transform.position-eyeLine).normalized;
+            var local=portraitHead.InverseTransformDirection(ray);
+            float side=Mathf.Max(0,local.x*local.x-local.z*local.z);
+            float quarter=2*local.x*Mathf.Max(0,local.z);
+            // FBX import reverses the Blender X axis.
+            SetPortraitWeight(profileKey,100*side*side);
+            SetPortraitWeight(quarterLeftKey,quarter<0?100*quarter*quarter:0);
+            SetPortraitWeight(quarterRightKey,quarter>0?100*quarter*quarter:0);
+        }
+
+        void SetPortraitWeight(int key,float weight){
+            if(!Mathf.Approximately(portraitBody.GetBlendShapeWeight(key),weight))
+                portraitBody.SetBlendShapeWeight(key,weight);
+        }
+
         void UpdatePose(){
             if(!tour||tour.ViewingBoard)return;
             PlayerSteps();

@@ -28,7 +28,7 @@ Shader "Hidden/Horora/WardSkin" {
             Tags {"LightMode"="UniversalForwardOnly"}
             HLSLPROGRAM
             #pragma target 3.5
-            #pragma shader_feature_local _ _MATRON_FABRIC _PETAL_HAIR _PETAL_COTTON _CRAWLER_DETAIL
+            #pragma shader_feature_local _ _MATRON_FABRIC _PETAL_HAIR _PETAL_COTTON _CRAWLER_DETAIL _WARD_PATIENT
             #pragma vertex SkinVertex
             #pragma fragment SkinFragment
             #pragma multi_compile_local _ _NORMALMAP
@@ -88,6 +88,10 @@ Shader "Hidden/Horora/WardSkin" {
                     return (skin.albedo*ramp.rgb+visible*sheen*(.0019+.086*gloss*gloss))*lamp.color*attenuation;
                 #else
                 half spec=smoothstep(.936+.049*gloss,.968+.028*gloss,dot(data.normalWS,h));
+                #if defined(_WARD_PATIENT)
+                    // A diffuse, low sheen on hair instead of the hard plastic ramp.
+                    spec=.13*pow(saturate(dot(data.normalWS,h)),26);
+                #endif
                 #if defined(_MATRON_FABRIC)
                     // Soft highlights on gauze and skin, narrow ones on rubber.
                     spec=lerp(.12*pow(saturate(dot(data.normalWS,h)),32),pow(saturate(dot(data.normalWS,h)),55),smoothstep(.06,.29,gloss));
@@ -133,8 +137,11 @@ Shader "Hidden/Horora/WardSkin" {
                 return ambient+light/(1+.78*max(0,peak-.5))+skin.emission;
             }
 
-            #if defined(_MATRON_FABRIC) || defined(_PETAL_HAIR) || defined(_PETAL_COTTON) || defined(_CRAWLER_DETAIL)
+            #if defined(_MATRON_FABRIC) || defined(_PETAL_HAIR) || defined(_PETAL_COTTON) || defined(_CRAWLER_DETAIL) || defined(_WARD_PATIENT)
             #include "WardFabric.hlsl"
+            #ifdef _WARD_PATIENT
+                #include "WardPatientDetail.hlsl"
+            #endif
             Varyings SkinVertex(Attributes input, float3 scan:TEXCOORD3, out float3 bind:TEXCOORD11) {
                 bind=scan;
                 return LitPassVertex(input);
@@ -153,6 +160,8 @@ Shader "Hidden/Horora/WardSkin" {
                     MatronFabric(bind,skin);
                 #elif defined(_CRAWLER_DETAIL)
                     CrawlerSurface(bind,skin);
+                #elif defined(_WARD_PATIENT)
+                    WardPatientSurface(bind,skin);
                 #elif defined(_PETAL_HAIR)
                     float3 hairFlow=PetalHair(bind,i.positionWS,skin);
                 #elif defined(_PETAL_COTTON)
@@ -173,6 +182,8 @@ Shader "Hidden/Horora/WardSkin" {
                 [branch] if(_SpiderEyes>0) lit=SpiderEyes(lit,skin.albedo,i.positionWS,data.viewDirectionWS);
                 #if defined(_CRAWLER_DETAIL)
                     lit=CrawlerFeatures(lit,bind,facing);
+                #elif defined(_WARD_PATIENT)
+                    lit=WardPatientFace(lit,bind,facing);
                 #endif
                 lit*=CostumeGradient(i.positionWS.y-GetObjectToWorldMatrix()._m13);
                 #if defined(_CRAWLER_DETAIL)

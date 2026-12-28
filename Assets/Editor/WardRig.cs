@@ -179,6 +179,7 @@ public sealed class WardRig {
         SmoothSkin(v,mesh.triangles,weights);
         mesh.vertices=v;mesh.normals=n;mesh.tangents=tan;
         mesh.boneWeights=weights;
+        if(species==0)WardPatientBake.Refine(mesh);
         if(species==1)mesh=CrawlerFaceBake.Refine(mesh);
         mesh.bindposes=bones.Select(b=>b.worldToLocalMatrix).ToArray();
         mesh.RecalculateBounds();
@@ -187,6 +188,7 @@ public sealed class WardRig {
         if(species==0){
             // Keep the silhouette readable beyond the narrow flashlight cone.
             var cloth=new Material(r.sharedMaterial){name="PatientNight"};
+            cloth.EnableKeyword("_WARD_PATIENT");
             cloth.EnableKeyword("_EMISSION");
             cloth.SetTexture("_EmissionMap",cloth.GetTexture("_BaseMap"));
             cloth.SetColor("_EmissionColor",new Color(.063f,.089f,.129f));
