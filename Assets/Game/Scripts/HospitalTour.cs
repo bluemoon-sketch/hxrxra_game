@@ -222,6 +222,7 @@ namespace Ponyeo {
             FlushProgress(force:false);
             UpdateChaseMusic();
             health.Track(player.hp);
+            SuhyeonIdle();
             if(level==1&&corridorPatients!=null){
                 PoseCorridor();
                 if(gripped)return;
@@ -242,9 +243,18 @@ namespace Ponyeo {
             if((sujinActive||crawlerScene||(tumble!=null&&!wardenKnockback))&&player.Tool!=0)player.FitToolToHand();
             if(crawlerScene){player.DrawBedImpact();PoseWindowTaunt();}
         }
+        internal bool PosesHair=>HoldingMobile || AtTrialDesk || (trialComputerScene && barricade!=null);
+
         void PoseHospitalInteraction(){
             if(surgeonHold!=null){PoseSurgeonHold();return;}
-            if(trialSeat!=null){if(!paused)trialSeat.Apply();return;}
+            if(trialSeat!=null){
+                // Legacy Animation can restore Idle even at timeScale zero.
+                // Start from that same frame so desk IK never accumulates.
+                if(paused)player.animationPlayer.Sample();
+                trialSeat.Apply();
+                player.DrapeTails();
+                return;
+            }
             if(!player.TorchEquipped&&InSequence&&trialComputerScene)player.PoseFreeArm();
             if(recovery!=null){
                 recovery.Apply();
@@ -260,7 +270,11 @@ namespace Ponyeo {
                 return;
             }
             if(lungBrace>0){PoseLungRecoil();return;}
-            if(barricade!=null){barricade.Apply();return;}
+            if(barricade!=null){
+                barricade.Apply();
+                if(trialComputerScene)player.DrapeTails();
+                return;
+            }
             if(filmLookUp>0){
                 head.rotation=Quaternion.AngleAxis(-31*filmLookUp,player.transform.right)*head.rotation;
             }

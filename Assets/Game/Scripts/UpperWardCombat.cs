@@ -124,6 +124,10 @@ namespace Ponyeo {
                 partitions=GetComponent<WardPartitions>();
             }
             if(partitions)partitions.SetFade(0);
+            if(upperKind==UpperKind.Surgeon){
+                surgeonFall=null;
+                if(partitions)partitions.SurgeonEyeGain(0);
+            }
             patientHead=hip.Find("Chest/Neck/Head");
             if(nest)ResetSpider();
             if(upperKind==UpperKind.Oxygen)hose=new OxygenHose(transform,patientHead.Find("Hose"));
@@ -142,6 +146,14 @@ namespace Ponyeo {
             }
             if(HP>0){
                 Track(tour.player.transform.position);
+                // Super armor preserves attacks, movement and recovery. A ready close counter still reacts.
+                if(upperKind==UpperKind.Surgeon){
+                    if(!attacking){
+                        var delta=Flat(tour.player.transform.position-transform.position);
+                        if(delta.magnitude<=CounterReach)TrySurgeonCombo(delta);
+                    }
+                    return;
+                }
                 if(upperKind==UpperKind.Spider){
                     if(BroodDue)BeginBroodRecoil();
                     return;
@@ -165,15 +177,12 @@ namespace Ponyeo {
                 Pursuing=attacking=false;
                 body.enabled=false;
                 collapse=0;
-                Play(HasPatientFall?"Fall":"HitHeavy",.04f,true);
+                if(upperKind==UpperKind.Surgeon)BeginSurgeonDeath();
+                else Play(HasPatientFall?"Fall":"HitHeavy",.04f,true);
                 return;
             }
             // The doctors commit to the wind-up.
             if(attacking&&UpperBoss)return;
-            if(upperKind==UpperKind.Surgeon){
-                var delta=Flat(tour.player.transform.position-transform.position);
-                if(delta.magnitude<=CounterReach&&TrySurgeonCombo(delta))return;
-            }
             attacking=false;
             left=!left;
             Play(damage>=38?"HitHeavy":left?"HitLeft":"HitRight",.035f,true);
@@ -182,6 +191,10 @@ namespace Ponyeo {
         }
         void CollapseUpper(){
             collapse+=Time.deltaTime;
+            if(upperKind==UpperKind.Surgeon){
+                CollapseSurgeon();
+                return;
+            }
             if(upperKind==UpperKind.Spider){
                 FoldSpider();
                 return;
@@ -312,7 +325,7 @@ namespace Ponyeo {
             if(upperKind==UpperKind.Surgeon&&(visible||Pursuing)){
                 if(SurgeonPathBlocked(delta)){
                     var target=tour.player.transform.position;
-                    if(cooldown<=0&&Clear(target,1.66f)&&tour.SoundPathOpen(transform.position)&&
+                    if(BottleReady&&cooldown<=0&&Clear(target,1.66f)&&tour.SoundPathOpen(transform.position)&&
                        SurgeonBottle.CanLob(transform.position,target)){
                         Turn(delta,dt);
                         if(!TryBottle(delta,true))Play("Idle");
@@ -320,12 +333,15 @@ namespace Ponyeo {
                     return;
                 }
                 if(!visible){FollowRoute(dt);return;}
-                // Beyond seven metres alternate throws and long rushes on the
-                // shared recovery timer. Resume pathfinding for blocked sightlines.
+                // Keep closing the gap when both ranged options are unavailable.
                 bool far=distance>SurgeonFarRange&&Clear(tour.player.transform.position,.73f);
                 if(far)Turn(delta,dt);
                 if(TryBottle(delta)||TrySurgeonCombo(delta))return;
-                if(far){Play("Idle");return;}
+                if(far){
+                    if(!BottleReady&&!rushNextAtRange)FollowRoute(dt);
+                    else Play("Idle");
+                    return;
+                }
             }
             var next=Moves[moveIndex];
             if(upperKind==UpperKind.IV)next=drip[!retchBed&&distance<=drip[0].reach?0:1];

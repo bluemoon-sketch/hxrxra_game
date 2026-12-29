@@ -4,6 +4,7 @@ Shader "Horora/MirrorGrin" {
         [NoScaleOffset] _FaceMap("Face light thresholds",2D)="black"{}
         [NoScaleOffset] _ActorLUT("Actor lighting",2D)="white"{}
         _BaseColor("Room tint",Color)=(.1,.12,.18,1)
+        [HideInInspector] _Fitted("Fitted head", Float)=0
         _Grin("Smile",Range(0,1))=0
         _Tears("Tears",Range(0,1))=0
     }
@@ -16,11 +17,12 @@ Shader "Horora/MirrorGrin" {
             CBUFFER_START(UnityPerMaterial)
             float4 _BaseColor;
             float4x4 _WorldToHead;
-            float _Grin,_Tears;
+            float _Grin,_Tears,_Fitted;
             CBUFFER_END
             float3 MirrorWorld(float3 p, out float lift) {
                 // Round the chin only on the reflected face. Fade before the neck seam and lower lip.
                 float3 world=TransformObjectToWorld(p.xyz);
+                if(_Fitted>.5){lift=0;return world;}
                 float3 jaw=mul(_WorldToHead,float4(world,1)).xyz;
                 float arc=-.0063+6.5*jaw.x*jaw.x;
                 float weight=smoothstep(.047,.057,abs(jaw.z))*(1-smoothstep(.032,.048,abs(jaw.x)));
@@ -40,13 +42,13 @@ Shader "Horora/MirrorGrin" {
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #define _PORTRAIT 1
             #include "../Art/ActorToon.hlsl"
-            struct V { float4 position:SV_POSITION; float2 uv:TEXCOORD0; float3 normal:TEXCOORD1; float3 world:TEXCOORD2; half fog:TEXCOORD3; };
-            V vert(float4 p:POSITION,float3 normal:NORMAL,float2 uv:TEXCOORD0){
+            struct V { float4 position:SV_POSITION; float2 uv:TEXCOORD0; float3 normal:TEXCOORD1; float3 world:TEXCOORD2; half fog:TEXCOORD3; float3 rest:TEXCOORD4; };
+            V vert(float4 p:POSITION,float3 normal:NORMAL,float2 uv:TEXCOORD0,float3 rest:TEXCOORD1){
                 float lift;
                 float3 world=MirrorWorld(p.xyz,lift);
                 // Keep the original planar face projection locked to the mouth.
                 uv.y+=lift*(973.0/1586.0);
-                V o;o.position=TransformWorldToHClip(world);o.uv=uv;
+                V o;o.rest=rest;o.position=TransformWorldToHClip(world);o.uv=uv;
                 o.world=world;
                 o.normal=TransformObjectToWorldNormal(normal);
                 o.fog=ComputeFogFactor(o.position.z);
@@ -67,6 +69,8 @@ Shader "Horora/MirrorGrin" {
             half4 frag(V i):SV_Target{
                 // The Twins_Body face patch is projected in the front design's pixel space.
                 float2 p=float2(i.uv.x,1-i.uv.y)*float2(992,1586)-float2(495.5,214);
+                // The fitted head has an atlas, so place the reflection in bind space.
+                if(_Fitted>.5)p=float2(i.rest.x*970,(1.448-i.rest.y)*850);
                 float a=abs(p.x);
                 float s=_Grin;
                 float3 tex=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).rgb;
@@ -75,12 +79,18 @@ Shader "Horora/MirrorGrin" {
                 float3 n=normalize(i.normal);
                 n*=dot(n,view)<0?-1:1;
                 bool fringe=i.uv.x<.33 && i.uv.y>.78;
-                half3 lit=PortraitFace(tex,i.world,n,view,p/92,cool);
-                if(fringe) lit=MirrorFringe(tex,n,view,i.world.y-GetObjectToWorldMatrix()._m13,cool,i.uv.y);
+                half3 lit;
+                if(_Fitted>.5){
+                    fringe=i.rest.z<.068 || i.rest.z>.131 || a>81 || p.y < -58;
+                    lit=FittedHeadColor(tex,i.rest,cool);
+                }else{
+                    lit=PortraitFace(tex,i.world,n,view,p/92,cool);
+                    if(fringe) lit=MirrorFringe(tex,n,view,i.world.y-GetObjectToWorldMatrix()._m13,cool,i.uv.y);
+                }
                 float3 color=lit*PortraitExposure(_BaseColor.rgb);
                 #if defined(_SCREEN_SPACE_OCCLUSION)
                     half ao=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.position)).directAmbientOcclusion;
-                    color*=ao;
+                    if(_Fitted<.5)color*=ao;
                 #endif
                 half fog=InitializeInputDataFog(float4(i.world,1),i.fog);
                 color=MixFog(color,fog);

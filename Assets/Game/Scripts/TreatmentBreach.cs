@@ -13,6 +13,7 @@ namespace Ponyeo {
         sealed class SurgeonReach {
             readonly Transform shoulder,elbow,wrist;
             readonly Vector3 upper,lower;
+            readonly float armScale;
             public readonly GameObject actor;
             readonly Transform head;
             public SurgeonReach(Transform parent,Vector3 at,bool saw=false){
@@ -29,6 +30,7 @@ namespace Ponyeo {
                 wrist=elbow.Find(limb+"Tip");
                 upper=elbow.localPosition;
                 lower=wrist.localPosition;
+                armScale=saw?2.48f:2.24f;
                 actor.SetActive(false);
             }
 
@@ -41,6 +43,29 @@ namespace Ponyeo {
                 var target=hole+new Vector3(.97f-.45f*lean,-.10f+.095f*lean,.09f-.14f*lean+.052f*turn);
                 actor.transform.position+=target-head.position;
                 glare.SetFloat("_Reveal",Soft((u-.12f)/.2f)*(1-Soft((u-.74f)/.16f)));
+            }
+
+            // Feed the arm through the hole from behind the partition. Only the shoulder
+            // translates. The elbow and wrist retain their bind offsets throughout the shot.
+            void Reach(Vector3 hole,Vector3 aim,Vector3 bend,float depth,Quaternion grip){
+                shoulder.localScale=Vector3.one*armScale;
+                wrist.localScale=Vector3.one*(1.78f/armScale);
+                var axis=aim.normalized;
+                var offset=Vector3.ProjectOnPlane(bend,axis);
+                float upperLength=upper.magnitude*armScale,lowerLength=lower.magnitude*armScale;
+                var upperSpan=(axis*upperLength+offset).normalized*upperLength;
+                var lowerSpan=(axis*lowerLength-offset).normalized*lowerLength;
+                float behind=Max(.16f,depth-upperSpan.x-lowerSpan.x);
+                float joint=behind+upperSpan.x;
+                // Pivot about whichever segment is actually passing through the opening.
+                var origin=joint<=0 ? upperSpan*(behind/upperSpan.x)
+                    : lowerSpan*(joint/lowerSpan.x)-upperSpan;
+                // Carry tool roll up the forearm instead of wringing the glove at its cuff.
+                var fore=Quaternion.FromToRotation(grip*lower,lowerSpan)*grip;
+                var arm=Quaternion.FromToRotation(fore*upper,upperSpan)*fore;
+                shoulder.SetPositionAndRotation(hole+origin,arm);
+                elbow.rotation=fore;
+                wrist.rotation=grip;
             }
 
             // AuxRTip includes the bone saw. Align its long axis and roll the flat of the
@@ -57,14 +82,11 @@ namespace Ponyeo {
                 var aim=new Vector3(-1.94f-.61f*cut+.36f*wind-.97f*chop,
                     -.16f-.17f*across+.37f*wind-.95f*back,.22f+side);
                 var bend=new Vector3(0,.28f+.13f*wind,-.13f*side);
-                var root=hole+Vector3.right*Lerp(1.5f,.14f,reach);
-                var tip=root+aim*reach;
                 var dir=new Vector3(-1,-.14f+.19f*wind-.40f*back,.75f*side);
-                shoulder.SetPositionAndRotation(root,Quaternion.FromToRotation(upper,aim*.53f+bend));
-                elbow.SetPositionAndRotation(root+(aim*.53f+bend)*reach,Quaternion.FromToRotation(lower,aim*.47f-bend));
-                wrist.SetPositionAndRotation(tip,Quaternion.AngleAxis(-27+84*wind-32*back,dir)*
+                // Thread the blade through the opening on the same axis as the forearm.
+                float clear=Soft((reach-.53f)/.44f);
+                Reach(hole,Vector3.Lerp(dir,aim,clear),bend*clear,Lerp(1.5f,.14f+aim.x,reach),Quaternion.AngleAxis(-27+84*wind-32*back,dir)*
                     Quaternion.LookRotation(dir,Vector3.up)*sawBind);
-                wrist.localScale=Vector3.one*1.54f;
             }
 
             public void Sweep(Vector3 hole,float time){
@@ -80,15 +102,9 @@ namespace Ponyeo {
                 float length=1.34f+.27f*slash-.78f*recoil+1.36f*lunge-.25f*rake;
                 var aim=new Vector3(-length, -down,side+.075f*Sin(17*time));
                 var bend=new Vector3(0,.22f+.11f*Sin(6*time),-.20f+.28f*slash-.11f*rake);
-                var start=hole+Vector3.right*Lerp(1.34f,.18f,thrust);
-                var joint=start+thrust*(aim*.52f+bend);
-                var hand=start+thrust*aim;
-                shoulder.SetPositionAndRotation(start,Quaternion.FromToRotation(upper,aim*.52f+bend));
-                elbow.SetPositionAndRotation(joint,Quaternion.FromToRotation(lower,aim*.48f-bend));
                 var swipe=new Vector3(-1,-.15f-.46f*rake,side*1.38f);
-                wrist.SetPositionAndRotation(hand,Quaternion.AngleAxis(33*Sin(7*time)+70*pull,swipe)*
+                Reach(hole,aim,bend,Lerp(1.34f,.18f+aim.x,thrust),Quaternion.AngleAxis(33*Sin(7*time)+70*pull,swipe)*
                     Quaternion.FromToRotation(lower,swipe));
-                wrist.localScale=Vector3.one*1.54f;
             }
         }
 

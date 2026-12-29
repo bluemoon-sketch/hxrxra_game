@@ -27,24 +27,36 @@ namespace Ponyeo {
 
     public sealed partial class HospitalTour {
         internal WardMonster fallenSuhyeon;
-        Material syringeMaterial,faceMaterial,shirtMaterial,jeansMaterial;
+        Material syringeMaterial,faceMaterial,hairMaterial,shirtMaterial,jeansMaterial,handMaterial;
+        Transform recoveredSuhyeon;
+        Transform suhyeonHead;
+        AnimationClip suhyeonRecovery;
+        float recoveredAt;
+        // The last four seconds of WakeAndStand are a seamless breathing loop.
+        const float riseTime=7f;
+        // Standing mesh measures 1.53 m from sole to crown at import scale.
+        const float suhyeonScale=1.155f;
+        static readonly Vector3 wakeEye=new(-.32f,1.26f,.31f),wakeAim=new(0,.16f,-.4f);
 
-        static Material SuhyeonMaterial(string print,bool ink=false){
-            var mat=new Material(Resources.Load<Shader>("Suhyeon/Recovery"));
+        // ActorToon.hlsl ramp rows. Keep the prop outside character lighting.
+        enum RecoverySurface { Prop=-1, Face=0, Hair=1, Cloth=2, Hand=7 }
+        static Material SuhyeonMaterial(string print,RecoverySurface surface){
+            var mat=new Material(Resources.Load<Material>("Suhyeon/Recovered"));
             mat.mainTexture=Resources.Load<Texture2D>("Suhyeon/"+print);
-            if(ink){
-                mat.SetFloat("_Face",1);
-                mat.SetTexture("_Ink",Resources.Load<Texture2D>("Suhyeon/Face"));
+            mat.SetFloat("_RampRow",(int)surface);
+            if(surface==RecoverySurface.Face){
+                mat.SetTexture("_Ink",Resources.Load<Texture2D>("Suhyeon/Complexion"));
+                mat.SetTexture("_ClosedPortrait",Resources.Load<Texture2D>("Suhyeon/Eyes"));
             }
             return mat;
         }
         void ReleaseSuhyeonMaterials(){
-            Destroy(syringeMaterial);Destroy(faceMaterial);Destroy(shirtMaterial);Destroy(jeansMaterial);
+            Destroy(syringeMaterial);Destroy(faceMaterial);Destroy(hairMaterial);Destroy(shirtMaterial);Destroy(jeansMaterial);Destroy(handMaterial);
         }
         Transform EmptySyringe(Transform parent){
             var model=Instantiate(Resources.Load<GameObject>("Suhyeon/Ampoule"),parent,false);
             model.name="Empty syringe";
-            if(!syringeMaterial)syringeMaterial=SuhyeonMaterial("KimSyringe");
+            if(!syringeMaterial)syringeMaterial=SuhyeonMaterial("KimSyringe",RecoverySurface.Prop);
             foreach(var r in model.GetComponentsInChildren<Renderer>())r.sharedMaterial=syringeMaterial;
             model.transform.localScale=Vector3.one*.089f;
             return model.transform;
@@ -52,19 +64,97 @@ namespace Ponyeo {
 
         Transform RestoreSuhyeon(Vector3 point,Quaternion turn){
             var human=Instantiate(Resources.Load<GameObject>("Suhyeon/SuhyeonRest"),floors[1].transform,false);
-            // The imported figure lies along local -Z, head towards the rescuer.
-            human.transform.SetPositionAndRotation(new Vector3(point.x,.016f,point.z),turn*Quaternion.Euler(0,180,0));
-            faceMaterial=SuhyeonMaterial("KimHead",true);
-            shirtMaterial=SuhyeonMaterial("KimHoodie");
-            jeansMaterial=SuhyeonMaterial("KimSuhyeon");
+            human.transform.SetPositionAndRotation(point,turn);
+            human.transform.localScale*=suhyeonScale;
+            suhyeonHead=System.Array.Find(human.GetComponentsInChildren<Transform>(),b=>b.name=="Head");
+            var animation=human.GetComponent<Animation>();
+            animation.Stop();
+            animation.enabled=false;
+            suhyeonRecovery=animation.clip;
+            suhyeonRecovery.SampleAnimation(human,0);
+            faceMaterial=SuhyeonMaterial("KimHead",RecoverySurface.Face);
+            hairMaterial=SuhyeonMaterial("KimHair",RecoverySurface.Hair);
+            shirtMaterial=SuhyeonMaterial("KimHoodie",RecoverySurface.Cloth);
+            jeansMaterial=SuhyeonMaterial("KimSuhyeon",RecoverySurface.Cloth);
+            handMaterial=SuhyeonMaterial("KimSuhyeon",RecoverySurface.Hand);
             foreach(var r in human.GetComponentsInChildren<Renderer>()){
+                if(r is SkinnedMeshRenderer skin)skin.updateWhenOffscreen=true;
                 r.sharedMaterial=r.name switch{
-                    "Jeans" or "HandL" or "HandR"=>jeansMaterial,
+                    "Jeans"=>jeansMaterial,
+                    "HandL" or "HandR"=>handMaterial,
                     "Hoodie"=>shirtMaterial,
+                    "HairCrown" or "HairTail"=>hairMaterial,
                     _=>faceMaterial
                 };
             }
             return human.transform;
+        }
+
+        void MeetHorora(Transform human,float weight){
+            if(suhyeonHead)
+                suhyeonHead.rotation=Quaternion.AngleAxis(9*weight,human.right)*suhyeonHead.rotation;
+        }
+
+        void SuhyeonIdle(){
+            if(!recoveredSuhyeon||!recoveredSuhyeon.gameObject.activeInHierarchy||
+               (player.transform.position-recoveredSuhyeon.position).sqrMagnitude>144)return;
+            float t=Time.time-recoveredAt;
+            suhyeonRecovery.SampleAnimation(recoveredSuhyeon.gameObject,riseTime+Repeat(t,suhyeonRecovery.length-riseTime));
+            MeetHorora(recoveredSuhyeon,1);
+            faceMaterial.SetFloat("_EyesOpen",Soft(Abs(Repeat(t,4.7f)-2.6f)/.089f));
+        }
+
+        IEnumerator WakeSuhyeon(Transform human,Quaternion facing,Rect room){
+            var center=human.position;
+            var hero=player.transform;
+            var start=hero.rotation;
+            var turn=Quaternion.LookRotation(FlatDirection(center-hero.position));
+            float Space(float sign){
+                var side=center+facing*new Vector3(sign*1.94f,0,.85f);
+                return Min(Min(side.x-room.xMin,room.xMax-side.x),Min(side.z-room.yMin,room.yMax-side.z));
+            }
+            // Favour the hand that bears her weight unless the wall would hide it.
+            float side=Space(1)>.2f||Space(1)>=Space(-1)?1:-1;
+            float glance=0;
+            silkScene=()=>head.rotation=Quaternion.AngleAxis(20-31*glance,hero.right)*head.rotation;
+            yield return Shot(riseTime,u=>{
+                float time=u*riseTime;
+                suhyeonRecovery.SampleAnimation(human.gameObject,time);
+                float blink=Soft(Abs(time-1.17f)/.115f)*Soft(Abs(time-5.69f)/.094f);
+                faceMaterial.SetFloat("_EyesOpen",Soft((time-.24f)/.46f)*blink);
+                hero.rotation=Quaternion.Slerp(start,turn,Soft(time/1.4f));
+                float sit=Soft((time-.48f)/1.54f);
+                float bend=Soft((time-2.94f)/1.04f);
+                float rise=Soft((time-3.79f)/1.64f);
+                float look=Soft((time-5.14f)/1.55f);
+                glance=Soft((time-3.93f)/1.59f);
+                MeetHorora(human,look);
+                var eye=Vector3.Lerp(wakeEye,new Vector3(1.34f*side,1.05f,.65f),sit);
+                eye+=new Vector3(side*.32f,-.09f,.14f)*bend+Vector3.up*.57f*rise;
+                eye=Vector3.Lerp(eye,new Vector3(.42f*side,1.34f,1.12f),look)*suhyeonScale;
+                var aim=new Vector3(0,.16f+.42f*sit-.04f*bend+.56f*rise+.227f*look,
+                    -.4f+.48f*sit+.35f*bend-.076f*rise)*suhyeonScale;
+                var world=center+facing*eye;
+                world.x=Clamp(world.x,room.xMin+.18f,room.xMax-.18f);
+                world.z=Clamp(world.z,room.yMin+.18f,room.yMax-.18f);
+                FilmShot(world,center+facing*aim,39+17*sit-15*look);
+            });
+            player.yaw=turn.eulerAngles.y;
+            recoveredSuhyeon=human;
+            recoveredAt=Time.time;
+            yield return new WaitForSeconds(.46f);
+            // Ease toward Horora's shoulder so Suhyeon's gaze stays readable.
+            var midpoint=(center+facing*Vector3.forward*.32f+hero.position)*.5f;
+            var across=facing*Vector3.right*side;
+            var together=midpoint+Vector3.up*1.41f;
+            float span=Clamp(Vector3.Distance(center,hero.position)*1.23f,1.73f,2.42f);
+            player.flashlight.intensity=3.45f;
+            yield return Shot(1.65f,u=>{
+                var camera=together+across*(span+.11f*Soft(u))+facing*Vector3.forward*(.33f+.14f*Soft(u));
+                camera.x=Clamp(camera.x,room.xMin+.15f,room.xMax-.15f);
+                camera.z=Clamp(camera.z,room.yMin+.15f,room.yMax-.15f);
+                FilmShot(camera,together,42);
+            });
         }
 
         void FindSuhyeon(){
@@ -181,60 +271,118 @@ namespace Ponyeo {
 
         IEnumerator HumanReturn(WardMonster actor){
             var center=actor.transform.position;
-            var facing=Quaternion.LookRotation(FlatDirection(player.transform.position-center));
-            var fx=new GameObject("Serum recovery");
-            var pulse=new GameObject("Serum glow").AddComponent<Light>();
-            pulse.transform.SetParent(fx.transform,false);
-            pulse.transform.position=center+Vector3.up*.92f;
-            pulse.range=3.25f;
-            pulse.color=new Color(.49f,1,.94f);
-            var material=new Material(Resources.Load<Shader>("SpiderSilk"));
-            // SilkLayer submits world-space vertices and needs an identity parent for culling.
-            var rays=new SilkLayer(fx.transform,material,"Unravelling");
-            var partition=actor.GetComponent<WardPartitions>();
+            var room=Orthopedics(out _);
+            // Leave space behind the shoulders while she is lying down.
+            Vector3 FloorSpot(Vector3 p)=>new(Clamp(p.x,room.xMin+1.05f,room.xMax-1.05f),.012f,
+                Clamp(p.z,room.yMin+1.05f,room.yMax-1.05f));
+            var spot=FloorSpot(center);
+            var hero=player.transform.position;
+            // The defeated actor has no collider. Even if the player stood right on it,
+            // leave enough space for both legs and a clear view of her face.
+            if((spot-hero).sqrMagnitude<1.35f*1.35f){
+                var axis=FlatDirection(spot-hero);
+                if(axis==Vector3.zero)axis=player.transform.forward;
+                for(int i=0;i<12;i++){
+                    int step=(i+1)/2;
+                    var dir=Quaternion.Euler(0,(i%2==0?30:-30)*step,0)*axis;
+                    var next=FloorSpot(hero+dir*1.4f);
+                    if((next-hero).sqrMagnitude<1.35f*1.35f)continue;
+                    spot=next;
+                    break;
+                }
+            }
+            var facing=Quaternion.LookRotation(FlatDirection(hero-spot));
+            var skin=actor.GetComponent<SkinnedMeshRenderer>();
+            var shell=skin.sharedMaterial;
+            var core=center+Vector3.up*.49f;
+            var burst=Vector3.Lerp(core,spot+Vector3.up*.28f,.46f);
+            var pulse=new GameObject("Serum light").AddComponent<Light>();
+            pulse.range=2.75f;
+            pulse.color=new Color(1,.59f,.43f);
+            var dust=new Material(Resources.Load<Shader>("Suhyeon/SerumDust"));
+            GraphicsBuffer points=null;
             Transform human=null;
+            void Glow(float strength){
+                if(!human)return;
+                faceMaterial.SetFloat("_Afterglow",strength);
+                shirtMaterial.SetFloat("_Afterglow",strength);
+                jeansMaterial.SetFloat("_Afterglow",strength);
+                handMaterial.SetFloat("_Afterglow",strength);
+                hairMaterial.SetFloat("_Afterglow",strength);
+            }
             try{
-                FilmSound("WardAudio/SpiderRoar",.6f);
-                yield return Shot(4.3f,u=>{
-                    float charge=Soft(u/.47f),burst=Exp(-Abs(u-.53f)*19);
-                    float release=Soft((u-.53f)/.31f);
-                    actor.serumPain=Sin(PI*charge);
-                    if(!human){
-                        partition.SetFade(Soft((u-.4f)/.13f));
-                        if(u>=.53f){
-                            actor.gameObject.SetActive(false);
-                            human=RestoreSuhyeon(center,facing);
-                        }
+                // Sample the pose once. Fragments use the same world-space erosion field
+                // as the shadow, depth and lit passes on the spider.
+                const int count=1850;
+                var baked=new Mesh();
+                skin.BakeMesh(baked);
+                var vertices=baked.vertices;
+                Destroy(baked);
+                var seeds=new Vector3[count];
+                var random=new System.Random(8417);
+                var matrix=skin.transform.localToWorldMatrix;
+                for(int i=0;i<count;i++)seeds[i]=matrix.MultiplyPoint3x4(vertices[random.Next(vertices.Length)]);
+                points=new GraphicsBuffer(GraphicsBuffer.Target.Structured,count,12);
+                points.SetData(seeds);
+                dust.SetBuffer("_Surface",points);
+                var draw=new RenderParams(dust){worldBounds=new Bounds(burst,Vector3.one*8),layer=actor.gameObject.layer};
+                var start=Vector3.Lerp(actor.Mouth,core,.32f);
+                Vector3 InRoom(Vector3 p)=>new(Clamp(p.x,room.xMin+.16f,room.xMax-.16f),p.y,
+                    Clamp(p.z,room.yMin+.16f,room.yMax-.16f));
+                var left=core+facing*new Vector3(-1.92f,0,.55f);
+                var right=core+facing*new Vector3(1.92f,0,.55f);
+                float side=(InRoom(right)-right).sqrMagnitude<=(InRoom(left)-left).sqrMagnitude?1:-1;
+                var torch=player.flashlight;
+                bool crack=false,unravel=false,gasp=false;
+                FilmSound("WardAudio/SpiderRoar",.54f);
+                float flinch=0;
+                silkScene=()=>head.rotation=Quaternion.AngleAxis(20-23*flinch,player.transform.right)*head.rotation;
+                yield return Shot(4.56f,u=>{
+                    float t=u*4.56f;
+                    float first=Exp(-Abs(t-.31f)*8),second=Exp(-Abs(t-1.07f)*7);
+                    float flash=Exp(-Abs(t-2.19f)*8.5f);
+                    flinch=Soft((t-1.95f)/.26f)*(1-Soft((t-2.26f)/.52f));
+                    float pull=Soft(t/1.96f),settle=Soft((t-2.19f)/2.37f);
+                    if(!crack&&t>=.86f){crack=true;FilmSound("WardAudio/SpiderCrack",.54f);}
+                    if(!unravel&&t>=1.78f){unravel=true;FilmSound("WardAudio/SpiderAsh",.56f);}
+                    if(!gasp&&t>=4.36f){gasp=true;FilmSound("PatientEscape/Gasp",.23f);}
+                    actor.serumPain=(.46f*first+.53f*second+.65f*Soft(t/1.23f))*(1-Soft((t-1.15f)/.72f));
+                    var field=new Vector4(core.x,core.y,core.z,t);
+                    shell.SetVector("_Serum",field);
+                    if(t>=2.19f&&!human)human=RestoreSuhyeon(spot,facing);
+                    if(t>=2.97f&&actor.gameObject.activeSelf)actor.gameObject.SetActive(false);
+                    Glow(1-Soft((t-2.19f)/1.23f));
+                    dust.SetVector("_Serum",field);
+                    Graphics.RenderPrimitives(draw,MeshTopology.Triangles,6*(count+1));
+                    pulse.transform.position=Vector3.Lerp(start+Vector3.up*.24f,burst+Vector3.up*.42f,pull);
+                    pulse.color=Color.Lerp(new Color(1,.24f,.16f),new Color(1,.76f,.53f),pull);
+                    pulse.intensity=(.29f*first+.62f*second+.41f*pull+flash*3.1f)*(1-settle);
+                    torch.intensity=Lerp(1.8f,.62f,pull)+1.18f*settle;
+                    // Pull off the shuddering face. Match the change of angle to the flash,
+                    // then drift down the length of the body into the first waking shot.
+                    Vector3 eye,aim;
+                    float fov;
+                    if(t<2.19f){
+                        eye=Vector3.Lerp(start+facing*new Vector3(side*.89f,.18f,.67f),
+                            core+facing*new Vector3(side*2.14f,1.14f,-.13f),pull);
+                        aim=Vector3.Lerp(start,burst,pull);
+                        fov=42+12*pull;
+                    }else{
+                        eye=spot+facing*Vector3.Lerp(new Vector3(-.9f*side,2.07f,.08f),wakeEye*suhyeonScale,settle);
+                        aim=spot+facing*Vector3.Lerp(new Vector3(0,.18f,0),wakeAim*suhyeonScale,settle);
+                        fov=Lerp(47,39,settle);
                     }
-                    pulse.intensity=3.5f*charge*(1-release)+burst*22;
-                    rays.Begin();
-                    for(int i=0;i<54;i++){
-                        float seed=i*2.39996f,start=seed+u*17;
-                        Vector3 Ring(float t){
-                            float height=Repeat(i*.271f+u*1.41f+t*.19f,1);
-                            float a=start+t*2.1f;
-                            float r=(1.46f-.74f*charge+.13f*Sin(seed*12))*(1+.76f*release);
-                            return center+new Vector3(r*Cos(a),.04f+height*(1.94f-charge*.83f),r*Sin(a));
-                        }
-                        var last=Ring(0);
-                        for(int j=1;j<=13;j++){
-                            float f=j/13f;
-                            var next=Ring(f);
-                            if(Abs(next.y-last.y)<.13f)
-                                rays.Line(last,next,(.009f+.018f*burst)*Sin(PI*f),new Color(.63f+burst,1,.91f,charge*(1-release)));
-                            last=next;
-                        }
-                    }
-                    rays.Submit();
-                    var eye=center+facing*Vector3.Lerp(new Vector3(1.76f,1.82f,-1.4f),new Vector3(.32f,1.26f,-.31f),release);
-                    var aim=center+Vector3.up*Lerp(.77f,.16f,release)+facing*Vector3.forward*.4f*release;
-                    FilmShot(eye,aim,Lerp(59,39,release),.56f*actor.serumPain);
+                    FilmShot(InRoom(eye),aim,fov,.46f*(first+second)+.63f*flash);
                 });
             }finally{
-                rays.Dispose();
-                Destroy(material);
-                Destroy(fx);
+                if(shell)shell.SetVector("_Serum",Vector4.zero);
+                if(actor)actor.serumPain=0;
+                Glow(0);
+                points?.Dispose();
+                Destroy(dust);
+                Destroy(pulse.gameObject);
             }
+            yield return WakeSuhyeon(human,facing,room);
         }
     }
 }

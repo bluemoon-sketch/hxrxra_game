@@ -47,6 +47,12 @@ namespace Ponyeo {
             normal=skin.sharedMaterials;
             haunted=skin.sharedMaterials;
             face=new Material(Resources.Load<Shader>("MirrorGrin"));
+            if(normal.Length>0 && normal[0].shader.name=="Horora/Head"){
+                face.mainTexture=normal[0].mainTexture;
+                face.SetFloat("_Fitted",1);
+                haunted[0]=face;
+                return;
+            }
             face.mainTexture=normal[1].mainTexture;
             face.SetTexture("_FaceMap",normal[1].GetTexture("_FaceMap"));
             face.SetTexture("_ActorLUT",normal[1].GetTexture("_ActorLUT"));

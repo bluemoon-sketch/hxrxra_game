@@ -12,6 +12,7 @@ namespace Ponyeo {
         Rect recallPanel;
         string[] recallChoices;
         TrialSeatPose trialSeat;
+        internal bool AtTrialDesk=>trialSeat!=null;
         bool trialComputerScene;
         RenderTexture trialChartTexture;
         MaterialPropertyBlock priorDisplay;
@@ -87,7 +88,7 @@ namespace Ponyeo {
                 player.Animate("Idle",0);
                 player.flashlight.enabled=true;
                 player.flashlight.intensity=intensity*.28f;
-                trialSeat=new TrialSeatPose(player,seat);
+                trialSeat=new TrialSeatPose(this,seat);
                 yield return Shot(1.45f,u=>{
                     trialSeat.sit=Mathf.SmoothStep(0,1,u/.48f);
                     float push=Mathf.SmoothStep(0,1,u);
@@ -130,10 +131,13 @@ namespace Ponyeo {
         }
 
         sealed class TrialSeatPose {
+            readonly HospitalTour tour;
             readonly Transform root,seat,hips,spine,head;
             readonly HororaTumble.Limb leftLeg,rightLeg,leftArm,rightArm;
             public float sit;
-            public TrialSeatPose(HororaPlayer hero,Transform chair){
+            public TrialSeatPose(HospitalTour owner,Transform chair){
+                tour=owner;
+                var hero=tour.player;
                 root=hero.transform;
                 seat=chair;
                 var rig=hero.visual.GetComponentsInChildren<Transform>();
@@ -153,8 +157,51 @@ namespace Ponyeo {
                 float brace=Mathf.SmoothStep(0,1,2*sit);
                 leftLeg.Reach(root,new Vector3(-.12f,.10f,.32f),new Vector3(-.17f,0,1),brace,true);
                 rightLeg.Reach(root,new Vector3(.12f,.10f,.36f),new Vector3(.17f,0,1),brace,true);
-                leftArm.Reach(root,new Vector3(-.14f,.815f,.43f),new Vector3(-.32f,-1,-.22f),brace);
-                rightArm.Reach(root,new Vector3(.19f,.815f,.43f),new Vector3(.32f,-1,-.22f),brace);
+                PoseHands(sit);
+            }
+
+            void PoseHands(float reach){
+                var hero=tour.player;
+                hero.PoseFreeArm();
+                if(reach<=0)return;
+                // Clear the front lip of the desk before settling on the keyboard and mouse.
+                float arc=4*reach*(1-reach);
+                float open=Mathf.SmoothStep(0,1,reach/.68f);
+                var left=hero.leftPalm;
+                var right=tour.hand;
+                var leftStart=left.rotation;
+                var rightStart=right.rotation;
+                Vector3 Approach(Transform wrist,Vector3 target){
+                    var start=root.InverseTransformPoint(wrist.position);
+                    return Vector3.Lerp(start,target,reach)+new Vector3(0,.185f,-.058f)*arc;
+                }
+                var keys=Approach(left,new Vector3(-.105f,.8355f,.437f));
+                var mouse=Approach(right,new Vector3(.274f,.8295f,.447f));
+                var blend=Mathf.SmoothStep(0,1,reach/.24f);
+                var pole=Vector3.Lerp(Vector3.back,new Vector3(.45f,-1,-.22f),open);
+                leftArm.Reach(root,keys,new Vector3(-pole.x,pole.y,pole.z),blend);
+                rightArm.Reach(root,mouse,pole,blend);
+
+                // The relaxed left hand is a morph. Its finger bones still describe
+                // the torch grip, so use the same palm frame as PoseFreeArm.
+                var along=root.TransformDirection(.16f,.127f,1).normalized;
+                var thumb=Vector3.Cross(root.up,along).normalized;
+                var frame=Quaternion.LookRotation(hero.torchAim.position-hero.torchLens.position,
+                                                  hero.torchLens.position-left.position);
+                var palm=Quaternion.LookRotation(thumb,.060f*along+.027f*Vector3.Cross(along,thumb));
+                left.rotation=Quaternion.Slerp(leftStart,palm*Quaternion.Inverse(frame)*left.rotation,open);
+                hero.AlignLeftWrist(true);
+
+                var fingers=Quaternion.LookRotation((tour.index.position+tour.little.position)*.5f-right.position,
+                                                     tour.index.position-tour.little.position);
+                var rest=Quaternion.LookRotation(root.TransformDirection(.09f,.09f,1),-root.right);
+                right.rotation=Quaternion.Slerp(rightStart,rest*Quaternion.Inverse(fingers)*right.rotation,open);
+                tour.AlignRightWrist(0,open);
+                // Relax the four fingers over the buttons, leaving the thumb alongside.
+                for(int i=0;i<8;i++){
+                    var joint=hero.gripJoints[i];
+                    joint.localRotation=Quaternion.Slerp(joint.localRotation,Quaternion.identity,.6f*open);
+                }
             }
         }
 

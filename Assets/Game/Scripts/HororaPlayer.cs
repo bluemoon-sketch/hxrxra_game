@@ -48,7 +48,21 @@ namespace Ponyeo {
         float turnTime,startYaw,startPitch,goalYaw;
         Quaternion startRotation;
         bool waitForRelease;
+        HororaHead fittedHead;
+        HororaHead.TailDrape tailDrape;
+        internal SkinnedMeshRenderer HeadSkin {get;private set;}
+        void OnDestroy(){
+            if(HeadSkin)foreach(var material in HeadSkin.sharedMaterials)Destroy(material);
+        }
         void Awake(){
+            if(visual && visual.Find("Twins_Body")){
+                fittedHead=Resources.Load<HororaHead>("HororaHead");
+                if(fittedHead){
+                    HeadSkin=fittedHead.Attach(visual,out tailDrape);
+                    InitializeOutfits();
+                    outfit?.WearDefault();
+                }
+            }
             motor=GetComponent<CharacterController>();
             if(tour&&flashlight)ConfigureHospitalBeam(flashlight);
             standingHeight=motor.height;standingCenter=motor.center;
@@ -502,14 +516,22 @@ namespace Ponyeo {
         }
         void LateUpdate(){
             UpdatePose();
-            UpdatePortrait();
+            if(!HeadSkin)UpdatePortrait();
+            // Cutscenes fit the tails after their final head and spine rotations.
+            else if(!tour || !tour.PosesHair)FitTails(0);
+        }
+        internal void DrapeTails(){
+            if(HeadSkin)tailDrape.Hang(transform,tour.AtTrialDesk,outfit?.FlaredSkirt==true);
+        }
+        internal void FitTails(float reading){
+            if(HeadSkin)tailDrape.FitPose(transform,OutfitBody && OutfitBody.sharedMesh==fittedHead.forest,reading);
         }
 
         SkinnedMeshRenderer uniformPortrait, portraitBody;
         Transform portraitHead;
         int profileKey, quarterLeftKey, quarterRightKey;
 
-        // The three outfits share the same head bone, but each has its own mesh.
+        // The outfits share the same head bone, but each has its own mesh.
         void UpdatePortrait(){
             if(!view||!visual)return;
             if(!uniformPortrait){
@@ -528,7 +550,7 @@ namespace Ponyeo {
             }
             if(profileKey<0||quarterLeftKey<0||quarterRightKey<0)return;
 
-            // JawFit's yaw drivers use sin²(2a) and the negative half of cos(2a).
+            // JawFit's yaw drivers use sin짼(2a) and the negative half of cos(2a).
             // Use the eye line as the pivot and fade towards the base pose overhead.
             var eyeLine=portraitHead.position+portraitHead.up*.10f;
             var ray=view.orthographic?-view.transform.forward:(view.transform.position-eyeLine).normalized;
@@ -547,7 +569,7 @@ namespace Ponyeo {
         }
 
         void UpdatePose(){
-            if(!tour||tour.ViewingBoard)return;
+            if(!tour||tour.ViewingBoard||tour.AtTrialDesk)return;
             PlayerSteps();
 #if !HORORA_DEMO
             if(ultimate){

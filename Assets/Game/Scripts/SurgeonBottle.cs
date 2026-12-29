@@ -4,7 +4,9 @@ namespace Ponyeo {
     public sealed partial class WardMonster {
         const float BottleMinRange=6f,SurgeonFarRange=7f;
         bool rushNextAtRange;
+        const float BottleCooldown=10f;
         float nextBottle;
+        bool BottleReady=>Time.time>=nextBottle;
         bool throwingBottle;
         Vector3 vialTarget;
         Transform vial,vialWrist;
@@ -28,15 +30,13 @@ namespace Ponyeo {
         bool TryBottle(Vector3 d,bool overCover=false){
             float distance=d.magnitude;
             bool far=distance>SurgeonFarRange;
-            if(cooldown>0||distance>=PursuitSight||tour.player.hp<=0||
+            if(!BottleReady||cooldown>0||distance>=PursuitSight||tour.player.hp<=0||
                Vector3.Dot(transform.forward,d.normalized)<.94f)return false;
-            if(!overCover&&((far?rushNextAtRange:Time.time<nextBottle)||distance<BottleMinRange||
+            if(!overCover&&((far&&rushNextAtRange)||distance<BottleMinRange||
                !Clear(tour.player.transform.position,.73f)))return false;
             // Commit to the distant spot even if the player rushes in during wind-up.
             vialTarget=tour.player.transform.position;
             transform.rotation=Quaternion.LookRotation(d);
-            nextBottle=Time.time+9;
-            rushNextAtRange=true;
             attackTime=0;
             contact=false;
             surgeonChain=null;
@@ -76,6 +76,8 @@ namespace Ponyeo {
             vial.position=vialWrist.TransformPoint(.063f,-.165f,.093f)-vial.up*.129f;
             if(attackTime<.81f)return;
             SurgeonBottle.Launch(tour,vial,vialTarget);
+            nextBottle=Time.time+BottleCooldown;
+            rushNextAtRange=true;
             vial=null;contact=true;
             SurgeonCue("Laugh");
         }

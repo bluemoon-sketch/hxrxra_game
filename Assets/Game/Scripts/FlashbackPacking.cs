@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class HospitalTour {
-        enum HomeTarget { None=-1, Cutters, Bar, Torch, Cheese, Display, Fridge, Door, Mochi, Computer, Mirror }
+        enum HomeTarget { None=-1, Cutters, Bar, Torch, Cheese, Display, Fridge, Door, Mochi, Computer, Mirror, Wardrobe }
         readonly Renderer[] supplies=new Renderer[4];
         Renderer wallDisplay;
         Component roomSelection;
@@ -33,23 +33,26 @@ namespace Ponyeo {
                 model.SetPropertyBlock(null);
                 return model;
             }
-            var front=Quaternion.Euler(0,-90,0);
-            supplies[0]=Display(player.cutters.GetComponentInChildren<MeshRenderer>(true),new Vector3(-1.912f,1.08f,.12f),front);
-            supplies[1]=Display(player.crowbar.GetComponentInChildren<MeshRenderer>(true),new Vector3(-1.912f,.95f,-.42f),front);
+            var rack=room.Rack;
+            Vector3 Hook(float x,float height)=>bedroom.InverseTransformPoint(rack.TransformPoint(x,height,-.05f));
+            var front=rack.localRotation;
+            supplies[0]=Display(player.cutters.GetComponentInChildren<MeshRenderer>(true),Hook(.27f,.21f),front);
+            supplies[1]=Display(player.crowbar.GetComponentInChildren<MeshRenderer>(true),Hook(-.27f,.08f),front);
             supplies[2]=Display(player.torchParts[0],room.Torch+new Vector3(-.08f,.026f,0),Quaternion.Euler(0,12,-90));
             var wedge=Resources.Load<GameObject>("Cheese/Wedge").GetComponentInChildren<MeshRenderer>();
-            supplies[3]=Display(wedge,room.Cheese,Quaternion.Euler(0,-22,0));
+            supplies[3]=Display(wedge,room.Cheese,FlashbackRoom.CoolerRotation*Quaternion.Euler(0,68,0));
             var cheese=new Material(supplies[2].sharedMaterial);
             cheese.SetTexture("_BaseMap",Resources.Load<Texture2D>("Cheese/Gold"));
             supplies[3].sharedMaterial=cheese;
             var prop=Instantiate(Resources.Load<GameObject>("Flashback/DisplayMachete"),bedroom,false);
-            prop.transform.localPosition=new Vector3(-1.913f,1.302f,-.15f);
+            prop.transform.localPosition=Hook(0,.432f);
+            prop.transform.localRotation=front*Quaternion.Euler(0,90,0)*prop.transform.localRotation;
             wallDisplay=prop.GetComponentInChildren<MeshRenderer>();
             var finish=new Material(supplies[1].sharedMaterial);
             finish.SetTexture("_BaseMap",Resources.Load<Texture2D>("Flashback/DisplayFinish"));
             wallDisplay.sharedMaterial=finish;
             foreach(var model in new[]{supplies[0],supplies[1]})
-                PickupSparkle(model.transform,model.bounds.center+Vector3.right*.05f);
+                PickupSparkle(model.transform,model.bounds.center-rack.forward*.05f);
             PickupSparkle(supplies[2].transform,supplies[2].bounds.center);
             cheeseGlint=PickupSparkle(supplies[3].transform,supplies[3].bounds.center,false);
         }
@@ -78,16 +81,20 @@ namespace Ponyeo {
             }
             Candidate(HomeTarget.Display,wallDisplay.bounds.center,1.17f);
             Candidate(HomeTarget.Mochi,room.Mochi,1.45f);
-            // Stay on the mirror side of the fridge and its open door.
+            // Face the doors from the aisle, outside the cooler's swing.
+            var atCloset=room.Wardrobe.InverseTransformPoint(pos);
+            if(player.OutfitCount>1&&Mathf.Abs(atCloset.x)<.72f&&atCloset.z<0&&Vector3.Dot(facing,room.Wardrobe.forward)>.54f)
+                Candidate(HomeTarget.Wardrobe,room.Wardrobe.TransformPoint(0,1.05f,-.286f),1.18f);
             var atMirror=room.Mirror.InverseTransformPoint(pos);
-            if(Mathf.Abs(atMirror.x)<.34f&&atMirror.z<0&&facing.x>.55f)
+            if(Mathf.Abs(atMirror.x)<.45f&&atMirror.z<0&&Vector3.Dot(facing,room.Mirror.forward)>.55f)
                 Candidate(HomeTarget.Mirror,room.Mirror.position+Vector3.up*1.13f,1.19f);
             if(HasSlot(0)){
-                float x=Mathf.Clamp(bedroom.InverseTransformPoint(pos).x,-1.22f,.12f);
-                Candidate(HomeTarget.Computer,bedroom.TransformPoint(x,1.12f,1.4f),1.45f);
+                var monitor=room.MonitorPoint(bedroom.InverseTransformPoint(pos).x);
+                Candidate(HomeTarget.Computer,bedroom.TransformPoint(monitor),1.45f);
             }
-            if(!fridgeOpen&&supplies[3].gameObject.activeSelf)
-                Candidate(HomeTarget.Fridge,bedroom.TransformPoint(1.25f,.76f,-.94f),1.18f);
+            var handle=bedroom.TransformPoint(room.CoolerPoint(0,.76f,.38f));
+            if(!fridgeOpen&&supplies[3].gameObject.activeSelf&&room.InFrontOfCooler(bedroom.InverseTransformPoint(pos)))
+                Candidate(HomeTarget.Fridge,handle,1.18f);
             if(ready)Candidate(HomeTarget.Door,bedroom.TransformPoint(.1f,1.12f,-1.96f),1.28f);
             return result;
         }
@@ -117,6 +124,7 @@ namespace Ponyeo {
                     HomeTarget.Mochi=>room.MochiSkin,
                     HomeTarget.Computer=>room.Computer,
                     HomeTarget.Mirror=>room.MirrorFrame,
+                    HomeTarget.Wardrobe=>room.WardrobeFront,
                     _=>null
                 };
                 roomPrompt=target switch{
@@ -125,6 +133,7 @@ namespace Ponyeo {
                     HomeTarget.Mochi=>PromptAction.Pet,
                     HomeTarget.Computer=>PromptAction.Broadcast,
                     HomeTarget.Mirror=>PromptAction.Pose,
+                    HomeTarget.Wardrobe=>PromptAction.Dress,
                     HomeTarget.Door or HomeTarget.Fridge=>PromptAction.Open,
                     _=>PromptAction.Pickup
                 };
@@ -139,13 +148,14 @@ namespace Ponyeo {
                     player.PlaceCamera(1);
                     continue;
                 }
-                if(target is HomeTarget.Mochi or HomeTarget.Mirror){
+                if(target is HomeTarget.Mochi or HomeTarget.Mirror or HomeTarget.Wardrobe){
                     int tool=player.Tool;
                     bool torch=player.TorchEquipped,lit=player.lightOn;
                     float lens=player.view.fieldOfView;
                     StowRoomEquipment();
                     player.SetPlayerVisible(true);
                     if(target==HomeTarget.Mirror)yield return PoseAtMirror();
+                    else if(target==HomeTarget.Wardrobe)yield return ChooseOutfit();
                     else yield return PetMochi();
                     player.view.fieldOfView=lens;
                     if(tool!=0)player.ToggleEquipment(tool);
@@ -179,6 +189,76 @@ namespace Ponyeo {
                 player.PlaceCamera(1);
             }
         }
+        bool choosingOutfit,acceptOutfit;
+        int wardrobeStep;
+        IEnumerator ChooseOutfit(){
+            var body=player.transform;
+            var start=body.position;
+            var turn=body.rotation;
+            var stop=room.Wardrobe.position-room.Wardrobe.forward*.94f;
+            stop.y=start.y;
+            var eye=bedroom.InverseTransformPoint(room.Wardrobe.TransformPoint(-.76f,1.17f,-2.76f));
+            var look=bedroom.InverseTransformPoint(stop)+Vector3.up*.82f;
+            var face=Quaternion.LookRotation(Vector3.ProjectOnPlane(eye-look,Vector3.up));
+            float distance=Vector3.Distance(start,stop);
+            if(distance>.14f)player.Animate("Walk",.1f);
+            yield return Shot(Mathf.Max(.32f,distance/1.65f),u=>{
+                float t=Mathf.SmoothStep(0,1,u);
+                body.SetPositionAndRotation(Vector3.Lerp(start,stop,t),Quaternion.Slerp(turn,face,t));
+                RoomCamera(eye,look,59);
+            });
+            player.Animate("Idle",.13f);
+            int original=player.OutfitIndex;
+            var cursor=Cursor.lockState;
+            bool visible=Cursor.visible;
+            Cursor.lockState=CursorLockMode.None;
+            Cursor.visible=true;
+            choosingOutfit=true;
+            acceptOutfit=false;
+            wardrobeStep=0;
+            try{
+                while(true){
+                    yield return null;
+                    var k=Keyboard.current;
+                    if(paused||!ReadControls||Time.frameCount==resumeFrame)continue;
+                    if(k?.escapeKey.wasPressedThisFrame==true||Mouse.current?.rightButton.wasPressedThisFrame==true)break;
+                    if(acceptOutfit||(k!=null&&Down(Key.E))){
+                        acceptOutfit=true;
+                        break;
+                    }
+                    if(k!=null){
+                        if(Down(Key.A)||k.leftArrowKey.wasPressedThisFrame)wardrobeStep=-1;
+                        if(Down(Key.D)||k.rightArrowKey.wasPressedThisFrame)wardrobeStep=1;
+                    }
+                    if(wardrobeStep!=0)player.SelectOutfit(player.OutfitIndex+wardrobeStep);
+                    wardrobeStep=0;
+                }
+            }finally{
+                choosingOutfit=false;
+                Cursor.lockState=cursor;
+                Cursor.visible=visible;
+                if(player&&!acceptOutfit)player.SelectOutfit(original);
+            }
+            body.rotation=turn;
+        }
+
+        void DrawWardrobe(){
+            PreparePauseArt();
+            void Arrow(float x,int step){
+                DrawControlKey(x+17,646,step<0?"←":"→");
+                if(GUI.Button(new Rect(x-26,620,52,52),GUIContent.none,GUIStyle.none))wardrobeStep=step;
+            }
+            Arrow(466,-1);
+            Arrow(814,1);
+            int count=player.OutfitCount;
+            for(int i=0;i<count;i++){
+                float x=640+(i-(count-1)*.5f)*24;
+                SafeRect(new Rect(x-8,593,16,3),i==player.OutfitIndex?Color.white:new Color(1,1,1,.32f));
+            }
+            if(DrawActionButton("선택"))acceptOutfit=true;
+            DrawActionButton("취소",escape:true);
+        }
+
         enum MirrorPose { Peace, Wave }
         MirrorPose mirrorPose;
         float mirrorPoseTime=-1;
@@ -324,14 +404,14 @@ namespace Ponyeo {
             // Give the hinged leaf space before pulling it towards the camera.
             var body=player.transform;
             var from=body.position;
-            var stop=bedroom.TransformPoint(.59f,.012f,-.51f);
+            var stop=bedroom.TransformPoint(room.CoolerPoint(.014f,.012f,1.08f));
             var turn=body.rotation;
             player.Animate("Walk",.1f);
             yield return Shot(.48f,u=>{
                 float k=Mathf.SmoothStep(0,1,u);
                 body.position=Vector3.Lerp(from,stop,k);
-                body.rotation=Quaternion.Slerp(turn,Quaternion.Euler(0,112,0),k);
-                RoomCamera(new Vector3(.26f,1.28f,-.18f),new Vector3(1.32f,.54f,-.94f),54);
+                body.rotation=Quaternion.Slerp(turn,bedroom.rotation*FlashbackRoom.CoolerRotation*Quaternion.Euler(0,180,0),k);
+                RoomCamera(room.CoolerPoint(.284f,1.29f,.69f),room.CoolerPoint(0,.54f,.31f),65);
             });
             player.Animate("Crouch",.14f);
             RoomSound("Doors/LockerOpen",.28f);
@@ -341,7 +421,7 @@ namespace Ponyeo {
                 grabbing=Mathf.SmoothStep(0,1,u*4)*Mathf.SmoothStep(0,1,(1-u)*3);
             });
             player.Animate("Idle",.2f);
-            player.yaw=112;player.pitch=29;
+            player.yaw=body.eulerAngles.y;player.pitch=29;
             fridgeOpen=true;
             cheeseGlint.SetActive(true);
         }

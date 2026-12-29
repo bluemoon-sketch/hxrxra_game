@@ -23,6 +23,7 @@ Shader "Hidden/Horora/WardSkin" {
         HLSLINCLUDE
         #include "WardClip.hlsl"
         #include "OxygenBurn.hlsl"
+        #include "Suhyeon/Serum.hlsl"
         ENDHLSL
         Pass {
             Tags {"LightMode"="UniversalForwardOnly"}
@@ -51,6 +52,7 @@ Shader "Hidden/Horora/WardSkin" {
             #endif
             float4 _WardHit;
             float4 _DrainPulse;
+            float _SurgeonEyeGain;
             float _PetalEyes;
             float4x4 _PetalHead;
 
@@ -154,6 +156,8 @@ Shader "Hidden/Horora/WardSkin" {
             half4 SkinFragment(Varyings i):SV_Target {
             #endif
                 WardClip(i.positionWS);
+                float peel=1;
+                [branch] if(_Serum.w>0)peel=SerumEdge(i.positionWS);
                 float edge=1;
                 if(_BurnAge>0)edge=BurnMask(TransformWorldToObject(i.positionWS));
                 SurfaceData skin;
@@ -192,7 +196,7 @@ Shader "Hidden/Horora/WardSkin" {
                 #elif defined(_SURGEON_DETAIL)
                     [branch] if(i.uv.x>=11 && i.uv.x<14)
                         lit=SurgeonSteel(lit,bind,i.uv,data.normalWS,data.viewDirectionWS);
-                    lit+=SurgeonEyes(bind);
+                    lit+=SurgeonEyes(bind)*(1+_SurgeonEyeGain);
                 #endif
                 lit*=CostumeGradient(i.positionWS.y-GetObjectToWorldMatrix()._m13);
                 #if defined(_CRAWLER_DETAIL)
@@ -249,6 +253,7 @@ Shader "Hidden/Horora/WardSkin" {
                     color.rgb+=soot*half3(.018,.009,.006)*fleck;
                     color.rgb+=heat*(.18+fleck)*lerp(half3(.48,.042,.004),half3(2.8,.82,.12),heat*heat);
                 }
+                [branch] if(_Serum.w>0)color.rgb=SerumSkin(i.positionWS-_Serum.xyz,peel,facing,color.rgb);
                 return color;
             }
             ENDHLSL
@@ -271,6 +276,7 @@ Shader "Hidden/Horora/WardSkin" {
             }
             half4 SkinNormals(Varyings input, float3 world:TEXCOORD6):SV_Target {
                 WardClip(world);
+                [branch] if(_Serum.w>0)SerumEdge(world);
                 if(_BurnAge>0)BurnMask(TransformWorldToObject(world));
                 half4 normal;
                 DepthNormalsFragment(input,normal);
@@ -294,7 +300,7 @@ Shader "Hidden/Horora/WardSkin" {
                 v.ws=TransformObjectToWorld(a.positionOS.xyz);
                 return v;
             }
-            half4 Mask(ShadowData i):SV_Target {WardClip(i.ws);if(_BurnAge>0)BurnMask(TransformWorldToObject(i.ws));return 0;}
+            half4 Mask(ShadowData i):SV_Target {WardClip(i.ws);if(_Serum.w>0)SerumEdge(i.ws);if(_BurnAge>0)BurnMask(TransformWorldToObject(i.ws));return 0;}
             ENDHLSL
         }
         Pass {
@@ -312,7 +318,7 @@ Shader "Hidden/Horora/WardSkin" {
                 v.cs=TransformWorldToHClip(v.ws);
                 return v;
             }
-            float DepthFrag(DepthData i):SV_Target {WardClip(i.ws);if(_BurnAge>0)BurnMask(TransformWorldToObject(i.ws));return i.cs.z;}
+            float DepthFrag(DepthData i):SV_Target {WardClip(i.ws);if(_Serum.w>0)SerumEdge(i.ws);if(_BurnAge>0)BurnMask(TransformWorldToObject(i.ws));return i.cs.z;}
             ENDHLSL
         }
     }

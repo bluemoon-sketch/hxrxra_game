@@ -124,9 +124,10 @@ namespace Ponyeo {
             // Clear the folded raincoat on the way down, keeping the pickup point fixed.
             var path=Vector3.up*.12f;
             if(player.InRaincoat)path+=body.right*.105f;
+            if(player.InGhostPunk)path+=body.TransformDirection(.18f,0,.11f);
             PoseRightArm(Vector3.Lerp(hand.position,grip+offset,pawnReach)+path*arc,
                 Quaternion.Slerp(hand.rotation,palm*Quaternion.Inverse(basis)*hand.rotation,pawnReach),
-                body.TransformDirection(.85f,-.35f,-.7f));
+                body.TransformDirection(player.InGhostPunk?new Vector3(1,-.1f,.15f):new Vector3(.85f,-.35f,-.7f)));
             AlignRightWrist(arc,pawnReach);
             for(int i=0;i<player.gripJoints.Length;i++){
                 var finger=player.gripJoints[i];
@@ -451,7 +452,7 @@ namespace Ponyeo {
                 }
                 ReleaseSujinFx();
                 player.SetPlayerVisible(true);
-                tumble=new HororaTumble(player,holdingTool:player.Tool!=0);
+                tumble=new HororaTumble(player,holdingTool:player.Tool!=0,sujin:true);
                 bool landed=false;
                 for(float t=0;t<3.17f;t+=Time.deltaTime){
                     tumbleTime=t;

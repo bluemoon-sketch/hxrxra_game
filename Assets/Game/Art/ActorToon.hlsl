@@ -1,6 +1,26 @@
 #ifndef HORORA_ACTOR_TOON_INCLUDED
 #define HORORA_ACTOR_TOON_INCLUDED
 
+// Match the two independently skinned neck surfaces in both room palettes.
+half3 HororaNeck(half cool) {
+    return lerp(half3(.948,.557,.551),half3(.715,.397,.446),cool);
+}
+
+half3 FittedHeadColor(half3 albedo, float3 rest, half cool) {
+    // Lift the baked maroon shadows in the ears, retaining the inner folds.
+    float h=rest.y-1.432;
+    float3 p=float3(abs(rest.x)-.102-.38*h,h,rest.z-.009)/float3(.029,.040,.023);
+    half ear=1-smoothstep(.52,1.06,dot(p,p));
+    ear*=(1-smoothstep(.52,.83,albedo.r))*(1-smoothstep(.09,.16,albedo.b-albedo.g));
+    half tone=saturate(albedo.g*2+albedo.r*.65);
+    albedo=lerp(albedo,lerp(half3(.50,.115,.14),half3(1,.59,.55),tone),ear*.9);
+    // Stop below the jaw and inside both long cheek locks.
+    float neck=(1-smoothstep(1.329,1.347,rest.y))*(1-smoothstep(.036,.043,length(rest.xz)));
+    float side=(1-smoothstep(.013,.021,abs(rest.z-.003)))*(1-smoothstep(.032,.037,abs(rest.x)));
+    neck=max(neck,side*(1-smoothstep(1.348,1.364,rest.y)));
+    return lerp(albedo,HororaNeck(cool),neck);
+}
+
 // A portrait key stays above camera left even in rooms without a sun.
 half3 PortraitKey() {
     return TransformViewToWorldDir(half3(-.55, .61, .57), true);

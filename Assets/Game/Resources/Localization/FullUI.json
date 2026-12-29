@@ -1225,6 +1225,18 @@
    "zhHant": "放置"
   },
   {
+   "id": "view.hospitalDoor.dress",
+   "ko": "갈아입기",
+   "en": "Change clothes",
+   "fr": "Se changer",
+   "it": "Cambiati",
+   "de": "Umziehen",
+   "esES": "Cambiarse",
+   "ja": "着替える",
+   "zhHans": "换衣服",
+   "zhHant": "換衣服"
+  },
+  {
    "id": "view.hospitalDoor.pose",
    "ko": "포즈잡기",
    "en": "Pose",

@@ -210,9 +210,9 @@ namespace Ponyeo {
             var left=new HororaTumble.Limb(player.leftShoulder,player.leftElbow,player.leftPalm);
             left.Reach(root,new Vector3(-.08f+.14f*turn,1.22f+.15f*hit-.24f*brace,.33f-.12f*hit+.1f*brace),
                 new Vector3(-1,-.55f,.24f),w,true);
-            var wrist=root.TransformPoint(.32f+.08f*hit,.82f+.1f*hit+.27f*brace,-.13f-.1f*hit+.34f*brace);
-            PoseRightArm(Vector3.Lerp(hand.position,wrist,w),hand.rotation,root.TransformDirection(1,-.42f,-.32f));
-            float angle=(-121-21*hit+167*ambushBrace)*Deg2Rad;
+            var wrist=root.TransformPoint(.32f+.04f*hit,.82f-.018f*hit+.27f*brace,-.07f-.045f*hit+.28f*brace);
+            PoseRightArm(Vector3.Lerp(hand.position,wrist,w),hand.rotation,root.TransformDirection(.84f,-.62f,-.76f));
+            float angle=(-110-10*hit+156*ambushBrace)*Deg2Rad;
             DirectBar(new Vector3(.24f,Sin(angle),Cos(angle)),w);
         }
 

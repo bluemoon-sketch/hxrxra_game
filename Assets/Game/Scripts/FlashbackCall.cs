@@ -74,8 +74,8 @@ namespace Ponyeo {
             mobileLift=0;
             yield return Shot(1.75f,u=>{
                 blackout=1-Mathf.SmoothStep(0,1,u*2);
-                RoomCamera(Vector3.Lerp(new Vector3(1.30f,1.69f,-1.71f),new Vector3(.86f,1.56f,-1.36f),u),
-                    new Vector3(-.20f,1.20f,.32f),57-8*u);
+                RoomCamera(Vector3.Lerp(new Vector3(1.10f,1.69f,-1.285f),new Vector3(.83f,1.56f,-1.12f),u),
+                    new Vector3(-.20f,1.20f,.32f),65-9*u);
             });
             mobile.Ring();
             mobileAudio.clip=Resources.Load<AudioClip>("Flashback/MobileRing");
@@ -147,6 +147,7 @@ namespace Ponyeo {
             // Angle the head slightly toward the handset in the left hand.
             head.rotation=Quaternion.AngleAxis(-2.8f*mobileLift,body.up)
                          *Quaternion.AngleAxis(13*mobileLift,body.right)*head.rotation;
+            player.FitTails(mobileLift);
             // Match the MobileGrip shape in handset space. The lens markers
             // give a stable palm frame even when the torch prop is disabled.
             var basisInHand=Quaternion.LookRotation(player.torchAim.position-player.torchLens.position,

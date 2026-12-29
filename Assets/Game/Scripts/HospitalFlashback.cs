@@ -24,6 +24,8 @@ namespace Ponyeo {
                     HospitalHud.Label(uiBounds,timeCard,cardStyle);
                 }
                 GUI.color=Color.white;
+            }else if(choosingOutfit){
+                DrawWardrobe();
             }else if(exploring){
                 DrawSelectionOutline();
                 player.DrawToolbelt(style,uiBounds);

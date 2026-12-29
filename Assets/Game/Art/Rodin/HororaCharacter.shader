@@ -44,6 +44,46 @@ Shader "Horora/Character" {
                 + .014*smoothstep(.30,.43,t)*(1-smoothstep(.44,.53,t));
         }
 
+        // Fit the visible cheek layers along the two axes of the portrait.
+        // Atlas 7 touches the lashes, 6 sweeps along the cheek and 8 covers the ear.
+        // t is the distance down a lock. Width runs from its face edge to the back.
+        float3 CheekLayers(float tile, float t, float width, float quarter, float profile) {
+            float body = smoothstep(.16,.65,t);
+            float tip = smoothstep(.70,.98,t);
+            float wave = body-tip;
+            float back = width*body*(1-smoothstep(.73,.95,t));
+            float lower = smoothstep(.61,.78,t)*(1-smoothstep(.78,.963,t));
+            float crown = smoothstep(.15,.52,t)*(1-smoothstep(.54,.82,t));
+
+            // Each pair is a displacement in metres at 45 and 90 degrees.
+            // Normalise only their overlap so that both still fade to zero in front.
+            float2 arc, drop;
+            float depth;
+            if (tile < 7) {
+                arc.x = -.012*wave+.001*body-.015*back+.004*lower;
+                arc.y = .003*wave-.007*smoothstep(.78,.98,t)+.019*crown-.016*back-.005*lower*(1-width);
+                drop = float2(.0025,.010);
+                depth = .024*body-.008*quarter*crown;
+            } else if (tile < 8) {
+                arc.x = .0025*body-.014*back+.001*crown;
+                arc.y = .015*wave+.003*body+.023*crown-.011*back
+                    +.004*smoothstep(.28,.46,t)*(1-smoothstep(.47,.66,t));
+                drop = float2(-.001,.0065);
+                depth = .030*body-.013*quarter*crown;
+            } else {
+                float bend = smoothstep(.69,.84,t)*(1-smoothstep(.84,.978,t));
+                float curl = smoothstep(.765,.885,t)*(1-smoothstep(.885,.98,t));
+                arc.x = -.028*wave+.005*tip+.001*back-.009*lower*(1-width)+.019*crown*width
+                    +.002*curl-.004*bend;
+                arc.y = -.010*wave-.012*tip-.005*back-.006*lower*(1-width)+.002*curl-.003*bend;
+                drop = float2(-.0095,.011);
+                depth = .017*body+.014*smoothstep(.79,.97,t);
+            }
+            float2 turn = float2(quarter,profile)/max(1,quarter+profile);
+            float release = lerp(smoothstep(.32,.56,t),1,profile);
+            return release*float3(dot(turn,arc),dot(turn,drop)*body,depth*saturate(quarter+profile));
+        }
+
         // Silhouette corrections for the five painted views. Evaluate independently
         // per camera (including mirrors). Only marked hair vertices move.
         float3 StyleHair(float3 p,float3 flow,float2 edgeData,out float2 glint) {
@@ -260,6 +300,42 @@ Shader "Horora/Character" {
                     offset.x += side*shift;
                     offset.y -= shift;
                 }
+                // Keep the temple fringe in front of the forehead as the view turns.
+                // Overlap the upper sections but release the ends above the lashes.
+                if (side*dir.x>0 && flow.y<3) {
+                    float2 toward = float2(dir.x,forward);
+                    float2 outward = float2(side*forward,-abs(dir.x));
+                    if (flow.y>=2 && flow.x>=6 && flow.x<9) {
+                        float width = saturate((flow.z-.013)/.974);
+                        float3 layer = CheekLayers(flow.x,t,width,quarter,profile);
+                        offset += outward*layer.x+float2(dir.x,forward)*layer.z;
+                        drop += layer.y;
+                        glint.y = saturate(quarter+profile);
+                    } else if (flow.y>=2 && flow.x>=5 && flow.x<6) {
+                        // Leave a separate taper visible behind the ear.
+                        float fold = smoothstep(.49,.95,t);
+                        float root = smoothstep(.28,.425,t)*(1-smoothstep(.46,.60,t));
+                        offset += .004*root*saturate(quarter+profile)*float2(dir.x,forward);
+                        offset += outward*.005*quarter*fold;
+                        drop += (.011*profile+.001*quarter)*fold;
+                        offset.y -= .009*profile*smoothstep(.40,.48,t)*(1-smoothstep(.51,.79,t));
+                    } else if (flow.y<2 && flow.x>=1 && flow.x<2) {
+                        float arc = smoothstep(.25,.72,t);
+                        float curl = smoothstep(.76,.99,t);
+                        offset += outward*profile*(.032*arc-.012*curl);
+                        offset += toward*profile*.025*arc;
+                    } else if (flow.y<2 && flow.x>=3 && flow.x<4) {
+                        float bow = smoothstep(.16,.64,t);
+                        float edge = (1-flow.z)*(1-smoothstep(.55,.94,t));
+                        offset += outward*profile*(.029-.047*edge-.013*smoothstep(.63,.98,t))*bow;
+                        offset += toward*profile*.044*bow;
+                    } else if (flow.y<2 && flow.x>=2 && flow.x<3) {
+                        float sweep = smoothstep(.23,.63,t);
+                        offset.y -= profile*.015*sweep;
+                        offset += toward*(.018*quarter+.007*profile)*sweep;
+                        offset -= outward*.002*quarter*sweep;
+                    }
+                }
                 // Roll the two high arcs outwards around the part.
                 if (flow.x>11 && flow.x<12 && flow.y<3) {
                     float arc = smoothstep(.04,.98,t);
@@ -320,9 +396,12 @@ Shader "Horora/Character" {
                 float2 strandUV : TEXCOORD6;
                 float4 roseUV : TEXCOORD7;
                 float4 flow : TEXCOORD8;
+                half neckJoin : TEXCOORD9;
             };
-            CharacterData CharacterVertex(float3 p:POSITION, float3 normal:NORMAL, float2 uv:TEXCOORD0, float2 strandUV:TEXCOORD1, float2 roseUV:TEXCOORD2, float2 edge:TEXCOORD3, half4 paint:COLOR) {
+            CharacterData CharacterVertex(float3 p:POSITION, float3 normal:NORMAL, float2 uv:TEXCOORD0, float2 strandUV:TEXCOORD1, float2 roseUV:TEXCOORD2, float3 edgeData:TEXCOORD3, half4 paint:COLOR) {
                 CharacterData o;
+                float2 edge=edgeData.xy;
+                o.neckJoin=edgeData.z;
                 float3 flow = HairFlow(roseUV, edge);
                 float2 glint;
                 o.world = TransformObjectToWorld(StyleHair(p,flow,edge,glint));
@@ -609,6 +688,17 @@ Shader "Horora/Character" {
                             +.15h*smoothstep(.71h,.96h,u));
                         value += strength*(.13h*exp2(-.7*(split+1.65)*(split+1.65))
                             -.195h*exp2(-split*split)-.092h*exp2(-.055*(split-2.35)*(split-2.35)));
+
+                        // Soften the outline while retaining the painted split above the ear.
+                        half lower = flow.w*smoothstep(.22,.65,t);
+                        half rimLight = 1-smoothstep(.08h,.32h,min(u,1-u));
+                        stroke *= 1-.77h*lower;
+                        value += lower*(.049h-.108h*rimLight);
+                        if (flow.x>=8) {
+                            float seam = (u-.68+.19*smoothstep(.54,.92,t))*16;
+                            value -= lower*(.17h*(1-smoothstep(.25,.53,u))+.175h*exp2(-seam*seam));
+                            value += lower*.117h*exp2(-.46*(seam-1.8)*(seam-1.8));
+                        }
                     }
                     if (flow.y>=1 && flow.y<2) {
                         float u = frac(uv.x*4);
@@ -1061,6 +1151,9 @@ Shader "Horora/Character" {
                         #endif
                     #endif
                     color *= ao;
+                #endif
+                #if !defined(_PONYEO) && !defined(_GARMENT) && !defined(_TAILOR) && !defined(_PORTRAIT)
+                    color=lerp(color,HororaNeck(cool)*PortraitExposure(_BaseColor.rgb),saturate(i.neckJoin));
                 #endif
                 half fog = InitializeInputDataFog(float4(i.world,1), i.fog);
                 return half4(MixFog(color,fog),1);

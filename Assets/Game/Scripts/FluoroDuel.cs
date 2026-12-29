@@ -397,8 +397,7 @@ namespace Ponyeo {
                 if(On(.095f))FilmSound("WardAudio/SpiderRake",.33f);
                 if(On(evaded))FilmSound("WardAudio/SpiderLand",.36f);
                 if(On(slam)){
-                    FilmSound("WardAudio/CrawlerImpact",.72f);
-                    FilmSound("Foley/CastTileBreak",.52f);
+                    FilmSound("Foley/FilmSpiderFloorSlam",.84f);
                     rig.ThrowDust(strike);
                 }
                 filmSwing=t-miss;

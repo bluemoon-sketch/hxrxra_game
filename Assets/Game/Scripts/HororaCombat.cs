@@ -277,6 +277,17 @@ namespace Ponyeo {
             Vector3 straight=Vector3.RotateTowards(lifted,up,9*Mathf.Deg2Rad,0);
             leftPalm.rotation=Quaternion.LookRotation(straight,transform.forward)
                 *Quaternion.Inverse(Quaternion.LookRotation(axis,barrel))*leftPalm.rotation;
+            if(InGhostPunk&&webGrip<=0){
+                // Open the bend from the shoulder. Leave the forearm and
+                // flashlight orientation intact for camera convergence.
+                var upper=leftElbow.position-shoulder;
+                float fold=Vector3.Angle(upper,lifted);
+                if(fold>110){
+                    var rest=leftElbow.rotation;
+                    leftShoulder.rotation=Quaternion.AngleAxis(fold-110,Vector3.Cross(upper,lifted))*leftShoulder.rotation;
+                    leftElbow.rotation=rest;
+                }
+            }
             AlignLeftWrist();
             if(webGrip>0){
                 // The web pulls the torch arm down against the hip, clear of the bite.
@@ -341,8 +352,14 @@ namespace Ponyeo {
         internal Vector3 FitToolToHand()=>FitToolToHand(Tool);
         internal Vector3 FitToolToHand(int slot){
             // The charged cutter already aligns the grip while sampling ArcDown.
-            if(slot!=0&&tour&&!CutterStride)
-                tour.EaseRightWrist(MobileUltimate||System.Array.IndexOf(arcs,locomotion)>=0);
+            if(slot!=0&&tour&&!CutterStride){
+                bool swing=System.Array.IndexOf(arcs,locomotion)>=0;
+                if(InGhostPunk&&swing&&(!tour.InSequence||MobileUltimate))outfit.ClearSwing();
+                tour.EaseRightWrist(MobileUltimate||swing);
+            }
+            return PlaceToolAtGrip(slot);
+        }
+        Vector3 PlaceToolAtGrip(int slot){
             Vector3 grip=(knuckle.position+pinky.position)*.5f;
             if(slot!=0){
                 for(int i=0;i<gripJoints.Length;i++)gripJoints[i].localRotation=closedGrip[i];

@@ -222,7 +222,7 @@ namespace Ponyeo {
             return !escape&&GUI.Button(button,GUIContent.none,GUIStyle.none);
         }
         // Interaction prompts take only the action. Never reveal the target before inspection.
-        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pet, Broadcast, Pose, UseItem, UseFuse, Use, Move, Place, Push, Record, Choose, LookUnder }
+        enum PromptAction { Inspect, Hide, Exit, Open, Close, Locked, Blocked, Pickup, Pet, Broadcast, Pose, Dress, UseItem, UseFuse, Use, Move, Place, Push, Record, Choose, LookUnder }
         void KeyPrompt(PromptAction action,float centerY=546f){
             string label=action switch{
                 PromptAction.Push=>"밀기",
@@ -239,6 +239,7 @@ namespace Ponyeo {
                 PromptAction.Pet=>"쓰다듬기",
                 PromptAction.Broadcast=>"방송하기",
                 PromptAction.Pose=>"포즈잡기",
+                PromptAction.Dress=>"갈아입기",
                 PromptAction.Hide=>"숨기",
                 PromptAction.Exit=>"나가기",
                 PromptAction.Open=>"열기",
