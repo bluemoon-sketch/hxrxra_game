@@ -10,12 +10,14 @@ namespace Ponyeo {
             readonly SkinnedMeshRenderer[] choices;
             public int Selected {get;private set;}
             public int Count=>choices.Length;
-            readonly SkinnedMeshRenderer uniform,detective,raincoat,trim,casualHands,ghostPunk,track;
+            readonly SkinnedMeshRenderer uniform,detective,raincoat,trim,casualHands,ghostPunk,track,sunday,autumn;
             readonly MaterialPropertyBlock properties=new MaterialPropertyBlock();
             readonly int gripCount;
             readonly Transform leftElbow,rightElbow,root;
             readonly int liftL,liftR,stepL,stepR,strideL,strideR,rainFoldL,rainFoldR,rainLap,kneeFoldL,kneeFoldR;
             readonly Transform hipL,hipR,kneeL,kneeR;
+            readonly int trackFoldL,trackFoldR,trackHipL,trackHipR,trackKick,trackSeat;
+            readonly int drapeL,drapeR,lapFoldL,lapFoldR,strideFoldL,strideFoldR,braceContour;
 
             readonly Transform chest,hips,wristL,wristR,headJoint;
             readonly Vector3 headRest;
@@ -248,6 +250,10 @@ namespace Ponyeo {
             readonly Vector3[] axes=new Vector3[Panels],radial=new Vector3[Panels];
             readonly Vector3[] origins=new Vector3[Panels],scales=new Vector3[Panels];
             readonly Transform footL,footR;
+            readonly Vector3 toeL,toeR;
+            float flying;
+            public float BraceKick {get;set;}
+            public float TuckSupport {get;set;}
             readonly float[] angles=new float[Panels];
 
             Transform[] BindPanels(Transform model){
@@ -313,9 +319,179 @@ namespace Ponyeo {
             readonly Transform[] trackL=new Transform[TrackSpans+1],trackR=new Transform[TrackSpans+1];
             Quaternion restL,restR;
             Transform seatL,seatR;
+            // Only the shorts need half-angle skinning. Keep the coat and cargo
+            // seat transforms independent of these upper leg guides.
+            struct HipFold {
+                public Transform joint;
+                public Quaternion thighBind,guideBind;
+                public int hem,rise,highStep;
+                public void Fit(SkinnedMeshRenderer shorts,Transform pelvis,float lift,float bend){
+                    var thigh=joint.parent;
+                    var rest=pelvis.rotation*thighBind;
+                    joint.SetPositionAndRotation(thigh.position,Quaternion.Slerp(rest,thigh.rotation,.5f)*guideBind);
+                    float folded=Mathf.SmoothStep(0,1,Mathf.InverseLerp(30,112,bend));
+                    float high=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.585f,.855f,lift));
+                    shorts.SetBlendShapeWeight(hem,100*folded);
+                    shorts.SetBlendShapeWeight(rise,100*high);
+                    float tucked=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.925f,1.032f,lift));
+                    shorts.SetBlendShapeWeight(highStep,100*tucked);
+                }
+            }
+            HipFold shortsL,shortsR;
+            // World-space cloth cage. Row 0 is pinned to the skirt clearance
+            // guides. The other rows drive the parka without moving the skeleton.
+            const int Rows=4, Nodes=Panels*Rows;
+            readonly Transform[] outer=new Transform[Nodes];
+            readonly Vector3[] cloth=new Vector3[Nodes],speed=new Vector3[Nodes],
+                goal=new Vector3[Nodes],lastGoal=new Vector3[Nodes],outward=new Vector3[Panels],
+                guide=new Vector3[Nodes],previous=new Vector3[Nodes];
+            int clothFrame=-1;
+            Vector3 coatOrigin;
+
+            void Stretch(int a,int b,float strength){
+                if(!outer[b])return;
+                var v=cloth[b]-cloth[a];
+                float length=v.magnitude;
+                if(length<.0001f)return;
+                float rest=(guide[b]-guide[a]).magnitude;
+                var move=v*(strength*(length-rest)/length);
+                if(b<Panels)cloth[a]+=move;
+                else {cloth[a]+=.5f*move;cloth[b]-=.5f*move;}
+            }
+
+            static float CoatTaper(int row,Vector3 dir){
+                if(row==0)return 0;
+                // The back pleats reach furthest on the running stride.
+                float ease=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.52f,.97f,dir.y));
+                // Leave a finger's width behind the skirt at its widest fold.
+                if(row==1)return Mathf.Lerp(.008f,-.009f,ease);
+                if(row==2)return Mathf.Lerp(.021f,-.012f,ease);
+                return .063f-.021f*ease;
+            }
+
+            // The skirt and legs form a moving inner surface. Limit inward
+            // travel separately so the outside of a fold can still swing.
+            Vector3 LimitCoat(int j,Vector3 delta,float free){
+                int row=j/Panels;
+                var normal=outward[j%Panels];
+                float radius=(row==3?.125f:row==2?.053f:.018f)*free;
+                float inside=(row==3?.020f:row==2?.005f:.002f)*free;
+                delta=Vector3.ClampMagnitude(delta,radius);
+                return delta+normal*Mathf.Max(0,-inside-Vector3.Dot(normal,delta));
+            }
+
+            void DrapeCoat(float dt,float sit,float low){
+                float clearance=1-Mathf.Max(sit,low);
+                float free=Mathf.Lerp(.33f,1,clearance);
+                bool reset=clothFrame<0||Time.frameCount>clothFrame+1||dt>.12f||
+                    (root.position-coatOrigin).sqrMagnitude>.45f;
+                bool step=clothFrame!=Time.frameCount&&dt>0;
+                var space=hipSpace.inverse;
+                for(int i=0;i<Panels;i++){
+                    var pin=outer[i];
+                    if(!pin)continue;
+                    var turn=pin.localRotation*Quaternion.Inverse(panelRest[i]);
+                    Vector3 Axis(Vector3 v)=>hips.TransformVector(turn*space.MultiplyVector(v));
+                    var dir=radial[i];
+                    var normal=Axis(dir).normalized;
+                    outward[i]=normal;
+                    var vertical=Axis(Vector3.back).normalized;
+                    float depth=pin.localScale.y/scales[i].y;
+                    for(int r=0;r<Rows;r++){
+                        int j=i+r*Panels;
+                        if(!outer[j])continue;
+                        float width=.124f+.012f*r;
+                        var baseline=pin.position+vertical*((.128f+.111f*r)*depth)+normal*width;
+                        // Remove the bell shape below the skirt, leaving room
+                        // for the pleats and the leading knee.
+                        float taper=CoatTaper(r,dir);
+                        goal[j]=baseline-normal*(taper*clearance);
+                        if(reset){lastGoal[j]=cloth[j]=goal[j];speed[j]=Vector3.zero;}
+                    }
+                }
+                if(step&&!reset){
+                    int count=Mathf.CeilToInt(dt*120);
+                    float h=dt/count;
+                    float drag=Mathf.Exp(-6.5f*h);
+                    float transfer=1-Mathf.Exp(-14*h);
+                    for(int k=1;k<=count;k++){
+                        float u=(float)k/count;
+                        for(int j=0;j<Nodes;j++){
+                            if(!outer[j])continue;
+                            guide[j]=Vector3.Lerp(lastGoal[j],goal[j],u);
+                            if(j<Panels){cloth[j]=guide[j];continue;}
+                            previous[j]=cloth[j];
+                            float loose=(j/Panels)/3f;
+                            var bend=(guide[j]-cloth[j])*Mathf.Lerp(260,80,loose);
+                            speed[j]=speed[j]*drag+(bend+Physics.gravity)*h;
+                            cloth[j]+=speed[j]*h;
+                        }
+                        // Keep the placket open. Alternate propagation along
+                        // the hem so one side does not lead the other.
+                        for(int pass=0;pass<2;pass++){
+                            for(int index=Panels;index<Nodes;index++){
+                                int j=pass==0?index:Nodes-1-(index-Panels);
+                                if(!outer[j])continue;
+                                Stretch(j,j-Panels,.72f);
+                                if(j%Panels!=0)Stretch(j,j-1,.41f);
+                                // Bias tension keeps adjacent folds from shearing apart.
+                                if(pass==0&&j%Panels!=0)Stretch(j,j-Panels-1,.13f);
+                                if(pass==1&&j%Panels!=Panels-1)Stretch(j,j-Panels+1,.13f);
+                                cloth[j]=guide[j]+LimitCoat(j,cloth[j]-guide[j],free);
+                            }
+                        }
+                        // A moving knee can push a panel several centimetres
+                        // in one step. Only transfer part of that impulse.
+                        for(int j=Panels;j<Nodes;j++){
+                            if(!outer[j])continue;
+                            var velocity=(cloth[j]-previous[j])/h;
+                            speed[j]=Vector3.ClampMagnitude(Vector3.Lerp(speed[j],velocity,transfer),6);
+                        }
+                    }
+                }
+                for(int j=Panels;j<Nodes;j++){
+                    var link=outer[j];
+                    if(!link)continue;
+                    int i=j%Panels,r=j/Panels;
+                    var pin=outer[i];
+                    var n=outward[i];
+                    var delta=LimitCoat(j,cloth[j]-goal[j],free);
+                    var offset=delta-n*(CoatTaper(r,radial[i])*clearance);
+                    link.SetPositionAndRotation(pin.position+offset,pin.rotation);
+                    link.localScale=pin.localScale;
+                }
+                if(step){
+                    Array.Copy(goal,lastGoal,Nodes);
+                    coatOrigin=root.position;clothFrame=Time.frameCount;
+                }
+            }
+
+
             Transform TrackBone(Transform source){
                 var name=source.name;
+                if(name.StartsWith("Coat_",StringComparison.Ordinal)){
+                    int index=int.Parse(name.Substring(5));
+                    if(index>=Panels&&!outer[index%Panels]){
+                        var pin=new GameObject("Parka pin").transform;
+                        pin.SetParent(hips,false);
+                        outer[index%Panels]=pin;
+                    }
+                    var hem=outer[index]?outer[index]:new GameObject(name).transform;
+                    hem.SetParent(hips,false);
+                    outer[index]=hem;
+                    return hem;
+                }
+                if(name=="Yoke.L"||name=="Yoke.R"){
+                    bool isLeft=name=="Yoke.L";
+                    var link=new GameObject(name).transform;
+                    link.SetParent(isLeft?hipL:hipR,false);
+                    var fold=new HipFold{joint=link,guideBind=source.localRotation};
+                    if(isLeft)shortsL=fold;else shortsR=fold;
+                    return link;
+                }
                 if(name=="Seat.L"||name=="Seat.R"){
+                    var seat=name=="Seat.L"?seatL:seatR;
+                    if(seat)return seat;
                     var link=new GameObject(name).transform;
                     link.SetParent(name=="Seat.L"?hipL:hipR,false);
                     link.SetLocalPositionAndRotation(source.localPosition,source.localRotation);
@@ -326,6 +502,8 @@ namespace Ponyeo {
                     return Array.Find(liveBones,b=>b.name==name);
                 bool left=name.EndsWith(".L",StringComparison.Ordinal);
                 int i=int.Parse(name.Substring(4,2));
+                var existing=(left?trackL:trackR)[i];
+                if(existing)return existing;
                 var ring=new GameObject(name).transform;
                 ring.SetParent(left?leftElbow.parent:rightElbow.parent,false);
                 (left?trackL:trackR)[i]=ring;
@@ -347,9 +525,17 @@ namespace Ponyeo {
                 var start=Quaternion.FromToRotation(basis*Vector3.up,a)*basis;
                 var arc=Quaternion.FromToRotation(a,b);
                 const float span=.137f;
+                float bend=Vector3.Angle(a,b);
+                float fold=Mathf.SmoothStep(0,1,Mathf.InverseLerp(108,147,bend));
+                float tuck=Mathf.SmoothStep(0,1,Mathf.InverseLerp(113,139,bend));
                 for(int i=0;i<=TrackSpans;i++){
                     float u=(float)i/TrackSpans,t=1-u;
                     var point=center+span*(b*(u*u)-a*(t*t));
+                    // Compress the fabric around the crease. Keep the cuff and
+                    // the shoulder seam at full size even for a folded arm.
+                    float core=Mathf.SmoothStep(0,1,Mathf.Min(t,u)/.19f);
+                    float width=1-.45f*fold*core-.33f*tuck*(1-core)*(u<.5f?1:0);
+                    rings[i].localScale=new Vector3(width,1,width);
                     rings[i].SetPositionAndRotation(point,Quaternion.Slerp(Quaternion.identity,arc,u)*start);
                 }
             }
@@ -375,11 +561,6 @@ namespace Ponyeo {
                 else{
                     int i=int.Parse(name.Substring(6));
                     (name[4]=='L'?knitL:knitR)[i]=link;
-                    // Tuck the hidden lip of the knit under the T-shirt on arm rolls.
-                    if(i<4){
-                        float scale=Mathf.SmoothStep(.34f,1,i*.25f);
-                        link.localScale=Vector3.Scale(link.localScale,new Vector3(scale,1,scale));
-                    }
                 }
                 return link;
             }
@@ -399,6 +580,7 @@ namespace Ponyeo {
                 var start=Quaternion.LookRotation(Vector3.Cross(elbow.parent.right,a),a);
                 float radius=arc/Mathf.Tan(.5f*Mathf.Max(.001f,angle));
                 var normal=Vector3.Cross(axis.normalized,a);
+                float fold=Mathf.SmoothStep(0,1,Mathf.InverseLerp(122,148,angle*Mathf.Rad2Deg));
                 for(int i=0;i<=Spans;i++){
                     float d=span*(2f*i/Spans-1);
                     float u=Mathf.InverseLerp(-arc,arc,d);
@@ -406,18 +588,155 @@ namespace Ponyeo {
                     Vector3 at=d<=-arc?center+d*a:d>=arc?center+d*b:angle<.001f?Vector3.Lerp(from,center+b*arc,u):
                         from+radius*(Mathf.Sin(theta)*a+(1-Mathf.Cos(theta))*normal);
                     // Shorten only the concealed end on open elbows.
-                    if(i<4)at+=a*(.018f*(1-i*.25f)*(1-bunch));
+                    if(i<4)at+=a*((.018f*(1-bunch)-.012f*fold)*(1-i*.25f));
+                    float width=1-.36f*fold*Mathf.SmoothStep(0,1,(Spans-i)/5f);
+                    if(i<4)width*=Mathf.SmoothStep(.34f,1,i*.25f);
+                    rings[i].localScale=new Vector3(width,1,width);
                     var spin=Quaternion.AngleAxis(theta*Mathf.Rad2Deg,axis);
                     rings[i].SetPositionAndRotation(at,spin*start);
                 }
+            }
+
+            // Swivel the bent knees about the hip-to-ankle axes as the
+            // baggy trouser legs pass each other. Leave the footprints intact.
+            public void RunningStride(float weight){
+                var across=(hipR.position-hipL.position).normalized;
+                float width=Vector3.Dot(kneeR.position-kneeL.position,across);
+                float gap=Mathf.Clamp((.212f-width)*.5f,0,.032f)*weight;
+                if(gap<=0)return;
+                void Open(Transform hip,Transform knee,Transform foot,float side){
+                    var axis=(foot.position-hip.position).normalized;
+                    var bend=Vector3.ProjectOnPlane(knee.position-hip.position,axis);
+                    float radius=bend.magnitude;
+                    if(radius<.001f)return;
+                    var aim=bend+across*(side*gap);
+                    var swivel=Quaternion.FromToRotation(bend,Vector3.ProjectOnPlane(aim,axis));
+                    var boot=foot.rotation;
+                    hip.rotation=Quaternion.RotateTowards(Quaternion.identity,swivel,10*weight)*hip.rotation;
+                    foot.rotation=boot;
+                }
+                Open(hipL,kneeL,footL,-1);
+                Open(hipR,kneeR,footR,1);
+            }
+
+            // Called after the clip is sampled, before the ultimate turns the entire rig.
+            // The knee tracks forward in the same plane as the hip and ankle.
+            public void FlyingKick(float phase,float weight){
+                float Ramp(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,phase));
+                float Pitch(Vector3 v){
+                    v=root.InverseTransformDirection(v);
+                    return Mathf.Atan2(v.y,v.z)*Mathf.Rad2Deg;
+                }
+                var leg=new HororaTumble.Limb(hipR,kneeR,footR);
+                var boot=leg.FootPosition(root);
+                var toe=footR.TransformVector(toeR);
+                float air=Ramp(.13f,.32f)*(1-Ramp(.70f,.85f));
+                // Account for the length of the sole as the toe rolls off the floor.
+                float sole=.09f+.17f*Mathf.Max(0,-Vector3.Dot(toe.normalized,root.up));
+                if(boot.y<sole){
+                    boot.y=sole;
+                    leg.Reach(root,boot,new Vector3(.04f,0,1),weight,true);
+                }
+                if(air<=0)return;
+                flying=air*weight;
+                // Open the knee sooner, leaving the original contact at .49 intact.
+                float open=Ramp(.24f,.39f)*(1-Ramp(.39f,.475f))+Ramp(.535f,.61f)*(1-Ramp(.61f,.74f));
+                boot+=new Vector3(0,-.038f,.103f)*open;
+                var axis=boot-root.InverseTransformPoint(hipR.position);
+                var pole=Vector3.Cross(axis,Vector3.right).normalized+Vector3.right*.045f;
+                leg.Reach(root,boot,pole,flying,true);
+
+                // Lead with the heel. Point the trailing toe only while it is clear of the ground.
+                float heel=Mathf.Clamp(Pitch(footR.position-kneeR.position)+74,-32,65);
+                footR.rotation=Quaternion.AngleAxis((Pitch(toe)-heel)*flying,root.right)*footR.rotation;
+                float lift=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.15f,.31f,root.InverseTransformPoint(footL.position).y));
+                float toeDown=60;
+                if(body==track){
+                    // Keep the trailing ankle relaxed relative to the shin while airborne.
+                    float shin=Pitch(footL.position-kneeL.position);
+                    toeDown=Mathf.Clamp(-shin-99,28,51);
+                }
+                float trail=Pitch(footL.TransformVector(toeL))+toeDown;
+                footL.rotation=Quaternion.AngleAxis(trail*lift*flying,root.right)*footL.rotation;
             }
 
             // Fold the upper jogger leg and cargo pouch below the belt on high steps.
             void FitCargo(Transform knee,Transform support){
                 var local=hipSpace.MultiplyPoint3x4(hips.InverseTransformPoint(knee.position));
                 float rise=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.667f,.914f,local.z));
-                // Ease the waistband into the upper thigh instead of dropping the whole pocket.
-                var offset=hipSpace.inverse.MultiplyVector(new Vector3(0,-.017f,-.071f)*rise);
+                var ankle=knee==kneeL?footL:footR;
+                float bend=Vector3.Angle(knee.position-knee.parent.position,ankle.position-knee.position);
+                var shift=new Vector3(0,-.017f,-.071f)*rise;
+                if(body==track){
+                    // Shape each knee at its hinge, independently of hip height.
+                    float fold=Mathf.SmoothStep(0,1,Mathf.InverseLerp(32,106,bend));
+                    int shape=knee==kneeL?trackFoldL:trackFoldR;
+                    if(shape>=0)body.SetBlendShapeWeight(shape,90*fold);
+                    shift.z-=.012f*fold;
+                    // Restore the cloth lost between the waist and the rotating thigh.
+                    // Fade out before the leg presses against the jacket in a deep tuck.
+                    float gather=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.555f,.70f,local.z))
+                                *(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.835f,1.01f,local.z)));
+                    float clear=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.875f,1.015f,local.z));
+                    int hipShape=knee==kneeL?trackHipL:trackHipR;
+                    float extend=knee==kneeR?rise*flying:0;
+                    // Support the thigh through the recoil without lifting it into a crouched sleeve.
+                    float high=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.741f,.89f,local.z));
+                    float lift=Mathf.Lerp(.045f*(1-clear),.045f+high*(.061f-.037f*clear),TuckSupport);
+                    shift.z+=lift*rise*(1-extend);
+                    float slide=-.056f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.085f,1.19f,local.z));
+                    shift.y+=Mathf.Lerp(slide,.015f*clear*rise*(1-extend),TuckSupport);
+                    // The posterior seam follows the hip. Ease it off as the seat meets the floor.
+                    float seatHeight=root.InverseTransformPoint(knee.parent.position).y;
+                    float room=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.105f,.24f,seatHeight));
+                    float load=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.63f,.95f,local.z))*(1-extend);
+                    float drape=load*Mathf.Lerp(.18f,1.12f,TuckSupport)*Mathf.Lerp(.16f,1,room);
+                    // The raised pocket needs clearance at the very top of a tuck.
+                    float ease=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.915f,1.005f,local.z));
+                    float lap=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.62f,.875f,local.z))
+                             *Mathf.Lerp(.61f,1,TuckSupport)*(1-extend)*(1-ease);
+                    // As the legs open on landing, fill the fold next to the belt.
+                    lap+=.46f*TuckSupport*(1-room)*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.84f,.76f,local.z))*rise;
+                    // Support the thigh along its axis as the knee rises. A tucked knee
+                    // needs clearance under the jacket unless it opens to the side.
+                    float gap=Vector3.Distance(root.InverseTransformPoint(chest.position),root.InverseTransformPoint(knee.position));
+                    float spread=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.22f,.31f,Mathf.Abs(local.x)));
+                    float clearance=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.345f,.38f,gap));
+                    float hinge=Mathf.Lerp(clearance,1,spread)*(1-TuckSupport)*(1-extend)*high;
+                    shift.z+=hinge*(.045f+.028f*clear+.013f*spread);
+                    shift.y+=hinge*(.025f-.014f*spread);
+                    lap+=hinge*(.44f+.29f*clear-.33f*ease);
+                    drape+=hinge*.76f*room;
+                    // Carry the cloth forward from the waistband when the thigh swings forward.
+                    // Crossfade into the seated folds before the leg reaches the torso.
+                    float stride=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.095f,.255f,-local.y))
+                                *(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.69f,.81f,local.z)));
+                    int crease=knee==kneeL?strideFoldL:strideFoldR;
+                    if(crease>=0)body.SetBlendShapeWeight(crease,100*stride);
+                    // One bilateral fold at the peak of the push. Clear it on the next pose.
+                    if(knee==kneeR&&braceContour>=0)body.SetBlendShapeWeight(braceContour,100*BraceKick);
+                    if(BraceKick>0){
+                        // Tuck the supporting leg under the raised leg through the push.
+                        bool raised=knee==kneeR;
+                        shift.z+=BraceKick*(raised?.014f:.045f);
+                        shift.y+=BraceKick*(raised?.006f:-.007f);
+                        drape*=1-.53f*BraceKick;
+                    }
+                    int back=knee==kneeL?drapeL:drapeR,front=knee==kneeL?lapFoldL:lapFoldR;
+                    if(back>=0)body.SetBlendShapeWeight(back,100*drape);
+                    if(front>=0)body.SetBlendShapeWeight(front,100*lap);
+                    if(hipShape>=0)body.SetBlendShapeWeight(hipShape,100*gather*(1-extend)*(1+.26f*rise));
+                    if(knee==kneeR){
+                        shift+=new Vector3(0,.040f,.079f)*extend;
+                        if(trackSeat>=0)body.SetBlendShapeWeight(trackSeat,100*extend);
+                        if(trackKick>=0)body.SetBlendShapeWeight(trackKick,100*extend*(1-.65f*clear));
+                    }
+                }else if(body==sunday){
+                    var fold=knee==kneeL?shortsL:shortsR;
+                    fold.Fit(body,hips,local.z,bend);
+                    return;
+                }
+                var offset=hipSpace.inverse.MultiplyVector(shift);
                 support.position=knee.parent.position+hips.TransformVector(offset);
             }
 
@@ -427,7 +746,7 @@ namespace Ponyeo {
                 var bind=chestSpace*chest.worldToLocalMatrix;
                 var upper=rightElbow.parent;
                 var joint=bind.MultiplyPoint3x4(rightElbow.position);
-                float room=Mathf.SmoothStep(.220f,.172f,Mathf.InverseLerp(.10f,.23f,-joint.y));
+                float room=Mathf.SmoothStep(TrackSleeves?.248f:.220f,TrackSleeves?.197f:.172f,Mathf.InverseLerp(.10f,.23f,-joint.y));
                 // At shoulder height the swing already clears the torso.
                 room*=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.15f,1.24f,joint.z));
                 if(joint.x>=room)return;
@@ -448,6 +767,41 @@ namespace Ponyeo {
                 wristR.rotation=grip;
             }
 
+            // The elbow can swivel about the shoulder-to-wrist line without
+            // moving a hand off the keyboard, a prop or a combat target.
+            void ClearElbow(Transform elbow,Transform wrist,float side,bool loose){
+                var shoulder=elbow.parent;
+                var bind=chestSpace*chest.worldToLocalMatrix;
+                var local=bind.MultiplyPoint3x4(elbow.position);
+                float room=TrackSleeves?.248f:.222f;
+                float falloff=Mathf.SmoothStep(1,0,Mathf.InverseLerp(.084f,.224f,Mathf.Abs(local.y)));
+                float gap=(room-side*local.x)*falloff;
+                gap*=Mathf.SmoothStep(1,0,Mathf.InverseLerp(1.18f,1.26f,local.z));
+                if(gap<.0001f)return;
+                var outside=bind.inverse.MultiplyVector(Vector3.right*side).normalized;
+                var aim=wrist.position-shoulder.position;
+                var reach=elbow.position-shoulder.position;
+                var grip=wrist.rotation;
+                if(loose){
+                    var forearm=elbow.rotation;
+                    var turn=Quaternion.FromToRotation(reach,reach+outside*Mathf.Min(.06f,gap*1.12f));
+                    shoulder.rotation=turn*shoulder.rotation;
+                    elbow.rotation=forearm;
+                }else{
+                    var pole=Vector3.ProjectOnPlane(reach,aim);
+                    var target=Vector3.ProjectOnPlane(outside,aim);
+                    if(pole.sqrMagnitude<.000025f||target.sqrMagnitude<.01f)return;
+                    float radius=pole.magnitude*target.magnitude;
+                    float before=Vector3.Dot(pole,target)/radius;
+                    float after=Mathf.Min(1,before+gap/radius);
+                    float swivel=Mathf.Acos(Mathf.Clamp(before,-1,1))-Mathf.Acos(Mathf.Clamp(after,-1,1));
+                    float sideOfPlane=Vector3.Dot(aim.normalized,Vector3.Cross(pole,target))/radius;
+                    float turn=Mathf.Min(32,swivel*Mathf.Rad2Deg)*Mathf.Clamp(5*sideOfPlane,-1,1);
+                    shoulder.rotation=Quaternion.AngleAxis(turn,aim)*shoulder.rotation;
+                }
+                wrist.rotation=grip;
+            }
+
             void FitPunk(bool freeArm,float pickup){
                 // The legacy clips key Head position. Reapply the shorter neck
                 // after sampling, always from rest so the offset cannot accumulate.
@@ -456,10 +810,13 @@ namespace Ponyeo {
                 var world=local.inverse;
                 Vector3 At(Transform bone)=>local.MultiplyPoint3x4(bone.position);
                 float Ease(float a,float b,float v)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,v));
+                float hipHeight=root.InverseTransformPoint(hips.position).y;
+                // A kick raises just one side of the hem, unlike sitting down.
+                float Kick(Vector3 knee)=>Mathf.Max(Ease(.70f,.80f,hipHeight)*Ease(.805f,1.025f,knee.z),Ease(.88f,1.03f,knee.z));
                 // A bent thigh flattens the fabric under the waistband.
                 void Seat(Transform knee,Transform lap){
                     float amount=Ease(.742f,.924f,At(knee).z);
-                    lap.position=knee.parent.position+world.MultiplyVector(Vector3.back*(.068f*amount));
+                    lap.position=knee.parent.position+world.MultiplyVector(Vector3.back*(.068f*amount+.020f*Kick(At(knee))));
                 }
                 Seat(kneeL,lapL);Seat(kneeR,lapR);
                 var right=At(kneeR);
@@ -476,7 +833,6 @@ namespace Ponyeo {
                 var at=turn*hipSpace.MultiplyPoint3x4(plaidOrigin);
                 at=pivot+spread*(swing*(at-pivot))+new Vector3(.015f*sit,0,0);
                 var rotation=spread*swing*turn;
-                float hipHeight=root.InverseTransformPoint(hips.position).y;
                 float low=Ease(.53f,.24f,hipHeight);
                 if(low>0){
                     float high=Ease(.10f,.235f,root.InverseTransformPoint(kneeR.position).y-hipHeight);
@@ -514,16 +870,74 @@ namespace Ponyeo {
                         arm.rotation=adjust*arm.rotation;
                     }
                 }
+                ClearElbow(leftElbow,wristL,-1,false);
+                ClearElbow(rightElbow,wristR,1,false);
                 Sleeve(knitL,leftElbow,wristL,cuffL);
                 Sleeve(knitR,rightElbow,wristR,cuffR);
-                FitSkirt(sit,low,Ease(.24f,.17f,hipHeight));
+                FitSkirt(sit,low,Ease(.24f,.17f,hipHeight),Kick(At(kneeL)),Kick(right),pickup);
             }
 
-            void FitSkirt(float seated=0,float low=0,float grounded=0){
+            void FitAutumn(float pickup,float dt){
+                float height=root.InverseTransformPoint(hips.position).y;
+                float Knee(Transform knee)=>hipSpace.MultiplyPoint3x4(hips.InverseTransformPoint(knee.position)).z;
+                float Ease(float a,float b,float v)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,v));
+                float Kick(float z)=>Mathf.Max(Ease(.70f,.80f,height)*Ease(.805f,1.025f,z),Ease(.88f,1.03f,z));
+                float a=Knee(kneeL),b=Knee(kneeR);
+                var space=hipSpace.inverse;
+                float sit=Ease(.608f,.823f,Mathf.Max(a,b)), low=Ease(.55f,.27f,height);
+                void Leg(Transform knee,Transform guide,float z){
+                    float drop=.074f*Ease(.728f,.907f,z)+.026f*Kick(z);
+                    guide.position=knee.parent.position+hips.TransformVector(space.MultiplyVector(Vector3.back*drop));
+                }
+                Leg(kneeL,seatL,a);Leg(kneeR,seatR,b);
+                FitSkirt(sit,low,Ease(.24f,.17f,height),Kick(a),Kick(b),pickup);
+                float drape=Ease(.0f,.70f,sit);
+                // Keep the placket open until the rising knees clear both edges.
+                float part=Ease(.59f,.704f,Mathf.Max(a,b));
+                body.SetBlendShapeWeight(0,100*part);
+                body.SetBlendShapeWeight(1,100*drape*Ease(.59f,.33f,height));
+                // Match each inner fold with a longer outer panel. The front
+                // edges part over the lap. Gather the train just above the floor.
+                for(int i=0;i<Panels;i++){
+                    var tail=outer[i];
+                    if(!tail)continue;
+                    var pleat=panels[i];
+                    var dir=radial[i];
+                    float front=Ease(.8f,-.66f,dir.y);
+                    var extra=new Vector3(.026f*dir.x,.012f-.032f*low*front,.008f);
+                    tail.localPosition=Vector3.Lerp(pleat.localPosition,origins[i]+space.MultiplyVector(extra),drape);
+                    tail.localRotation=Quaternion.Slerp(pleat.localRotation,Quaternion.AngleAxis(-16*front,space.MultiplyVector(Vector3.right))*panelRest[i],drape);
+                    var scale=Vector3.Lerp(pleat.localScale,scales[i],drape);
+                    float down=-Vector3.Dot(root.up,tail.up);
+                    if(down>.05f){
+                        float h=root.InverseTransformPoint(tail.position).y;
+                        // Reserve room for the thickness of the fold and free hem travel.
+                        scale.y=Mathf.Min(scale.y,Mathf.Max(.15f,(h-.066f)/(.48f*down)));
+                    }
+                    scale.y*=1-.43f*low*front;
+                    tail.localScale=scale;
+                }
+                DrapeCoat(dt,sit,low);
+                var local=hipSpace*hips.worldToLocalMatrix;
+                var hand=local.MultiplyPoint3x4(wristR.position);
+                float relaxed=Ease(1.04f,.931f,hand.z)*Ease(.34f,.15f,Mathf.Abs(hand.y));
+                if(relaxed>0){
+                    var arm=rightElbow.parent;
+                    float width=.335f+.07f*sit;
+                    var reach=wristR.position-arm.position;
+                    var away=local.inverse.MultiplyVector(Vector3.right).normalized;
+                    var target=reach+away*Mathf.Max(0,width-hand.x)*relaxed;
+                    arm.rotation=Quaternion.FromToRotation(reach,target)*arm.rotation;
+                }
+            }
+
+            void FitSkirt(float seated=0,float low=0,float grounded=0,float kickL=0,float kickR=0,float pickup=0){
                 Vector3 Local(Transform bone)=>hipSpace.MultiplyPoint3x4(hips.InverseTransformPoint(bone.position));
                 Vector3 a=Local(kneeL),b=Local(kneeR),shoeA=Local(footL),shoeB=Local(footR);
                 Vector3 up=hipSpace.inverse.MultiplyVector(Vector3.forward);
                 float Ramp(float lo,float hi,float v)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(lo,hi,v));
+                float airborne=flying*Ramp(.72f,.87f,b.z);
+                float thighPitch=Mathf.Atan2(b.z-.87f,-b.y)*Mathf.Rad2Deg;
                 float Bend(Vector3 knee,Vector3 shoe,Vector3 dir){
                     float r=Vector3.Dot(dir,knee);
                     float cross=Mathf.Abs(dir.x*knee.y-dir.y*knee.x);
@@ -571,13 +985,22 @@ namespace Ponyeo {
                         float front=Ramp(-.78f,.54f,-dir.y);
                         float outer=1-Mathf.Abs(dir.y);
                         float settle=(7*low+13*grounded*front*Ramp(.841f,.779f,Mathf.Max(a.z,b.z)))*Ramp(.89f,.82f,Mathf.Max(a.z,b.z));
-                        var fold=Quaternion.AngleAxis((-75+settle)*front,hipSpace.inverse.MultiplyVector(Vector3.right));
+                        float kneeLift=Mathf.Max(kickR*Ramp(-.80f,0,dir.x),kickL*Ramp(-.80f,0,-dir.x));
+                        float rear=pickup*Ramp(.05f,.6f,dir.y);
+                        // Only the panels over the raised thigh should ride up.
+                        float foldAngle=(-75+settle-36*kneeLift)*front+16*rear;
+                        if(airborne>0){
+                            float overLeg=Ramp(-.74f,-.02f,dir.x);
+                            float sweep=(78+thighPitch)*Mathf.Lerp(.14f,1,overLeg);
+                            foldAngle=Mathf.Lerp(foldAngle,-sweep*front,airborne);
+                        }
+                        var fold=Quaternion.AngleAxis(foldAngle,hipSpace.inverse.MultiplyVector(Vector3.right));
                         float rise=.012f+.029f*Ramp(.84f,.93f,Mathf.Max(a.z,b.z));
                         var shift=new Vector3(.04f*dir.x*outer,0,rise*front);
                         rotation=Quaternion.Slerp(rotation,fold,seated);
                         offset=Vector3.Lerp(offset,hipSpace.inverse.MultiplyVector(shift),seated);
                         var seatedScale=scales[i];
-                        seatedScale.y*=1-.215f*front;
+                        seatedScale.y*=1-(.215f+.20f*kneeLift)*front-.30f*rear;
                         scale=Vector3.Lerp(scale,seatedScale,seated);
                     }
                     panels[i].localPosition=origins[i]+offset;
@@ -587,8 +1010,9 @@ namespace Ponyeo {
                         var panel=panels[i];
                         float anchor=root.InverseTransformPoint(panel.position).y;
                         float drop=-Vector3.Dot(root.up,panel.up)*.28f*scale.y;
-                        if(drop>anchor-.035f)
-                            scale.y*=Mathf.Clamp((anchor-.035f)/Mathf.Max(drop,.001f),.28f,1);
+                        float clearance=.035f+.012f*Ramp(.55f,.85f,radial[i].y);
+                        if(drop>anchor-clearance)
+                            scale.y*=Mathf.Clamp((anchor-clearance)/Mathf.Max(drop,.001f),.22f,1);
                         panel.localScale=scale;
                     }
                 }
@@ -605,12 +1029,16 @@ namespace Ponyeo {
                 }
                 if(!WearingRaincoat){
                     if(body==ghostPunk)FitPunk(freeArm,pickup);
-                    if(body==track){
+                    if(TrackSleeves){
                         headJoint.localPosition=headRest*.8f;
-                        FitCargo(kneeL,seatL);FitCargo(kneeR,seatR);
+                        ClearElbow(leftElbow,wristL,-1,false);
+                        ClearElbow(rightElbow,wristR,1,freeArm);
+                        if(body==autumn)FitAutumn(pickup,dt);
+                        else {FitCargo(kneeL,seatL);FitCargo(kneeR,seatR);}
                         TrackSleeve(trackL,leftElbow,wristL,restL);
                         TrackSleeve(trackR,rightElbow,wristR,restR);
                     }
+                    flying=BraceKick=TuckSupport=0;
                     if(body==detective){
                         Drape(leftElbow,wristL,sleeveL,liftL,trailL,flareL,archL,dt);
                         Drape(rightElbow,wristR,sleeveR,liftR,trailR,flareR,archR,dt);
@@ -680,6 +1108,8 @@ namespace Ponyeo {
                 if(headJoint)headRest=headJoint.localPosition;
                 wristL=Bone("Hand.L");wristR=Bone("Hand.R");
                 var bind=uniform.sharedMesh.bindposes;
+                toeL=bind[Array.IndexOf(bones,footL)].MultiplyVector(Vector3.down).normalized;
+                toeR=bind[Array.IndexOf(bones,footR)].MultiplyVector(Vector3.down).normalized;
                 chestSpace=Matrix4x4.Scale(Vector3.one*100)*bind[Array.IndexOf(bones,chest)].inverse;
                 hipSpace=Matrix4x4.Scale(Vector3.one*100)*bind[Array.IndexOf(bones,hips)].inverse;
                 var skirtBones=BindPanels(model);
@@ -760,22 +1190,61 @@ namespace Ponyeo {
                             ghostPunk=Bind(body,"Ghost Punk",source.sharedMesh,mapped,materials);
                         else Debug.LogError("Ghost Punk rig or material mismatch",visual);
                     }
-                    var midnight=Resources.Load<GameObject>("MidnightTrack/MidnightTrack");
-                    if(midnight){
-                        var source=midnight.transform.Find("Twins_Body").GetComponent<SkinnedMeshRenderer>();
-                        var mapped=Array.ConvertAll(source.bones,TrackBone);
-                        var names=new[]{"Jacket","Charm","Cargo","Pocket","Sneaker","Trim"};
-                        var materials=new Material[names.Length+1];
+                    // These jackets use the same T-bind and elbow guides. The
+                    // coat and skirt share the radial supports of the other skirts.
+                    SkinnedMeshRenderer Sportswear(string folder,string label,params string[] names){
+                        var prefab=Resources.Load<GameObject>(folder+"/"+folder);
+                        if(!prefab)return null;
+                        var source=prefab.transform.Find("Twins_Body").GetComponent<SkinnedMeshRenderer>();
+                        var mapped=Array.ConvertAll(source.bones,b=>b.name.StartsWith("Pleat_",StringComparison.Ordinal)
+                            ?panels[int.Parse(b.name.Substring(6))]:TrackBone(b));
+                        bool exposed=folder=="PearSunday";
+                        var materials=new Material[names.Length+(exposed?2:1)];
                         materials[0]=visual.Find("HororaHead").GetComponent<SkinnedMeshRenderer>().sharedMaterial;
-                        for(int i=0;i<names.Length;i++)materials[i+1]=Resources.Load<Material>("MidnightTrack/"+names[i]);
+                        if(exposed)materials[materials.Length-1]=trim.sharedMaterial;
+                        for(int i=0;i<names.Length;i++)materials[i+1]=Resources.Load<Material>(folder+"/"+names[i]);
                         if(!Array.Exists(mapped,b=>!b)&&!Array.Exists(materials,m=>!m)
-                            &&seatL&&seatR&&!Array.Exists(trackL,b=>!b)&&!Array.Exists(trackR,b=>!b)
+                            &&(exposed ? shortsL.joint&&shortsR.joint : seatL&&seatR)
+                            &&(folder=="MidnightTrack"||source.sharedMesh.blendShapeCount==(exposed?6:2))
+                            &&!Array.Exists(trackL,b=>!b)&&!Array.Exists(trackR,b=>!b)
                             &&source.sharedMesh.subMeshCount==materials.Length)
-                            track=Bind(body,"Midnight Track",source.sharedMesh,mapped,materials);
-                        else Debug.LogError("Midnight Track rig or material mismatch",visual);
+                            return Bind(body,label,source.sharedMesh,mapped,materials);
+                        Debug.LogError(label+" rig or material mismatch",visual);
+                        return null;
                     }
+                    track=Sportswear("MidnightTrack","Midnight Track","Jacket","Charm","Cargo","Pocket","Sneaker","Trim");
+                    if(track){
+                        trackFoldL=track.sharedMesh.GetBlendShapeIndex("KneeL");
+                        trackFoldR=track.sharedMesh.GetBlendShapeIndex("KneeR");
+                        trackHipL=track.sharedMesh.GetBlendShapeIndex("HipL");
+                        trackHipR=track.sharedMesh.GetBlendShapeIndex("HipR");
+                        drapeL=track.sharedMesh.GetBlendShapeIndex("DrapeL");
+                        drapeR=track.sharedMesh.GetBlendShapeIndex("DrapeR");
+                        lapFoldL=track.sharedMesh.GetBlendShapeIndex("LapL");
+                        lapFoldR=track.sharedMesh.GetBlendShapeIndex("LapR");
+                        trackSeat=track.sharedMesh.GetBlendShapeIndex("SeatR");
+                        trackKick=track.sharedMesh.GetBlendShapeIndex("KickR");
+                        strideFoldL=track.sharedMesh.GetBlendShapeIndex("StrideL");
+                        strideFoldR=track.sharedMesh.GetBlendShapeIndex("StrideR");
+                        braceContour=track.sharedMesh.GetBlendShapeIndex("BraceContour");
+                        if(braceContour<0||strideFoldL<0||strideFoldR<0||trackHipL<0||trackHipR<0||trackKick<0||trackSeat<0||drapeL<0||drapeR<0||lapFoldL<0||lapFoldR<0)Debug.LogError("Missing track hip folds",track);
+                        if(trackFoldL<0||trackFoldR<0)Debug.LogError("Missing track knee folds",track);
+                    }
+                    sunday=Sportswear("PearSunday","Pear Sunday","Pear","Jersey","Socks","Runner");
+                    if(sunday){
+                        void SetFold(ref HipFold fold,Transform thigh,string side){
+                            fold.thighBind=bind[Array.IndexOf(bones,hips)].rotation*bind[Array.IndexOf(bones,thigh)].inverse.rotation;
+                            fold.hem=sunday.sharedMesh.GetBlendShapeIndex("Hem"+side);
+                            fold.rise=sunday.sharedMesh.GetBlendShapeIndex("Rise"+side);
+                            fold.highStep=sunday.sharedMesh.GetBlendShapeIndex("High"+side);
+                            if(fold.hem<0||fold.rise<0||fold.highStep<0)throw new InvalidOperationException("Missing shorts fold "+side);
+                        }
+                        SetFold(ref shortsL,hipL,"L");
+                        SetFold(ref shortsR,hipR,"R");
+                    }
+                    autumn=Sportswear("AutumnWalk","Autumn Walk","Parka","Knit","Checks","Boot","Pendant","Tights");
                 }
-                choices=Array.FindAll(new[]{uniform,ghostPunk,detective,raincoat,track},skin=>skin);
+                choices=Array.FindAll(new[]{uniform,ghostPunk,detective,raincoat,track,sunday,autumn},skin=>skin);
                 variants.SetActive(true);
             }
 
@@ -795,7 +1264,15 @@ namespace Ponyeo {
             }
 
             public SkinnedMeshRenderer ActiveBody=>body;
-            public bool FlaredSkirt=>body==ghostPunk;
+            public bool PearSunday=>body==sunday;
+            public bool MidnightTrack=>body==track;
+            public bool FittedLegs=>body==ghostPunk||MidnightTrack;
+            public bool LongCoat=>body==autumn;
+            public bool FoldAtHip=>FlaredSkirt||body==sunday;
+            public float LapClearance=>LongCoat?32:body==sunday?19:0;
+            public bool FlaredSkirt=>body==ghostPunk||body==autumn;
+            public bool TrackSuit=>body==track||body==sunday;
+            public bool TrackSleeves=>TrackSuit||body==autumn;
             public void WearDefault(){
                 if(ghostPunk && body==uniform)Toggle();
             }
@@ -804,7 +1281,8 @@ namespace Ponyeo {
                 int next=(index%Count+Count)%Count;
                 if(next==Selected)return;
                 capeReady=false;
-                if(body==ghostPunk||body==track)headJoint.localPosition=headRest;
+                clothFrame=-1;
+                if(body==ghostPunk||TrackSleeves)headJoint.localPosition=headRest;
                 body.enabled=false;
                 Selected=next;
                 body=choices[next];
@@ -817,15 +1295,33 @@ namespace Ponyeo {
 
         Outfit outfit;
         internal SkinnedMeshRenderer OutfitBody=>outfit?.ActiveBody;
+        internal bool InPearSunday=>outfit!=null&&outfit.PearSunday;
+        internal void SupportTrackThighs(float weight){
+            if(InMidnightTrack)outfit.TuckSupport=weight;
+        }
+        internal void SupportBraceKick(float weight){
+            if(InMidnightTrack)outfit.BraceKick=weight;
+        }
+        internal bool InMidnightTrack=>outfit!=null&&outfit.MidnightTrack;
+        internal bool UsesLegFit=>outfit!=null&&outfit.FittedLegs;
         internal bool InRaincoat=>outfit!=null&&outfit.WearingRaincoat;
+        internal bool FoldAtHip=>outfit!=null&&outfit.FoldAtHip;
+        internal bool InAutumnWalk=>outfit!=null&&outfit.LongCoat;
+        internal float OutfitLeanRelief=>outfit?.LapClearance??0;
         internal bool InGhostPunk=>outfit!=null&&outfit.FlaredSkirt;
+        internal bool InTrackSuit=>outfit!=null&&outfit.TrackSuit;
+        internal bool InLayeredSleeves=>InGhostPunk||(outfit!=null&&outfit.TrackSleeves);
         internal float RainPickupBend=>InRaincoat&&tour?tour.PawnCrouch:0;
         internal void FitOutfit(){
             bool free=(!tour||(!tour.InSequence&&!tour.HoldingMobile))&&(!Busy||Stepping);
+            if(UsesLegFit&&!ultimate&&locomotion=="FlyKick"&&animationPlayer["FlyKick"] is { enabled:true } kick)
+                outfit.FlyingKick(kick.normalizedTime,kick.weight);
+            else if(InMidnightTrack&&!ultimate&&locomotion=="Run"&&animationPlayer["Run"] is { enabled:true } run)
+                outfit.RunningStride(run.weight);
             outfit?.Fit(Time.deltaTime,InGhostPunk&&tour?tour.PawnCrouch:RainPickupBend,free);
             // Dialogue may skip PoseEquipment for many frames. Always derive
             // the prop from the final grip, never accumulate shoulder deltas.
-            if(!InGhostPunk||Tool==0)return;
+            if(!InLayeredSleeves||Tool==0)return;
             var held=Tool==1?crowbar:cutters;
             if(held&&held.gameObject.activeInHierarchy)PlaceToolAtGrip(Tool);
         }

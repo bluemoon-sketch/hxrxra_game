@@ -246,18 +246,33 @@ namespace Ponyeo {
             if(filmStance==null)return;
             if(filmDuck>0){
                 var root=player.transform;
-                filmStance.Shift(.11f*filmDuck,.31f*filmDuck,-.09f*filmDuck);
-                chest.rotation=Quaternion.AngleAxis(49*filmDuck,root.right)*Quaternion.AngleAxis(-26*filmDuck,root.up)*chest.rotation;
+                if(player.InMidnightTrack)filmStance.Shift(.025f*filmDuck,.255f*filmDuck,-.21f*filmDuck,filmDuck);
+                else if(player.UsesLegFit)filmStance.Shift(.04f*filmDuck,.27f*filmDuck,-.15f*filmDuck,filmDuck);
+                else filmStance.Shift(.11f*filmDuck,.31f*filmDuck,-.09f*filmDuck);
+                chest.rotation=Quaternion.AngleAxis((player.UsesLegFit?35:49)*filmDuck,root.right)*Quaternion.AngleAxis(-26*filmDuck,root.up)*chest.rotation;
                 head.rotation=Quaternion.AngleAxis(-26*filmDuck,root.right)*head.rotation;
+                // Start the hook outside the knee, keeping the bar beside the
+                // leg until the forward reach takes over.
+                if(player.InLayeredSleeves){
+                    var ready=player.UsesLegFit?root.TransformPoint(.41f,.61f,.14f):root.TransformPoint(.46f,.565f,.145f);
+                    PoseRightArm(Vector3.Lerp(hand.position,ready,filmDuck),hand.rotation,root.TransformDirection(1,-1,-.42f));
+                    DirectBar(new(.025f,.18f,1),filmDuck);
+                }
             }
             if(filmHook>0){
                 var root=player.transform;
                 float w=filmHook,phase=hookPhase;
                 chest.rotation=Quaternion.AngleAxis((-24+57*phase)*w,root.up)*chest.rotation;
                 var wrist=root.TransformPoint(.36f-.48f*phase,.70f+.76f*phase,.39f+.15f*Sin(PI*phase));
-                PoseRightArm(Vector3.Lerp(hand.position,wrist,w),hand.rotation,root.TransformDirection(1,-1,-.32f));
+                var target=Vector3.Lerp(hand.position,wrist,w);
+                // Bring the bar around the ribs on recovery without moving either endpoint.
+                if(player.UsesLegFit&&phase>=1)
+                    target+=root.TransformDirection(.115f,0,.08f)*(4*w*(1-w));
+                PoseRightArm(target,hand.rotation,root.TransformDirection(1,-1,-.32f));
                 DirectBar(new Vector3(-.23f,-.71f+1.58f*phase,1),w);
-            }else if(filmDuck>0)DirectBar(new(-.36f,.18f,1),filmDuck);
+            }else if(filmDuck>0){
+                if(!player.InLayeredSleeves)DirectBar(new(-.36f,.18f,1),filmDuck);
+            }
             else if(filmGuard>0){
                 var root=player.transform;
                 float w=filmGuard,r=filmRecoil;

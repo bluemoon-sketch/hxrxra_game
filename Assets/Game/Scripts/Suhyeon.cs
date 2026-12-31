@@ -241,7 +241,11 @@ namespace Ponyeo {
                         var wind=hero.TransformPoint(.19f,1.78f,.15f);
                         var finish=point-dir*.54f+Vector3.up*.26f;
                         var wrist=Vector3.Lerp(wind,finish,hit);
-                        PoseRightArm(Vector3.Lerp(hand.position,wrist,raise*relax),hand.rotation,side-dir*.35f);
+                        // Carry the grip around the shoulder on the way up and down.
+                        float lift=raise*relax;
+                        var goal=Vector3.Lerp(hand.position,wrist,lift);
+                        if(player.InLayeredSleeves)goal+=(side*.092f+dir*.055f)*Sin(PI*lift);
+                        PoseRightArm(goal,hand.rotation,side-dir*.35f);
                         DirectBar(Vector3.Lerp(new Vector3(.12f,1,-.3f),new Vector3(0,-.49f,1),hit),raise*relax);
                         player.DrawBedImpact();
                         FilmShot(eye,focusPoint+Vector3.up*(.19f*raise*(1-hit)),60,2*Exp(-29*Abs(swing-.57f)));

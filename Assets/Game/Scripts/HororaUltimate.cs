@@ -205,6 +205,7 @@ namespace Ponyeo {
                 for(int i=0;i<strideJoints.Length;i++)stridePose[i]=strideJoints[i].localRotation;
             }else strideWeight=0; // Fall back to the full-body strike if the gait rig is unavailable.
             action.SampleAnimation(visual.gameObject,phase*action.length);
+            if(clip=="FlyKick"&&UsesLegFit)outfit.FlyingKick(phase,1);
             if(UsingCutters)tour.AlignCutterWrist(phase);
             if(Bar&&strideWeight>0){
                 for(int i=0;i<strideJoints.Length;i++){

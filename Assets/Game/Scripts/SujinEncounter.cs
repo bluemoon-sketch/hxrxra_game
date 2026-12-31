@@ -124,10 +124,10 @@ namespace Ponyeo {
             // Clear the folded raincoat on the way down, keeping the pickup point fixed.
             var path=Vector3.up*.12f;
             if(player.InRaincoat)path+=body.right*.105f;
-            if(player.InGhostPunk)path+=body.TransformDirection(.18f,0,.11f);
+            if(player.InLayeredSleeves)path+=body.TransformDirection(.18f,0,.11f);
             PoseRightArm(Vector3.Lerp(hand.position,grip+offset,pawnReach)+path*arc,
                 Quaternion.Slerp(hand.rotation,palm*Quaternion.Inverse(basis)*hand.rotation,pawnReach),
-                body.TransformDirection(player.InGhostPunk?new Vector3(1,-.1f,.15f):new Vector3(.85f,-.35f,-.7f)));
+                body.TransformDirection(player.InLayeredSleeves?new Vector3(1,-.1f,.15f):new Vector3(.85f,-.35f,-.7f)));
             AlignRightWrist(arc,pawnReach);
             for(int i=0;i<player.gripJoints.Length;i++){
                 var finger=player.gripJoints[i];

@@ -83,7 +83,7 @@ namespace Ponyeo {
             var turn=pryAngle*Quaternion.Inverse(bar.rotation);
             var goal=pryHook+turn*(hand.position-bar.TransformPoint(-.054f,.64f,0));
             PoseRightArm(Vector3.Lerp(hand.position,goal,pryReach),
-                Quaternion.Slerp(hand.rotation,turn*hand.rotation,pryReach),body.TransformDirection(-.38f,-1,-.26f));
+                Quaternion.Slerp(hand.rotation,turn*hand.rotation,pryReach),body.TransformDirection(player.InLayeredSleeves?.37f:-.38f,-1,-.26f));
             // Relax the wrist in transit and hold the hook on its mark at full reach.
             AlignRightWrist(.54f*Mathf.Sin(pryReach*Mathf.PI),pryReach);
             player.FitToolToHand();

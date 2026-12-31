@@ -302,7 +302,11 @@ namespace Ponyeo {
             float step=s.Pulse(21.1f,22.03f,22.55f,23.12f);
             if(step>0){
                 var ankle=s.ToySpot+body.TransformDirection(0,.128f+.196f*lift,-.085f);
-                SolveArm(s.thigh,s.shin,s.foot,Vector3.Lerp(s.foot.position,ankle,step),s.foot.rotation,body.forward);
+                // The north approach crosses the planted shin. Arc outward until footfall.
+                var goal=Vector3.Lerp(s.foot.position,ankle,step);
+                float arc=player.InMidnightTrack&&s.mirror<0?4*step*(1-step):0;
+                goal+=body.right*(.063f*arc);
+                SolveArm(s.thigh,s.shin,s.foot,goal,s.foot.rotation,body.forward+body.right*(.17f*arc));
             }
             if(s.time>=LoungeStage.Lunge)PoseLoungeBar(s);
         }

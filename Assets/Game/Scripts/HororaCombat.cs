@@ -238,8 +238,8 @@ namespace Ponyeo {
                 Swing("Sneak",.07f,.36f,.17f,.21f);
             }
             RelaxLeftHand(true,runWeight);
-            var arm=transform.TransformDirection(-.32f,-Mathf.Cos(upper),Mathf.Sin(upper));
-            var lower=transform.TransformDirection(lateral,-Mathf.Cos(fore),Mathf.Sin(fore)).normalized;
+            var arm=transform.TransformDirection(InLayeredSleeves?-.535f:-.32f,-Mathf.Cos(upper),Mathf.Sin(upper));
+            var lower=transform.TransformDirection(lateral-(InLayeredSleeves?.086f:0),-Mathf.Cos(fore),Mathf.Sin(fore)).normalized;
             leftShoulder.rotation=Quaternion.FromToRotation(leftElbow.position-leftShoulder.position,arm)*leftShoulder.rotation;
             leftElbow.rotation=Quaternion.FromToRotation(leftPalm.position-leftElbow.position,lower)*leftElbow.rotation;
 
@@ -277,14 +277,15 @@ namespace Ponyeo {
             Vector3 straight=Vector3.RotateTowards(lifted,up,9*Mathf.Deg2Rad,0);
             leftPalm.rotation=Quaternion.LookRotation(straight,transform.forward)
                 *Quaternion.Inverse(Quaternion.LookRotation(axis,barrel))*leftPalm.rotation;
-            if(InGhostPunk&&webGrip<=0){
+            if(InLayeredSleeves&&webGrip<=0){
                 // Open the bend from the shoulder. Leave the forearm and
                 // flashlight orientation intact for camera convergence.
                 var upper=leftElbow.position-shoulder;
                 float fold=Vector3.Angle(upper,lifted);
-                if(fold>110){
+                float limit=InGhostPunk?110:104;
+                if(fold>limit){
                     var rest=leftElbow.rotation;
-                    leftShoulder.rotation=Quaternion.AngleAxis(fold-110,Vector3.Cross(upper,lifted))*leftShoulder.rotation;
+                    leftShoulder.rotation=Quaternion.AngleAxis(fold-limit,Vector3.Cross(upper,lifted))*leftShoulder.rotation;
                     leftElbow.rotation=rest;
                 }
             }
@@ -354,7 +355,7 @@ namespace Ponyeo {
             // The charged cutter already aligns the grip while sampling ArcDown.
             if(slot!=0&&tour&&!CutterStride){
                 bool swing=System.Array.IndexOf(arcs,locomotion)>=0;
-                if(InGhostPunk&&swing&&(!tour.InSequence||MobileUltimate))outfit.ClearSwing();
+                if(InLayeredSleeves&&(swing||MobileUltimate)&&(!tour.InSequence||MobileUltimate))outfit.ClearSwing();
                 tour.EaseRightWrist(MobileUltimate||swing);
             }
             return PlaceToolAtGrip(slot);

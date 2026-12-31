@@ -145,22 +145,34 @@ namespace Ponyeo {
 
         // Preserve both shoe contacts when she winds up, ducks, or brakes at the window.
         sealed class WindowStance {
-            readonly Transform root,hips;
+            readonly Transform root,hips,spine;
             readonly HororaTumble.Limb left,right;
             public WindowStance(HororaPlayer hero){
                 root=hero.transform;
                 var bones=hero.visual.GetComponentsInChildren<Transform>();
                 Transform Bone(string key)=>System.Array.Find(bones,b=>b.name==key);
-                hips=Bone("Hips");
+                hips=Bone("Hips");spine=Bone("Spine");
                 HororaTumble.Limb Leg(string s)=>new(Bone("Thigh"+s),Bone("Shin"+s),Bone("Foot"+s));
                 left=Leg(".L");right=Leg(".R");
             }
-            public void Shift(float side,float dip,float forward){
+            public void Shift(float side,float dip,float forward,float squat=0){
                 var a=left.FootPosition(root);
                 var b=right.FootPosition(root);
                 hips.position+=root.TransformDirection(side,-dip,forward);
-                left.Reach(root,a,new Vector3(-.22f,0,1),1,true);
-                right.Reach(root,b,new Vector3(.22f,0,1),1,true);
+                // Let the pelvis hinge under the chest when ducking. Keep both
+                // soles planted and steer the knees over the corresponding toes.
+                if(squat>0){
+                    var upper=spine.rotation;
+                    hips.rotation=Quaternion.AngleAxis(-12*squat,root.right)*hips.rotation;
+                    spine.rotation=Quaternion.AngleAxis(16*squat,root.right)*upper;
+                }
+                float spread=.22f-.06f*squat;
+                left.Reach(root,a,new Vector3(-spread,0,1),1,true);
+                right.Reach(root,b,new Vector3(spread,0,1),1,true);
+                if(squat>0){
+                    left.Roll(root,12*squat);
+                    right.Roll(root,12*squat);
+                }
             }
         }
 
@@ -193,7 +205,7 @@ namespace Ponyeo {
             var wrist=root.TransformPoint(-.063f+.19f*peek,1.51f-.178f*peek-.13f*notice,.245f+.11f*peek);
             PoseRightArm(Vector3.Lerp(hand.position,wrist,weight),hand.rotation,root.TransformDirection(1,-.4f,.5f));
             var left=new HororaTumble.Limb(player.leftShoulder,player.leftElbow,player.leftPalm);
-            left.Reach(root,new Vector3(.074f-.24f*listen,1.4f-.105f*listen-.1f*notice,.302f),new Vector3(-1,-.47f,.47f),weight,true);
+            left.Reach(root,new Vector3((player.InLayeredSleeves?-.067f:.074f)-.24f*listen,1.4f-.105f*listen-.1f*notice,player.InLayeredSleeves?.384f:.302f),new Vector3(-1,-.47f,.47f),weight,true);
             DirectBar(new Vector3(-.75f-.08f*peek,.63f-.49f*peek,.16f+.23f*peek),weight);
         }
 

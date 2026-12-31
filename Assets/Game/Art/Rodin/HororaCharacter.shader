@@ -763,6 +763,35 @@ Shader "Horora/Character" {
                 bool cape = i.strandUV.y > 6;
                 // Independent garment UVs have no hair, hand or skin atlas regions.
                 base *= _FabricTint.rgb;
+                // Sunday sweatshirt. The embroidery coordinates are in millimetres
+                // on the bind pose, continuous across the front UV islands.
+                if(abs(i.strandUV.y-1.4375)<.001) {
+                    float2 p=i.roseUV.xy;
+                    float2 q=p+float2(0,4);
+                    float t=saturate((q.y+19)/38);
+                    float aspect=1.04-.48*smoothstep(.22,.82,t);
+                    float edge=length(float2(q.x/aspect,q.y*.84))-16;
+                    float stem=length(p-float2(-.38*clamp(p.y-14,0,9),clamp(p.y,14,23)));
+                    float2 l=p-float2(6,19);
+                    float leaf=length(float2(.8*l.x+.6*l.y,(-.6*l.x+.8*l.y)*2.05))-7.2;
+                    float thread=min(abs(edge)-1.45,min(stem-1.35,leaf));
+                    float aa=clamp(.34*(fwidth(p.x)+fwidth(p.y)),.34,1.4);
+                    half gold=1-smoothstep(-aa,aa,thread);
+                    float inside=1-smoothstep(26,47,length(p*float2(1.18,1)));
+                    // Match the soft value gradient of the fabric across the old motif.
+                    half shadeGreen=clamp(.076-.00034*p.x+.00018*p.y,.061,.094);
+                    half mask=lerp(.24h,1.0h,smoothstep(.48h,.7h,base.r/max(base.g,.001h)));
+                    base=lerp(base,half3(.438*shadeGreen,shadeGreen,.39*shadeGreen),inside*mask);
+                    half rim=1-smoothstep(0,1.7,abs(thread));
+                    base=lerp(base,half3(1.06,.78,.31)*(1-.24*rim),gold);
+                }
+                // Jersey with a turned binding. Grain fades out before pixel aliasing.
+                if(abs(i.strandUV.y-1.46875)<.001) {
+                    float2 yarn=i.uv*float2(108,128);
+                    float2 fade=1-smoothstep(.17,.5,fwidth(yarn));
+                    half weave=dot(sin(yarn*6.283185)*fade,float2(.024,.031));
+                    base=half3(.72,.655,.682)*i.strandUV.x*(1+weave);
+                }
                 // Forest puff sleeves include baked shadows from the original
                 // closed cape. Restore the linen colour when the arm lifts.
                 if(abs(i.strandUV.y-1.75) < .001)
@@ -884,6 +913,15 @@ Shader "Horora/Character" {
                 // On a lifted shoulder, grazing normals inside a gathered
                 // fold would ink the whole fold as if it were a silhouette.
                 half inkStrength = buckle ? .24h : .69h;
+                if(abs(i.strandUV.y-1.46875)<.001){
+                    inkStrength=.18;
+                    shade=lerp(shade,LightRamp(ROW_CLOTH,.63h,cool).rgb,.24h);
+                }
+                if(abs(i.strandUV.y-1.4375)<.001){
+                    float embroideryMask=1-smoothstep(25,40,length(i.roseUV.xy));
+                    inkStrength*=1-embroideryMask;
+                    shade=lerp(shade,LightRamp(ROW_CLOTH,.81h,cool).rgb,.48*embroideryMask);
+                }
                 // The recessed scan behind a toggle should read as flat tape.
                 if(abs(i.strandUV.y-1.8125) < .001 && i.strandUV.x > 1) {
                     half flatTape = saturate(i.strandUV.x-1);

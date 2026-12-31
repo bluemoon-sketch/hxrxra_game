@@ -22,6 +22,7 @@ namespace Ponyeo {
                 end.rotation=rotation;
             }
             public void Roll(Transform root,float angle)=>end.rotation=Quaternion.AngleAxis(angle,root.right)*end.rotation;
+            public Vector3 KneeDirection(Transform root)=>root.InverseTransformDirection(joint.position-top.position).normalized;
             public Vector3 FootPosition(Transform root)=>root.InverseTransformPoint(end.position);
             public Limb(Transform a,Transform b,Transform c){top=a;joint=b;end=c;}
             public void Reach(Transform root,Vector3 goal,Vector3 pole,float weight,bool plantFoot=false){
@@ -172,13 +173,37 @@ namespace Ponyeo {
         internal void GrabFloorKey(Vector3 key,float reach){
             var l=leftLeg.FootPosition(root);
             var r=rightLeg.FootPosition(root);
+            var leftPole=new Vector3(hero.InTrackSuit?-.30f:-.46f,0,1);
+            var rightPole=new Vector3(hero.InTrackSuit?-.18f:.54f,0,1);
+            float solve=reach;
+            float deep=0;
+            if(hero.InMidnightTrack){
+                // Blend knee directions, then solve the full chain to the planted soles.
+                // Blending joint rotations after IK pulls both feet through the floor.
+                float height=root.InverseTransformPoint(hips.position).y-.205f*reach;
+                deep=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.62f,.45f,height));
+                leftPole=Vector3.Lerp(leftLeg.KneeDirection(root),new Vector3(-.30f-.70f*deep,0,1),reach);
+                rightPole=Vector3.Lerp(rightLeg.KneeDirection(root),new Vector3(-.18f+.1f*deep,0,1),reach);
+                solve=1;
+            }
             hips.position+=root.TransformDirection(.055f*reach,-.205f*reach,.048f*reach);
-            leftLeg.Reach(root,l,new Vector3(-.46f,0,1),reach,true);
-            rightLeg.Reach(root,r,new Vector3(.54f,0,1),reach,true);
-            spine.rotation=Quaternion.AngleAxis(55*reach,root.right)*spine.rotation;
+            if(hero.InMidnightTrack)RollPelvis(-(1+11.5f*deep)*reach);
+            leftLeg.Reach(root,l,leftPole,solve,true);
+            rightLeg.Reach(root,r,rightPole,solve,true);
+            spine.rotation=Quaternion.AngleAxis((55-12*deep)*reach,root.right)*spine.rotation;
+            if(hero.InTrackSuit)spine.rotation=Quaternion.AngleAxis(-(12+15*deep)*reach,root.forward)*spine.rotation;
             head.rotation=Quaternion.AngleAxis(-17*reach,root.right)*head.rotation;
-            rightArm.Reach(root,root.InverseTransformPoint(key+Vector3.up*.047f),new Vector3(1,.3f,-1),reach);
-            leftArm.Reach(root,new Vector3(-.31f,.40f,.26f),new Vector3(-1,.25f,-1),reach);
+            var target=root.InverseTransformPoint(key+Vector3.up*.047f);
+            // Arc around the hem, then settle onto the same pickup point.
+            float arc=hero.InLayeredSleeves?Mathf.Sin(Mathf.PI*reach):0;
+            target+=new Vector3(.36f,.02f,.14f)*arc;
+            rightArm.Reach(root,target,new Vector3(1,.3f,hero.InLayeredSleeves?.48f:-1),reach);
+            if(hero.InGhostPunk){
+                var shoulder=hero.rightPalm.parent.parent;
+                shoulder.rotation=Quaternion.AngleAxis(6*arc,root.forward)*shoulder.rotation;
+            }
+            var support=hero.InLayeredSleeves?new Vector3(-.39f-.115f*deep,.51f+.105f*deep,.34f):new Vector3(-.31f,.40f,.26f);
+            leftArm.Reach(root,support,new Vector3(-1,.25f,-1),reach);
         }
 
         internal void EvadeReach(float duck,float guard){
@@ -234,8 +259,14 @@ namespace Ponyeo {
                 Quaternion.AngleAxis(-18*knee+6*fight,root.up)*spine.rotation;
             head.rotation=Quaternion.AngleAxis(18*press-20*push-37*gaze,root.right)*head.rotation;
             leftLeg.Reach(root,new Vector3(-.14f,.085f,-.11f),new Vector3(-.34f,0,1),weight,true);
-            var load=Vector3.Lerp(new Vector3(.14f,.086f,.18f),new Vector3(.09f,.57f,.19f),knee);
-            rightLeg.Reach(root,Vector3.Lerp(load,new Vector3(.04f,1.15f,.80f),kick),
+            // Leave room to chamber the knee without folding the thigh into the waist.
+            hero.SupportTrackThighs(weight);
+            bool openKick=hero.InGhostPunk||hero.InMidnightTrack;
+            var chamber=openKick?new Vector3(.115f,.41f,.36f):new Vector3(.09f,.57f,.19f);
+            var load=Vector3.Lerp(new Vector3(.14f,.086f,.18f),chamber,knee);
+            var boot=Vector3.Lerp(load,new Vector3(.04f,1.15f,.80f),kick);
+            if(openKick)boot.z+=kick*(1-kick)*(.22f+.74f*kick);
+            rightLeg.Reach(root,boot,
                 new Vector3(.1f,1,.7f),weight,true);
             float z=.24f+.19f*push-.42f*kick;
             leftArm.Reach(root,new Vector3(-.19f-.22f*kick,1.35f+.022f*fight,z),new Vector3(-1,-.6f,0),weight);
@@ -260,7 +291,7 @@ namespace Ponyeo {
             var local=root.InverseTransformPoint(grip);
             float shove=.068f*Mathf.Sin(time*18)+.10f*effort+.31f*push;
             var force=local+Vector3.forward*shove;
-            leftArm.Reach(root,force+new Vector3(-.115f,.068f,0),new Vector3(-1,-.4f,0),amount);
+            leftArm.Reach(root,force+new Vector3(-.115f-(hero.InLayeredSleeves?.13f*Mathf.Sin(amount*Mathf.PI):0),.068f,0),new Vector3(-1,-.4f,0),amount);
             rightArm.Reach(root,force+new Vector3(.054f,.017f,.04f),new Vector3(1,-.7f,0),amount);
             spine.rotation=Quaternion.AngleAxis((8*Mathf.Sin(11*time)-16*push)*amount,root.forward)*spine.rotation;
         }
@@ -268,23 +299,33 @@ namespace Ponyeo {
         public void BendForChip(float bend,float gaze){
             // The long raincoat needs room above both knees. Share the bend
             // with the hips and let the heels rise as the shins fold back.
-            if(hero.RainPickupBend>0||hero.InGhostPunk){
+            if(hero.RainPickupBend>0||hero.InLayeredSleeves){
                 float roll=61*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.16f,1,bend));
                 float angle=roll*Mathf.Deg2Rad;
                 // Height change about the toe of the boot, in metres.
                 float heel=.086f*Mathf.Cos(angle)+.162f*Mathf.Sin(angle)-.086f;
-                var ankleL=Vector3.Lerp(leftLeg.FootPosition(root),new Vector3(-.139f,.086f,hero.InGhostPunk?-.222f:-.185f),bend);
+                var ankleL=Vector3.Lerp(leftLeg.FootPosition(root),new Vector3(-.139f,.086f,hero.InLayeredSleeves?-.222f:-.185f),bend);
                 var ankleR=Vector3.Lerp(rightLeg.FootPosition(root),new Vector3(.118f,.086f,-.215f),bend);
                 ankleL.y+=heel;
                 ankleR.y+=heel;
-                hips.position=Vector3.Lerp(hips.position,root.TransformPoint(hero.InGhostPunk?new Vector3(-.024f,.304f,-.103f):new Vector3(.015f,.304f,-.066f)),bend);
-                float hipPitch=(hero.InGhostPunk?17:36)*bend;
+                hips.position=Vector3.Lerp(hips.position,root.TransformPoint(hero.InLayeredSleeves?new Vector3(-.024f,.304f,-.103f):new Vector3(.015f,.304f,-.066f)),bend);
+                // Keep the folded calves behind the open shorts as she reaches.
+                // Share the extra distance between the hips and the rolling feet.
+                if(hero.InPearSunday){
+                    float low=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.29f,.98f,bend));
+                    hips.position+=root.TransformVector(new Vector3(0,.066f,.093f)*low);
+                    ankleL.z-=.139f*low;
+                    ankleR.z-=.139f*low;
+                }
+                float hipPitch=(hero.InLayeredSleeves?17:36)*bend;
                 hips.rotation=Quaternion.AngleAxis(hipPitch,root.right)*hips.rotation;
-                spine.rotation=Quaternion.AngleAxis((hero.InGhostPunk?38:19)*bend,root.right)*spine.rotation;
+                spine.rotation=Quaternion.AngleAxis((hero.InLayeredSleeves?38:19)*bend,root.right)*spine.rotation;
                 chest.rotation=Quaternion.AngleAxis(13*bend,root.right)*chest.rotation;
                 head.rotation=Quaternion.AngleAxis(24*gaze-20*bend,root.right)*head.rotation;
                 leftLeg.Reach(root,ankleL,new Vector3(-.14f,0,1),1,true);
-                rightLeg.Reach(root,ankleR,new Vector3(.04f,0,1),1,true);
+                // Tuck the right knee inside the wide cuff as the hand reaches the chip.
+                float tuck=hero.InTrackSuit?.265f*bend:0;
+                rightLeg.Reach(root,ankleR,new Vector3(.04f-tuck,0,1),1,true);
                 leftLeg.Roll(root,roll-hipPitch);
                 rightLeg.Roll(root,roll-hipPitch);
                 // Carry the flashlight forward while bending so the forearm
@@ -337,7 +378,7 @@ namespace Ponyeo {
             float tug=brace+.8f*pull+.3f*shake;
             rightArm.Reach(root,new Vector3(.18f,1.02f+.15f*tug-sag,.29f+.105f*tug-.06f*fold),
                 new Vector3(.46f,-1,-.48f),hold);
-            leftArm.Reach(root,new Vector3(-.22f,.75f+.11f*(jerk+snap)-sag,.14f+.074f*pull),
+            leftArm.Reach(root,new Vector3(hero.InLayeredSleeves?-.363f:-.22f,.75f+.11f*(jerk+snap)-sag,.14f+.074f*pull),
                 new Vector3(-.47f,-.44f,-1),hold*.82f);
         }
 
@@ -349,6 +390,7 @@ namespace Ponyeo {
             float strain=E(4.6f,5.47f)*(1-E(5.6f,5.84f));
             float shove=E(5.51f,5.83f)*(1-E(6,6.44f));
             float kick=E(5.36f,5.77f)*(1-E(5.85f,6.23f));
+            hero.SupportBraceKick(kick);
             float tilt=E(0,.58f)*(1-E(1.15f,1.49f));
             head.rotation=Quaternion.AngleAxis(-28*tilt,root.right)*head.rotation;
             if(t<1.15f||t>=7.61f)return;
@@ -360,7 +402,9 @@ namespace Ponyeo {
             var palms=new Vector3(.154f,.77f+tremor+.11f*shove,.16f-.047f*strain+.29f*shove);
             rightArm.Reach(root,palms, new Vector3(.7f,-1,-.42f),hold);
             leftArm.Reach(root,new Vector3(-.159f,palms.y+.042f,palms.z+.026f),new Vector3(-.7f,-1,-.42f),hold);
-            rightLeg.Reach(root,new Vector3(.14f,.086f+.39f*kick,.32f-.25f*kick),new Vector3(.19f,1,.86f),hold,true);
+            if(hero.InLayeredSleeves)
+                rightLeg.Reach(root,new Vector3(.14f,.086f+.35f*kick,.43f+.03f*kick),new Vector3(.10f,1,.86f),hold,true);
+            else rightLeg.Reach(root,new Vector3(.14f,.086f+.39f*kick,.32f-.25f*kick),new Vector3(.19f,1,.86f),hold,true);
         }
         // Extend the fingers for support, then let the palm roll off as the torso rises.
         void PlantHand(float weight){
@@ -378,6 +422,16 @@ namespace Ponyeo {
             foreach(var joint in hero.gripJoints)
                 joint.localRotation=Quaternion.Slerp(joint.localRotation,Quaternion.identity,weight);
             hero.tour.EaseRightWrist();
+        }
+
+        // Change the lap angle before the two leg solves. The feet keep
+        // their original orientation when Reach pins them to the floor.
+        void RollPelvis(float roll){
+            var upper=spine.rotation;
+            hips.rotation=Quaternion.AngleAxis(-roll,root.right)*hips.rotation;
+            spine.rotation=upper;
+            leftLeg.Roll(root,roll);
+            rightLeg.Roll(root,roll);
         }
 
         public void Pose(float time,float recline=0){
@@ -401,6 +455,12 @@ namespace Ponyeo {
             seat+=new Vector3(0,-.025f,.29f)*recline;
             hips.position=Vector3.Lerp(hips.position,root.TransformPoint(seat),weight);
             float lean=-37*recoil-13*impact-14*sit+54*tuck-40*rise-32*lift;
+            // Leave the high knees room under the coat or loose sweatshirt.
+            lean-=hero.OutfitLeanRelief*Ease(1.47f,1.87f)*(1-Ease(2.12f,2.62f));
+            // Leave room for the knee beside the wide sleeve before standing up.
+            float step=hero.InMidnightTrack?Ease(2.14f,2.59f):0;
+            float cuff=hero.InMidnightTrack?tuck*(1-step):0;
+            lean-=10*cuff;
             lean=Mathf.Lerp(lean,-76f+1.3f*Mathf.Sin(4*Time.time),recline);
             if(thrown)spine.rotation=Quaternion.AngleAxis(42*lift+11*impact,root.forward)*spine.rotation;
             spine.rotation=Quaternion.AngleAxis(lean,root.right)*spine.rotation;
@@ -410,26 +470,42 @@ namespace Ponyeo {
             float slide=Ease(.14f,.5f)*(1-tuck);
             // Leave room for the closed raincoat across the lap. Keep the
             // heels staggered and draw them back under the hips on the rise.
-            bool plaid=hero.InGhostPunk&&sujin;
-            float covered=(hero.InRaincoat||plaid)&&!thrown?(1-rise)*(1-recline):0;
-            if(plaid){
+            bool plaid=hero.FoldAtHip;
+            float covered=hero.InRaincoat&&!thrown?(1-rise)*(1-recline):0;
+            float skid=0,settle=0;
+            if(hero.InMidnightTrack){
+                hero.SupportTrackThighs(weight);
+                // Roll under the spine so the hip and thigh share the fold.
+                float seated=Ease(.20f,.48f)*(1-Ease(2.08f,2.63f));
+                float roll=seated*(29-13*tuck+23*recline);
+                // A slam can begin while the feet are still lifted.
+                RollPelvis(Mathf.Max(roll,52*recline*weight));
+                covered=seated;
+                // Open the knees during the landing, then return both heels for the rise.
+                settle=seated*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.55f,1,recline))*(1-tuck);
+                skid=.16f*seated*recline+.04f*settle;
+            }
+            else if(plaid){
                 // Roll the pelvis under the seated torso while the chest and
                 // gaze follow the original recoil. Keep both boots on the tiles.
-                var chestPose=spine.rotation;
-                float roll=Ease(.21f,.47f)*(1-Ease(2.12f,2.62f))*(25+14*tuck);
-                hips.rotation=Quaternion.AngleAxis(-roll,root.right)*hips.rotation;
-                spine.rotation=chestPose;
-                covered+=.31f*slide;
+                RollPelvis(Ease(.21f,.47f)*(1-Ease(2.12f,2.62f))*(25+14*tuck+15*recline));
+                covered=1-rise+.31f*slide;
             }
-            leftLeg.Reach(root,new Vector3(-.15f,.086f+.088f*impact+1.58f*lift,.1f+.21f*slide+lift+covered*(.14f-.08f*slide)),new Vector3(-.32f+.25f*covered,.5f,1),weight,true);
-            rightLeg.Reach(root,new Vector3(.15f,.086f+lift,-.08f+.17f*slide+.82f*lift+covered*(.25f-.023f*slide)),new Vector3(.43f-.29f*covered,.5f,1),weight,true);
+            leftLeg.Reach(root,new Vector3(-.15f,.086f+.088f*impact+1.58f*lift,.1f+.21f*slide+lift+covered*(.14f-.08f*slide)+skid),new Vector3(-.32f+.25f*covered,.5f,1),weight,true);
+            // Keep the jogger cuff in front of the seat during the tuck.
+            // Step the heel back once there is room under the rising hips.
+            var heel=new Vector3(.15f,.086f+lift,-.08f+.17f*slide+.82f*lift+covered*(.25f-.023f*slide));
+            heel+=new Vector3(.035f*cuff,.16f*step*(1-step),.21f*cuff);
+            if(hero.InMidnightTrack)heel.z+=covered*(.07f*recline-.145f*tuck)+.20f*settle;
+            rightLeg.Reach(root,heel,new Vector3(.43f-.29f*covered,.5f,1),weight,true);
             var brace=holdingTool?new Vector3(.36f,.09f,-.59f):new Vector3(.30f,.038f,-.58f);
             var hand=Vector3.Lerp(new Vector3(.42f,1.4f,.19f),brace,Ease(.12f,.49f));
             hand=Vector3.Lerp(hand,new Vector3(.32f,.19f,.13f),Ease(1.46f,1.99f));
             hand=Vector3.Lerp(hand,new Vector3(.22f,.88f,.075f),rise);
-            if(plaid){
+            if(hero.InLayeredSleeves){
                 // Keep the palm behind the hip until the knee has cleared the hem.
                 hand=Vector3.Lerp(hand,seat+new Vector3(.43f,-.16f,-.19f),Ease(1.32f,1.79f)*(1-Ease(2.18f,2.86f)));
+                if(hero.InAutumnWalk)hand.x+=.14f*Ease(1.3f,1.77f)*(1-Ease(2.18f,2.8f));
                 hand.x+=.13f*Ease(2.14f,2.39f)*(1-Ease(2.72f,3.04f));
             }
             hand+=new Vector3(.65f,1.86f,.3f)*lift;
@@ -445,13 +521,14 @@ namespace Ponyeo {
                 wrist.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(axis,alongFloor),hold)*wrist.rotation;
             }
             var left=seat+new Vector3(-.22f,.62f-.28f*sit+.08f*rise,.24f);
-            if(sujin&&hero.TorchEquipped){
+            if((sujin||hero.InLayeredSleeves)&&hero.TorchEquipped){
                 // Startle, then recover the light at chest level. Keep the wrist
                 // relative to the shoulder as the torso rocks back and stands.
                 float flinch=Ease(.01f,.18f)*(1-Ease(.22f,.56f));
                 float dip=Ease(.4f,.55f)*(1-Ease(.55f,.93f));
                 var shoulder=root.InverseTransformPoint(hero.leftShoulder.position);
                 left=shoulder+new Vector3(-.15f-.089f*tuck,.055f+.145f*flinch-.055f*dip+.07f*tuck,.26f+.022f*tuck);
+                if(hero.InTrackSuit)left+=new Vector3(-.082f,.045f,0)*tuck;
                 leftArm.Reach(root,left,new Vector3(-.5f-1.05f*tuck,-1,.21f),weight);
                 var palm=hero.leftPalm;
                 var grip=(hero.leftIndex.position+hero.leftLittle.position)*.5f-palm.position;
@@ -460,7 +537,11 @@ namespace Ponyeo {
                 var target=Quaternion.LookRotation(aim,root.up)*Quaternion.Inverse(Quaternion.LookRotation(barrel,grip));
                 palm.rotation=Quaternion.Slerp(Quaternion.identity,target,weight)*palm.rotation;
             }else{
+                // Keep the unoccupied sleeve beside the knee while pushing up.
+                if(hero.InLayeredSleeves)
+                    left+=(hero.InTrackSuit?new Vector3(-.205f,.04f,-.135f):Vector3.left*.14f)*(tuck*(1-rise));
                 leftArm.Reach(root,Vector3.Lerp(left,new Vector3(-.51f,.13f,-.25f),recline),new Vector3(-.6f,-1,-.1f),weight);
+                if(hero.InLayeredSleeves)leftArm.LimitBend(123);
             }
         }
     }
