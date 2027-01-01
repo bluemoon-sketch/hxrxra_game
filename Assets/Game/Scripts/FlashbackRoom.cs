@@ -82,6 +82,15 @@ namespace Ponyeo {
             Solid(exit,new Vector3(.468f,1.05f,0),new Vector3(.934f,2.1f,.062f));
 
             var key=Lamp("Warm ceiling",new Vector3(.17f,2.49f,-.18f),new Color(1,.84f,.77f),4.3f,5.6f,1u);
+            // Both ceiling lights share this fitting. The cover must not shadow either light.
+            var fixture=Place("BedroomCeilingLight",new Vector3(key.transform.localPosition.x,2.553f,key.transform.localPosition.z))
+                .GetComponentInChildren<MeshRenderer>();
+            fixture.sharedMaterials=new[]{fixture.sharedMaterial,Resources.Load<Material>(path+"Mat/OpalCover"),
+                Resources.Load<Material>(path+"Mat/WindowHardware")};
+            fixture.shadowCastingMode=ShadowCastingMode.Off;
+            // Only the ceiling receives the light scattered by the diffuser.
+            Lamp("Ceiling bounce",key.transform.localPosition-Vector3.up*0.59f,
+                new Color(1,.945f,.9f),0.72f,2.5f,CeilingMask);
             key.type=LightType.Spot;
             key.transform.localRotation=Quaternion.Euler(90,0,0);
             key.spotAngle=146;key.innerSpotAngle=108;
@@ -148,7 +157,7 @@ namespace Ponyeo {
             light.GetUniversalAdditionalLightData().renderingLayers=layers;
             return light;
         }
-        const uint FloorMask=2u,ActorMask=4u;
+        const uint FloorMask=2u,ActorMask=4u,CeilingMask=8u;
         readonly List<(Renderer skin,ShadowCastingMode shadows,uint mask)> actors=new();
 
         public void LightCharacter(Transform visual){
@@ -195,16 +204,34 @@ namespace Ponyeo {
             mochiIdle.CrossFade(next,.32f);
             mochiIdle[next].time=24.5f;
         }
+        // The gameplay camera uses the default renderer outside the flat.
+        // Quality tiers without the bedroom renderer keep their own defaults.
+        internal static void SetBedroomRenderer(Camera camera,bool active){
+            var pipeline=UniversalRenderPipeline.asset;
+            if(!pipeline)return;
+            var renderers=pipeline.rendererDataList;
+            for(int i=0;i<renderers.Length;i++){
+                if(!renderers[i]||renderers[i].name!="Bedroom_Renderer")continue;
+                camera.GetUniversalAdditionalCameraData().SetRenderer(active?i:-1);
+                return;
+            }
+        }
+
         void Shell(){
             // Keep the boards on the floor. The walls use the smooth face with planar UVs.
-            void Panel(Vector3 center,Vector3 size,float yaw=0,bool ceiling=false,bool hall=false){
-                var panel=ceiling?Place("Oak",center,yaw,"Ivory"):Place("PaperedWall",center,yaw,hall?"LandingWall":null);
+            void Panel(Vector3 center,Vector3 size,float yaw=0,bool ceiling=false,bool hall=false,bool doorway=false){
+                var panel=ceiling?Place("Oak",center,yaw,"Ivory"):
+                    doorway?Place("DoorwayWall",center,yaw,"PaperedWall"):
+                    Place("PaperedWall",center,yaw,hall?"LandingWall":null);
                 panel.localScale=size;
-                Solid(panel,Vector3.zero,Vector3.one);
-                if(ceiling)return;
+                if(!doorway)Solid(panel,Vector3.zero,Vector3.one);
+                if(ceiling){
+                    panel.GetComponentInChildren<MeshRenderer>().renderingLayerMask|=CeilingMask;
+                    return;
+                }
                 panel.GetChild(0).Rotate(-90,0,0,Space.Self);
                 var paper=new MaterialPropertyBlock();
-                // Align the wallpaper across the jambs and the panel above the door.
+                // Align the wallpaper to the room origin.
                 const float repeat=1.74f;
                 float left=Vector3.Dot(center,panel.localRotation*Vector3.right)-size.x*.5f;
                 paper.SetVector("_BaseMap_ST",hall?new Vector4(size.x/2.56f,.996f,0,.002f):
@@ -216,9 +243,11 @@ namespace Ponyeo {
             Panel(new Vector3(extension/2,1.275f,2.04f),new Vector3(4.25f+extension,2.56f,.08f));
             Panel(new Vector3(-2.04f,1.275f,0),new Vector3(4.17f,2.56f,.08f),-90);
             Panel(new Vector3(2.04f+extension,1.275f,0),new Vector3(4.17f,2.56f,.08f),90);
-            Panel(new Vector3(-1.239f,1.275f,-2.062f),new Vector3(1.682f,2.56f,.08f),180);
-            Panel(new Vector3(1.339f+extension/2,1.275f,-2.062f),new Vector3(1.482f+extension,2.56f,.08f),180);
-            Panel(new Vector3(.10f,2.35f,-2.063f),new Vector3(1.06f,.41f,.08f),180);
+            // One continuous wallpaper surface, with the original opening and collision bounds.
+            Panel(new Vector3(extension/2,1.275f,-2.062f),new Vector3(4.16f+extension,2.56f,.08f),180,doorway:true);
+            Solid(root,new Vector3(-1.239f,1.275f,-2.062f),new Vector3(1.682f,2.56f,.08f));
+            Solid(root,new Vector3(1.339f+extension/2,1.275f,-2.062f),new Vector3(1.482f+extension,2.56f,.08f));
+            Solid(root,new Vector3(.10f,2.35f,-2.063f),new Vector3(1.06f,.41f,.08f));
             Panel(new Vector3(extension/2,2.59f,-.88f),new Vector3(4.16f+extension,.08f,5.88f),ceiling:true);
             Panel(new Vector3(-1.02f,1.275f,-2.96f),new Vector3(1.77f,2.56f,.08f),-90,hall:true);
             Panel(new Vector3(1.22f,1.275f,-2.96f),new Vector3(1.77f,2.56f,.08f),90,hall:true);

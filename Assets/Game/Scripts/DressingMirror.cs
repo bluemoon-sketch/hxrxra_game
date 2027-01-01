@@ -32,6 +32,7 @@ namespace Ponyeo {
                 eye.transform.SetParent(transform,false);
                 reflected=eye.AddComponent<Camera>();
                 reflected.enabled=false;
+                FlashbackRoom.SetBedroomRenderer(reflected,true);
                 reflected.useOcclusionCulling=false;
                 reflected.clearFlags=CameraClearFlags.SolidColor;
                 reflected.GetUniversalAdditionalCameraData().renderPostProcessing=false;

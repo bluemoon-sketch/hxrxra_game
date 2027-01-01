@@ -1,5 +1,8 @@
 using System.Collections;
+using System.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
+using UnityEngine.Rendering;
 
 namespace Ponyeo {
     [DefaultExecutionOrder(340)]
@@ -181,22 +184,34 @@ namespace Ponyeo {
             float lens=view.fieldOfView;
             var torch=player.torchLens.Find("WardTorch");
             bool carried=torch.gameObject.activeSelf;
-            Texture2D shot=null;
+            var frame=RenderTexture.GetTemporary(1440,960,24,RenderTextureFormat.ARGB32);
+            var shot=new Texture2D(frame.width,frame.height,TextureFormat.RGB24,false);
+            AsyncGPUReadbackRequest? request=null;
+            Task<byte[]> encoding=null;
             try{
                 torch.gameObject.SetActive(false);
                 // Take a clean frame before the handset enters the shot.
-                shot=CaptureSymbols(target);
-                mobile=FlashbackPhone.Create(floors[1].transform,shot);
+                CaptureSymbols(target,frame);
+                if(SystemInfo.supportsAsyncGPUReadback&&SystemInfo.IsFormatSupported(frame.graphicsFormat,GraphicsFormatUsage.ReadPixels))
+                    request=AsyncGPUReadback.Request(frame,0,TextureFormat.RGB24);
+                mobile=FlashbackPhone.Create(floors[1].transform,frame);
                 mobileSubject=target;
                 SetMobileGrip(true);
-                yield return Shot(.56f,u=>mobileLift=Mathf.SmoothStep(0,1,u));
+                yield return Shot(.56f,u=>{
+                    mobileLift=Mathf.SmoothStep(0,1,u);
+                    if(encoding==null&&(!request.HasValue||request.Value.done))
+                        encoding=PreparePhoto(frame,shot,request);
+                });
                 yield return null;
                 PhoneCloseup(1);
                 touchPoint=mobile.transform.InverseTransformPoint(mobile.ShutterPoint);
                 yield return Shot(.35f,u=>screenTouch=Mathf.SmoothStep(0,1,u));
-                StorePhoto(shot);
+                encoding??=PreparePhoto(frame,shot,request);
+                StorePhoto(shot,encoding);
                 yield return FinishPhotograph(shot,lens);
             }finally{
+                if(request.HasValue&&!request.Value.done)request.Value.WaitForCompletion();
+                RenderTexture.ReleaseTemporary(frame);
                 if(shot&&shot!=symbolsPhoto)Destroy(shot);
                 if(holdingMobile){
                     screenTouch=mobileLift=0;
@@ -213,12 +228,11 @@ namespace Ponyeo {
             }
         }
 
-        Texture2D CaptureSymbols(Vector3 target){
+        void CaptureSymbols(Vector3 target,RenderTexture rt){
             var cam=player.view;
             var prev=RenderTexture.active;
             var output=cam.targetTexture;
             float lens=cam.fieldOfView;
-            var rt=RenderTexture.GetTemporary(1440,960,24,RenderTextureFormat.ARGB32);
             try{
                 player.SetPlayerVisible(false);
                 player.flashlight.transform.LookAt(target);
@@ -227,18 +241,33 @@ namespace Ponyeo {
                 cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(target-eye-Vector3.right*.075f));
                 cam.fieldOfView=2*Mathf.Atan(.913f/Vector3.Distance(target,eye))*Mathf.Rad2Deg;
                 cam.Render();
-                RenderTexture.active=rt;
-                var photo=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
-                photo.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
-                photo.Apply();
-                return photo;
             }finally{
                 cam.targetTexture=output;
                 cam.fieldOfView=lens;
                 RenderTexture.active=prev;
-                RenderTexture.ReleaseTemporary(rt);
                 player.PlaceCamera(1);
             }
+        }
+
+        // The viewfinder uses the frozen frame directly. Prepare the same RGB24
+        // pixels during the lift, without granting the photo before the shutter.
+        static Task<byte[]> PreparePhoto(RenderTexture frame,Texture2D photo,AsyncGPUReadbackRequest? request){
+            if(request.HasValue&&!request.Value.done)request.Value.WaitForCompletion();
+            byte[] pixels;
+            if(request.HasValue&&!request.Value.hasError){
+                pixels=request.Value.GetData<byte>().ToArray();
+                photo.LoadRawTextureData(pixels);
+            }else{
+                var prev=RenderTexture.active;
+                try{
+                    RenderTexture.active=frame;
+                    photo.ReadPixels(new Rect(0,0,frame.width,frame.height),0,0);
+                }finally{RenderTexture.active=prev;}
+                pixels=photo.GetRawTextureData<byte>().ToArray();
+            }
+            photo.Apply();
+            uint width=(uint)photo.width,height=(uint)photo.height;
+            return Task.Run(()=>ImageConversion.EncodeArrayToJPG(pixels,GraphicsFormat.R8G8B8_UNorm,width,height,0,94));
         }
 
         Texture2D printingPhoto;

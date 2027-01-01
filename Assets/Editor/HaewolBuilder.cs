@@ -637,9 +637,5 @@ public static class HaewolBuilder {
         p.flash.enabled=false;
     }
     [MenuItem("Horora/Hospital/Build Windows")]
-    public static void Windows(){
-        Directory.CreateDirectory("Builds/Haewol");
-        var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{Path},locationPathName="Builds/Haewol/Horora.exe",target=BuildTarget.StandaloneWindows64,options=BuildOptions.None});
-        File.WriteAllText(Log+"windows.txt",DateTime.Now+" "+report.summary.result+" / errors="+report.summary.totalErrors+" bytes="+report.summary.totalSize);
-    }
+    public static void Windows()=>WardBuild.Build("Builds/Haewol",false,Log+"windows.txt");
 }

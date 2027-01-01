@@ -93,8 +93,6 @@ namespace Ponyeo {
             nest.tour=tour;
             nest.model=Resources.Load<GameObject>("Spiderling");
             nest.eggModel=Resources.Load<GameObject>("SpiderEggs");
-            nest.area=tour.Orthopedics(out var entry);
-            nest.Build(entry);
             return nest;
         }
         Vector3 Corner(int i)=>new((i&1)==0?area.xMin:area.xMax,0,i<2?area.yMin:area.yMax);
@@ -108,7 +106,8 @@ namespace Ponyeo {
             }
             return origin;
         }
-        void Build(Vector3[] entries){
+        internal System.Collections.IEnumerator Build(){
+            area=tour.Orthopedics(out var entries);
             var center=Point(.5f,.5f);
             var dir=Vector3.zero;
             foreach(var door in entries)dir+=door-center;
@@ -120,7 +119,9 @@ namespace Ponyeo {
             StartPoint=RouteAt(center-dir*(span*.16f));
             Route=new[]{RouteAt(center+dir*(span*.2f)),RouteAt(center+side*(area.height*.24f)),StartPoint,RouteAt(center-side*(area.height*.24f))};
             BindDoors(entries);
-            Decorate(entries);
+            var silkWork=Decorate(entries);
+            while(silkWork.MoveNext())yield return null;
+            yield return null;
             spray=new SilkLayer(transform,silk,"Broken threads");
             PrepareNestSounds();
             // Only the silk and encounter actors disappear on defeat or checkpoint load.
@@ -142,6 +143,7 @@ namespace Ponyeo {
                 lamp.range=1.74f;lamp.color=new Color(.85f,.69f,.31f);
                 lamp.enabled=false;
             }
+            yield return null;
             FinishSilk();
         }
         internal void PulseEggs(float phase){

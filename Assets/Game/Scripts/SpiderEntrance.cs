@@ -78,7 +78,7 @@ namespace Ponyeo {
         bool orthoMap,orthoPlanPlayed;
         float orthoInk;
         System.Action silkScene;
-        string[] silkChoices;
+        [System.NonSerialized] string[] silkChoices;
         Rect silkPanel;
         int silkIndex;
         internal bool mentionedFlyer;

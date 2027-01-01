@@ -108,7 +108,7 @@ namespace Ponyeo {
                 room.Thread(Point(f,depth),Point(Clamp01(f+Pick(-.18f,.18f)),fall),Pick(.01f,.083f),.0016f,Pearl(Pick(.3f,.58f)));
             }
         }
-        void Decorate(Vector3[] doors){
+        System.Collections.IEnumerator Decorate(Vector3[] doors){
             silk=new Material(Resources.Load<Shader>("SpiderSilk"));
             room=new SilkLayer(transform,silk,"Ortho corner webs",1);
             active=new SilkLayer(transform,silk,"Spinneret trails");
@@ -124,6 +124,7 @@ namespace Ponyeo {
                 for(int j=0;j<3;j++)
                     Drape(top+x*Pick(.3f,1.95f),top+z*Pick(.2f,1.73f)-Vector3.up*Pick(.15f,1.22f),Pick(.12f,.54f));
             }
+            yield return null;
             var lip=Center+Vector3.up*(ceil-Center.y);
             Lace(lip+new Vector3(-1.72f,0,-1.64f),Vector3.forward*1.62f,Vector3.right*1.15f,6,true);
             Drape(lip+new Vector3(.56f,0,1.63f),lip+new Vector3(1.72f,0,-.4f),.45f);
@@ -133,6 +134,7 @@ namespace Ponyeo {
             var hall=new Vector3(area.xMin,0,area.center.y);
             Sling(hall+new Vector3(-1.33f,3.29f,-.42f),hall+new Vector3(-.09f,2.3f,.28f),
                 hall+new Vector3(-.37f,ceil,1.23f),.21f,.34f);
+            yield return null;
             Canopy(doors,lip);
         }
         void Canopy(Vector3[] doors,Vector3 lip){

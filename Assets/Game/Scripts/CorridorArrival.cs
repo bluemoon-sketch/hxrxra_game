@@ -64,12 +64,43 @@ namespace Ponyeo {
             }
             if(bed!=0)RestArms();
         }
+
+        // Sample resets the whole rig each frame. Keep the wrists and ankles at the bed.
+        internal void AnswerMapQuestion(Vector3 target,float t){
+            float E(float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,t));
+            float Tug(float at)=>E(at-.14f,at)*(1-E(at,at+.28f));
+            float first=Tug(.43f),second=Tug(.82f),last=.65f*Tug(1.14f);
+            float pull=first+second+last;
+            float turn=E(.06f,.36f)*(1-E(1.45f,1.85f));
+            float shake=Sin(t*35)*pull;
+            var p=oxygen;
+            var drape=p.tube[0].rotation;
+            p.root.localPosition+=new Vector3(.023f*(second-first),.034f*pull,0);
+            p.chest.localRotation*=Quaternion.Euler(21*pull,7*turn+3*shake,7*(first-second)+2*shake);
+            p.legL.Fold(1-8*first-5*last,9+16*first+10*last,5,-9);
+            p.legR.Fold(-3-9*second,13+18*second,1,-12);
+            RestArms();
+            p.left.end.localRotation*=Quaternion.Euler(-26*pull,0,8*shake);
+            p.right.end.localRotation*=Quaternion.Euler(-21*pull,0,-8*shake);
+
+            // The rig is hunched in bind pose. The eyes face about 30 degrees
+            // above the hose socket, which sits under the chin.
+            var face=Vector3.Slerp(p.tube[0].position-p.head.position,p.head.forward,.55f);
+            var aim=Quaternion.FromToRotation(face,target-p.head.position);
+            var delta=Quaternion.Slerp(Quaternion.identity,Quaternion.RotateTowards(Quaternion.identity,aim,82),turn);
+            var gaze=delta*p.head.rotation;
+            p.neck.rotation=Quaternion.Slerp(Quaternion.identity,delta,.38f)*p.neck.rotation;
+            p.head.rotation=gaze*Quaternion.Euler(2*shake,0,3*shake);
+            // Let the hose follow the mask, keeping its weight on the blanket.
+            p.tube[0].rotation=drape;
+        }
     }
 
     public sealed partial class HospitalTour {
         bool bedsSeen,showingBeds;
         int restless=-1;
         float restDelay;
+        float mapReplyTime=-1;
         readonly AudioSource[] bedVoices=new AudioSource[5];
         readonly AudioClip[][] bedClips=new AudioClip[5][];
         readonly List<int> quietBeds=new List<int>(5);
@@ -105,9 +136,12 @@ namespace Ponyeo {
             return next;
         }
 
-        // Each bed has its own rhythm. The camera never cues a patient or a voice.
         readonly float[] bedPhases=new float[5];
         void RestlessBeds(){
+            if(mapReplyTime>=0){
+                corridorPatients.AnswerMapQuestion(head.position,mapReplyTime);
+                return;
+            }
             if(!showingBeds&&(!bedsSeen||BlockInput||ending||onTitle))return;
             corridorPatients.WatchAisle(head.position,Time.deltaTime);
             int first=oxygenReleased?2:escapedGrip?1:0;
@@ -197,7 +231,49 @@ namespace Ponyeo {
                 resumeFrame=Time.frameCount;
                 InSequence=false;
             }
-            if(!progress.secondFloorMap)opening.Begin(player,ArrivalDialogue.Scene.LandingBeds);
+            if(progress.secondFloorMap)yield break;
+            opening.Begin(player,ArrivalDialogue.Scene.LandingBeds);
+            while(opening.Active)yield return null;
+            if(ending||level!=1||player.hp<=0||oxygenReleased)yield break;
+
+            // Cut to the masked patient, then push in slightly as he answers.
+            InSequence=true;
+            var bed=corridorPatients.OxygenBed;
+            var target=corridorPatients.MaskPosition-bed.forward*.21f+Vector3.up*.04f;
+            var eye=bed.TransformPoint(-1.29f,1.07f,1.34f);
+            var look=Quaternion.LookRotation(target-eye);
+            var voice=bedVoices[1];
+            bool snarled=false;
+            try{
+                player.SetPlayerVisible(false);
+                cam.SetPositionAndRotation(eye,look);
+                beam.transform.SetPositionAndRotation(eye,look);
+                beam.enabled=true;
+                beam.intensity=brightness*.56f;
+                for(mapReplyTime=0;mapReplyTime<1.85f;mapReplyTime+=Time.deltaTime){
+                    if(ending||level!=1||player.hp<=0)yield break;
+                    view.fieldOfView=Lerp(51,43,Phase(mapReplyTime,0,.65f));
+                    if(!snarled&&mapReplyTime>=.27f){
+                        snarled=true;
+                        voice.Stop();
+                        voice.volume=.93f;
+                        voice.pitch=.94f;
+                        voice.clip=gripSnarl?gripSnarl:bedClips[1][0];
+                        if(voice.clip)voice.Play();
+                    }
+                    yield return null;
+                }
+            }finally{
+                mapReplyTime=-1;
+                if(snarled)voice.Stop();
+                restDelay=1.5f;
+                view.fieldOfView=fov;
+                beam.enabled=lit;beam.intensity=brightness;
+                player.SetPlayerVisible(true);
+                if(!ending&&player.hp>0)player.PlaceCamera(0);
+                InSequence=false;
+            }
+            opening.Begin(player,ArrivalDialogue.Scene.LandingReply);
         }
     }
 

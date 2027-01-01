@@ -1945,6 +1945,30 @@
    "zhHant": "查看下方"
   },
   {
+   "id": "view.hospitalInventory.syringe",
+   "ko": "빈 주사기",
+   "en": "Empty syringe",
+   "fr": "Seringue vide",
+   "it": "Siringa vuota",
+   "de": "Leere Spritze",
+   "esES": "Jeringa vacía",
+   "ja": "空の注射器",
+   "zhHans": "空注射器",
+   "zhHant": "空注射器"
+  },
+  {
+   "id": "view.hospitalInventory.syringe_description",
+   "ko": "내시경 회복실 책상 위에서 챙긴 빈 주사기야.",
+   "en": "I picked up this empty syringe from the desk in the endoscopy recovery room.",
+   "fr": "J’ai pris cette seringue vide sur le bureau de la salle de réveil en endoscopie.",
+   "it": "Ho preso questa siringa vuota dalla scrivania nella sala di risveglio di endoscopia.",
+   "de": "Die leere Spritze habe ich vom Schreibtisch im Aufwachraum der Endoskopie mitgenommen.",
+   "esES": "Cogí esta jeringa vacía del escritorio de la sala de recuperación de endoscopia.",
+   "ja": "内視鏡回復室の机の上から取った空の注射器だ。",
+   "zhHans": "这是我从内镜恢复室的办公桌上拿的空注射器。",
+   "zhHant": "這是我從內視鏡恢復室的辦公桌上拿的空注射器。"
+  },
+  {
    "id": "view.hospitalInventory.blood_sample",
    "ko": "포녀의 혈액샘플",
    "en": "Ponyeo’s blood sample",

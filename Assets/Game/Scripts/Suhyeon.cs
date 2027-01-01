@@ -53,10 +53,31 @@ namespace Ponyeo {
         void ReleaseSuhyeonMaterials(){
             Destroy(syringeMaterial);Destroy(faceMaterial);Destroy(hairMaterial);Destroy(shirtMaterial);Destroy(jeansMaterial);Destroy(handMaterial);
         }
+        Transform syringeDrop;
+        void PlaceRecoverySyringe(){
+            var desk=endoscopy.transform.Find("Recovery - Observation/DoctorDesk");
+            syringeDrop=EmptySyringe(desk);
+            // On the aisle side of the desk, between the chart sorter and the nurse's log.
+            syringeDrop.localScale/=desk.localScale.x;
+            syringeDrop.localRotation=Quaternion.Euler(0,66,90);
+            syringeDrop.localPosition=new Vector3(.30f,.7956f,.288f);
+            PickupSparkle(syringeDrop,syringeDrop.position+Vector3.up*.024f).transform.localScale*=.55f;
+            syringeDrop.gameObject.SetActive(!progress.emptySyringe);
+        }
+
+        void FindRecoverySyringe(){
+            if(level!=1||progress.emptySyringe||!syringeDrop||!syringeDrop.gameObject.activeInHierarchy)return;
+            var from=player.transform.position+Vector3.up*1.32f;
+            var to=syringeDrop.position+Vector3.up*.028f;
+            if((to-from).sqrMagnitude>1.55f*1.55f)return;
+            if(Physics.Linecast(from,to,out var hit,1,QueryTriggerInteraction.Ignore)&&hit.transform!=syringeDrop.parent)return;
+            Offer(FocusKind.Syringe,syringeDrop);
+        }
+
         Transform EmptySyringe(Transform parent){
-            var model=Instantiate(Resources.Load<GameObject>("Suhyeon/Ampoule"),parent,false);
+            var model=Instantiate(Resources.Load<GameObject>("Suhyeon/GlassSyringe"),parent,false);
             model.name="Empty syringe";
-            if(!syringeMaterial)syringeMaterial=SuhyeonMaterial("KimSyringe",RecoverySurface.Prop);
+            if(!syringeMaterial)syringeMaterial=SuhyeonMaterial("SyringePrint",RecoverySurface.Prop);
             foreach(var r in model.GetComponentsInChildren<Renderer>())r.sharedMaterial=syringeMaterial;
             model.transform.localScale=Vector3.one*.089f;
             return model.transform;
@@ -175,12 +196,12 @@ namespace Ponyeo {
             var hero=player.transform;
             var beam=player.flashlight;
             float power=beam.intensity,lens=player.view.fieldOfView;
-            var sample=progress.ponyeoBloodSample;
+            bool canInject=progress.ponyeoBloodSample&&progress.emptySyringe;
             try{
                 player.StopLocomotion();
-                yield return sample?SilkChoice("포녀의 혈청을 주입한다","깨살"):SilkChoice("깨살","그만둔다");
-                if(!sample&&silkIndex==1)yield break;
-                bool restore=sample&&silkIndex==0;
+                yield return canInject?SilkChoice("포녀의 혈청을 주입한다","깨살"):SilkChoice("깨살","그만둔다");
+                if(!canInject&&silkIndex==1)yield break;
+                bool restore=canInject&&silkIndex==0;
                 var point=actor.Mouth+Vector3.up*.065f;
                 if(restore){
                     var shoulder=actor.transform.right;
@@ -215,16 +236,28 @@ namespace Ponyeo {
                     var syringe=EmptySyringe(floors[1].transform);
                     try{
                         float reach=0;
+                        var tip=syringe.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.max.z*syringe.localScale.z;
                         silkScene=()=>{
-                            pose.GrabFloorKey(point-dir*.075f,reach);
-                            var axis=(point-hand.position).normalized;
-                            syringe.SetPositionAndRotation(hand.position+axis*.04f,Quaternion.LookRotation(axis,side));
+                            const float grip=.054f;
+                            pose.GrabFloorKey(point,reach,tip+grip);
+                            var fingers=(index.position+little.position)*.5f-hand.position;
+                            var axis=Vector3.Slerp(fingers.normalized,(point-hand.position).normalized,reach);
+                            hand.rotation=Quaternion.FromToRotation(fingers,axis)*hand.rotation;
+                            for(int i=0;i<player.gripJoints.Length;i++){
+                                var joint=player.gripJoints[i];
+                                joint.localRotation=Quaternion.Slerp(joint.localRotation,player.closedGrip[i],.78f);
+                            }
+                            syringe.SetPositionAndRotation(hand.position+axis*grip,Quaternion.LookRotation(axis,side));
                             FilmShot(eye,focusPoint,48-7*reach);
                         };
-                        yield return Shot(1.36f,u=>reach=Soft(u/.43f)*(1-Soft((u-.7f)/.3f)));
+                        yield return Shot(1.36f,u=>{
+                            reach=Soft(u/.43f)*(1-Soft((u-.7f)/.3f));
+                            syringeMaterial.SetFloat("_Plunger",Soft((u-.43f)/.27f));
+                        });
                     }finally{
                         silkScene=null;
                         if(syringe)Destroy(syringe.gameObject);
+                        syringeMaterial.SetFloat("_Plunger",0);
                     }
                     yield return HumanReturn(actor);
                     fallenSuhyeon=null;

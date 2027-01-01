@@ -20,7 +20,7 @@ namespace Ponyeo {
         float began;
         int elapsed;
 
-        public static FlashbackPhone Create(Transform parent,Texture2D cameraPreview=null){
+        public static FlashbackPhone Create(Transform parent,Texture cameraPreview=null){
             var phone=new GameObject("호로라의 스마트폰").AddComponent<FlashbackPhone>();
             phone.transform.SetParent(parent,false);
             var body=Instantiate(Resources.Load<GameObject>(path+"Blush"),phone.transform,false);
@@ -47,7 +47,7 @@ namespace Ponyeo {
             rect.sizeDelta=new Vector2(w,h);
             return rect;
         }
-        static RawImage Picture(RectTransform rect,Texture2D texture){
+        static RawImage Picture(RectTransform rect,Texture texture){
             var image=rect.gameObject.AddComponent<RawImage>();
             image.texture=texture;
             image.raycastTarget=false;

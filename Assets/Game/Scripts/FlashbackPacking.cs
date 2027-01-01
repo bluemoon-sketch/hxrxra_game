@@ -189,6 +189,8 @@ namespace Ponyeo {
                 player.PlaceCamera(1);
             }
         }
+        internal bool RoomIdle=>InFlashback && (choosingOutfit||exploring) &&
+            !holdingMobile && grabbing<=0 && mirrorPoseTime<0 && mochiTime<0;
         bool choosingOutfit,acceptOutfit;
         int wardrobeStep;
         IEnumerator ChooseOutfit(){
@@ -221,9 +223,13 @@ namespace Ponyeo {
                     yield return null;
                     var k=Keyboard.current;
                     if(paused||!ReadControls||Time.frameCount==resumeFrame)continue;
-                    if(k?.escapeKey.wasPressedThisFrame==true||Mouse.current?.rightButton.wasPressedThisFrame==true)break;
+                    if(k?.escapeKey.wasPressedThisFrame==true||Mouse.current?.rightButton.wasPressedThisFrame==true){
+                        acceptOutfit=false;
+                        break;
+                    }
                     if(acceptOutfit||(k!=null&&Down(Key.E))){
                         acceptOutfit=true;
+                        if(player.ChangingOutfit)continue;
                         break;
                     }
                     if(k!=null){
@@ -237,7 +243,7 @@ namespace Ponyeo {
                 choosingOutfit=false;
                 Cursor.lockState=cursor;
                 Cursor.visible=visible;
-                if(player&&!acceptOutfit)player.SelectOutfit(original);
+                if(player&&(!acceptOutfit||player.ChangingOutfit))player.SelectOutfit(original);
             }
             body.rotation=turn;
         }

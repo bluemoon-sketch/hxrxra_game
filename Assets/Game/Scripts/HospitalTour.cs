@@ -552,7 +552,7 @@ namespace Ponyeo {
 
         // Cutscene effects are drawn in screen coordinates before the scaled UI.
         bool DrawSceneOverlay(){
-            if(orthoMap||silkChoices!=null){
+            if(orthoMap||silkChoices is {Length:>0}){
                 if(hud.Begin()){
                     if(orthoMap)DrawFloorMap();
                     else DrawChoiceList(silkPanel,silkChoices,silkIndex);
@@ -584,6 +584,11 @@ namespace Ponyeo {
             if(!ending&&!cheatsOpen&&whisper>0){DrawWhisper();return true;}
             if(!ending&&!cheatsOpen&&yelpScale>0){DrawYelp();return true;}
             if(InSequence&&WaitAtFilmDoor&&!paused)hud.DrawSequenceSave();
+            // These sequences still accept the torch key while the rest of the HUD is hidden.
+            if((figureBlackout||waitingForNeuroTorch)&&!paused&&!ending&&!onTitle&&!cheatsOpen){
+                if(hud.Begin())DrawTorchTip();
+                return true;
+            }
             return scopeView==ScopeView.None&&!ending&&!InFlashback&&!onTitle&&!cheatsOpen&&
                 ((InSequence&&!Hidden&&!InspectingSafe&&!wardenKnockback)||opening&&opening.Active);
         }
@@ -610,6 +615,29 @@ namespace Ponyeo {
             if(paused){Menu();return true;}
             if(InspectingSafe){DrawSafe();return true;}
             return false;
+        }
+
+        int torchTipFrame=-2;
+        float torchTipStart;
+        internal void DrawTorchTip(){
+            if(Event.current.type!=EventType.Repaint||player.lightOn||!player.TorchEquipped||player.hp<=0||
+               !ReadControls||Keyboard.current==null||InputPaused)return;
+            if(Time.frameCount>torchTipFrame+1)torchTipStart=Time.unscaledTime;
+            torchTipFrame=Time.frameCount;
+            float enter=Mathf.SmoothStep(0,1,(Time.unscaledTime-torchTipStart)/.2f);
+            float right=uiBounds.xMax-32+12*(1-enter),y=uiBounds.center.y+54;
+            var font=actionLabel??=InteractionLabel(24);
+            actionText.text=Binding(Key.F);
+            float width=Mathf.Max(38,Mathf.Ceil(font.CalcSize(actionText).x)+12);
+            string key=actionText.text;
+            actionText.text=GameText.Get("hud.turnOnFlashlight");
+            float labelWidth=Mathf.Ceil(font.CalcSize(actionText).x);
+            var label=new Rect(right-labelWidth,y-20,labelWidth,40);
+            DrawKeycap(new Rect(label.x-width-12,y-19,width,38),key,21);
+            GUI.contentColor=Color.black;
+            GUI.Label(new Rect(label.x+1,label.y+2,label.width,label.height),actionText,font);
+            GUI.contentColor=Color.white;
+            GUI.Label(label,actionText,font);
         }
 
         void DrawGameplayHud(){

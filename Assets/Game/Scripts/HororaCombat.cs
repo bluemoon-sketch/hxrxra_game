@@ -378,13 +378,24 @@ namespace Ponyeo {
         }
         readonly System.Collections.Generic.HashSet<IStrikeTarget> struckTargets=new();
         readonly System.Collections.Generic.HashSet<Rigidbody> pushedBodies=new();
+        RaycastHit[] swingHits=new RaycastHit[16];
+
+        int CastSwing(Vector3 origin,float radius,Vector3 forward,float reach){
+            while(true){
+                int count=Physics.SphereCastNonAlloc(origin,radius,forward,swingHits,reach,~(1<<9),QueryTriggerInteraction.Ignore);
+                if(count<swingHits.Length)return count;
+                // A full query may omit a target or the partition in front of it.
+                swingHits=new RaycastHit[swingHits.Length*2];
+            }
+        }
 
         // Props can share the swing. Only solid partitions and door panels cut it short.
-        static bool BehindPartition(RaycastHit[] hits,Collider contact,Vector3 origin,Vector3 destination){
+        bool BehindPartition(int count,Collider contact,Vector3 origin,Vector3 destination){
             var path=destination-origin;
             var ray=new Ray(origin,path);
-            foreach(var hit in hits){
-                if(hit.collider==contact||hit.collider is not BoxCollider box)continue;
+            for(int i=0;i<count;i++){
+                var collider=swingHits[i].collider;
+                if(collider==contact||collider is not BoxCollider box)continue;
                 var frame=box.transform;
                 bool door=frame.parent&&frame.parent.TryGetComponent<HospitalDoor>(out _);
                 if(!door&&(box.size.y<1.15f||Mathf.Min(box.size.x,box.size.z)>.28f||frame.name!="Collision"))continue;
@@ -396,13 +407,14 @@ namespace Ponyeo {
         void ResolveSwing(Vector3 origin,float radius,float reach,int damage,int hitUnits,bool radial=false){
             var forward=transform.forward;
             tour.StrikeBoothGlass(origin,forward,reach+radius,radial);
-            var hits=Physics.SphereCastAll(origin,radius,forward,reach,~(1<<9),QueryTriggerInteraction.Ignore);
+            int count=CastSwing(origin,radius,forward,reach);
             struckTargets.Clear();
             pushedBodies.Clear();
             float nearestBody=float.PositiveInfinity,nearestProp=float.PositiveInfinity;
             Vector3 point=origin,propNormal=-forward;
             bool struckMatron=false;
-            foreach(var hit in hits){
+            for(int i=0;i<count;i++){
+                var hit=swingHits[i];
                 var collider=hit.collider;
                 if(!collider)continue;
                 // A wide horizontal spin should not strike the floor or ceiling.
@@ -419,7 +431,7 @@ namespace Ponyeo {
                 if(target is WardMonster immune&&immune.IgnoresStrike)continue;
                 var body=hit.rigidbody;
                 var destination=target!=null||body?collider.bounds.center:contact;
-                if(BehindPartition(hits,collider,origin,destination))continue;
+                if(BehindPartition(count,collider,origin,destination))continue;
                 if(target!=null){
                     if(struckTargets.Add(target)){
                         if(target is not WardMonster ward||ward.CanReceiveStrike)
@@ -486,6 +498,8 @@ namespace Ponyeo {
             GUI.color=Color.white;
         }
         public void DrawToolbelt(GUIStyle baseStyle,Rect bounds){
+            if(tour&&!TurningBack&&(!ultimate||Bar)&&!tour.FlowerGame&&(!tour.BlockInput||tour.InFlashback))
+                tour.DrawTorchTip();
             if(!toolbelt||Event.current.type!=EventType.Repaint)return;
             const int tools=3;
             const float size=64,gap=6,margin=12;

@@ -66,10 +66,12 @@ namespace Ponyeo {
             int key=System.Array.FindIndex(guardKeys,k=>k.view==kind);
             if(kind==ItemView.Wallet){
                 PrepareWalletView();
-            }else if(medicine||key>=0||kind is ItemView.DiamondRing or ItemView.EndoscopyKey or ItemView.CTKey or ItemView.DressingKey or ItemView.BloodDrawKey or ItemView.TreatmentKey or ItemView.OrthoKey or ItemView.PediatricKey or ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.Fuse or ItemView.RustyExamKey or ItemView.CleanExamKey or ItemView.Cheese){
+            }else if(medicine||key>=0||kind is ItemView.BloodSample or ItemView.Syringe or ItemView.DiamondRing or ItemView.EndoscopyKey or ItemView.CTKey or ItemView.DressingKey or ItemView.BloodDrawKey or ItemView.TreatmentKey or ItemView.OrthoKey or ItemView.PediatricKey or ItemView.Torch or ItemView.Crowbar or ItemView.Cutters or ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.Fuse or ItemView.RustyExamKey or ItemView.CleanExamKey or ItemView.Cheese){
                 // Read the imported mesh even when unequipped. Ignore the player's hand pose.
                 var part=medicine?medicine:key>=0?hangingKeys[key]:kind switch{
                     ItemView.Cheese=>Resources.Load<GameObject>("Cheese/Wedge").GetComponentInChildren<MeshRenderer>(),
+                    ItemView.Syringe=>Resources.Load<GameObject>("Suhyeon/GlassSyringe").GetComponentInChildren<MeshRenderer>(),
+                    ItemView.BloodSample=>Resources.Load<GameObject>("WardClutter/PonyeoSample").GetComponentInChildren<MeshRenderer>(),
                     ItemView.DiamondRing=>ringDrop.GetComponentInChildren<MeshRenderer>(true),
                     ItemView.EndoscopyKey=>scopeDrop.GetComponentInChildren<MeshRenderer>(true),
                     ItemView.DressingKey=>dressingDrop.GetComponentInChildren<MeshRenderer>(true),
@@ -88,13 +90,20 @@ namespace Ponyeo {
                     _=>player.cutters.GetComponentInChildren<MeshRenderer>(true)
                 };
                 inspectionMesh=part.GetComponent<MeshFilter>().sharedMesh;
-                badgeViewer.mainTexture=kind==ItemView.Cheese?Resources.Load<Texture2D>("Cheese/Gold"):part.sharedMaterial.GetTexture("_BaseMap");
+                badgeViewer.mainTexture=kind switch{
+                    ItemView.BloodSample=>SampleArt,
+                    ItemView.Syringe=>Resources.Load<Texture2D>("Suhyeon/SyringePrint"),
+                    ItemView.Cheese=>Resources.Load<Texture2D>("Cheese/Gold"),
+                    _=>part.sharedMaterial.GetTexture("_BaseMap")
+                };
                 if(kind==ItemView.Medicine){
                     inspectedPack=badgeViewer.mainTexture as Texture2D;
                     if(inspectedPack)badgeViewer.mainTexture=localizedPrint.Read(inspectedPack);
                 }
                 var pose=kind switch{
                     ItemView.Cheese=>Quaternion.Euler(0,0,-9)*Quaternion.Euler(-35,0,0)*Quaternion.Euler(0,208,0),
+                    ItemView.Syringe=>Quaternion.AngleAxis(32,Vector3.forward)*Quaternion.Euler(0,90,0)*Quaternion.Inverse(part.transform.localRotation),
+                    ItemView.BloodSample=>Quaternion.Euler(-5,0,0)*Quaternion.AngleAxis(180,Vector3.up),
                     ItemView.DiamondRing=>Quaternion.Euler(-31,-26,12),
                     ItemView.PharmacyKey or ItemView.StorageKey or ItemView.InjectionKey or
                     ItemView.EmergencyKey or ItemView.GeneratorKey or ItemView.EndoscopyKey or ItemView.CTKey or ItemView.DressingKey or ItemView.BloodDrawKey or ItemView.TreatmentKey or
@@ -140,6 +149,18 @@ namespace Ponyeo {
                 MarkProgressChanged();
                 FlushProgress();
                 StartCoroutine(RecallWallet());
+            }else if(rotatingItem==ItemView.BloodSample){
+                progress.ponyeoBloodSample=true;
+                rackGlint.SetActive(false);
+                MarkProgressChanged();
+                FlushProgress();
+                PlayItemPickup(rotatingItem);
+                opening.Begin(player,ArrivalDialogue.Scene.BloodSample);
+            }else if(rotatingItem==ItemView.Syringe){
+                progress.emptySyringe=true;
+                MarkProgressChanged();
+                FlushProgress();
+                PlayItemPickup(rotatingItem);
             }else if(rotatingItem==ItemView.PediatricKey){
                 ReleaseDoor(DoorId.Pediatrics);
                 PlayItemPickup(rotatingItem);
@@ -231,6 +252,8 @@ namespace Ponyeo {
             bool jewelry=rotatingItem==ItemView.DiamondRing;
             if(jewelry&&!ringInscription)ringInscription=Resources.Load<Texture2D>("WardClutter/Inscription");
             badgeViewer.SetFloat("_Jewelry",jewelry?1:0);
+            badgeViewer.SetFloat("_Specimen",rotatingItem==ItemView.BloodSample?1:0);
+            badgeViewer.SetFloat("_Syringe",rotatingItem==ItemView.Syringe?1:0);
             badgeViewer.SetTexture("_Inscription",jewelry?ringInscription:Texture2D.blackTexture);
             badgeViewer.SetMatrix("_ObjectToClip",projection*view*model);
             badgeViewer.SetMatrix("_Orientation",model);
@@ -265,6 +288,8 @@ namespace Ponyeo {
                 GUI.color=Color.white;
                 if(rotatingItem==ItemView.Wallet)DrawWalletPreview();
                 else GUI.DrawTexture(new Rect(336,56,608,608),badgeImage);
+                if(rotatingItem==ItemView.BloodSample)SafeText(new Rect(370,30,540,46),"포녀의 혈액샘플",26,Color.white);
+                if(rotatingItem==ItemView.Syringe)SafeText(new Rect(370,30,540,46),"빈 주사기",26,Color.white);
                 if(rotatingItem==ItemView.DiamondRing)SafeText(new Rect(370,30,540,46),ringName,26,Color.white);
                 if(rotatingItem==ItemView.EndoscopyKey)SafeText(new Rect(370,30,540,46),scopeKeyName,26,Color.white);
                 if(rotatingItem==ItemView.DressingKey)SafeText(new Rect(370,30,540,46),dressingKeyName,26,Color.white);

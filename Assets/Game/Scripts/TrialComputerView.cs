@@ -10,7 +10,7 @@ namespace Ponyeo {
         static readonly Color trialNavy=new Color32(17,40,60,255);
         static readonly Color trialListPaper=new Color32(247,250,251,255);
         static readonly Rect trialScreen=new(80,29,1120,580);
-        GUIStyle trialText;
+        [System.NonSerialized] GUIStyle trialText;
 
         void TrialLabel(Rect rect,string value,int size,Color color,bool bold=false,
             TextAnchor align=TextAnchor.MiddleLeft){

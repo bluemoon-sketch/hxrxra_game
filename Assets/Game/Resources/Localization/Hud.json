@@ -1,5 +1,6 @@
 {
   "entries": [
+    {"id": "hud.turnOnFlashlight", "ko": "손전등 켜기", "en": "Turn on flashlight", "fr": "Allumer la lampe", "it": "Accendi la torcia", "de": "Taschenlampe einschalten", "esES": "Encender la linterna", "ja": "懐中電灯をつける", "zhHans": "打开手电筒", "zhHant": "開啟手電筒"},
     {"id": "hud.quicksaving", "ko": "퀵 세이브중...", "en": "Saving…", "fr": "Sauvegarde…", "it": "Salvataggio…", "de": "Speichere…", "esES": "Guardando…", "ja": "セーブ中…", "zhHans": "保存中…", "zhHant": "儲存中…"}
   ]
 }

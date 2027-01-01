@@ -7,6 +7,7 @@ Shader "Hidden/Horora/Suhyeon" {
         [NoScaleOffset] _ActorLUT("Actor lighting",2D)="white"{}
         _RampRow("Actor light row",Float)=-1
         _Afterglow("Serum glow",Float)=0
+        _Plunger("Syringe stroke",Range(0,1))=0
     }
     SubShader {
         Tags {"RenderPipeline"="UniversalPipeline" "RenderType"="Opaque"}
@@ -28,6 +29,7 @@ Shader "Hidden/Horora/Suhyeon" {
                 half _RampRow;
                 half _EyesOpen;
                 half _Afterglow;
+                half _Plunger;
             CBUFFER_END
             struct Input {
                 float3 pos:POSITION;
@@ -45,6 +47,8 @@ Shader "Hidden/Horora/Suhyeon" {
             };
             Output Vert(Input i){
                 Output o;
+                // Compress only the exposed shaft, retaining the thumb rest and fixed needle.
+                if(_RampRow<0)i.pos.z+=.333*_Plunger*saturate((-.56-i.pos.z)/.36);
                 o.world=TransformObjectToWorld(i.pos);
                 o.pos=TransformWorldToHClip(o.world);
                 o.n=TransformObjectToWorldNormal(i.norm);
@@ -112,6 +116,12 @@ Shader "Hidden/Horora/Suhyeon" {
                         half amount=_RampRow==ROW_FACE ? .22 : .48;
                         albedo*=lerp(1,shade,amount);
                     }
+                }
+                if(_RampRow<0){
+                    half edge=pow(1-saturate(abs(facing)),3);
+                    half stripe=pow(saturate(1-abs(facing-.84)),22);
+                    half polished=smoothstep(.015,.13,albedo.g);
+                    albedo+=polished*half3(.78,.93,1)*(.4*edge+.36*stripe);
                 }
                 half rim=1-saturate(facing);
                 half3 glow=half3(1,.61,.29)*_Afterglow*(rim*rim+.18+_Afterglow*.72);

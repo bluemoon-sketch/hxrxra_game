@@ -9,7 +9,7 @@ using UnityEditor.AssetImporters;
 
 // The .horora file is the original unpacked Tripo GLB. Process it in the editor
 // so a build never needs FBX read/write, GLB parsing or a per-player mesh copy.
-[ScriptedImporter(7,"horora")]
+[ScriptedImporter(12,"horora")]
 public sealed class HororaHeadImporter : ScriptedImporter {
     [Serializable] class Layout { public View[] bufferViews; }
     [Serializable] class View { public int byteOffset,byteLength; }
@@ -43,7 +43,7 @@ public sealed class HororaHeadImporter : ScriptedImporter {
         data.tailAlbedo=Save("TailColor",pony.texture);
 
         // Keep the exact positions, UVs and normals of the face, bangs and crown.
-        var indices=KeepHead(original);
+        var indices=KeepHead(original,out var sideLocks);
         int[] retained=indices.Distinct().OrderBy(i=>i).ToArray();
         int[] map=new int[original.p.Length];
         int count=retained.Length+2*pony.p.Length;
@@ -59,8 +59,9 @@ public sealed class HororaHeadImporter : ScriptedImporter {
             normals[i]=original.n[src];
             uv[i]=original.uv[src];
             var point=ToMetres(positions[i]);
-            rest[i]=new Vector4(point.x,point.y,point.z,0);
-            weights[i]=HairWeights(rest[i],false);
+            float clearance=ForeheadClearance(point);
+            rest[i]=new Vector4(point.x,point.y,point.z,-ForeheadMask(point,clearance));
+            weights[i]=HairWeights(point,false,sideLocks[src],clearance);
         }
         for(int i=0;i<indices.Length;i++)indices[i]=map[indices[i]];
 
@@ -72,10 +73,10 @@ public sealed class HororaHeadImporter : ScriptedImporter {
                 int dst=start+i;
                 var v=PlaceTail(pony.p[i],side);
                 rest[dst]=new Vector4(v.x,v.y,v.z,TailLight(pony.p[i]));
-                positions[dst]=new Vector3(v.z-.008f,v.y-1.055f,v.x)/.606f;
+                positions[dst]=TailPosition(v);
                 uv[dst]=pony.uv[i];
                 normals[dst]=TailNormal(pony.p[i],pony.n[i],side);
-                weights[dst]=HairWeights(v,true);
+                weights[dst]=CurlWeights(pony.p[i],side,HairWeights(v,true));
             }
             for(int i=0;i<pony.ids.Length;i+=3){
                 int dst=copy*pony.ids.Length+i;
@@ -97,7 +98,7 @@ public sealed class HororaHeadImporter : ScriptedImporter {
         var bind=body.sharedMesh.bindposes;
         var bones=body.bones;
         var transforms=model.GetComponentsInChildren<Transform>(true);
-        var poses=new Matrix4x4[2+2*HororaHead.TailCount];
+        var poses=new Matrix4x4[HororaHead.CurlStart+HororaHead.CurlCount];
         // GLB -> metres (same uniform fit as TryOn.blend) -> FBX bind frame.
         var fit=new Matrix4x4(new Vector4(0,0,.606f,0),new Vector4(0,.606f,0,0),
             new Vector4(.606f,0,0,0),new Vector4(0,1.055f,.008f,1));
@@ -105,6 +106,26 @@ public sealed class HororaHeadImporter : ScriptedImporter {
         int head=Array.FindIndex(bones,b=>b.name=="Head");
         poses[0]=bind[head]*fbx*fit;
         poses[1]=bind[head]*fbx*Matrix4x4.Scale(new Vector3(.89f,1,.63f))*fit;
+        // Put each joint at the centre of its actual patch of hair in head space.
+        var pivots=data.fringePivots=new Vector3[HororaHead.FringeCount];
+        var mass=new float[pivots.Length];
+        for(int i=0;i<retained.Length;i++){
+            var bw=weights[i];
+            var point=poses[0].MultiplyPoint3x4(positions[i]);
+            void Add(int bone,float w){
+                int j=bone-HororaHead.FringeStart;
+                if(j<0||w<=0)return;
+                pivots[j]+=point*w;
+                mass[j]+=w;
+            }
+            Add(bw.boneIndex0,bw.weight0);Add(bw.boneIndex1,bw.weight1);
+            Add(bw.boneIndex2,bw.weight2);Add(bw.boneIndex3,bw.weight3);
+        }
+        for(int j=0;j<pivots.Length;j++){
+            if(mass[j]<=0)throw new InvalidDataException("Unweighted fringe joint "+j);
+            pivots[j]/=mass[j];
+            poses[HororaHead.FringeStart+j]=Matrix4x4.Translate(-pivots[j])*poses[0];
+        }
         for(int side=0;side<2;side++){
             int start=2+side*HororaHead.TailCount;
             int first=2+side*strand.Length;
@@ -120,6 +141,15 @@ public sealed class HororaHeadImporter : ScriptedImporter {
             // Seven additional tip links extend beyond the last animation guide.
             for(int k=strand.Length;k<HororaHead.TailCount;k++)
                 poses[start+k]=Matrix4x4.Translate(-HororaHead.TipStep)*poses[start+k-1];
+        }
+        data.curlPivots=new Vector3[HororaHead.CurlCount];
+        for(int i=0;i<HororaHead.CurlCount;i++){
+            int branch=i/HororaHead.CurlRows;
+            var anchor=poses[HororaHead.CurlAnchor(branch)];
+            var point=PlaceTail(curlPath[i%curlPath.Length],branch<2?-1:1);
+            var pivot=anchor.MultiplyPoint3x4(TailPosition(point));
+            data.curlPivots[i]=pivot;
+            poses[HororaHead.CurlStart+i]=Matrix4x4.Translate(-pivot)*anchor;
         }
         var mesh=Save("Head",new Mesh{indexFormat=IndexFormat.UInt32});
         mesh.vertices=positions;
@@ -148,6 +178,40 @@ public sealed class HororaHeadImporter : ScriptedImporter {
 
     static float Breadth(float drop)=>.68f+.13f*Smooth(.03f,.29f,drop);
     static float Thickness(float drop)=>1.27f+.62f*Smooth(.04f,.28f,drop);
+
+    static Vector3 TailPosition(Vector3 v)=>new Vector3(v.z-.008f,v.y-1.055f,v.x)/.606f;
+
+    // Pivot centres in the source lock, ordered along the two returning tips.
+    static readonly Vector3[] curlPath={
+        new Vector3(.003f,.013f,-.021f),new Vector3(.003f,.007f,-.004f),new Vector3(.002f,.004f,.014f),
+        new Vector3(.003f,.043f,-.021f),new Vector3(.003f,.041f,.008f),new Vector3(.002f,.041f,.037f)
+    };
+
+    static BoneWeight CurlWeights(Vector3 p,float side,BoneWeight trunk){
+        // Both prongs turn back up, so height alone would join them again.
+        // Start past the last shared triangle and fade in from the trunk.
+        if(p.y>.10f||p.z<=-.021f)return trunk;
+        bool fine=p.y<.019f-.27f*p.z;
+        float along=p.z+.021f;
+        if(!fine)along-=.65f*Mathf.Max(0,p.y-.046f)*Smooth(.04f,.01f,p.z);
+        if(along<=0)return trunk;
+        int branch=(side<0?0:2)+(fine?0:1);
+        int first=HororaHead.CurlStart+branch*HororaHead.CurlRows;
+        float seam=fine?.012f:.024f;
+        float blend=Smooth(0,seam,along);
+        if(blend<1){
+            trunk.weight0*=1-blend;
+            trunk.weight1*=1-blend;
+            trunk.weight2*=1-blend;
+            trunk.boneIndex3=first;
+            trunk.weight3=blend;
+            return trunk;
+        }
+        float sample=Mathf.Clamp((along-seam)/(fine?.017f:.022f),0,HororaHead.CurlRows-1);
+        int row=Mathf.Min((int)sample,HororaHead.CurlRows-2);
+        float t=sample-row;
+        return new BoneWeight{boneIndex0=first+row,weight0=1-t,boneIndex1=first+row+1,weight1=t};
+    }
 
     static Vector3 PlaceTail(Vector3 p,float side){
         // The new Tripo front, side and back views already define the curl.
@@ -214,7 +278,7 @@ public sealed class HororaHeadImporter : ScriptedImporter {
 
     // Below the ear the long side locks and tails are disconnected. Flood
     // across coincident UV seams so their weights cannot peel apart in motion.
-    static int[] KeepHead(Part part){
+    static int[] KeepHead(Part part,out byte[] sideLocks){
         var rest=Array.ConvertAll(part.p,ToMetres);
         var ids=part.ids;
         int[] parent=new int[rest.Length];
@@ -233,9 +297,22 @@ public sealed class HororaHeadImporter : ScriptedImporter {
             parent[Root(b)]=Root(a);
             parent[Root(c)]=Root(a);
         }
+        // Below the temples the cheek, three separate locks and the old
+        // ponytail can overlap in projection. Classify welded islands instead.
+        var bounds=new Vector2[rest.Length];
+        for(int i=0;i<rest.Length;i++){
+            ref var span=ref bounds[Root(i)];
+            span.x=Mathf.Max(span.x,Mathf.Abs(rest[i].x));
+            if(span.y==0||rest[i].y<span.y)span.y=rest[i].y;
+        }
         var tail=new bool[rest.Length];
-        for(int i=0;i<rest.Length;i++)if(rest[i].y<1.25f)tail[Root(i)]=true;
-        for(int i=0;i<rest.Length;i++)tail[i]=tail[Root(i)];
+        sideLocks=new byte[rest.Length];
+        for(int i=0;i<rest.Length;i++){
+            var span=bounds[Root(i)];
+            tail[i]=span.y<1.25f;
+            if(span.y>1.37f&&span.y<1.41f&&span.x>.10f)
+                sideLocks[i]=(byte)(span.x<.117f?4:span.x<.128f?5:6);
+        }
         // Above the ear the old tail is fused to the scalp. Cut inside
         // the overlap with the new roots while retaining the two flyaways.
         int kept=0;
@@ -255,7 +332,84 @@ public sealed class HororaHeadImporter : ScriptedImporter {
         return ids;
     }
 
-    static BoneWeight HairWeights(Vector3 v,bool tailLock){
+    // Bilinear interpolation along and across neighbouring chains. Row zero
+    // is the pinned scalp. At most four influences are needed at any seam.
+    static BoneWeight FringeWeights(float x,int strip,float across,float length){
+        int Bone(int strand,int row){
+            if(row==0)return 0;
+            if(x<0&&strand!=0)strand+=HororaHead.LocksPerSide;
+            return HororaHead.FringeStart+strand*HororaHead.FringeRows+row-1;
+        }
+        float sample=Mathf.Clamp01(length)*HororaHead.FringeRows;
+        int a=Mathf.Min(Mathf.FloorToInt(sample),HororaHead.FringeRows-1);
+        float t=sample-a;
+        return new BoneWeight{
+            boneIndex0=Bone(strip,a),weight0=(1-t)*(a==0?1:1-across),
+            boneIndex1=Bone(strip,a+1),weight1=t*(1-across),
+            boneIndex2=a==0?0:Bone(strip+1,a),weight2=a==0?0:(1-t)*across,
+            boneIndex3=Bone(strip+1,a+1),weight3=t*across
+        };
+    }
+
+    // Cross sections of the original forehead, in mm. Columns start at the
+    // centre and run outwards every 10 mm. Rows start at 1.465 m, 10 mm apart.
+    static readonly float[,] forehead={
+        {118.0f,116.6f,114.2f,111.4f,108.8f,106.2f,102.7f,98.1f,91.8f,84f},
+        {120.3f,119.4f,117.6f,115.3f,112.6f,109.5f,105.7f,100.8f,94.1f,85f},
+        {122.2f,121.8f,120.4f,118.4f,115.8f,112.6f,108.5f,103.2f,95.9f,86f},
+        {124.3f,124.0f,122.6f,120.5f,117.8f,114.5f,110.4f,104.8f,97.3f,87f},
+        {126.1f,125.6f,124.3f,121.9f,119.1f,115.7f,111.5f,106.1f,98.7f,88f}
+    };
+
+    static float ForeheadClearance(Vector3 v){
+        if(v.y<1.442f||v.y>1.565f||v.z<.085f)return 0;
+        float x=Mathf.Min(9,Mathf.Abs(v.x)*100),y=Mathf.Clamp((v.y-1.465f)*100,0,4);
+        int col=Mathf.Min((int)x,8),row=Mathf.Min((int)y,3);
+        float Depth(int i)=>Mathf.Lerp(forehead[i,col],forehead[i,col+1],x-col);
+        return v.z*1000-Mathf.Lerp(Depth(row),Depth(row+1),y-row);
+    }
+
+    static float ForeheadMask(Vector3 v,float clearance){
+        if(v.y<1.467f||v.y>1.541f||v.z<.085f)return 0;
+        float x=Mathf.Abs(v.x);
+        return Smooth(1.467f,1.474f,v.y)*Smooth(1.541f,1.527f,v.y)
+            *Smooth(.087f,.076f,x)*Smooth(-3,-1,clearance)*Smooth(2.2f,.6f,clearance);
+    }
+
+    static BoneWeight HairWeights(Vector3 v,bool tailLock,int lockId=0,float clearance=0){
+        if(!tailLock&&v.y<1.50f&&v.z>.035f){
+            float x=Mathf.Abs(v.x);
+            // The thin return at the inner eye shares its base with the
+            // broad cheek lock. Separate it gradually towards the tip.
+            float inner=Smooth(.082f,.097f,v.z)*Smooth(.091f,.074f,x);
+            float upper=Smooth(.088f,.11f,x)*Smooth(.036f,.059f,v.z);
+            float join=Smooth(1.430f,1.407f,v.y);
+            float mask=Mathf.Lerp(upper,lockId>0?1:0,join);
+            if(lockId==0&&v.y<1.43f)mask*=Smooth(1.426f,1.43f,v.y);
+            if(mask>0){
+                float branch=lockId>0?lockId:x<.115f?4:5;
+                float section=Mathf.Lerp(4+Smooth(.105f,.125f,x)+Smooth(.126f,.14f,x),branch,join);
+                section=Mathf.Lerp(section,3,inner);
+                int strip=Mathf.Clamp(Mathf.FloorToInt(section),3,5);
+                float tip=Mathf.Lerp(1.395f,1.408f,inner);
+                if(lockId==5)tip=1.389f;
+                if(lockId==6)tip=1.401f;
+                return FringeWeights(v.x,strip,section-strip,mask*Mathf.InverseLerp(1.50f,tip,v.y));
+            }
+        }
+        if(!tailLock&&v.y>1.442f&&v.y<1.565f&&v.z>.09f){
+            // Both faces of a lock follow the same chain. Only taper at the
+            // narrow strip where the underside merges into the forehead.
+            float x=Mathf.Abs(v.x);
+            float inset=Mathf.Lerp(2.5f,.45f,Smooth(1.464f,1.474f,v.y));
+            float loose=Smooth(1.442f,1.450f,v.y)*Smooth(1.565f,1.455f,v.y)
+                *Smooth(.095f,.073f,x)*Smooth(inset,inset+1.4f,clearance);
+            if(loose>0){
+                int strip=x<.029f?0:1;
+                float blend=strip==0?Smooth(.009f,.029f,x):Smooth(.029f,.055f,x);
+                return FringeWeights(v.x,strip,blend,loose);
+            }
+        }
         if(v.y<1.342f && v.x*v.x+v.z*v.z<.043f*.043f){
             float collar=Smooth(1.342f,1.314f,v.y);
             return new BoneWeight{boneIndex0=0,weight0=1-collar,boneIndex1=1,weight1=collar};

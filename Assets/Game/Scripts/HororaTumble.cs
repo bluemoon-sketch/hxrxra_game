@@ -170,7 +170,7 @@ namespace Ponyeo {
             rightArm.Reach(root,new Vector3(wide,1.08f,forward),new Vector3(1,-1,0),weight);
         }
 
-        internal void GrabFloorKey(Vector3 key,float reach){
+        internal void GrabFloorKey(Vector3 key,float reach,float toolReach=0){
             var l=leftLeg.FootPosition(root);
             var r=rightLeg.FootPosition(root);
             var leftPole=new Vector3(hero.InTrackSuit?-.30f:-.46f,0,1);
@@ -188,12 +188,24 @@ namespace Ponyeo {
             }
             hips.position+=root.TransformDirection(.055f*reach,-.205f*reach,.048f*reach);
             if(hero.InMidnightTrack)RollPelvis(-(1+11.5f*deep)*reach);
-            leftLeg.Reach(root,l,leftPole,solve,true);
-            rightLeg.Reach(root,r,rightPole,solve,true);
             spine.rotation=Quaternion.AngleAxis((55-12*deep)*reach,root.right)*spine.rotation;
             if(hero.InTrackSuit)spine.rotation=Quaternion.AngleAxis(-(12+15*deep)*reach,root.forward)*spine.rotation;
             head.rotation=Quaternion.AngleAxis(-17*reach,root.right)*head.rotation;
-            var target=root.InverseTransformPoint(key+Vector3.up*.047f);
+            var wrist=key+Vector3.up*.047f;
+            if(toolReach>0){
+                // Move the torso within reach before planting the feet. The tool stays in the hand.
+                var palm=hero.rightPalm;
+                var elbow=palm.parent;
+                var origin=elbow.parent;
+                float span=Vector3.Distance(origin.position,elbow.position)+Vector3.Distance(elbow.position,palm.position);
+                var delta=key-origin.position;
+                float lean=Mathf.Clamp(delta.magnitude-span-toolReach+.012f,0,.29f);
+                hips.position+=delta.normalized*lean*Mathf.SmoothStep(0,1,reach);
+                wrist=Vector3.MoveTowards(key,origin.position,toolReach);
+            }
+            leftLeg.Reach(root,l,leftPole,solve,true);
+            rightLeg.Reach(root,r,rightPole,solve,true);
+            var target=root.InverseTransformPoint(wrist);
             // Arc around the hem, then settle onto the same pickup point.
             float arc=hero.InLayeredSleeves?Mathf.Sin(Mathf.PI*reach):0;
             target+=new Vector3(.36f,.02f,.14f)*arc;
@@ -390,7 +402,7 @@ namespace Ponyeo {
             float strain=E(4.6f,5.47f)*(1-E(5.6f,5.84f));
             float shove=E(5.51f,5.83f)*(1-E(6,6.44f));
             float kick=E(5.36f,5.77f)*(1-E(5.85f,6.23f));
-            hero.SupportBraceKick(kick);
+            hero.SupportBraceKick(kick,t);
             float tilt=E(0,.58f)*(1-E(1.15f,1.49f));
             head.rotation=Quaternion.AngleAxis(-28*tilt,root.right)*head.rotation;
             if(t<1.15f||t>=7.61f)return;

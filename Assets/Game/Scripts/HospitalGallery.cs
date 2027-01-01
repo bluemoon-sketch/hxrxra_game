@@ -76,10 +76,13 @@ namespace Ponyeo {
             if(seedSymbols)progress.pendingPhoto=jpg;
         }
 
-        void StorePhoto(Texture2D photo){
+        void StorePhoto(Texture2D photo,System.Threading.Tasks.Task<byte[]> encoding){
             symbolsPhoto=sceneAssets.Own(photo);
             if(!ReadControls)return;
-            progress.pendingPhoto=photo.EncodeToJPG(94);
+            byte[] jpg=null;
+            try{jpg=encoding.GetAwaiter().GetResult();}
+            catch(System.Exception e){Debug.LogWarning("Photo encoding failed, retrying: "+e.Message);}
+            progress.pendingPhoto=jpg!=null&&jpg.Length>0?jpg:photo.EncodeToJPG(94);
             MarkProgressChanged();
         }
 

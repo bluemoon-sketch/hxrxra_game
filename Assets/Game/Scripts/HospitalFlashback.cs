@@ -75,6 +75,7 @@ namespace Ponyeo {
             bedroom=new GameObject("호로라의 방").transform;
             bedroom.position=new Vector3(150,0,0);
             room=new FlashbackRoom(bedroom,view);
+            FlashbackRoom.SetBedroomRenderer(view,true);
             room.LightCharacter(player.visual);
             mobileAudio=bedroom.gameObject.AddGameAudio();
             mobileAudio.spatialBlend=0;
@@ -94,6 +95,7 @@ namespace Ponyeo {
             yield return PackForHospital();
             yield return LeaveBedroom();
 
+            FlashbackRoom.SetBedroomRenderer(view,false);
             room.RestoreCharacter();
             bedroom.gameObject.SetActive(false);
             Destroy(bedroom.gameObject);

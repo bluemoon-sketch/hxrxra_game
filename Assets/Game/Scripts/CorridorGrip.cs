@@ -151,7 +151,10 @@ namespace Ponyeo {
                 releasedWrist=hand.position+releasedAxis*.037f;
             }
             float kick=Phase(counterTime,breakFreeAt,pullPeak)-Phase(counterTime,pullPeak,.43f);
-            corridorPatients.Sample(gripReach,gripPull,releasedWrist+grabBed.TransformDirection(.13f,.16f,.075f)*kick,limp,releasedAxis);
+            // The wrist comes free first. Only the crowbar hit breaks the patient's stare.
+            float watch=Phase(counterTime,0,breakFreeAt)*(1-Phase(counterTime,gripContact,gripContact+.32f));
+            corridorPatients.Sample(gripReach,gripPull,releasedWrist+grabBed.TransformDirection(.13f,.16f,.075f)*kick,
+                limp,releasedAxis,watch,head.position);
             if(counterTime<drawBarAt)return;
             var bar=player.crowbar;
             var contact=corridorPatients.Face+Vector3.up*.065f-grabBed.right*.04f;
@@ -258,7 +261,7 @@ namespace Ponyeo {
                     float recoil=pull-Phase(release,.36f,drawBarAt);
                     var offset=grabBed.right*(.09f*shock-.065f*gripPull-.11f*retreat
                         +.055f*(Phase(release,0,pullAt)-pull)-.095f*recoil-.085f*(pull-Phase(release,drawBarAt,raiseBarAt)));
-                    // Lean into the rail to reach the patient now lying back on the pillow.
+                    // Lean into the rail as the bar comes down.
                     offset+=grabBed.right*(.29f*Phase(release,raiseBarAt-.11f,gripContact)*(1-retreat));
                     body.SetPositionAndRotation(Vector3.Lerp(start,stand,Phase(t,0,.36f))+offset,
                         Quaternion.Slerp(rotation,facing,Phase(t,0,.45f)));

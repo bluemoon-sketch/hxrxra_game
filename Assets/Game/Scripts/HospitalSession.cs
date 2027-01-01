@@ -10,7 +10,8 @@ namespace Ponyeo {
 #endif
         internal HospitalSaveStore Store {get;private set;}
         internal HospitalSave Data {get;private set;}=new();
-        internal bool Pending {get;private set;}
+        bool dirty;
+        internal bool Pending=>dirty||Store.Writing;
         float retryAt;
 
         internal HospitalEntry Open(EntryMode requested,int startingCheese,UpperKind[] kinds,bool allowMigration){
@@ -25,13 +26,22 @@ namespace Ponyeo {
 
         // Coalesce discoveries without snapshotting unrelated live inventory changes.
         internal void MarkChanged(){
-            if(Data.checkpoint>=0)Pending=true;
+            if(Data.checkpoint>=0)dirty=true;
         }
 
         internal void Flush(float now,bool force){
-            if(!Pending||(!force&&now<retryAt))return;
-            Pending=!Store.Commit(Data);
-            retryAt=Pending?now+5f:0;
+            if(Store==null)return;
+            if(Store.Writing){
+                if(!force&&!Store.WriteCompleted)return;
+                if(!Store.FinishCommit(Data)){
+                    dirty=true;
+                    retryAt=now+5f;
+                }
+            }
+            if(!dirty||(!force&&now<retryAt))return;
+            // Checkpoints, pause, restart and shutdown must see a completed save.
+            dirty=!Store.Commit(Data,background:!force);
+            retryAt=dirty?now+5f:0;
         }
     }
 }

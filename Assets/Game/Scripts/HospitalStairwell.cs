@@ -166,7 +166,10 @@ namespace Ponyeo {
                 crawlerLoot=CrawlerLoot.Escaped|CrawlerLoot.Ring;
                 releasedDoors.UnionWith(new[]{DoorId.ThoracicBoards,DoorId.Pediatrics,DoorId.Endoscopy2Hall});
             }
-            if(entry.ReachedFilm)releasedDoors.Add(DoorId.ScopeTwo);
+            if(entry.ReachedFilm){
+                releasedDoors.Add(DoorId.ScopeTwo);
+                progress.emptySyringe=true;
+            }
             if(entry.ExitScope)releasedDoors.Add(DoorId.ScopeOne);
             if(entry.ClearedScope){
                 progress.ctFrontHits=24;
@@ -294,34 +297,94 @@ namespace Ponyeo {
             }
         }
 
-        void ActivateClinic(){
+        // Both floors occupy the same coordinates. Keep all rooms under the inactive
+        // floor until the stair crossing, including their colliders and AI.
+        IEnumerator clinicBuild;
+        bool clinicPrepared;
+
+#if !HORORA_DEMO
+        System.Collections.Generic.IEnumerable<ResourceRequest> ClinicRequests(){
+            foreach(var path in new[]{
+                "OperatingTheatre","CTRoom","CTTechnician","Ultrasound","Pediatrics","InternalMedicine",
+                "Neurology","Thoracic","ThoracicSash","Endoscopy","Fluoroscopy","Pulmonary","SouthSuite",
+                "HallWaiting","LungBoothOpen","LungCocoon","PonyeoWallet/Bifold","Suhyeon/GlassSyringe",
+                "LandingPatients/Clutch","LandingPatients/Jaw","LandingPatients/Suture","LandingPatients/Ribs",
+                "LandingPatients/ScopeHunter","Spiderling","SpiderEggs"
+            })yield return Resources.LoadAsync<GameObject>(path);
+            foreach(var name in new[]{"KangNotice","KangProfile","TrialRecruitment","VisitingNotice","MissingSuhyeon","BloodReport"})
+                yield return Resources.LoadAsync<Texture2D>("WardClutter/"+name);
+            yield return Resources.LoadAsync<Mesh>("LandingPatients/LinenTowelsRig");
+            yield return Resources.LoadAsync<Material>("WardClutter/LinenTowels");
+            yield return Resources.LoadAsync<UpperWardRoster>("UpperWardRoster");
+        }
+
+        IEnumerator WarmClinic(){
+            // RestoreFuses also runs when loading directly into a later checkpoint.
+            yield return null;
+            if(clinicPrepared||level!=0||floors==null||floors.Length<2||!floors[1]||floors[1].activeSelf)yield break;
+            // Limit outstanding loads so an immediate crossing has little queued work.
+            var pending=new System.Collections.Generic.Queue<ResourceRequest>(3);
+            foreach(var request in ClinicRequests()){
+                pending.Enqueue(request);
+                if(pending.Count<3)continue;
+                var first=pending.Dequeue();
+                if(!first.isDone)yield return first;
+                if(clinicPrepared)yield break;
+            }
+            foreach(var request in pending){
+                if(!request.isDone)yield return request;
+                if(clinicPrepared)yield break;
+            }
+            while(!clinicPrepared){
+                BuildClinicStep();
+                yield return null;
+            }
+        }
+#endif
+
+        void BuildClinicStep(){
+            clinicBuild??=BuildClinic();
+            if(clinicBuild.MoveNext())return;
+            clinicBuild=null;
+            clinicPrepared=true;
+        }
+
+        IEnumerator BuildClinic(){
             if(!operatingTheatre)
                 operatingTheatre=Instantiate(Resources.Load<GameObject>("OperatingTheatre"),floors[1].transform,false);
+            yield return null;
             if(!ctRoom){
                 ctRoom=Instantiate(Resources.Load<GameObject>("CTRoom"),floors[1].transform,false);
                 boothGlass=ctRoom.AddComponent<CTGlass>();
                 boothGlass.Bind(progress);
+                yield return null;
                 PlaceDressingKey();
                 var technician=Instantiate(Resources.Load<GameObject>("CTTechnician"),ctRoom.transform,false);
                 technician.AddComponent<CTTechnician>().Bind(this);
             }
+            yield return null;
             if(!ultrasound){
                 ultrasound=Instantiate(Resources.Load<GameObject>("Ultrasound"),floors[1].transform,false);
+                yield return null;
                 PrepareUltrasoundCheese();
             }
+            yield return null;
             if(!pediatrics){
                 pediatrics=Instantiate(Resources.Load<GameObject>("Pediatrics"),floors[1].transform,false);
                 musicBox=pediatrics.GetComponentInChildren<PediatricMusicBox>(true);
             }
+            yield return null;
             if(!internalMedicine){
                 internalMedicine=Instantiate(Resources.Load<GameObject>("InternalMedicine"),floors[1].transform,false);
                 leeDraft=PrepareClinicNote(internalMedicine.transform.Find("Examination supplies/LabPapers"),RecordId.LeeDraft);
                 if(records.Contains(RecordId.LeeDraft)&&!progress.childDrawing)HangChildDrawing();
             }
+            yield return null;
             if(!neurology){
                 neurology=Instantiate(Resources.Load<GameObject>("Neurology"),floors[1].transform,false);
                 neurology.AddComponent<NeurologyRoom>().Bind(this);
             }
+            yield return null;
             if(!thoracic){
                 var floor=floors[1].transform;
                 thoracic=Instantiate(Resources.Load<GameObject>("Thoracic"),floor,false);
@@ -329,12 +392,17 @@ namespace Ponyeo {
                 var window=floor.Cast<Transform>().Single(t=>t.name=="Sash"&&t.localPosition.x>15&&t.localPosition.z>35.5f);
                 window.GetComponentInChildren<MeshFilter>(true).sharedMesh=
                     Resources.Load<GameObject>("ThoracicSash").GetComponentInChildren<MeshFilter>(true).sharedMesh;
+                yield return null;
                 PrepareThoracicItems(window);
             }
+            yield return null;
             if(!endoscopy){
                 endoscopy=Instantiate(Resources.Load<GameObject>("Endoscopy"),floors[1].transform,false);
                 if(!progress.ponyeoWallet)PlaceWallet();
+                yield return null;
+                PlaceRecoverySyringe();
             }
+            yield return null;
             if(!fluoroscopy){
                 fluoroscopy=Instantiate(Resources.Load<GameObject>("Fluoroscopy"),floors[1].transform,false);
                 // Label centres and free space around them on the 1127 x 1396 plan.
@@ -346,31 +414,50 @@ namespace Ponyeo {
                 MountRoomMark(ClinicDoor(-8.5f,17.9f),fluoroscopy,7,new(238,748),new(0,-38));
                 fluoroscopy.transform.Find("Luminol").gameObject.AddComponent<LuminolReveal>().Bind(this);
             }
+            yield return null;
             if(!pulmonary){
                 pulmonary=Instantiate(Resources.Load<GameObject>("Pulmonary"),floors[1].transform,false);
+                yield return null;
                 PrepareLungBooth();
             }
+            yield return null;
             if(!southSuite){
                 southSuite=Instantiate(Resources.Load<GameObject>("SouthSuite"),floors[1].transform,false);
                 PrepareDressingBarricade();
                 PrepareBloodSamples();
+                yield return null;
                 PrepareBloodSafe();
+                yield return null;
                 PrepareStallPuzzle();
+                yield return null;
                 PrepareTrialComputer();
                 bool sealedExit=progress.trialNumberMatched&&HasOrthoKey;
                 PrepareTreatmentProps(sealedExit);
                 if(sealedExit)SealTreatmentDoor(true);
             }
+            yield return null;
             if(!hallWaiting){
                 hallWaiting=Instantiate(Resources.Load<GameObject>("HallWaiting"),floors[1].transform,false);
                 mannequins=hallWaiting.transform.Find("Pediatrics and internal medicine/Mannequin Barrier").GetComponent<BoxCollider>();
                 if(progress.childDrawing)ClearMannequinPassage();
+                yield return null;
                 PrepareClinicBoard();
             }
+            yield return null;
             // A script reload can restore an uninitialized array as empty.
-            if(upperActors==null||upperActors.Length==0)
-                upperActors=Resources.Load<UpperWardRoster>("UpperWardRoster").Place(this);
+            if(upperActors==null||upperActors.Length==0){
+                var roster=Resources.Load<UpperWardRoster>("UpperWardRoster");
+                var placement=roster.Place(this,actors=>upperActors=actors);
+                while(placement.MoveNext())yield return null;
+            }
+            yield return null;
             if(corridorPatients==null)PrepareCorridor();
+        }
+
+        void ActivateClinic(){
+            // A direct load or a fast crossing finishes the same iterator. Never
+            // repeat side effects such as posting notices or adding shelters.
+            while(!clinicPrepared)BuildClinicStep();
             foreach(var actor in upperActors)
                 if((defeatedUpper&(1<<(int)actor.upperKind))!=0){
                     actor.gameObject.SetActive(false);

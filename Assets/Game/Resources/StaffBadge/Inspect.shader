@@ -14,7 +14,7 @@ Shader "Hidden/Horora/StaffBadge" {
             #pragma fragment Laminate
             sampler2D _MainTex;
             sampler2D _Finish, _Inscription;
-            float _Jewelry;
+            float _Jewelry, _Specimen, _Syringe;
             float4x4 _ObjectToClip, _Orientation;
             struct Surface {
                 float4 position : SV_POSITION;
@@ -41,6 +41,31 @@ Shader "Hidden/Horora/StaffBadge" {
                 half3 ink=tex2D(_MainTex,i.uv).rgb;
                 half2 finish=tex2D(_Finish,i.uv).ra;
                 half3 glaze=ink*(.52+.48*diffuse)+half3(.15,.17,.18)*glint;
+                if(_Specimen>.5){
+                    // UV2.x encodes paper (0), ribbed cap (.25) and glass (1).
+                    float polish=i.inscription.x;
+                    float3 ray=reflect(normalize(float3(i.offset3.xy,.37)),n);
+                    float strip=(1-smoothstep(.01,.14,abs(ray.x+.71)))*(1-smoothstep(.3,.68,abs(ray.y)));
+                    float rim=pow(1-abs(n.z),3);
+                    half3 print=ink*(.71+.38*diffuse);
+                    half3 shine=half3(.78,.94,1)*(.126*strip+.098*rim+.2*glint);
+                    return half4(print+shine*polish,1);
+                }
+                if(_Syringe>.5){
+                    // The print wraps axially around the glass, between two steel collars.
+                    float barrel=step(.298,i.uv.y)*step(i.uv.y,.647);
+                    float3 r=reflect(normalize(float3(i.offset3.xy,.46)),n);
+                    float crossAxis=dot(r.xy,float2(-.53,.848));
+                    float rim=pow(saturate(1-abs(n.z)),3);
+                    float spec=1-smoothstep(.015,.125,abs(crossAxis-.64));
+                    float bounce=1-smoothstep(.02,.24,abs(crossAxis+.84));
+                    float clarity=smoothstep(.02,.13,ink.g);
+                    half3 glass=ink*(.29+.39*diffuse)+half3(.76,.92,1)*
+                        (.26*spec+.12*bounce+.30*rim+.38*glint)*(.32+.68*clarity);
+                    half opacity=saturate(.66+.34*rim+.34*spec+.17*bounce+.45*(1-clarity));
+                    half3 steel=ink*(.46+.6*diffuse)+half3(.79,.88,.98)*(.45*spec+.24*bounce+.6*glint+.16*rim);
+                    return lerp(half4(steel,1),half4(glass,opacity),barrel);
+                }
                 if(finish.x>0){
                     // Two broad light sources reflected in the rolled metal ends.
                     float3 r=reflect(float3(0,0,1),n);

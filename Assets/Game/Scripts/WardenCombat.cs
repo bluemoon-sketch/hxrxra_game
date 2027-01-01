@@ -489,7 +489,7 @@ namespace Ponyeo {
 
     public sealed partial class HospitalTour {
         bool wardenKnockback;
-        GUIStyle bossName;
+        [System.NonSerialized] GUIStyle bossName;
         float trailingHealth=1;
         WardMonster displayedBoss;
         void DrawBossHealth(){

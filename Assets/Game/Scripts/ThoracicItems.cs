@@ -59,7 +59,7 @@ namespace Ponyeo {
             "신이라도 되었다고 생각하는걸까?\n"+
             "어떻게 되었든 미친 자식이 틀림없다.";
         static readonly string[] journalLines=journalText.Split('\n');
-        GUIStyle journalInk;
+        [System.NonSerialized] GUIStyle journalInk;
 
         void DrawParkJournal(float scroll){
             journalInk??=new GUIStyle(style){alignment=TextAnchor.UpperLeft,wordWrap=false,padding=new RectOffset()};

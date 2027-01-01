@@ -24,7 +24,7 @@ namespace Ponyeo {
             LungKnocks, LungVictory, ClearIVHall, LungFlirt, LungDrips, LungThreat, BloodSample, TrialPlot,
             TrialVow, TrialBang, TreatmentSealed, FigureTorchHint, FigureTorchReminder, PlanRoute,
             ClearDressing, LeaveDressing, DressingStartle,
-            OrthoArrival, OrthoHurry, SilkProtest, SuhyeonFlyer, SuhyeonCry, SuhyeonRage, SuhyeonResolve, SilkDuel }
+            OrthoArrival, OrthoHurry, SilkProtest, SuhyeonFlyer, SuhyeonCry, SuhyeonRage, SuhyeonResolve, SilkDuel, LandingReply }
         // 한 감정으로 이어지는 독백은 표정을 한 번만 정한다.
         static (string speaker,string text,int face)[] HororaLines(int face,params string[] texts)
             =>System.Array.ConvertAll(texts,text=>(Hero,text,face));
@@ -71,11 +71,14 @@ namespace Ponyeo {
             (Hero,"너무 수상하잖아.",Serious),
             (Hero,"아까 불법 임상시험 글을 읽어서 그런가?",Serious)
         };
-        static readonly (string speaker,string text,int face)[] landingBeds={
-            (Hero,"저기요, 선생님들? 다들 고정되신 거죠?\n못 움직이시는 거 맞죠?",Worried),
-            (Hero,"지나갑니다...?",Worried),
-            (Hero,"일단 2층의 지도가 필요해.\n근처를 찾아보자.",Serious)
-        };
+        static readonly (string speaker,string text,int face)[] landingBeds=HororaLines(Worried,
+            "저기요, 선생님들...?\n무섭습니다?",
+            "다들 고정되신 거죠?\n못 움직이시는 거 맞죠?",
+            "지나갑니다...?\n혹시 지도 갖고 계신 분?");
+        static readonly (string speaker,string text,int face)[] landingReply=HororaLines(Angry,
+            "겠냐에요.",
+            "없으면 없지 왜 화를 내구 난리야!",
+            "직접 찾을 수밖에 없겠네.");
         static readonly (string speaker,string text,int face)[] stairCollapse={
             (Hero,"막혔네... 한 번에 보내주는 꼴을 못 봤어.",Serious),
             (Hero,"일단 2층부터 돌아봐야 할까나?",Serious),
@@ -144,7 +147,7 @@ namespace Ponyeo {
         bool Timed=>TimedByLounge||Current is Scene.SpiderPush or Scene.SpiderChallenge or Scene.PryBoards
             or Scene.LungDrips or Scene.LungThreat;
         const string Hero="호로라";
-        // The first four expressions share a sheet. Additional portraits use a full texture.
+        // All eight expressions share Horora's fixed portrait.
         // Keep the same face across a thought. Change it when Horora's reaction shifts.
         internal const int Curious=0,Serious=2,Smile=3,Worried=6;
         // Contempt는 남자 화장실 악취처럼 강한 혐오감이나 경멸을 드러내는 대사에만 사용한다.
@@ -425,6 +428,7 @@ namespace Ponyeo {
 #endif
         int Count=>Current switch{
             Scene.LandingBeds=>landingBeds.Length,
+            Scene.LandingReply=>landingReply.Length,
             Scene.StairCollapse=>stairCollapse.Length,
             Scene.KnightPickup or Scene.WalletMemory=>1,
             Scene.WalletFound=>walletFound.Length,
@@ -528,6 +532,7 @@ namespace Ponyeo {
                 Scene.SilkDuel when Line==1=>(Hero,"지금까지 날 방해한 대가를 톡톡히 치러 보라구.",Angry),
                 Scene.SilkDuel=>(Hero,"간다, 깨살 1호!",Angry),
                 Scene.LandingBeds=>landingBeds[Line],
+                Scene.LandingReply=>landingReply[Line],
                 Scene.Elevator=>Line==0?(Hero,"3층까지 바하로 올라가서 구출한다!",Smile)
                     :(Hero,"라는 엔딩은 역시 없겠죠?",Worried),
                 Scene.StairCollapse=>stairCollapse[Line],
@@ -682,17 +687,14 @@ namespace Ponyeo {
                 CallerSmile=>Resources.Load<Texture2D>("Flashback/PonyeoSmile"),
                 CallerWorried=>Resources.Load<Texture2D>("Flashback/PonyeoWorried"),
                 CallerSurprised=>Resources.Load<Texture2D>("Flashback/PonyeoSurprised"),
-                Contempt=>Resources.Load<Texture2D>("HororaFrown"),
-                Angry=>Resources.Load<Texture2D>("HororaAngry"),
-                Worried=>Resources.Load<Texture2D>("HororaWorried"),
-                Shy=>Resources.Load<Texture2D>("HororaShy"),
                 _=>null
             };
-            // The portrait shader samples four cells. Standalone portraits use the regular UI shader.
+            // Only other speakers use the regular UI shader.
             if(!sheetMaterial)sheetMaterial=portrait.material;
-            portrait.material=expression?null:sheetMaterial;
+            if(!expression&&!heroMaterial)heroMaterial=new Material(sheetMaterial);
+            portrait.material=expression?null:heroMaterial;
             portrait.texture=expression?expression:sheet;
-            portrait.uvRect=expression?new Rect(0,0,1,1):SheetUV(cell);
+            portrait.uvRect=expression?new Rect(0,0,1,1):SheetUV(cell,heroMaterial);
             dialogue.text=text;
             if(!advanceKey){
                 // Reuse the baked caption's right edge and the interaction HUD's E key.
@@ -710,15 +712,30 @@ namespace Ponyeo {
             advanceKey.enabled=!Timed;
         }
         static Font DialogueFont=>GameFonts.Current;
-        static Rect SheetUV(int cell)=>new(cell%2*.5f+.002f,cell<2?.506f:.006f,.496f,.492f);
+        // The upper row selects the master and the three packed faces. The
+        // lower row uses the same master with a separately loaded expression.
+        [System.NonSerialized] Texture2D[] extraFaces;
+        Rect SheetUV(int cell,Material target){
+            if(cell<Curious||cell>Shy)cell=Curious;
+            if(cell>=Contempt){
+                extraFaces??=new Texture2D[4];
+                ref var face=ref extraFaces[cell-Contempt];
+                if(!face)face=Resources.Load<Texture2D>(cell switch{
+                    Contempt=>"HororaFrown",Angry=>"HororaAngry",
+                    Worried=>"HororaWorried",_=>"HororaShy"
+                });
+                if(face)target.SetTexture("_Expression",face);
+                else cell=Curious;
+            }
+            return new Rect((cell%4+.004f)*.25f,cell<4?.502f:.002f,.248f,.496f);
+        }
 
         // The paused map owns input and paints in OnGUI. Read the same baked panel
         // without activating its canvas or advancing the gameplay dialogue.
         RawImage mapShade;
         // Hot reload can turn uninitialized caches into an empty array and a black, fontless style.
         [System.NonSerialized] Image[] mapRules;
-        Texture2D mapWorried,mapAngry;
-        Material mapSheetMaterial;
+        Material heroMaterial,mapSheetMaterial;
         [System.NonSerialized] GUIStyle mapCaption;
         internal void DrawMapShade(Rect bounds){
             if(!mapShade)mapShade=canvas.transform.Find("Night").GetComponent<RawImage>();
@@ -738,20 +755,12 @@ namespace Ponyeo {
             }
             try{
                 var area=Area(portrait.rectTransform);
-                if(face==Angry){
-                    if(!mapAngry)mapAngry=Resources.Load<Texture2D>("HororaAngry");
-                    GUI.DrawTexture(area,mapAngry);
-                }else if(face==Worried){
-                    if(!mapWorried)mapWorried=Resources.Load<Texture2D>("HororaWorried");
-                    GUI.DrawTexture(area,mapWorried);
-                }else{
-                    if(!mapSheetMaterial){
-                        if(!sheetMaterial)sheetMaterial=portrait.material;
-                        mapSheetMaterial=new Material(sheetMaterial);
-                        mapSheetMaterial.SetFloat("_MapGUI",1);
-                    }
-                    Graphics.DrawTexture(area,sheet,SheetUV(face),0,0,0,0,Color.white,mapSheetMaterial);
+                if(!mapSheetMaterial){
+                    if(!sheetMaterial)sheetMaterial=portrait.material;
+                    mapSheetMaterial=new Material(sheetMaterial);
+                    mapSheetMaterial.SetFloat("_MapGUI",1);
                 }
+                Graphics.DrawTexture(area,sheet,SheetUV(face,mapSheetMaterial),0,0,0,0,Color.white,mapSheetMaterial);
                 mapRules??=speaker.transform.parent.GetComponentsInChildren<Image>(true);
                 foreach(var rule in mapRules){
                     if(rule.name!="Rule")continue;
@@ -810,6 +819,7 @@ namespace Ponyeo {
             if(advance||m!=null&&m.leftButton.wasPressedThisFrame)Next();
         }
         void OnDestroy(){
+            if(heroMaterial)Destroy(heroMaterial);
             if(mapSheetMaterial)Destroy(mapSheetMaterial);
         }
     }

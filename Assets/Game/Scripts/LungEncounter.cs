@@ -11,7 +11,8 @@ namespace Ponyeo {
         Quaternion boothRest;
         AudioSource boothRattle;
         float boothRattleTime=float.NegativeInfinity;
-        FluoroSpider[] lungSpiders;
+        [System.NonSerialized] FluoroSpider[] lungSpiders;
+        bool LungFightStarted=>lungSpiders is {Length:>0};
         bool lungBound;
         internal bool LungBound=>lungBound&&!ending;
         int lungClicks;
@@ -101,7 +102,7 @@ namespace Ponyeo {
 
         void CheckLungRoom(){
             if(!lungBooth||progress.lungCleared||player.hp<=0||player.Busy||EatingCheese||Hidden)return;
-            if(lungSpiders!=null){
+            if(LungFightStarted){
                 foreach(var spider in lungSpiders)if(spider&&!spider.Dead)return;
                 lungSpiders=null;
                 progress.lungCleared=true;
@@ -114,7 +115,7 @@ namespace Ponyeo {
         }
 
         void FindLungBooth(){
-            if(level!=1||!lungPanel||!progress.lungHeard||progress.lungCleared||lungSpiders!=null)return;
+            if(level!=1||!lungPanel||!progress.lungHeard||progress.lungCleared||LungFightStarted)return;
             var p=lungBooth.InverseTransformPoint(player.transform.position);
             if(p.z>.48f&&p.z<2.12f&&Abs(p.x)<.94f)
                 Offer(FocusKind.LungBooth,lungPanel);

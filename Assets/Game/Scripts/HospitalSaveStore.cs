@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace Ponyeo {
@@ -122,36 +123,71 @@ namespace Ponyeo {
             stream.Flush(true);
         }
 
-        internal bool Commit(HospitalSave data){
-            if(readOnly||data.checkpoint<0||data.checkpoint>Ponyeo.Checkpoint.Last)return false;
-            var oldPhoto=data.photo;
+        Task writer;
+        HospitalSave snapshot;
+        internal bool Writing=>writer!=null;
+        internal bool WriteCompleted=>writer.IsCompleted;
+
+        // The session drains the previous write before preparing another snapshot.
+        internal bool Commit(HospitalSave data,bool background=false){
+            if(Writing||readOnly||data.checkpoint<0||data.checkpoint>Ponyeo.Checkpoint.Last)return false;
+            var copy=data.Snapshot();
+            copy.version=Version;
+            if(copy.pendingPhoto!=null)copy.photo=Guid.NewGuid().ToString("N");
             try{
-                Directory.CreateDirectory(folder);
-                // Use a fresh name so an interrupted write cannot alter either saved photo.
-                if(data.pendingPhoto!=null){
-                    Directory.CreateDirectory(photos);
-                    data.photo=Guid.NewGuid().ToString("N");
-                    WriteFile(PhotoPath(data.photo),data.pendingPhoto);
+                var json=System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(copy,true));
+                var jpg=copy.pendingPhoto;
+                var id=copy.photo;
+                if(background){
+                    snapshot=copy;
+                    writer=Task.Run(()=>WriteSnapshot(json,jpg,id));
+                    return true;
                 }
-                data.version=Version;
-                var temp=primary+".tmp";
-                WriteFile(temp,System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(data,true)));
-                // Keep the healthy backup during recovery. Give Windows a separate
-                // destination for the damaged file instead of deleting it on replace.
-                if(File.Exists(primary))File.Replace(temp,primary,primaryValid?backup:Path.Combine(folder,"save.damaged.json"));
-                else File.Move(temp,primary);
-            }catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException){
-                if(data.photo!=oldPhoto)RemovePhoto(data.photo);
-                data.photo=oldPhoto;
-                Debug.LogWarning("Hospital save failed: "+e.Message);
-                return false;
+                WriteSnapshot(json,jpg,id);
+            }catch(Exception e) when(SaveError(e)){return Failed(copy,e);}
+            return Published(data,copy);
+        }
+
+        void WriteSnapshot(byte[] json,byte[] jpg,string id){
+            Directory.CreateDirectory(folder);
+            // Use a fresh name so an interrupted write cannot alter either saved photo.
+            if(jpg!=null){
+                Directory.CreateDirectory(photos);
+                WriteFile(PhotoPath(id),jpg);
             }
+            var temp=primary+".tmp";
+            WriteFile(temp,json);
+            // Keep the healthy backup during recovery.
+            if(File.Exists(primary))File.Replace(temp,primary,primaryValid?backup:Path.Combine(folder,"save.damaged.json"));
+            else File.Move(temp,primary);
+        }
+
+        internal bool FinishCommit(HospitalSave data){
+            var copy=snapshot;
+            try{writer.GetAwaiter().GetResult();}
+            catch(Exception e) when(SaveError(e)){return Failed(copy,e);}
+            finally{writer=null;snapshot=null;}
+            return Published(data,copy);
+        }
+
+        static bool SaveError(Exception e)=>e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException;
+        bool Failed(HospitalSave copy,Exception error){
+            if(copy.pendingPhoto!=null)RemovePhoto(copy.photo);
+            Debug.LogWarning("Hospital save failed: "+error.Message);
+            return false;
+        }
+
+        bool Published(HospitalSave data,HospitalSave copy){
             string retired=backupPhoto;
             if(primaryValid)backupPhoto=primaryPhoto;
             primaryValid=true;
-            primaryPhoto=data.photo;
-            data.pendingPhoto=null;
-            Describe(data);
+            primaryPhoto=copy.photo;
+            data.version=copy.version;
+            if(copy.pendingPhoto!=null&&data.pendingPhoto==copy.pendingPhoto){
+                data.photo=copy.photo;
+                data.pendingPhoto=null;
+            }
+            Describe(copy);
             if(!string.IsNullOrEmpty(retired)&&retired!=primaryPhoto&&retired!=backupPhoto)RemovePhoto(retired);
             return true;
         }

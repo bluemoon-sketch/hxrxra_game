@@ -5,7 +5,7 @@ namespace Ponyeo {
     public sealed class UpperWardRoster : ScriptableObject {
         public GameObject surgeon,internist,spider,oxygen,cast,iv;
 
-        internal WardMonster[] Place(HospitalTour tour){
+        internal System.Collections.IEnumerator Place(HospitalTour tour,System.Action<WardMonster[]> ready){
             var group=new GameObject("2F - Outpatient ward");
             group.SetActive(false);
             group.transform.SetParent(tour.floors[1].transform,false);
@@ -45,9 +45,14 @@ namespace Ponyeo {
                 monster.patrol=System.Array.ConvertAll(route,World);
                 return monster;
             }
+            yield return null;
             var nest=SpiderNest.Create(tour,group.transform);
+            var build=nest.Build();
+            while(build.MoveNext())yield return null;
+            yield return null;
             // The internist is a sight-driven threat, outside the combat roster.
             tour.PlaceWatcher(internist,group.transform);
+            yield return null;
             var monsters=new[]{
                 Spawn(surgeon,UpperKind.Surgeon,WardMonster.SurgeonHealth,.42f,2.22f,
                     new(10.5f,10.8f),new(10.5f,12.6f),new(8.9f,12.3f),new(10.5f,10.8f)),
@@ -68,7 +73,7 @@ namespace Ponyeo {
             spiderActor.nest=nest;
             nest.ArmAmbush(spiderActor);
             group.SetActive(true);
-            return monsters;
+            ready(monsters);
         }
     }
 }

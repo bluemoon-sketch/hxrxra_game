@@ -10,7 +10,7 @@ namespace Ponyeo {
         NeuroPhase neuroPhase;
         HospitalDoor neuroDoor;
         SpriteRenderer bloodNote;
-        bool roomBlackout,originalView;
+        bool roomBlackout,originalView,waitingForNeuroTorch;
         CameraClearFlags savedClear;
         Color savedSky;
         int savedMask;
@@ -231,7 +231,10 @@ namespace Ponyeo {
             player.PlaceCamera(1);
             yield return new WaitForSeconds(2f);
             yield return NeuroLine(Line.NeuroDark);
-            while(!ReadControls||paused||Keyboard.current==null||!(Down(Key.F)||Down(Key.Digit1)))yield return null;
+            waitingForNeuroTorch=true;
+            try{
+                while(!ReadControls||paused||Keyboard.current==null||!(Down(Key.F)||Down(Key.Digit1)))yield return null;
+            }finally{waitingForNeuroTorch=false;}
             CutTorch(true);
             yield return new WaitForSeconds(.2f);
             yield return ScanNeuroRight();

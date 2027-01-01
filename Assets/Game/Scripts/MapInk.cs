@@ -4,11 +4,13 @@ namespace Ponyeo {
     // Pen paths in plan pixels, with rounded joins and a lighter touch at either end.
     // Rasterize once, so the ink stays still as the map repaints at different resolutions.
     static class MapInk {
-        public static readonly Texture2D Cross,Padlock,Hatching,Check,Destination,Arrow,ViewCone;
+        // With domain reload disabled, cached textures can outlive their native objects.
+        static Texture2D arrowIcon,viewConeIcon,destinationIcon,crossIcon,checkIcon,padlockIcon,hatchingIcon;
         static readonly Color32 ink=new(171,36,39,255);
         static readonly Color32 paper=new(255,244,213,255);
 
-        static MapInk(){
+        public static Texture2D Arrow=>arrowIcon?arrowIcon:arrowIcon=MakeArrow();
+        static Texture2D MakeArrow(){
             // North is up. The two sloping edges meet at a deep notch behind the player.
             var arrow=new Pen(52,64);
             arrow.Fill((x,y)=>{
@@ -17,7 +19,11 @@ namespace Ponyeo {
                 if(tip<2||tail>41)return default;
                 return tip<10||tail>36.6f?new Color32(255,255,255,255):new Color32(184,39,31,255);
             });
-            Arrow=arrow.Finish("Map - heading");
+            return arrow.Finish("Map - heading");
+        }
+
+        public static Texture2D ViewCone=>viewConeIcon?viewConeIcon:viewConeIcon=MakeViewCone();
+        static Texture2D MakeViewCone(){
 
             var cone=new Pen(160,120);
             cone.Fill((x,y)=>{
@@ -26,7 +32,11 @@ namespace Ponyeo {
                 float fade=Mathf.SmoothStep(1,0,Mathf.InverseLerp(24,120,Mathf.Sqrt(side*side+ahead*ahead)));
                 return new Color32(184,39,31,(byte)(38*fade*edge));
             });
-            ViewCone=cone.Finish("Map - view cone");
+            return cone.Finish("Map - view cone");
+        }
+
+        public static Texture2D Destination=>destinationIcon?destinationIcon:destinationIcon=MakeDestination();
+        static Texture2D MakeDestination(){
 
             var pin=new Pen(56,72);
             // A solid ink drop with a paper centre, distinct from the player's arrow.
@@ -36,19 +46,31 @@ namespace Ponyeo {
                 pin.Line(ink,5, 27-span,y, 29+span,y);
             }
             pin.Line(paper,19, 27,25, 28,25, 29,25);
-            Destination=pin.Finish("Map - destination");
+            return pin.Finish("Map - destination");
+        }
+
+        public static Texture2D Cross=>crossIcon?crossIcon:crossIcon=MakeCross();
+        static Texture2D MakeCross(){
 
             var x=new Pen(52,54);
             x.Line(ink,6, 6,7, 14,14, 30,32, 46,46);
             x.Line(ink,2, 6,11, 26,31, 41,47);
             x.Line(ink,6, 45,5, 36,13, 17,32, 5,48);
             x.Line(ink,2, 47,9, 31,22, 9,47);
-            Cross=x.Finish("Map - crossed out");
+            return x.Finish("Map - crossed out");
+        }
+
+        public static Texture2D Check=>checkIcon?checkIcon:checkIcon=MakeCheck();
+        static Texture2D MakeCheck(){
 
             var check=new Pen(52,48);
             check.Line(ink,5.4f, 4,23, 10,27, 17,39, 24,29, 36,14, 49,4);
             check.Line(ink,2, 6,27, 16,43, 33,19, 44,9);
-            Check=check.Finish("Map - cleared");
+            return check.Finish("Map - cleared");
+        }
+
+        public static Texture2D Padlock=>padlockIcon?padlockIcon:padlockIcon=MakePadlock();
+        static Texture2D MakePadlock(){
 
             var l=new Pen(52,54);
             // A little uninked paper masks the printed door line inside the lock.
@@ -61,7 +83,11 @@ namespace Ponyeo {
             l.Line(ink,3.8f, 26,33, 27,39);
             l.Line(ink,1.8f, 34,40, 39,34);
             l.Line(ink,1.8f, 38,41, 41,37);
-            Padlock=l.Finish("Map - locked");
+            return l.Finish("Map - locked");
+        }
+
+        public static Texture2D Hatching=>hatchingIcon?hatchingIcon:hatchingIcon=MakeHatching();
+        static Texture2D MakeHatching(){
 
             var h=new Pen(88,36);
             h.Line(ink,3.6f, 2,10, 21,9, 53,7, 85,8);
@@ -72,7 +98,7 @@ namespace Ponyeo {
             h.Line(ink,4, 63,5, 55,20, 48,30);
             h.Line(ink,4, 77,4, 68,17, 63,29);
             h.Line(ink,3, 85,12, 77,28);
-            Hatching=h.Finish("Map - impassable");
+            return h.Finish("Map - impassable");
         }
 
         // Horora copies the shape in the same pen as the blocked passages.

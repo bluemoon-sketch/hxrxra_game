@@ -438,6 +438,9 @@ namespace Ponyeo {
         }
 
         IEnumerator LightFirstFloor(bool startUp){
+#if !HORORA_DEMO
+            StartCoroutine(WarmClinic());
+#endif
             var lamps=new List<(Renderer lens,Light pool,float delay)>();
             foreach(var (fixture,lens,pool) in Fluorescents(floors[0].transform)){
                 float distance=Vector3.Distance(fixture.position,powerLever.position);

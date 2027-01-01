@@ -376,7 +376,7 @@ namespace Ponyeo {
             foreach(var line in orderLines)height+=OrderLineStep(line);
             return height;
         }
-        GUIStyle orderInk;
+        [System.NonSerialized] GUIStyle orderInk;
         Texture2D leeDraftDoodle;
         void DrawClinicNote(RecordId id,float scroll,float highlight=0){
             orderInk??=new GUIStyle(style){

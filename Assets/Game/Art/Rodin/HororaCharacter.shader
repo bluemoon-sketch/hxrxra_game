@@ -13,6 +13,7 @@ Shader "Horora/Character" {
         [Toggle(_TAILOR)] _Tailor("Tailor atlas", Float) = 0
         [Toggle(_GARMENT)] _Garment("Standalone garment", Float) = 0
         _FabricTint("Fabric tint", Color) = (1,1,1,1)
+        _KnitSoftness("Knit fold softness", Range(0,1)) = 0
         [NoScaleOffset] _Embroidery("Back embroidery (UV2)", 2D) = "black" {}
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 0
         [HideInInspector] _MainTex("BaseMap", 2D) = "white" {}
@@ -379,6 +380,7 @@ Shader "Horora/Character" {
             TEXTURE2D(_StrandMap);
             SAMPLER(sampler_StrandMap);
             half4 _FabricTint;
+            half _KnitSoftness;
             TEXTURE2D(_Embroidery);
             SAMPLER(sampler_Embroidery);
             TEXTURE2D(_PortraitDetail);
@@ -935,6 +937,12 @@ Shader "Horora/Character" {
                     // do not produce disconnected, nearly black patches.
                     shade = lerp(shade,LightRamp(ROW_CLOTH,.64h,cool).rgb,.82h*shoulder);
                     base = lerp(base,max(base,half3(.034h,.046h,.038h)),shoulder);
+                }
+                // The ribbed knit has baked folds. Soften grazing-angle ink and
+                // the dark end of the ramp where it meets the open jacket.
+                if(_KnitSoftness > 0){
+                    inkStrength *= 1 - _KnitSoftness;
+                    shade = lerp(shade, max(shade, LightRamp(ROW_CLOTH,.67h,cool).rgb), _KnitSoftness);
                 }
                 // The reverse face is a plain lining, without the gold embroidery.
                 if(cape) {

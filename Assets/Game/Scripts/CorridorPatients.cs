@@ -244,7 +244,7 @@ namespace Ponyeo {
             Pin(ribs,.248f,.086f);
         }
 
-        void Grab(float t,float r,float strain,Vector3 wrist,float limp,Vector3 forearmAxis){
+        void Grab(float t,float r,float strain,Vector3 wrist,float limp,Vector3 forearmAxis,float watch,Vector3 target){
             float breath=Sin(t*2.7f);
             float wake=SmoothStep(0,1,r*1.55f);
             float pull=SmoothStep(0,1,r);
@@ -253,9 +253,17 @@ namespace Ponyeo {
             // motion remains, including the breathing under the idle animation.
             float drop=SmoothStep(0,1,limp*1.35f);
             float slack=SmoothStep(0,1,(limp-.15f)/.85f);
-            grab.Lie(-.018f-.16f*pull,.164f+.026f*jolt-.018f*drop,-.026f-.05f*pull,4+25*pull-8*drop,
-                (5+1.6f*breath)*(1-drop)+27*pull+6*jolt,3+12*pull-10*drop);
-            grab.head.localRotation=Quaternion.Euler(4+17*wake-15*slack,32+19*wake+5*jolt-89*slack,8-12*pull-18*slack);
+            // Let the arm fall independently while the shoulders stay turned toward Horora.
+            float lean=Lerp(pull,1,.62f*watch);
+            grab.Lie(-.018f-.16f*lean,.164f+.026f*jolt-.018f*drop,-.026f-.05f*lean,4+25*lean-8*drop,
+                (5+1.6f*breath)*(1-drop)+27*lean+6*jolt,3+12*lean-10*drop);
+            grab.neck.localRotation=Quaternion.identity;
+            grab.head.localRotation=Quaternion.Euler(4+17*wake-15*slack,32+19*wake+5*jolt-89*slack,8-12*lean-18*slack);
+            if(watch>0){
+                var turn=Quaternion.FromToRotation(grab.head.forward,target-grab.head.position);
+                grab.neck.rotation=Quaternion.Slerp(Quaternion.identity,turn,.38f*watch)*grab.neck.rotation;
+                grab.head.rotation=Quaternion.Slerp(Quaternion.identity,turn,.62f*watch)*grab.head.rotation;
+            }
             grab.legL.Fold(1,8,-3,-8);
             grab.legR.Fold(-3-3*pull+2*drop,16+6*pull-5*drop,3,-13);
             grab.left.Fold(-9+19*pull+10*drop,-22-14*pull+23*drop,-2-4*drop,8+17*slack);
@@ -308,10 +316,11 @@ namespace Ponyeo {
             grab.right.mid.localRotation*=Quaternion.Euler(-36*force,0,0);
         }
 
-        internal void Sample(float reach,float struggle,Vector3 wrist,float limp=0,Vector3 forearmAxis=default){
+        internal void Sample(float reach,float struggle,Vector3 wrist,float limp=0,Vector3 forearmAxis=default,
+            float watch=0,Vector3 target=default){
             float t=Time.time;
             jaw.neck.localRotation=ribs.neck.localRotation=Quaternion.identity;
-            Grab(t,Clamp01(reach),Clamp01(struggle),wrist,limp,forearmAxis);
+            Grab(t,Clamp01(reach),Clamp01(struggle),wrist,limp,forearmAxis,watch,target);
             float wheeze=Pow(.5f+.5f*Sin(t*2.36f),3);
             oxygen.Lie(.01f,.146f,.002f,1,-51+1.5f*wheeze,0);
             oxygen.neck.localRotation=Quaternion.Euler(17-3*wheeze,-12,0);

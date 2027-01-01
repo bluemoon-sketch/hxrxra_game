@@ -30,7 +30,14 @@ Shader "Horora/Head" {
             half4 frag(V i):SV_Target{
                 ClipHorora(i.position);
                 half3 color=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).rgb;
-                // UV1.w is zero on the original portrait and positive on the tails.
+                // Negative UV1.w marks skin beneath the fringe. Lift only the
+                // baked rose shadow, leaving the brow line and highlights intact.
+                if(i.rest.w<0){
+                    half3 skin=max(color,half3(.944,.567,.562));
+                    // The last few triangles join skin and hair. Keep the
+                    // stretched part skin-coloured right up to the strand.
+                    color=lerp(color,skin,smoothstep(.025,.28,-i.rest.w));
+                }
                 if(i.rest.w>0){
                     half shine=smoothstep(.30,.60,color.g);
                     half3 rose=lerp(half3(1.025,.788,.807),half3(1,.965,.975),shine);

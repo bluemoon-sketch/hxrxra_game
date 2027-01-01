@@ -106,6 +106,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Garment: 1
+    - _KnitSoftness: 0.9
     - _AddPrecomputedVelocity: 0
     - _AlphaClip: 0
     - _AlphaToMask: 0

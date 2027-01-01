@@ -269,6 +269,8 @@ namespace Ponyeo {
             return UpdateTravelGait(before,axes,run);
         }
         void Update(){
+            outfit?.RestoreShoulders();
+            outfit?.FinishSelection();
             if(stepElapsed>=stepDuration)stepDuration=0;
             if(!tour||tour.BlockInput)return;
             if(ultimate&&!Bar)return;
@@ -524,7 +526,7 @@ namespace Ponyeo {
             if(HeadSkin)tailDrape.Hang(transform,tour.AtTrialDesk,outfit?.FlaredSkirt==true);
         }
         internal void FitTails(float reading){
-            if(HeadSkin)tailDrape.FitPose(transform,OutfitBody && OutfitBody.sharedMesh==fittedHead.forest,reading);
+            if(HeadSkin)tailDrape.FitPose(transform,OutfitBody && OutfitBody.sharedMesh==fittedHead.forest,reading,InAutumnWalk);
         }
 
         SkinnedMeshRenderer uniformPortrait, portraitBody;

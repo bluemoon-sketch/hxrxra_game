@@ -397,16 +397,28 @@
    "zhHant": "嗯……嗯，是我……波女。"
   },
   {
-   "id": "story.arrivalDialogue.excuse_me_folks_you_re_all_strapped",
-   "ko": "저기요, 선생님들? 다들 고정되신 거죠?\n못 움직이시는 거 맞죠?",
-   "en": "Excuse me, folks? You're all strapped in, right? You can't move, right?",
-   "fr": "Euh, excusez-moi... Vous êtes bien attachés ?\nVous pouvez pas bouger, hein ?",
-   "it": "Scusate... Siete tutti legati per bene, vero?\nNon potete muovervi, giusto?",
-   "de": "Entschuldigen Sie bitte... Sie sind doch alle gut festgemacht, oder? Sie können sich nicht bewegen, oder?",
-   "esES": "Disculpen... Están todos bien sujetos, ¿verdad? No se pueden mover, ¿a que no?",
-   "ja": "あの～、皆さん？ ちゃんと固定されてますよね？\n動けませんよね？",
-   "zhHans": "那个，各位？都固定好了吧？确定动不了吧？",
-   "zhHant": "那個，各位？都固定好了吧？真的不能動了吧？"
+   "id": "story.arrivalDialogue.landing_excuse_me",
+   "ko": "저기요, 선생님들...?\n무섭습니다?",
+   "en": "Um, excuse me, folks...?\nYou’re kinda freaking me out here?",
+   "fr": "Euh, dites, vous autres... ?\nVous me faites un peu peur, là...",
+   "it": "Ehm, scusate...?\nMi state facendo un po’ paura, sapete?",
+   "de": "Ähm, entschuldigen Sie bitte...?\nSie machen mir gerade etwas Angst?",
+   "esES": "Esto... ¿disculpen?\nMe están dando un poquito de miedo, ¿eh?",
+   "ja": "あのぉ、皆さーん……？\nちょっと怖いんですけど？",
+   "zhHans": "那个，各位……？\n我有点害怕了哦？",
+   "zhHant": "那個，各位……？\n我有點怕耶？"
+  },
+  {
+   "id": "story.arrivalDialogue.landing_strapped_in",
+   "ko": "다들 고정되신 거죠?\n못 움직이시는 거 맞죠?",
+   "en": "You’re all strapped in, right?\nYou can’t move, right?",
+   "fr": "Vous êtes tous bien attachés ?\nVous pouvez pas bouger, hein ?",
+   "it": "Siete tutti legati per bene, vero?\nNon potete muovervi, giusto?",
+   "de": "Sie sind doch alle festgeschnallt, oder?\nSie können sich nicht bewegen, stimmt’s?",
+   "esES": "Están todos bien sujetos, ¿verdad?\nNo se pueden mover, ¿a que no?",
+   "ja": "皆さん、ちゃんと固定されてますよね？\n動けませんよね？",
+   "zhHans": "各位都绑好了吧？\n真的动不了吧？",
+   "zhHant": "各位都綁好了吧？\n真的動不了吧？"
   },
   {
    "id": "story.arrivalDialogue.experiment_subject_what_s_that_even_about",
@@ -1045,16 +1057,16 @@
    "zhHant": "好像只有一個人偶的姿勢不一樣。得把它找出來。"
   },
   {
-   "id": "story.arrivalDialogue.just_passing_through",
-   "ko": "지나갑니다...?",
-   "en": "Mind if I squeeze past...?",
-   "fr": "Je peux passer... ?",
-   "it": "Permesso...?",
-   "de": "Ich geh dann mal durch... ja?",
-   "esES": "Con permiso... ¿eh?",
-   "ja": "失礼しまーす……？",
-   "zhHans": "那我……借过一下？",
-   "zhHant": "那我……借過一下喔？"
+   "id": "story.arrivalDialogue.landing_anyone_got_a_map",
+   "ko": "지나갑니다...?\n혹시 지도 갖고 계신 분?",
+   "en": "Just passing through...?\nAnyone happen to have a map?",
+   "fr": "Je peux passer... ?\nQuelqu’un aurait un plan, par hasard ?",
+   "it": "Permesso...?\nQualcuno ha una mappa, per caso?",
+   "de": "Ich geh dann mal durch, ja...?\nHat zufällig jemand einen Lageplan?",
+   "esES": "Con permiso... ¿eh?\n¿Alguien tiene un plano por casualidad?",
+   "ja": "ちょっと通りますよー……？\nどなたか地図、お持ちですか？",
+   "zhHans": "借过一下……？\n请问哪位有地图？",
+   "zhHant": "借過一下……？\n請問哪位有地圖？"
   },
   {
    "id": "story.arrivalDialogue.just_wanna_ask_for_directions_okay_are",
@@ -2257,16 +2269,40 @@
    "zhHant": "又來了……又要保險絲。"
   },
   {
-   "id": "story.arrivalDialogue.we_need_the_2nd_floor_map_first",
-   "ko": "일단 2층의 지도가 필요해.\n근처를 찾아보자.",
-   "en": "First, I need a map of 2F. Let’s look around.",
-   "fr": "D’abord, il me faut le plan du niveau 2. Cherchons par ici.",
-   "it": "Prima mi serve la mappa del piano 2. Cerchiamo qui intorno.",
-   "de": "Erst mal brauch ich einen Plan von Ebene 2. Ich seh mich hier mal um.",
-   "esES": "Necesito un plano de la planta 2. Voy a buscar por aquí.",
-   "ja": "まずは2階の地図が欲しいな。近くを探してみよう。",
-   "zhHans": "得先找张二楼地图。看看这附近有没有。",
-   "zhHant": "得先找張二樓地圖。看看這附近有沒有。"
+   "id": "story.arrivalDialogue.landing_ill_take_that_as_a_no",
+   "ko": "겠냐에요.",
+   "en": "I’ll take that as a no.",
+   "fr": "Je prends ça pour un non.",
+   "it": "Lo prendo per un no.",
+   "de": "Ich werte das mal als Nein.",
+   "esES": "Me lo tomaré como un no.",
+   "ja": "ですよねー。",
+   "zhHans": "行，当我没问。",
+   "zhHant": "好，當我沒問。"
+  },
+  {
+   "id": "story.arrivalDialogue.landing_no_need_to_get_mad",
+   "ko": "없으면 없지 왜 화를 내구 난리야!",
+   "en": "A simple “no” would’ve been fine!\nWhy get so mad?!",
+   "fr": "Fallait juste dire non !\nPas la peine de s’énerver !",
+   "it": "Bastava dire di no!\nChe bisogno c’era di arrabbiarsi?!",
+   "de": "Ein Nein hätte gereicht!\nWarum denn gleich so sauer?!",
+   "esES": "¡Con decir que no bastaba!\n¡No te pongas así!",
+   "ja": "ないならないで、何も怒ることないじゃん！",
+   "zhHans": "没有就没有嘛，干吗发这么大脾气啊！",
+   "zhHant": "沒有就沒有嘛，幹嘛發那麼大脾氣啊！"
+  },
+  {
+   "id": "story.arrivalDialogue.landing_find_it_myself",
+   "ko": "직접 찾을 수밖에 없겠네.",
+   "en": "Guess I’ll have to find one myself.",
+   "fr": "Bon, je vais devoir en trouver un toute seule.",
+   "it": "Mi toccherà trovarne una da sola.",
+   "de": "Dann muss ich wohl selbst einen finden.",
+   "esES": "Tendré que buscar uno yo sola.",
+   "ja": "自分で探すしかないか。",
+   "zhHans": "看来只能自己找了。",
+   "zhHant": "看來只好自己找了。"
   },
   {
    "id": "story.arrivalDialogue.we_re_ready_so_let_s_go",

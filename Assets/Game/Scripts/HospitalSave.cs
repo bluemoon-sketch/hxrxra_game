@@ -42,6 +42,7 @@ namespace Ponyeo {
         public bool mannequinClueRead;
         public bool figureTorchHintSeen;
         public bool ponyeoWallet;
+        public bool emptySyringe;
         public bool ponyeoBloodSample;
         public bool bloodSafeOpen;
         public bool treatmentEntered;
@@ -54,6 +55,9 @@ namespace Ponyeo {
         public Patient[] patients;
         public string photo;
         [NonSerialized] public byte[] pendingPhoto;
+
+        // Serialize arrays on the calling thread. Only the immutable JPG is shared with the writer.
+        internal HospitalSave Snapshot()=>(HospitalSave)MemberwiseClone();
 
         [Serializable]
         internal struct Patient {

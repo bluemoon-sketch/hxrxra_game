@@ -36,7 +36,7 @@ namespace Ponyeo {
             tex.Apply(true,true);return tex;
         }
 
-        GUIStyle channelLabel;
+        [System.NonSerialized] GUIStyle channelLabel;
         void DrawChannels(){
             if(!youtubeMark)youtubeMark=ChannelMark(true);
             if(!chzzkMark)chzzkMark=ChannelMark(false);
@@ -70,7 +70,7 @@ namespace Ponyeo {
             Channel(34,youtubeMark,youtube,youtubeUrl);
         }
 
-        GUIStyle creditStyle,hororaNameStyle;
+        [System.NonSerialized] GUIStyle creditStyle,hororaNameStyle;
         void DrawCredit(float alpha){
             if(creditStyle==null){
                 var serif=sceneAssets.Own(Font.CreateDynamicFontFromOSFont(new[]{"Georgia","Times New Roman"},32));

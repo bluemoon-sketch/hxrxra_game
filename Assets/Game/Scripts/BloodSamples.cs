@@ -20,9 +20,6 @@ namespace Ponyeo {
         void PrepareBloodSamples(){
             var room=southSuite.transform.Find("Blood draw");
             sampleRack=room.Find("TubeCaddy");
-            var syringe=EmptySyringe(room);
-            syringe.localPosition=sampleRack.localPosition+new Vector3(.12f,.018f,-.155f);
-            syringe.localRotation=Quaternion.Euler(0,63,0);
             room.Find("LabPapers").gameObject.SetActive(false);
             var bounds=sampleRack.GetComponentInChildren<MeshRenderer>().bounds;
             rackGlint=PickupSparkle(sampleRack,bounds.center+Vector3.up*bounds.extents.y,!progress.ponyeoBloodSample);
@@ -38,10 +35,9 @@ namespace Ponyeo {
         }
 
         void InspectBloodSamples(){
-            if(!InventoryOpen){
-                player.StopLocomotion();
-                Resume(true);
-            }
+            Resume(true);
+            BeginItemView(ItemView.BloodSample);
+            badgeAngles.x=8;
             samplesAt=Time.unscaledTime;
             sampleLift=0;
             viewingSamples=true;
@@ -57,44 +53,36 @@ namespace Ponyeo {
         }
 
         void UpdateBloodSamples(Keyboard k){
-            if(BackPressed(k)||InventoryOpen&&InventoryPressed(k)){
-                viewingSamples=false;
+            if(BackPressed(k)){
+                viewingSamples=inspectingItem=false;
+                ReleaseBadgeImage();
                 resumeFrame=Time.frameCount;
-                if(!InventoryOpen)Resume(false);
-                else if(InventoryPressed(k))CloseInventory();
+                Resume(false);
                 return;
             }
-            if(InventoryOpen)return;
             bool hover=OnSealedSample;
-            sampleLift=Mathf.MoveTowards(sampleLift,hover?1:0,Time.unscaledDeltaTime*7);
+            float lift=Mathf.MoveTowards(sampleLift,hover?1:0,Time.unscaledDeltaTime*7);
+            if(lift!=sampleLift){
+                sampleLift=lift;
+                badgeAngles.x=8*(1-lift);
+                badgeDirty=true;
+            }
+            // Keep the same live model for the draggable inspection. Only closing it grants the item.
             if(!hover||!(Down(Key.E)||Mouse.current?.leftButton.wasPressedThisFrame==true))return;
             viewingSamples=false;
-            resumeFrame=Time.frameCount;
-            Resume(false);
-            progress.ponyeoBloodSample=true;
-            rackGlint.SetActive(false);
-            MarkProgressChanged();
-            FlushProgress();
-            PlayItemPickup(ItemView.BloodSample);
-            opening.Begin(player,ArrivalDialogue.Scene.BloodSample);
+            badgeAngles=Vector2.zero;
+            badgeDirty=true;
         }
 
-        void DrawSealedSample(Vector2 center,float size,bool focused=false){
-            if(focused&&Event.current.type==EventType.Repaint&&SampleArt){
-                var rect=new Rect(0,0,size*218/1024,size){center=center};
-                Graphics.DrawTexture(rect,SampleArt,GoodSampleUV,0,0,0,0,Color.white,SelectionInk,4);
-            }
-            DrawPickupIcon(SampleArt,GoodSampleUV,false,center,size);
+        void DrawSealedSample(Vector2 center,float size,bool focused){
+            if(!badgeImage)return;
+            var rect=new Rect(0,0,size*1.04f,size*1.04f){center=center};
+            if(focused&&Event.current.type==EventType.Repaint)
+                Graphics.DrawTexture(rect,badgeImage,new Rect(0,0,1,1),0,0,0,0,Color.white,SelectionInk,4);
+            GUI.DrawTexture(rect,badgeImage);
         }
 
         void DrawBloodSamples(){
-            if(InventoryOpen){
-                DrawMenuBackground("");
-                DrawInventoryInfo();
-                DrawSealedSample(new Vector2(393,360),536);
-                DrawSafeExit();
-                return;
-            }
             float zoom=Mathf.SmoothStep(0,1,(Time.unscaledTime-samplesAt)/.24f);
             if(!worktop)worktop=Resources.Load<Texture2D>("Dispensary/Worktop");
             GUI.DrawTexture(uiBounds,worktop,ScaleMode.ScaleAndCrop);
