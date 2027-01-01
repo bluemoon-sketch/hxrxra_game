@@ -76,13 +76,21 @@ namespace Ponyeo {
             if(seedSymbols)progress.pendingPhoto=jpg;
         }
 
-        void StorePhoto(Texture2D photo,System.Threading.Tasks.Task<byte[]> encoding){
-            symbolsPhoto=sceneAssets.Own(photo);
+        void StorePhoto(Texture2D photo,System.Threading.Tasks.Task<byte[]> encoding,RenderTexture frame){
+            symbolsPhoto=photo;
             if(!ReadControls)return;
             byte[] jpg=null;
             try{jpg=encoding.GetAwaiter().GetResult();}
             catch(System.Exception e){Debug.LogWarning("Photo encoding failed, retrying: "+e.Message);}
-            progress.pendingPhoto=jpg!=null&&jpg.Length>0?jpg:photo.EncodeToJPG(94);
+            if(jpg==null||jpg.Length==0){
+                // The viewfinder still holds the exact frame, even if encoding failed.
+                var retry=new Texture2D(frame.width,frame.height,TextureFormat.RGB24,false);
+                try{
+                    ReadPhotoPixels(frame,retry);
+                    jpg=retry.EncodeToJPG(94);
+                }finally{Destroy(retry);}
+            }
+            progress.pendingPhoto=jpg;
             MarkProgressChanged();
         }
 

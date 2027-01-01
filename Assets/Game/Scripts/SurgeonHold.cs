@@ -14,9 +14,7 @@ namespace Ponyeo {
             holdingHorora=true;
             strideTravel=0;
             attacking=false;
-            CancelBottle();
-            surgeonChain=null;
-            UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering-=DrawSurgeonWarning;
+            CancelSurgery();
             StopPounding();
             Play("Idle",.18f,true);
             if(forced)SurgeonCue("Grab",contactSound);

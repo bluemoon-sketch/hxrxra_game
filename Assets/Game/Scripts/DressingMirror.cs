@@ -12,6 +12,7 @@ namespace Ponyeo {
         Camera source, reflected;
         Renderer panel;
         RenderTexture image;
+        MaterialPropertyBlock properties;
         public bool CloseUp {get;set;}
 
         public void Bind(Camera view,Renderer surface){
@@ -20,7 +21,8 @@ namespace Ponyeo {
         }
 
         void LateUpdate(){
-            if(!source||!source.enabled||source.cullingMask==0||!panel||!panel.enabled)return;
+            if(!source||!source.enabled||!panel||!panel.enabled||!panel.gameObject.activeInHierarchy||
+                (source.cullingMask&(1<<panel.gameObject.layer))==0)return;
             Vector3 local=transform.InverseTransformPoint(source.transform.position);
             float distance=-local.z;
             if(distance<.03f)return;
@@ -35,7 +37,10 @@ namespace Ponyeo {
                 FlashbackRoom.SetBedroomRenderer(reflected,true);
                 reflected.useOcclusionCulling=false;
                 reflected.clearFlags=CameraClearFlags.SolidColor;
-                reflected.GetUniversalAdditionalCameraData().renderPostProcessing=false;
+                var data=reflected.GetUniversalAdditionalCameraData();
+                data.renderPostProcessing=false;
+                // The mirror samples the finished reflection, never an opaque-pass copy.
+                data.requiresColorTexture=false;
             }
             // In the portrait shot only the upper part of the glass is on screen.
             // Spend the texture resolution on that portion instead of the whole mirror.
@@ -48,10 +53,10 @@ namespace Ponyeo {
                     name="Bedroom reflection",wrapMode=TextureWrapMode.Clamp
                 };
                 request.destination=image;
-                var block=new MaterialPropertyBlock();
-                block.SetTexture("_Reflection",image);
-                block.SetVector("_VerticalUV",new Vector4(Height/span,-bottom/span,0,0));
-                panel.SetPropertyBlock(block,1);
+                properties??=new MaterialPropertyBlock();
+                properties.SetTexture("_Reflection",image);
+                properties.SetVector("_VerticalUV",new Vector4(Height/span,-bottom/span,0,0));
+                panel.SetPropertyBlock(properties,1);
             }
             // Look outward from behind the glass. Clipping at the pane excludes the wall behind it.
             reflected.transform.localPosition=new Vector3(local.x,local.y,distance);
@@ -70,6 +75,7 @@ namespace Ponyeo {
 
         void OnDisable(){
             if(panel)panel.SetPropertyBlock(null,1);
+            properties?.Clear();
             request.destination=null;
             if(image){
                 image.Release();

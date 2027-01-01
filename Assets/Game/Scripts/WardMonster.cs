@@ -253,6 +253,11 @@ namespace Ponyeo {
                 return;
             }
             DoorClearance();
+            if(upperKind==UpperKind.Surgeon&&(tour.MonsterSequence||tour.Hidden)&&attacking){
+                CancelSurgery();
+                attacking=false;
+                Play("Idle",.1f);
+            }
             if(tour&&tour.BeyondFirstFloor&&!Biting&&!draining){
                 if(Pursuing||SearchingForPlayer||closedDoors.Count>0){
                     if(pattern!=Pattern.None)StopPattern();

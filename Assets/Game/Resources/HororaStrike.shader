@@ -13,6 +13,7 @@ Shader "Hidden/Horora/HororaStrike" {
             float4 _Path[40];
             float _Samples;
             float _Hostile;
+            float _CutSide;
             float _Surgical; // scalpel, forceps, saw, grasp, vial, contact, floor
             float4 _Gleam;
             float4 _Stroke; // time, end of swing (-1 for impact), strength, unarmed
@@ -293,9 +294,10 @@ Shader "Hidden/Horora/HororaStrike" {
                     float shock=exp2(-rim*35)*(.52+.48*cos(3*angle+t*4));
                     float3 light=white*(bloom*4+rays*3)+hue*(shock*1.45+bloom*2);
                     if(_Surgical==6){
-                        float slash=abs(uv.y+.58*uv.x);
-                        float nick=abs(uv.y-.37*uv.x);
-                        float crossCut=(exp2(-slash*56)+.51*exp2(-nick*72))*saturate(1-r);
+                        float x=_CutSide<0?-uv.x:uv.x;
+                        float slash=abs(uv.y+.58*x);
+                        float nick=abs(uv.y-.37*x);
+                        float crossCut=(exp2(-slash*56)+(_CutSide==0?1:.51)*exp2(-nick*72))*saturate(1-r);
                         light=white*(bloom*2.5+rays)+hue*(shock*.74+bloom*1.3)
                             +float3(1,.75,.55)*crossCut*1.64;
                     }

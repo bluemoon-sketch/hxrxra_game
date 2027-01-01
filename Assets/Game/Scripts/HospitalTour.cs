@@ -121,6 +121,7 @@ namespace Ponyeo {
         }
         void OnDestroy(){
             ReleaseSuhyeonMaterials();
+            ReleaseSymbolFrame();
             FlushProgress();
 #if UNITY_EDITOR
             reviewing=false;

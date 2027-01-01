@@ -640,6 +640,7 @@ namespace Ponyeo {
                 }
             }
             Underarm trackUnderarm,sundayUnderarm;
+            CombatSleeves trackCombat,sundayCombat;
             Vector3 ChestArm(Transform elbow){
                 var axis=chest.InverseTransformVector(elbow.position-elbow.parent.position);
                 return chestSpace.MultiplyVector(axis).normalized;
@@ -873,13 +874,19 @@ namespace Ponyeo {
 
             // Move the elbow outside the chest before the attack samples the grip.
             // The hand can still cross the body once the forearm is in front.
-            public void ClearSwing(){
+            public void ClearSwing(bool crowbar=false){
                 var bind=chestSpace*chest.worldToLocalMatrix;
                 var upper=rightElbow.parent;
                 var joint=bind.MultiplyPoint3x4(rightElbow.position);
                 float room=Mathf.SmoothStep(TrackSleeves?.248f:.220f,TrackSleeves?.197f:.172f,Mathf.InverseLerp(.10f,.23f,-joint.y));
                 // At shoulder height the swing already clears the torso.
                 room*=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.15f,1.24f,joint.z));
+                if(crowbar&&TrackSuit){
+                    // Let the forearm cross the chest without pulling the upper
+                    // sleeve through the shoulder during the return swing.
+                    float corner=Mathf.Max(0,.125f-joint.x);
+                    room=Mathf.Max(room,joint.x+corner*corner/(corner+.025f));
+                }
                 if(joint.x>=room)return;
                 var target=wristR.position;
                 var forearmRotation=rightElbow.rotation;
@@ -1195,7 +1202,7 @@ namespace Ponyeo {
             }
 
             public bool WearingRaincoat=>body==raincoat;
-            public void Fit(float dt=0,float pickup=0,bool freeArm=false,float resting=0){
+            public void Fit(float dt=0,float pickup=0,bool freeArm=false,float resting=0,bool armed=false){
                 // The hand controllers retain the original Skin_L as their
                 // target, including the phone shading set after arm IK.
                 if(casualHands.enabled){
@@ -1216,8 +1223,12 @@ namespace Ponyeo {
                         TrackSleeve(trackR,rightElbow,wristR,restR);
                         if(TrackSuit){
                             var seams=body==track?trackUnderarm:sundayUnderarm;
-                            seams.Apply(body,ChestArm(leftElbow),leftElbow,wristL,true);
-                            seams.Apply(body,ChestArm(rightElbow),rightElbow,wristR,false);
+                            var upperL=ChestArm(leftElbow);
+                            var upperR=ChestArm(rightElbow);
+                            seams.Apply(body,upperL,leftElbow,wristL,true);
+                            seams.Apply(body,upperR,rightElbow,wristR,false);
+                            var folds=body==track?trackCombat:sundayCombat;
+                            folds.Apply(armed,upperL,ChestArm(wristL),upperR,ChestArm(wristR));
                         }
                     }
                     if(body==track && track){
@@ -1417,7 +1428,7 @@ namespace Ponyeo {
                         ?panels[int.Parse(b.name.Substring(6))]:TrackBone(b));
                     if(Array.Exists(mapped,b=>!b)||Array.Exists(trackL,b=>!b)||Array.Exists(trackR,b=>!b)
                         ||(skin==sunday ? !shortsL.joint||!shortsR.joint : !seatL||!seatR)
-                        ||(skin!=track&&source.sharedMesh.blendShapeCount!=(skin==sunday?12:2)))
+                        ||(skin!=track&&skin!=sunday&&source.sharedMesh.blendShapeCount!=2))
                         throw new InvalidOperationException(skin.name+" rig mismatch");
                     skin.sharedMesh=source.sharedMesh;
                     skin.bones=mapped;
@@ -1441,6 +1452,7 @@ namespace Ponyeo {
                     braceContour=track.sharedMesh.GetBlendShapeIndex("BraceContour");
                     pleats=new TrackPleats(track);
                     trackUnderarm=new Underarm(track.sharedMesh,false);
+                    trackCombat=new CombatSleeves(track,"MidnightTrack");
                     for(int i=1;i<braceFolds.Length;i++){
                         braceFolds[i]=track.sharedMesh.GetBlendShapeIndex("BraceLining"+i.ToString("00"));
                         if(braceFolds[i]<0)Debug.LogError("Missing track brace fold "+i,track);
@@ -1451,6 +1463,7 @@ namespace Ponyeo {
 
                 if(skin==sunday){
                     sundayUnderarm=new Underarm(sunday.sharedMesh,true);
+                    sundayCombat=new CombatSleeves(sunday,"PearSunday");
                     var bones=liveBones;
                     var bind=uniform.sharedMesh.bindposes;
                     void SetFold(ref HipFold fold,Transform thigh,string side){
@@ -1569,7 +1582,7 @@ namespace Ponyeo {
             if(InTrackSuit && tour && tour.RoomIdle && !TorchEquipped && Tool==0 && !Busy &&
                animationPlayer && animationPlayer["Idle"] is { enabled:true } idle)
                 resting=Mathf.SmoothStep(0,1,idle.weight);
-            outfit?.Fit(Time.deltaTime,InGhostPunk&&tour?tour.PawnCrouch:RainPickupBend,free,resting);
+            outfit?.Fit(Time.deltaTime,InGhostPunk&&tour?tour.PawnCrouch:RainPickupBend,free,resting,Tool==1&&TorchEquipped);
             // Dialogue may skip PoseEquipment for many frames. Always derive
             // the prop from the final grip, never accumulate shoulder deltas.
             if(!InLayeredSleeves||Tool==0)return;

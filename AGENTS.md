@@ -20,3 +20,8 @@
 ## 호로라의 놀람 연출
 
 - ‘꺄락!’과 ‘아라락!’은 호로라가 귀엽게 놀라는 소리다. 이 반응에 괴물의 숨소리, 신음, 비명 같은 효과음을 붙이지 않는다.
+
+## Unity 격리 프로젝트 검증
+
+- 새 격리 프로젝트에서 `UserSettings/Search.index`가 없으면 Unity 시작 직후 `EditorApplication.EnterPlaymode()`를 호출하지 않는다. 검색 인덱스 초기화 전에 플레이 모드로 전환하면 `SearchDatabase.EnumerateAll`에서 `ArgumentOutOfRangeException`이 발생할 수 있다.
+- 자동 검증은 `EditorApplication.delayCall`로 첫 플레이 시작을 늦추고, 편집 모드에서 `UserSettings/Search.index`가 생성된 것을 확인한 뒤 진행한다. 원본 프로젝트에 해당 파일이 있으면 격리 프로젝트를 처음 열기 전에 같은 상대 경로로 복사해도 된다.

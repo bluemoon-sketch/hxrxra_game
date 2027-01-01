@@ -70,10 +70,14 @@ namespace Ponyeo {
             for(int i=0;i<keys.Length;i++)PlayerPrefs.SetInt(prefix+i,(int)keys[i]);
             PlayerPrefs.Save();
         }
-        static string KeyLabel(Key k)=>k switch{
-            Key.LeftShift=>"Shift",Key.LeftCtrl=>"Ctrl",Key.RightShift=>"R Shift",Key.RightCtrl=>"R Ctrl",
-            Key.LeftAlt=>"Alt",Key.RightAlt=>"R Alt",_=>k.ToString().Replace("Digit","").Replace("Arrow","")
-        };
+        static readonly System.Collections.Generic.Dictionary<Key,string> keyLabels=new();
+        static string KeyLabel(Key k){
+            if(keyLabels.TryGetValue(k,out var label))return label;
+            return keyLabels[k]=k switch{
+                Key.LeftShift=>"Shift",Key.LeftCtrl=>"Ctrl",Key.RightShift=>"R Shift",Key.RightCtrl=>"R Ctrl",
+                Key.LeftAlt=>"Alt",Key.RightAlt=>"R Alt",_=>k.ToString().Replace("Digit","").Replace("Arrow","")
+            };
+        }
         public string Binding(Key action)=>KeyLabel(keys[Array.IndexOf(defaults,action)]);
         public bool Held(Key action){
             if(action==Key.LeftShift&&!suppressMouseSprint&&Mouse.current?.rightButton.isPressed==true)return true;

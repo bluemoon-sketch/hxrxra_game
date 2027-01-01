@@ -179,39 +179,55 @@ namespace Ponyeo {
             }
         }
 
+        RenderTexture symbolFrame;
+        AsyncGPUReadbackRequest? symbolReadback;
+
+        // A scene change can stop the lift before the shutter coroutine resumes.
+        void ReleaseSymbolFrame(){
+            if(!symbolFrame)return;
+            if(symbolReadback.HasValue&&!symbolReadback.Value.done)symbolReadback.Value.WaitForCompletion();
+            symbolReadback=null;
+            RenderTexture.ReleaseTemporary(symbolFrame);
+            symbolFrame=null;
+        }
+
         IEnumerator TakeSymbolsPhoto(Vector3 target){
             var view=player.view;
             float lens=view.fieldOfView;
             var torch=player.torchLens.Find("WardTorch");
             bool carried=torch.gameObject.activeSelf;
-            var frame=RenderTexture.GetTemporary(1440,960,24,RenderTextureFormat.ARGB32);
-            var shot=new Texture2D(frame.width,frame.height,TextureFormat.RGB24,false);
-            AsyncGPUReadbackRequest? request=null;
+            var frame=symbolFrame=RenderTexture.GetTemporary(1440,960,24,RenderTextureFormat.ARGB32);
+            Texture2D shot=null;
             Task<byte[]> encoding=null;
             try{
+                shot=sceneAssets.Own(new Texture2D(frame.width,frame.height,TextureFormat.RGB24,false));
                 torch.gameObject.SetActive(false);
                 // Take a clean frame before the handset enters the shot.
                 CaptureSymbols(target,frame);
+                frame.filterMode=shot.filterMode;
+                frame.wrapMode=shot.wrapMode;
                 if(SystemInfo.supportsAsyncGPUReadback&&SystemInfo.IsFormatSupported(frame.graphicsFormat,GraphicsFormatUsage.ReadPixels))
-                    request=AsyncGPUReadback.Request(frame,0,TextureFormat.RGB24);
+                    symbolReadback=AsyncGPUReadback.Request(frame,0,TextureFormat.RGB24);
                 mobile=FlashbackPhone.Create(floors[1].transform,frame);
                 mobileSubject=target;
                 SetMobileGrip(true);
                 yield return Shot(.56f,u=>{
                     mobileLift=Mathf.SmoothStep(0,1,u);
-                    if(encoding==null&&(!request.HasValue||request.Value.done))
-                        encoding=PreparePhoto(frame,shot,request);
+                    if(encoding==null&&(!symbolReadback.HasValue||symbolReadback.Value.done)){
+                        encoding=PreparePhoto(frame,shot,symbolReadback);
+                        symbolReadback=null;
+                    }
                 });
                 yield return null;
                 PhoneCloseup(1);
                 touchPoint=mobile.transform.InverseTransformPoint(mobile.ShutterPoint);
                 yield return Shot(.35f,u=>screenTouch=Mathf.SmoothStep(0,1,u));
-                encoding??=PreparePhoto(frame,shot,request);
-                StorePhoto(shot,encoding);
+                encoding??=PreparePhoto(frame,shot,symbolReadback);
+                symbolReadback=null;
+                StorePhoto(shot,encoding,frame);
                 yield return FinishPhotograph(shot,lens);
             }finally{
-                if(request.HasValue&&!request.Value.done)request.Value.WaitForCompletion();
-                RenderTexture.ReleaseTemporary(frame);
+                ReleaseSymbolFrame();
                 if(shot&&shot!=symbolsPhoto)Destroy(shot);
                 if(holdingMobile){
                     screenTouch=mobileLift=0;
@@ -249,6 +265,14 @@ namespace Ponyeo {
             }
         }
 
+        static void ReadPhotoPixels(RenderTexture frame,Texture2D photo){
+            var prev=RenderTexture.active;
+            try{
+                RenderTexture.active=frame;
+                photo.ReadPixels(new Rect(0,0,frame.width,frame.height),0,0);
+            }finally{RenderTexture.active=prev;}
+        }
+
         // The viewfinder uses the frozen frame directly. Prepare the same RGB24
         // pixels during the lift, without granting the photo before the shutter.
         static Task<byte[]> PreparePhoto(RenderTexture frame,Texture2D photo,AsyncGPUReadbackRequest? request){
@@ -258,14 +282,11 @@ namespace Ponyeo {
                 pixels=request.Value.GetData<byte>().ToArray();
                 photo.LoadRawTextureData(pixels);
             }else{
-                var prev=RenderTexture.active;
-                try{
-                    RenderTexture.active=frame;
-                    photo.ReadPixels(new Rect(0,0,frame.width,frame.height),0,0);
-                }finally{RenderTexture.active=prev;}
+                ReadPhotoPixels(frame,photo);
                 pixels=photo.GetRawTextureData<byte>().ToArray();
             }
-            photo.Apply();
+            // The encoder owns a separate copy. Gallery and map only sample the GPU texture.
+            photo.Apply(false,true);
             uint width=(uint)photo.width,height=(uint)photo.height;
             return Task.Run(()=>ImageConversion.EncodeArrayToJPG(pixels,GraphicsFormat.R8G8B8_UNorm,width,height,0,94));
         }
@@ -275,6 +296,7 @@ namespace Ponyeo {
         IEnumerator FinishPhotograph(Texture2D photo,float lens){
             cues.PlayOneShot(Resources.Load<AudioClip>("Foley/PhoneShutter"),.67f);
             mobile.ScreenOff();
+            ReleaseSymbolFrame();
             printingPhoto=photo;
             printAt=Time.time;
             try{

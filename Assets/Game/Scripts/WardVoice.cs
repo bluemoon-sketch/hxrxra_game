@@ -135,10 +135,7 @@ namespace Ponyeo {
         }
         void OnDisable(){
             if(crawlMotion!=null)UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering-=DrawCrawlerFloor;
-            if(upperKind==UpperKind.Surgeon){
-                UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering-=DrawSurgeonWarning;
-                CancelBottle();
-            }
+            if(upperKind==UpperKind.Surgeon)CancelSurgery();
             // Finish the unseen part of a retreat when the stairwell unloads 1F.
             if(!Upper&&!showcase&&tour&&tour.level==1&&(ReturningToPatrol||Pursuing||SearchingForPlayer)){
                 Pursuing=false;
@@ -161,7 +158,7 @@ namespace Ponyeo {
                 throat.clip=cue?cue:attacks[nextAttack];
                 nextAttack=1-nextAttack;
                 throat.pitch=1;
-                throat.volume=.54f;
+                throat.volume=upperKind==UpperKind.Surgeon?.35f:.54f;
             }else{
                 lastMoan=lastMoan<0?Random.Range(0,3):(lastMoan+Random.Range(1,3))%3;
                 throat.clip=moans[lastMoan];

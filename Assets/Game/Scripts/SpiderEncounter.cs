@@ -1,11 +1,12 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class WardMonster {
         internal SpiderNest nest;
-        enum SpiderStage { Ground, Pivot, Volley, Rush, Bite, Recoil, Climbing, Hidden, Brood, Returning }
+        enum SpiderStage { Ground, Melee, Pivot, Volley, Rush, Bite, Recoil, Climbing, Hidden, Brood, Returning }
         SpiderStage spiderStage;
         int broods,shots;
         float stageTime,webReady;
@@ -55,13 +56,23 @@ namespace Ponyeo {
         }
 
         void TraceSpider(){
+            if(spiderStage==SpiderStage.Melee){PoseSpiderMove();return;}
+            PoseSpiderAttack();
             if(Feeding&&webBound)PoseThroatBite();
             bool rake=Motion=="AttackPin";
             bool active=attacking&&spiderStage==SpiderStage.Ground&&attackTime>=clips[Motion].length*(strike.start-.13f)
                 &&attackTime<=clips[Motion].length*(strike.end+.09f);
-            nest.Swipe(active,rake?leftClaw.position:leftToe.position,rake?rightClaw.position:rightToe.position);
+            bool leap=attacking&&spiderStage==SpiderStage.Ground&&Motion=="AttackPounce";
+            bool flying=leap&&attackTime>=clips[Motion].length*.26f&&attackTime<clips[Motion].length*.48f;
+            int mask=flying||active?(Motion=="AttackScythe"?2:3):0;
+            nest.Swipe(mask,rake?leftClaw.position:leftToe.position,rake?rightClaw.position:rightToe.position,
+                flying?.63f:leap?1.56f:1,leap?Mathf.Sin(Mathf.PI*Mathf.InverseLerp(.25f,.59f,attackTime/clips[Motion].length)):0,
+                Spinneret,transform.forward);
         }
         void ResetSpider(){
+            spiderFeet??=new Vector3[6];
+            supportLegs??=new[]{hip.Find("LegL1"),hip.Find("LegL2"),hip.Find("LegL3"),
+                               hip.Find("LegR1"),hip.Find("LegR2"),hip.Find("LegR3")};
             leftToe=hip.Find("LegL0/LegL0Mid/LegL0Tip");
             rightToe=hip.Find("LegR0/LegR0Mid/LegR0Tip");
             leftClaw=hip.Find("Chest/ArmL/ArmLMid/ArmLTip");
@@ -70,10 +81,14 @@ namespace Ponyeo {
             spiderSkin.enabled=true;
             spiderStage=SpiderStage.Ground;
             broods=shots=0;
+            pressure=evadeCount=spiderChoice=0;
+            pressureUntil=evadeReady=0;
+            classicNext=false;
             webReady=0;
             webBound=silkCaught=false;
         }
         void StopSpider(){
+            RenderPipelineManager.beginCameraRendering-=DrawSpiderAim;
             if(SpiderAbove)transform.position=takeoff;
             if(spiderSkin)spiderSkin.enabled=true;
             webBound=false;
@@ -106,6 +121,7 @@ namespace Ponyeo {
         }
         void BeginBroodRecoil(){
             if(spiderStage==SpiderStage.Recoil||SpiderAbove)return;
+            RenderPipelineManager.beginCameraRendering-=DrawSpiderAim;
             // Only these two hits can interrupt an attack or a volley.
             attacking=contact=webBound=false;
             recover=0;
@@ -157,7 +173,6 @@ namespace Ponyeo {
                 nest.Tether(Spinneret,1,1-Ease(1.09f,1.39f));
                 if(stageTime>=1.16f&&!contact){
                     contact=true;
-                    nest.Burst(takeoff+Vector3.up*.12f,1.3f);
                     nest.LandingSound(takeoff,spiderLand);
                 }
                 if(stageTime<clips["Descend"].length)return;
@@ -196,6 +211,11 @@ namespace Ponyeo {
                 return true;
             }
             if(spiderStage==SpiderStage.Ground)return false;
+            if(spiderStage==SpiderStage.Melee){
+                if(tour.BlockMonsters||tour.Hidden||tour.MonsterSequence||p.hp<=0)EndSpiderMove();
+                else AdvanceSpiderMove(dt);
+                return true;
+            }
             if(!webBound&&(tour.BlockMonsters||tour.Hidden||p.hp<=0)){
                 nest.ClearFight();
                 GroundSpider();

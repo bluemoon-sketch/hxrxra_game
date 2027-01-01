@@ -9,9 +9,10 @@ namespace Ponyeo {
         internal bool Upper=>upperKind!=UpperKind.None;
         internal bool Doctor=>upperKind is UpperKind.Surgeon or UpperKind.Internist;
         internal bool UpperBoss=>Doctor||upperKind==UpperKind.Spider;
-        // Fifths of a hit preserve the exact 6:5 ratio even with a 52-hit Warden.
-        internal const int SurgeonHitCost=5,SurgeonHealth=WardenEscapeHits*6;
-        internal float BossDivisions=>upperKind==UpperKind.Surgeon?maxHP/(float)SurgeonHitCost:maxHP;
+        // Fifths of a hit keep both ratios exact: 52 x 1.2 and 24 x 2.2.
+        internal const int BossHitCost=5,SurgeonHealth=WardenEscapeHits*6,SpiderHealth=24*11;
+        int UpperHitCost=>upperKind is UpperKind.Surgeon or UpperKind.Spider?BossHitCost:1;
+        internal float BossDivisions=>maxHP/(float)UpperHitCost;
         internal int HealthDivisions=>Upper?Mathf.CeilToInt(BossDivisions):PatientKnockdownHits;
         float ChaseSpeed=>upperKind switch {
             UpperKind.Surgeon=>2.24f, UpperKind.Spider=>3.18f,
@@ -113,7 +114,8 @@ namespace Ponyeo {
             breakoutDistance=0;
             waypoint=moveIndex=0;
             surgeonChain=null;
-            nextCharge=nextCounter=nextHunt=nextBottle=0;
+            nextCharge=nextCounter=nextHunt=nextBottle=nextOffbeat=nextSpotlight=0;
+            chargeRhythm=counterRhythm=huntRhythm=closeRhythm=default;
             rushNextAtRange=false;
             halfGrabUsed=forceGrab=holdingHorora=false;
             nextRetch=0;
@@ -137,7 +139,7 @@ namespace Ponyeo {
             upperKind==UpperKind.Oxygen&&tour&&tour.FreedOxygen(this));
         bool HasPatientFall=>upperKind is UpperKind.Oxygen or UpperKind.IV;
         void UpperHit(int units,int damage,bool flinch){
-            if(upperKind==UpperKind.Surgeon)units*=SurgeonHitCost;
+            units*=UpperHitCost;
             HP=Mathf.Max(0,HP-units);
             if(upperKind==UpperKind.Surgeon&&!halfGrabUsed&&HP<=maxHP/2){
                 HP=Mathf.Max(1,HP);
@@ -156,6 +158,7 @@ namespace Ponyeo {
                 }
                 if(upperKind==UpperKind.Spider){
                     if(BroodDue)BeginBroodRecoil();
+                    else if(nest&&spiderStage==SpiderStage.Ground)SpiderPressure();
                     return;
                 }
                 if(!flinch)return;
@@ -164,7 +167,7 @@ namespace Ponyeo {
             StopPounding();
             if(HP==0){
                 ReleaseSurgeonFX();
-                if(upperKind==UpperKind.Surgeon)CancelBottle();
+                if(upperKind==UpperKind.Surgeon)CancelSurgery();
                 if(!FatalUpper){KnockDown();return;}
                 if(nest){
                     StopSpider();
@@ -278,6 +281,7 @@ namespace Ponyeo {
         }
         void UpperCombat(float dt,bool visible,Vector3 delta){
             if(attacking){
+                if(spotlight){AdvanceSpotlight(dt);return;}
                 if(throwingBottle){AdvanceBottle(dt);return;}
                 if(surgeonChain!=null){AdvanceSurgeonCombo(dt);return;}
                 if(upperKind==UpperKind.IV&&strike.clip=="AttackIV"&&contact&&attackTime>=.72f){
@@ -300,6 +304,7 @@ namespace Ponyeo {
                 if(strike.clip=="AttackPounce"||latch){
                     float Jump(float u)=>Mathf.SmoothStep(0,leapDistance,latch?(u-.2f)/.23f:(u-.25f)/.34f);
                     body.Move(transform.forward*(Jump(phase)-Jump(before)));
+                    if(!latch&&nest&&before<.59f&&phase>=.59f)SpiderLanding();
                 }
                 // Sweeping across the contact window also catches a skipped frame.
                 if(upperKind==UpperKind.Scope)AdvanceClaws(before,phase,dt,delta);
@@ -316,14 +321,17 @@ namespace Ponyeo {
                 if(phase>=1){
                     attacking=false;
                     cooldown=strike.damage>=20?.92f:.57f;
+                    if(upperKind==UpperKind.Surgeon)cooldown*=.8f;
                     Play("Idle");
                 }
                 return;
             }
             float distance=delta.magnitude;
-            if(nest&&TryVolley(visible,delta,distance))return;
+            if(nest&&(TryVolley(visible,delta,distance)||TrySpiderMelee(visible,delta)))return;
             if(upperKind==UpperKind.Surgeon&&(visible||Pursuing)){
-                if(SurgeonPathBlocked(delta)){
+                bool blocked=SurgeonPathBlocked(delta);
+                if(TrySpotlight(delta,blocked))return;
+                if(blocked){
                     var target=tour.player.transform.position;
                     if(BottleReady&&cooldown<=0&&Clear(target,1.66f)&&tour.SoundPathOpen(transform.position)&&
                        SurgeonBottle.CanLob(transform.position,target)){
@@ -335,7 +343,7 @@ namespace Ponyeo {
                 if(!visible){FollowRoute(dt);return;}
                 // Keep closing the gap when both ranged options are unavailable.
                 bool far=distance>SurgeonFarRange&&Clear(tour.player.transform.position,.73f);
-                if(far)Turn(delta,dt);
+                if(far||SecondPhase&&rushNextAtRange&&distance>=2.28f)Turn(delta,dt);
                 if(TryBottle(delta)||TrySurgeonCombo(delta))return;
                 if(far){
                     if(!BottleReady&&!rushNextAtRange)FollowRoute(dt);
@@ -358,6 +366,7 @@ namespace Ponyeo {
             // Hold firing distance between volleys. Only close in when out of range or obstructed.
             if(!retchBed&&next.clip=="AttackRetch"&&Time.time<nextRetch){Play("Idle");return;}
             if(cooldown>0||Vector3.Dot(transform.forward,delta.normalized)<(range>2?.998f:.94f)){Play("Idle");return;}
+            if(nest)classicNext=false;
             StartUpperStrike(next,distance);
             if(next.clip!="AttackRetch")moveIndex=(moveIndex+1)%Moves.Length;
         }
@@ -386,6 +395,7 @@ namespace Ponyeo {
             }else if(p.UpperImpact(this,contactSound,strike.damage)){
                 if(upperKind is UpperKind.Oxygen or UpperKind.Cast)PatientImpactFX(target);
                 else if(upperKind==UpperKind.Surgeon)SurgeonHitFX(target);
+                else if(nest)SpiderImpact(1,strike.clip=="AttackPounce",false);
             }
         }
     }

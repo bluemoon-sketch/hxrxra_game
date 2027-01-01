@@ -56,7 +56,7 @@ namespace Ponyeo {
             var monsters=new[]{
                 Spawn(surgeon,UpperKind.Surgeon,WardMonster.SurgeonHealth,.42f,2.22f,
                     new(10.5f,10.8f),new(10.5f,12.6f),new(8.9f,12.3f),new(10.5f,10.8f)),
-                Spawn(spider,UpperKind.Spider,24,.46f,1.63f,nest.StartPoint,nest.Route),
+                Spawn(spider,UpperKind.Spider,WardMonster.SpiderHealth,.46f,1.63f,nest.StartPoint,nest.Route),
                 Spawn(oxygen,UpperKind.Oxygen,15,.32f,1.72f,
                     new(-6.3f,27.8f),new(-6.3f,23.32f),new(-6.3f,30.8f)),
                 Spawn(cast,UpperKind.Cast,24,.34f,1.82f,

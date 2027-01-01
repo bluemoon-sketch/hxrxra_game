@@ -220,7 +220,7 @@ namespace Ponyeo {
         internal void ClearFight(){
             if(sound)sound.Stop();
             StopShots();
-            Swipe(false,default,default);
+            ClearSpiderStrikes();
             binding.Begin();binding.Submit();
             Despawn();
         }

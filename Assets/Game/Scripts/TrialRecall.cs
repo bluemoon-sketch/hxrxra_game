@@ -290,7 +290,7 @@ namespace Ponyeo {
                 RecallStage.WalletAsk=>"지갑을 다시 살펴볼까?",
                 RecallStage.Retry=>"아무 것도 못찾겠어. 다시 생각해보자",
                 RecallStage.Forget=>"다시 기억해보자.",
-                _=>"잠깐... "+recallId+"... 어디서 봤더라...?"
+                _=>GameText.Format("ward.recall.id",recallId)
             };
             ShadeTrialCaption();
             opening.DrawMapCaption(this,line,ArrivalDialogue.Curious,!choosing);
@@ -318,7 +318,7 @@ namespace Ponyeo {
             if(t<reportCaptionAt)return;
             ShadeTrialCaption();
             opening.DrawMapCaption(this,angry?"포녀로 뭔가 실험을 하려는 거야, 이 악당들!!":
-                "이 문서에서 이야기한 "+recallId+"은\n포녀 이야기였어!",
+                GameText.Format("ward.recall.report",recallId),
                 angry?ArrivalDialogue.Angry:ArrivalDialogue.Worried,true);
         }
     }

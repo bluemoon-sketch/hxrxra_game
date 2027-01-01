@@ -32,11 +32,12 @@ namespace Ponyeo {
             props.SetVector("_Stroke",new Vector4(Time.time,path.path[0].w+.025f,weight,0));
             particles.Draw(n*6+1+2*Mathf.Max(0,n-1),tip,props);
         }
-        public void Burst(Vector3 point,Vector3 normal,float size){
+        public void Burst(Vector3 point,Vector3 normal,float size,float side=1){
             origin=point;
             hitTime=Time.time;
             props.SetVector("_Hit",new Vector4(point.x,point.y,point.z,hitTime));
             props.SetVector("_Normal",normal);
+            props.SetFloat("_CutSide",side);
             props.SetVector("_Stroke",new Vector4(0,-1,size,0));
             DrawBurst();
         }
@@ -52,13 +53,26 @@ namespace Ponyeo {
     }
 
     public sealed partial class WardMonster {
-        SurgicalStroke scalpelFX,forcepsFX,sawFX,grabFX,cutHit,slamRing;
+        SurgicalStroke sawSkid,scalpelFX,forcepsFX,sawFX,grabFX,cutHit,previousHit,slamRing;
         Transform sawHand,grabHand;
         PatientParticles tileBurst;
         Material tileDust;
         float tileTime=-10,stepTime=-10;
         Vector4[] rushMarks;
         int stepCount;
+
+        void CutImpactFX(Vector3 target,float side,bool heavy,bool last){
+            // The camera looks over Horora's shoulder. Place the flash on the visible
+            // edge of her silhouette, and let the last cut's fragments finish falling.
+            var player=tour.player;
+            var point=target+Vector3.up*((player.Crouched?.71f:1.1f)+(heavy?.10f:0));
+            var toward=player.view?(player.view.transform.position-point).normalized:-transform.forward;
+            point+=toward*.22f+transform.right*(side*.16f);
+            (previousHit,cutHit)=(cutHit,previousHit);
+            cutHit??=new SurgicalStroke(transform,6);
+            float size=(heavy?.83f:.64f)+(last?.19f:0);
+            cutHit.Burst(point,toward,size,side);
+        }
 
         void SurgeonHitFX(Vector3 target){
             SurgeonBurst(target+Vector3.up*(tour.player.Crouched?.72f:1.13f)-transform.forward*.18f,
@@ -88,14 +102,18 @@ namespace Ponyeo {
         }
         void ReleaseSurgeonFX(){
             scalpelFX?.Release();forcepsFX?.Release();sawFX?.Release();grabFX?.Release();cutHit?.Release();
+            previousHit?.Release();previousHit=null;
             scalpelFX=forcepsFX=sawFX=grabFX=cutHit=null;
+            sawSkid?.Release();sawSkid=null;
             slamRing?.Release();slamRing=null;
             tileBurst?.Release();tileBurst=null;
             if(tileDust)Destroy(tileDust);
             tileDust=null;tileTime=stepTime=-10;stepCount=0;
         }
         void DrawSurgeonFX(){
+            previousHit?.DrawBurst();
             cutHit?.DrawBurst();
+            sawSkid?.DrawBurst();
             slamRing?.DrawBurst();
             float now=Time.time;
             if(attacking&&RushingSurgeon&&attackTime>ChargeWindup&&cutIndex<chargeCuts.Length&&now-stepTime>.09f){
@@ -140,8 +158,17 @@ namespace Ponyeo {
             // Quick chains blend from the previous tool with the saw still hanging low.
             // Skip that lift so the afterimage starts at the crest of the downswing.
             float sawStart=surgeonChain!=null&&!Hunting?.388f:.305f;
-            Stroke(sawFX,sawHand,new Vector3(.162f,-.68f,.078f),.58f,Motion is "AttackHeavySaw" or "AttackSawReturn",sawStart,.69f);
-            Stroke(grabFX,grabHand,new Vector3(-.02f,-.16f,.12f),.24f,Motion=="AttackGrab",.25f,.46f);
+            var blade=new Vector3(.162f,-.68f,.078f);
+            if(ChoreographedSaw){
+                float t=attackTime-CutAt(Hunting&&attackTime<CutAt(3)+.24f?3:surgeonChain.Length-1);
+                var axis=sawHand.TransformVector(blade);
+                sawFX.Trail(sawHand.position+axis,-axis.normalized*.61f,t>-.15f&&t<.17f,1.03f,
+                    Mathf.Clamp01(1-Mathf.Abs(t+.15f)/.087f));
+            }else Stroke(sawFX,sawHand,blade,.58f,Motion is "AttackHeavySaw" or "AttackSawReturn",sawStart,.69f);
+            if(surgeonChain==staggerCuts&&swing){
+                float t=attackTime-1.35f;
+                grabFX.Trail(grabHand.position+grabHand.forward*.09f,Vector3.down*.21f,t>-.21f&&t<.1f,.59f);
+            }else Stroke(grabFX,grabHand,new Vector3(-.02f,-.16f,.12f),.24f,Motion=="AttackGrab",.25f,.46f);
         }
     }
 }

@@ -378,10 +378,54 @@ namespace Ponyeo {
         }
         [System.NonSerialized] GUIStyle orderInk;
         Texture2D leeDraftDoodle;
+        // The recall zoom and highlight use the same paper coordinates as the inventory.
+        void DrawTranslatedBloodReport(float scroll,float highlight){
+            var ink=new Color(.075f,.14f,.23f);
+            var green=new Color(.07f,.24f,.22f);
+            void Print(float x,float y,float w,float h,string text,int size,bool heading=false){
+                orderInk.fontSize=size;
+                orderInk.wordWrap=h>36;
+                orderInk.alignment=orderInk.wordWrap?TextAnchor.UpperLeft:TextAnchor.MiddleLeft;
+                HospitalHud.OptionText(new Rect(x,y-scroll,w,h),heading?"<b>"+text+"</b>":text,orderInk,heading?green:ink);
+            }
+            void Heading(int y,string text)=>Print(62,y,676,36,text,22,true);
+            void Body(int y,int height,string text)=>Print(62,y,676,height,text,20);
+            Print(86,21,380,36,GameText.Get("ward.report.department"),18,true);
+            Print(484,21,254,36,GameText.T("내과 전문의  이승민"),17);
+            Print(62,96,676,42,RecordName(RecordId.BloodReport),29,true);
+            Print(62,154,374,36,GameText.Get("ward.report.ref"),19);
+            Print(466,154,272,36,GameText.Get("ward.report.date"),19);
+            SafeRect(new Rect(62,204-scroll,676,1),new Color(.07f,.24f,.22f,.45f));
+            Heading(224,GameText.Get("ward.report.course"));
+            Body(266,106,GameText.Get("ward.report.graft"));
+            Heading(390,GameText.Get("ward.report.analysis"));
+            const string subject="<b>ES-"+ponyeoTrialNumber+"</b>";
+            if(highlight>0){
+                orderInk.fontSize=20;
+                float width=orderInk.CalcSize(new GUIContent(subject)).x;
+                SafeRect(new Rect(58,431-scroll,(width+8)*highlight,27),new Color(1,.78f,.16f,.78f));
+            }
+            Body(432,65,GameText.Format("ward.report.serum",subject));
+            Body(500,51,GameText.Get("ward.report.survival"));
+            Heading(556,GameText.Get("ward.report.followup"));
+            Body(598,85,GameText.Get("ward.report.relapse"));
+            Heading(688,GameText.Get("ward.report.plan"));
+            Body(730,66,GameText.Get("ward.report.supply"));
+            Body(798,60,GameText.Format("ward.report.source",subject));
+            orderInk.wordWrap=false;
+            orderInk.alignment=TextAnchor.MiddleLeft;
+        }
+
         void DrawClinicNote(RecordId id,float scroll,float highlight=0){
             orderInk??=new GUIStyle(style){
                 alignment=TextAnchor.MiddleLeft,wordWrap=false,richText=true,padding=new RectOffset()
             };
+            orderInk.font=GameFonts.Current;
+            if(id==RecordId.BloodReport&&GameText.Language!=0){
+                GUI.DrawTexture(new Rect(0,-scroll,800,pageHeight),labPaper);
+                DrawTranslatedBloodReport(scroll,highlight);
+                return;
+            }
             bool draft=id==RecordId.LeeDraft;
             // Extend only the paper between the hospital header and the round seal.
             if(id!=RecordId.RoomOrder)GUI.DrawTexture(new Rect(0,-scroll,800,pageHeight),labPaper);

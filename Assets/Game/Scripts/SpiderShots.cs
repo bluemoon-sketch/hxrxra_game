@@ -41,33 +41,8 @@ namespace Ponyeo {
                 var tip=s.pos-s.velocity*(s.blood?.031f:.078f)*f;
                 spray.Line(s.pos,tip,s.blood?.013f:.004f,s.blood?new Color(.29f,.008f,.013f,f):Pearl(f));
             }
+            DrawSpiderStrikes();
             spray.Submit();
-        }
-        // The same leading claw positions that animate through the contact window
-        // shed thin silk streamers. Damage stays on the three authored attacks.
-        readonly Vector3[,] clawPath=new Vector3[2,7];
-        int trailSamples;
-        SilkLayer slash;
-        internal void Swipe(bool visible,Vector3 a,Vector3 b){
-            if(!visible&&trailSamples==0)return;
-            slash??=new SilkLayer(transform,silk,"Claw silk");
-            slash.Begin();
-            trailSamples=visible?Min(trailSamples+1,7):0;
-            for(int side=0;side<2;side++){
-                for(int j=trailSamples-1;j>0;j--)clawPath[side,j]=clawPath[side,j-1];
-                clawPath[side,0]=side==0?a:b;
-                for(int j=1;j<trailSamples;j++){
-                    float fade=1-j/7f;
-                    var p=clawPath[side,j-1];
-                    var q=clawPath[side,j];
-                    if((q-p).sqrMagnitude>1)continue;
-                    for(int n=0;n<4;n++){
-                        float y=n*.026f;
-                        slash.Thread(p+Vector3.up*y,q+Vector3.up*(y-.011f),.004f,.008f*fade,Pearl(fade*.78f),2);
-                    }
-                }
-            }
-            slash.Submit();
         }
 
         internal void Shoot(int index,Vector3 pos,Vector3 dir){

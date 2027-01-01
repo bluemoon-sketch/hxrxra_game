@@ -434,13 +434,13 @@ namespace Ponyeo {
             var above=target+Vector3.up*CameraClearance(target,Vector3.up*.51f,radius);
             return (above-target).sqrMagnitude>(raised-target).sqrMagnitude?above:raised;
         }
-        float hitStarted,hitDuration,hitDegrees;
+        float hitStarted,hitDuration,hitDegrees,hitSide;
         float HitEnvelope(float age){
             if(age>=hitDuration||hitDuration<=0)return 0;
             float remaining=1-age/hitDuration;
             return hitDegrees*remaining*remaining;
         }
-        void KickHitCamera(float damage){
+        void KickHitCamera(float damage,float side=1){
             float power=Mathf.Clamp01(damage/34f);
             float degrees=Mathf.Lerp(.32f,2.8f,power);
             // A swarm cannot stack impulses or cancel the peak of a heavier hit.
@@ -448,13 +448,14 @@ namespace Ponyeo {
             hitStarted=Time.time;
             hitDuration=Mathf.Lerp(.12f,.34f,power);
             hitDegrees=degrees;
+            hitSide=side;
         }
         Quaternion HitCameraRotation(Quaternion aim){
             float age=Time.time-hitStarted;
             float strength=HitEnvelope(age);
             if(strength<=0)return aim;
             // Immediate kick, then a damped rebound around the current aim.
-            var kick=new Vector3(-Mathf.Cos(58*age),.46f*Mathf.Sin(74*age),.58f*Mathf.Cos(43*age));
+            var kick=new Vector3(-Mathf.Cos(58*age),hitSide*.46f*Mathf.Sin(74*age),hitSide*.58f*Mathf.Cos(43*age));
             return aim*Quaternion.Euler(kick*strength);
         }
 

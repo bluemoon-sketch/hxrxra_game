@@ -59,7 +59,8 @@ namespace Ponyeo {
             Solid(bed,new Vector3(0,.425f,.77f),new Vector3(1.5f,.85f,.39f));
             var window=Place("Window",new Vector3(2.71f,.89f,.83f),90).GetComponentInChildren<MeshRenderer>();
             window.sharedMaterials=new[]{window.sharedMaterial,Resources.Load<Material>(path+"Mat/WindowHardware"),
-                Resources.Load<Material>(path+"Mat/WallTrim")};
+                Resources.Load<Material>(path+"Mat/WallTrim"),Resources.Load<Material>(path+"Mat/BedroomNight"),
+                Resources.Load<Material>(path+"Mat/BedroomLinen")};
             Rack=Place("Rack",new Vector3(.636f,.87f,1.962f));
             var bag=Place("HororaPack",new Vector3(-1.835f,0,.514f),-84);
             Solid(bag,new Vector3(0,.19f,0),new Vector3(.285f,.38f,.194f));
@@ -86,11 +87,11 @@ namespace Ponyeo {
             var fixture=Place("BedroomCeilingLight",new Vector3(key.transform.localPosition.x,2.553f,key.transform.localPosition.z))
                 .GetComponentInChildren<MeshRenderer>();
             fixture.sharedMaterials=new[]{fixture.sharedMaterial,Resources.Load<Material>(path+"Mat/OpalCover"),
-                Resources.Load<Material>(path+"Mat/WindowHardware")};
+                Resources.Load<Material>(path+"Mat/ChampagneTrim")};
             fixture.shadowCastingMode=ShadowCastingMode.Off;
             // Only the ceiling receives the light scattered by the diffuser.
             Lamp("Ceiling bounce",key.transform.localPosition-Vector3.up*0.59f,
-                new Color(1,.945f,.9f),0.72f,2.5f,CeilingMask);
+                new Color(1,.945f,.9f),0.39f,2.5f,CeilingMask);
             key.type=LightType.Spot;
             key.transform.localRotation=Quaternion.Euler(90,0,0);
             key.spotAngle=146;key.innerSpotAngle=108;

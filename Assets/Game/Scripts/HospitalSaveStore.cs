@@ -117,14 +117,15 @@ namespace Ponyeo {
             }
         }
 
-        static void WriteFile(string path,byte[] bytes){
+        static void WriteFile(string path,byte[] bytes,int count){
             using var stream=new FileStream(path,FileMode.Create,FileAccess.Write,FileShare.None);
-            stream.Write(bytes,0,bytes.Length);
+            stream.Write(bytes,0,count);
             stream.Flush(true);
         }
 
         Task writer;
         HospitalSave snapshot;
+        byte[] jsonBuffer;
         internal bool Writing=>writer!=null;
         internal bool WriteCompleted=>writer.IsCompleted;
 
@@ -135,7 +136,7 @@ namespace Ponyeo {
             copy.version=Version;
             if(copy.pendingPhoto!=null)copy.photo=Guid.NewGuid().ToString("N");
             try{
-                var json=System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(copy,true));
+                var json=JsonUtility.ToJson(copy,true);
                 var jpg=copy.pendingPhoto;
                 var id=copy.photo;
                 if(background){
@@ -148,15 +149,20 @@ namespace Ponyeo {
             return Published(data,copy);
         }
 
-        void WriteSnapshot(byte[] json,byte[] jpg,string id){
+        void WriteSnapshot(string json,byte[] jpg,string id){
             Directory.CreateDirectory(folder);
             // Use a fresh name so an interrupted write cannot alter either saved photo.
             if(jpg!=null){
                 Directory.CreateDirectory(photos);
-                WriteFile(PhotoPath(id),jpg);
+                WriteFile(PhotoPath(id),jpg,jpg.Length);
             }
+            // Only one writer is active per store. A shorter save must not include the old tail.
+            var utf8=System.Text.Encoding.UTF8;
+            int size=utf8.GetByteCount(json);
+            if(jsonBuffer==null||jsonBuffer.Length<size)jsonBuffer=new byte[Math.Max(4096,size)];
+            int count=utf8.GetBytes(json,0,json.Length,jsonBuffer,0);
             var temp=primary+".tmp";
-            WriteFile(temp,json);
+            WriteFile(temp,jsonBuffer,count);
             // Keep the healthy backup during recovery.
             if(File.Exists(primary))File.Replace(temp,primary,primaryValid?backup:Path.Combine(folder,"save.damaged.json"));
             else File.Move(temp,primary);

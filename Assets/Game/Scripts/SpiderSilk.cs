@@ -30,13 +30,14 @@ namespace Ponyeo {
         internal void Begin(){
             points.Clear();axes.Clear();uv.Clear();colors.Clear();indices.Clear();
         }
-        internal void Line(Vector3 a,Vector3 b,float radius,Color tint){
+        internal void Line(Vector3 a,Vector3 b,float radius,Color tint)=>Taper(a,b,radius,radius,tint);
+        internal void Taper(Vector3 a,Vector3 b,float radius,float endRadius,Color tint){
             var dir=b-a;
             if(dir.sqrMagnitude<.0000001f||tint.a<=0)return;
             int k=points.Count;
             for(int i=0;i<4;i++){
                 points.Add(i<2?a:b);axes.Add(dir);
-                uv.Add(new Vector2((i&1)==0?-1:1,radius));
+                uv.Add(new Vector2((i&1)==0?-1:1,i<2?radius:endRadius));
                 colors.Add(tint);
             }
             indices.Add(k);indices.Add(k+1);indices.Add(k+2);

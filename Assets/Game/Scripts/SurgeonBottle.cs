@@ -8,13 +8,18 @@ namespace Ponyeo {
         float nextBottle;
         bool BottleReady=>Time.time>=nextBottle;
         bool throwingBottle;
-        Vector3 vialTarget;
+        Vector3 vialTarget,vialLead;
+        int volleySize,thrown;
+        SurgeonBottle.Dose dose;
+        float FirstThrow=>throwingBottle?.43f:.32f;
+        float ThrowGap=>throwingBottle?.28f:.18f;
+        float LastThrow=>FirstThrow+(volleySize-1)*ThrowGap;
         Transform vial,vialWrist;
         HororaTumble.Limb vialArm;
 
         AudioClip SurgeonVoice(){
             if(throwingBottle)return null;
-            string cue=RushingSurgeon?"Rush":Hunting?"Hunt":surgeonChain==counterCuts?"Counter":
+            string cue=Pivoting||spotlight?"HeavySaw":Offbeat?"HeavyCross":RushingSurgeon?"Rush":Hunting?"Hunt":surgeonChain==counterCuts?"Counter":
                 strike.clip?.Replace("Attack","");
             return Resources.Load<AudioClip>("WardAudio/Surgeon"+cue);
         }
@@ -34,63 +39,111 @@ namespace Ponyeo {
                Vector3.Dot(transform.forward,d.normalized)<.94f)return false;
             if(!overCover&&((far&&rushNextAtRange)||distance<BottleMinRange||
                !Clear(tour.player.transform.position,.73f)))return false;
-            // Commit to the distant spot even if the player rushes in during wind-up.
-            vialTarget=tour.player.transform.position;
+
             transform.rotation=Quaternion.LookRotation(d);
             attackTime=0;
             contact=false;
             surgeonChain=null;
             attacking=throwingBottle=true;
+            BeginVolley(SecondPhase?2:1);
+            Play("Idle",.08f,true);
+            return true;
+        }
+
+        void BeginVolley(int count){
+            volleySize=count;
+            thrown=0;
+            dose=new SurgeonBottle.Dose();
+            vialTarget=tour.player.transform.position;
+            vialLead=Vector3.ClampMagnitude(Flat(tour.player.GetComponent<CharacterController>().velocity)*.58f,2.35f);
+            if(vialLead.sqrMagnitude<.36f)vialLead=transform.right*1.8f;
             var arm=hip.Find("Chest/AuxL");
             var elbow=arm.Find("AuxLMid");
             vialWrist=elbow.Find("AuxLTip");
             vialArm=new HororaTumble.Limb(arm,elbow,vialWrist);
-            Play("Idle",.08f,true);
-            return true;
+        }
+
+        Vector3 AimVial(int index){
+            // A running fan leaves the far side open. A stationary pair cuts off the escape line.
+            Vector3 p=vialTarget;
+            if(throwingBottle){
+                if(index==1)p+=vialLead;
+            }else{
+                float side=Vector3.Dot(vialLead,transform.right)<0?-1:1;
+                p+=transform.right*((index-1)*1.95f*side);
+                if(index==1)p+=transform.forward*1.15f;
+            }
+            return TheatrePoint(p,.24f);
         }
         void AdvanceBottle(float dt){
             attackTime+=dt;
-            if(attackTime<1.27f)return;
+            if(attackTime<LastThrow+.33f||thrown<volleySize)return;
+            bool follow=volleySize==2;
             CancelBottle();
             attacking=false;
-            cooldown=.93f;
+            cooldown=follow?.38f:.57f;
         }
         void CancelBottle(){
+            volleySize=thrown=0;
             throwingBottle=false;
             if(vial)Destroy(vial.gameObject);
             vial=null;
         }
         void PoseBottle(){
-            if(!throwingBottle)return;
+            if(volleySize==0)return;
             if(!attacking||HP<=0||tour.MonsterSequence){CancelBottle();return;}
+            if(tour.BlockMonsters||Time.deltaTime<=0)return;
+
             float Ease(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,attackTime));
-            float load=Ease(.27f,.63f),release=Ease(.64f,.87f);
-            float w=Ease(0,.23f)*(1-Ease(.94f,1.26f));
-            var target=Vector3.Lerp(new Vector3(-.25f,1.37f,.48f),new Vector3(-.81f,2.14f,.18f),load);
-            target=Vector3.Lerp(target,new Vector3(-.17f,1.69f,1.14f),release);
-            vialArm.Reach(transform,target,new Vector3(-1,.15f,-.25f),w);
-            vialWrist.rotation=Quaternion.Slerp(vialWrist.rotation,transform.rotation*Quaternion.Euler(-86,0,0),w);
-            if(attackTime<.18f||contact)return;
-            if(!vial)vial=WardProp.Place(tour.floors[tour.level].transform,"AmberJar",Vector3.zero,0,1.36f,false,Vector3.one);
-            vial.rotation=transform.rotation*Quaternion.Euler(53*release-27*load,0,12);
-            vial.position=vialWrist.TransformPoint(.063f,-.165f,.093f)-vial.up*.129f;
-            if(attackTime<.81f)return;
-            SurgeonBottle.Launch(tour,vial,vialTarget);
-            nextBottle=Time.time+BottleCooldown;
-            rushNextAtRange=true;
-            vial=null;contact=true;
-            SurgeonCue("Laugh");
+            float release=Ease(FirstThrow-.16f,FirstThrow+.03f);
+            float sweep=volleySize>1?Ease(FirstThrow-.035f,LastThrow+.04f):.45f;
+            float flick=Mathf.Sin(Mathf.Clamp(attackTime-FirstThrow,0,LastThrow-FirstThrow)*Mathf.PI/ThrowGap);
+            float w=Ease(0,.13f)*(1-Ease(LastThrow+.06f,LastThrow+.32f));
+            var wind=Vector3.Lerp(new Vector3(-.28f,1.32f,.42f),new Vector3(-.83f,2.13f,.11f),Ease(.08f,FirstThrow-.13f));
+            var wrist=new Vector3(-.88f+sweep*.98f,1.72f+.17f*flick,1.08f-.14f*Mathf.Abs(flick));
+            vialArm.Reach(transform,Vector3.Lerp(wind,wrist,release),new Vector3(-1,.15f,-.25f),w);
+            vialWrist.rotation=Quaternion.Slerp(vialWrist.rotation,transform.rotation*Quaternion.Euler(-86+18*flick,0,32-60*sweep),w);
+            while(thrown<volleySize){
+                float fire=FirstThrow+thrown*ThrowGap;
+                if(attackTime<fire-(thrown==0?.25f:.11f))break;
+                if(!vial)vial=WardProp.Place(tour.floors[tour.level].transform,"AmberJar",Vector3.zero,0,1.36f,false,Vector3.one);
+                vial.rotation=transform.rotation*Quaternion.Euler(66*release-29-25*flick,0,28-45*sweep);
+                vial.position=vialWrist.TransformPoint(.063f,-.165f,.093f)-vial.up*.129f;
+                if(attackTime<fire)break;
+                SurgeonBottle.Launch(tour,vial,AimVial(thrown),dose);
+                vial=null;
+                if(thrown++==0){
+                    nextBottle=Time.time+BottleCooldown;
+                    if(throwingBottle)rushNextAtRange=true;
+                }
+                if(!SurgeonFoley(throat,"SurgeonThrow",.58f))
+                    SurgeonFoley(throat,thrown%2==1?"CutterAirA":"CutterAirB",.58f);
+                if(thrown==volleySize&&throwingBottle)SurgeonCue("Laugh");
+            }
         }
     }
 
     public sealed class SurgeonBottle : MonoBehaviour {
         const float Radius=1.72f,Duration=5.5f;
         const int MaxTicks=10;
-        int ticks;
+        // All clouds from one flick of the hand share a single exposure budget.
+        internal sealed class Dose {
+            int ticks;
+            float nextTick;
+            internal bool cancelled;
+            internal bool TryTick(float now){
+                if(cancelled||ticks>=MaxTicks||now<nextTick)return false;
+                nextTick=now+.5f;
+                ticks++;
+                return true;
+            }
+        }
+        Dose dose;
+        SurgeonMark marker;
         HospitalTour tour;
         Transform bottle;
         Vector3 start,goal;
-        float age,flight,nextTick;
+        float age,flight;
         bool broken;
         Material vapour;
         SurgicalStroke spray;
@@ -114,7 +167,7 @@ namespace Ponyeo {
             }
             return true;
         }
-        internal static void Launch(HospitalTour tour,Transform vial,Vector3 target){
+        internal static void Launch(HospitalTour tour,Transform vial,Vector3 target,Dose dose){
             var root=new GameObject("Volatile medicine");
             root.transform.SetParent(vial.parent,false);
             var b=root.AddComponent<SurgeonBottle>();
@@ -123,10 +176,14 @@ namespace Ponyeo {
             b.spray=new SurgicalStroke(root.transform,5);
             vial.SetParent(root.transform,true);
             b.goal=target+Vector3.up*.08f;
-            b.flight=Mathf.Clamp(Vector3.Distance(b.start,b.goal)*.135f,.59f,1.45f);
+            b.dose=dose;
+            b.marker=new SurgeonMark(root.transform);
+            b.flight=Mathf.Clamp(Vector3.Distance(b.start,b.goal)*.083f,.44f,.93f);
+            b.marker.Draw(target,Radius,0,SurgeonMark.Lob);
         }
 
         void Update(){
+            if(dose.cancelled){Destroy(gameObject);return;}
             float dt=Time.deltaTime;
             if(dt<=0||tour.BlockMonsters){
                 if(ps&&ps.isPlaying)ps.Pause();
@@ -141,7 +198,8 @@ namespace Ponyeo {
                 bool hit=Physics.SphereCast(transform.position,.069f,step.normalized,out var info,step.magnitude,1,QueryTriggerInteraction.Ignore);
                 transform.position=hit?info.point+info.normal*.085f:dest;
                 transform.Rotate(620*dt,0,155*dt);
-                spray.Trail(transform.position,Vector3.down*.092f,true,.48f);
+                spray.Trail(transform.position,Vector3.down*.155f,true,.72f,.48f);
+                marker.Draw(goal-Vector3.up*.08f,Radius,u,SurgeonMark.Lob);
                 if(hit||u>=1)Break();
                 return;
             }
@@ -150,13 +208,12 @@ namespace Ponyeo {
             float size=Mathf.SmoothStep(.38f,Radius,age/.67f);
             vapour.SetFloat("_Radius",size);
             vapour.SetFloat("_Fade",Mathf.Clamp01((Duration-age)/.7f));
-            if(ticks>=MaxTicks||age<nextTick)return;
+            marker.Draw(transform.position-Vector3.up*.08f,size,age,SurgeonMark.Spill,Mathf.Clamp01((Duration-age)/.7f));
             var p=tour.player;
             var d=p.transform.position-transform.position;
             if(Mathf.Abs(d.y)>1.4f||d.x*d.x+d.z*d.z>size*size||tour.Hidden||p.hp<=0||p.Dodging||
                Physics.Linecast(transform.position+Vector3.up*.58f,p.transform.position+Vector3.up*.74f,1,QueryTriggerInteraction.Ignore))return;
-            nextTick=age+.5f;
-            ticks++;
+            if(!dose.TryTick(Time.time))return;
             p.WardDamage(null,2,cameraKick:false);
         }
 
@@ -164,7 +221,8 @@ namespace Ponyeo {
             broken=true;age=0;
             Destroy(bottle.gameObject);
             transform.rotation=Quaternion.identity;
-            spray.Burst(transform.position,Vector3.up,.91f);
+            spray.Burst(transform.position,Vector3.up,1.22f);
+            marker.Draw(transform.position-Vector3.up*.08f,.38f,0,SurgeonMark.Spill);
             var sound=Resources.Load<AudioClip>("WardAudio/SurgeonBreak");
             if(sound)tour.cues.PlayOneShot(sound,.76f);
             vapour=new Material(Resources.Load<Shader>("SurgeonFumes"));
@@ -200,6 +258,6 @@ namespace Ponyeo {
             if(emitted>=1){Emit((int)emitted);emitted%=1;}
         }
         void OnDisable(){if(gameObject.activeSelf&&!gameObject.activeInHierarchy)Destroy(gameObject);}
-        void OnDestroy(){spray?.Release();if(vapour)Destroy(vapour);}
+        void OnDestroy(){marker?.Release();spray?.Release();if(vapour)Destroy(vapour);}
     }
 }

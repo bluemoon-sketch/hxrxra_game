@@ -15,6 +15,8 @@ namespace Ponyeo {
             spiderBite=Get("Bite");
             spiderBitePull=Get("BitePull");
             spiderLand=Get("Land");
+            spiderClicks=new[]{Get("Nip0"),Get("Nip1"),Get("Nip2")};
+            silkRush=Get("SilkRush");
         }
 
         // The two sweeps and the leap have different wind-ups. Keep pitch fixed

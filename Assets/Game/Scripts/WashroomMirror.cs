@@ -92,7 +92,8 @@ namespace Ponyeo {
             }
         }
         void LateUpdate(){
-            if(!source||!panes||!source.enabled||source.cullingMask==0)return;
+            if(!source||!panes||!source.enabled||!panes.enabled||!panes.gameObject.activeInHierarchy||
+                (source.cullingMask&(1<<panes.gameObject.layer))==0)return;
             Vector3 eye=source.transform.position;
             float surface=eye.z>=5?5+Surface:Surface;
             float distance=eye.z-surface;
@@ -102,10 +103,12 @@ namespace Ponyeo {
             if(!GeometryUtility.TestPlanesAABB(planes,bounds))return;
             int width=closeUp?1792:1024;
             if(!target||target.width!=width){
+                // Preserve depth and SSAO. The reflection shaders don't sample camera opaque color.
+                reflection.GetUniversalAdditionalCameraData().requiresColorTexture=false;
                 if(target){target.Release();Destroy(target);}
                 target=new RenderTexture(width,closeUp?1008:464,24,RenderTextureFormat.ARGB32){wrapMode=TextureWrapMode.Clamp};
                 request.destination=target;
-                properties=new MaterialPropertyBlock();
+                properties??=new MaterialPropertyBlock();
                 properties.SetTexture("_Reflection",target);
                 properties.SetVector("_Bounds",new Vector4(Left,Bottom,Right-Left,Top-Bottom));
             }
@@ -136,7 +139,9 @@ namespace Ponyeo {
         void OnDisable(){
             EndCloseUp();
             if(panes)panes.SetPropertyBlock(null);
-            if(target){target.Release();Destroy(target);}
+            properties?.Clear();
+            request.destination=null;
+            if(target){target.Release();Destroy(target);target=null;}
         }
     }
 }

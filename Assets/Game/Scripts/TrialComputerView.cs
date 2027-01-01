@@ -15,7 +15,7 @@ namespace Ponyeo {
         void TrialLabel(Rect rect,string value,int size,Color color,bool bold=false,
             TextAnchor align=TextAnchor.MiddleLeft){
             trialText??=new GUIStyle(style){padding=new RectOffset(),clipping=TextClipping.Clip};
-            trialText.font=style.font;
+            trialText.font=GameFonts.Current;
             trialText.fontSize=size;
             trialText.fontStyle=bold?FontStyle.Bold:FontStyle.Normal;
             trialText.alignment=align;
@@ -162,7 +162,7 @@ namespace Ponyeo {
             TrialBox(new Rect(x,y+10,30,10),cross,2);
             TrialBox(new Rect(x+10,y,10,30),cross,2);
             TrialBox(new Rect(x+10,y+10,10,10),Color.white);
-            TrialLabel(new Rect(x+42,y-5,210,40),"명숙 종합병원",22,ink,true);
+            TrialLabel(new Rect(x+42,y-5,GameText.Language==0?210:320,40),"명숙 종합병원",22,ink,true);
         }
 
         void DrawTrialLogin(Vector2 mouse){
@@ -213,12 +213,13 @@ namespace Ponyeo {
             SafeRect(trialScreen,Color.white);
             SafeRect(new Rect(80,29,1120,65),trialNavy);
             TrialBrand(105,46,trialMint,Color.white);
-            SafeRect(new Rect(304,48,1,27),new Color(1,1,1,.3f));
-            TrialLabel(new Rect(330,36,715,50),"임상시험 대상자 관리 프로그램",21,Color.white);
+            float divider=GameText.Language==0?304:484;
+            SafeRect(new Rect(divider,48,1,27),new Color(1,1,1,.3f));
+            TrialLabel(new Rect(divider+26,36,1019-divider,50),"임상시험 대상자 관리 프로그램",21,Color.white);
             SafeRect(new Rect(80,94,285,515),trialListPaper);
             SafeRect(new Rect(364,94,1,515),trialLine);
             TrialLabel(new Rect(105,94,168,59),"대상자 명단",20,trialInk,true);
-            TrialLabel(new Rect(277,94,63,59),VisibleSubjects+"명",17,trialMuted,false,TextAnchor.MiddleRight);
+            TrialLabel(new Rect(277,94,63,59),GameText.Format("ward.chart.count",VisibleSubjects),17,trialMuted,false,TextAnchor.MiddleRight);
             TrialLabel(new Rect(398,94,560,59),"대상자 상세 정보",20,trialInk,true);
             SafeRect(new Rect(365,152,835,1),trialLine);
             for(int i=0;i<VisibleSubjects;i++){
@@ -234,7 +235,9 @@ namespace Ponyeo {
                     if(!Reviewed(i))TrialBox(new Rect(90,row.center.y-3,6,6),trialTeal,3);
                     SafeRect(new Rect(row.x+19,row.yMax-1,row.width-38,1),trialLine);
                 }
-                var nameRect=new Rect(105,row.y,131,row.height);
+                // Stack longer names and statuses without changing the row's hit area.
+                bool stack=GameText.Language!=0;
+                var nameRect=stack?new Rect(105,row.y+6,235,35):new Rect(105,row.y,115,row.height);
                 if(i==PonyeoIndex&&reviewStage==ReviewStage.Interference)DrawSignalName(nameRect,member.name);
                 else TrialLabel(nameRect,member.name,21,selected?Color.white:trialInk,selected);
                 if(i==PonyeoIndex&&!Reviewed(i)){
@@ -247,7 +250,9 @@ namespace Ponyeo {
                     }
                     continue;
                 }
-                TrialLabel(new Rect(221,row.y,119,row.height),member.status,17,selected?Color.white:trialMuted,false,TextAnchor.MiddleRight);
+                var statusRect=stack?new Rect(105,row.y+39,235,29):new Rect(221,row.y,119,row.height);
+                TrialLabel(statusRect,member.status,17,selected?Color.white:trialMuted,false,
+                    stack?TextAnchor.MiddleLeft:TextAnchor.MiddleRight);
             }
             var subject=trialSubjects[selectedSubject];
             DrawSubjectPhoto(subject.photo);
@@ -267,8 +272,15 @@ namespace Ponyeo {
                 TrialLabel(new Rect(398,y,767,31),title,19,trialTeal,true);
                 TrialLabel(new Rect(398,y+34,767,59),text,19,trialInk,false,TextAnchor.UpperLeft);
             }
-            Paragraph(408,"특이사항",subject.observation);
-            Paragraph(504,"경과 기록",subject.followUp);
+            // The chart and the spoken lines share sources. Translate them before joining.
+            string observation=subject.observation,followUp=subject.followUp;
+            if(ReadingPonyeo){
+                string join=GameText.Tag is "ja" or "zh-Hans" or "zh-Hant"?"":" ";
+                observation=(GameText.T(observation)+join+GameText.T(onlySubject)).Replace('\n',' ');
+                followUp=GameText.T(followUp).Replace('\n',' ');
+            }
+            Paragraph(408,GameText.Language==0?"특이사항":GameText.Get("ward.chart.findings"),observation);
+            Paragraph(504,"경과 기록",followUp);
         }
 
         void DrawSubjectPhoto(int photo){

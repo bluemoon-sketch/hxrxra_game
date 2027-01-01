@@ -54,7 +54,7 @@ namespace Ponyeo {
              "우측 손가락의 자발 운동이 중단되었으나 인접 병상의 환자가 손을 움직일 때 같은 동작을 보임.",
              "두 대상자를 서로 다른 병동으로 전동한 이후에도 동조 현상이 지속됨.",3),
             ("포녀","ES-"+ponyeoTrialNumber,"여  /  22세","대학생","채혈 대상",
-             (antibodyFinding+" "+onlySubject).Replace('\n',' '),transferOrder.Replace('\n',' '),walletPhoto)
+             antibodyFinding,transferOrder,walletPhoto)
         };
 
         void PrepareTrialComputer(){

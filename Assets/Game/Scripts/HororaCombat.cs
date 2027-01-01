@@ -50,7 +50,7 @@ namespace Ponyeo {
             hitPending=false;attackUntil=0;
             recoil=Vector3.ProjectOnPlane(transform.position-source,Vector3.up).normalized;
             staggerUntil=Time.time+duration;
-            Timed("Hit",duration,.035f);
+            Timed("Hit",duration,InTrackSuit&&Tool==1?Mathf.Min(.115f,duration*.3f):.035f);
         }
         bool Bar=>Tool!=0;
         bool UsingCutters=>Tool==2;
@@ -127,7 +127,7 @@ namespace Ponyeo {
             strikes.Begin(Tool,heavy);
             hitPending=true;
             transform.rotation=Quaternion.Euler(0,yaw,0);
-            Timed(Bar?arcs[index-1]:Kicking?"FlyKick":"Punch",length,.055f);
+            Timed(Bar?arcs[index-1]:Kicking?"FlyKick":"Punch",length,InTrackSuit&&Tool==1?.092f:.055f);
             ShowEquipment(true);
             if(streak){streak.emitting=false;streak.Clear();}
         }
@@ -355,7 +355,7 @@ namespace Ponyeo {
             // The charged cutter already aligns the grip while sampling ArcDown.
             if(slot!=0&&tour&&!CutterStride){
                 bool swing=System.Array.IndexOf(arcs,locomotion)>=0;
-                if(InLayeredSleeves&&(swing||MobileUltimate)&&(!tour.InSequence||MobileUltimate))outfit.ClearSwing();
+                if(InLayeredSleeves&&(swing||MobileUltimate)&&(!tour.InSequence||MobileUltimate))outfit.ClearSwing(slot==1);
                 tour.EaseRightWrist(MobileUltimate||swing);
             }
             return PlaceToolAtGrip(slot);
@@ -378,6 +378,7 @@ namespace Ponyeo {
         }
         readonly System.Collections.Generic.HashSet<IStrikeTarget> struckTargets=new();
         readonly System.Collections.Generic.HashSet<Rigidbody> pushedBodies=new();
+        readonly System.Collections.Generic.List<BoxCollider> swingPartitions=new(8);
         RaycastHit[] swingHits=new RaycastHit[16];
 
         int CastSwing(Vector3 origin,float radius,Vector3 forward,float reach){
@@ -390,16 +391,27 @@ namespace Ponyeo {
         }
 
         // Props can share the swing. Only solid partitions and door panels cut it short.
-        bool BehindPartition(int count,Collider contact,Vector3 origin,Vector3 destination){
+        void FindSwingPartitions(int count){
+            swingPartitions.Clear();
+            for(int i=0;i<count;i++){
+                if(swingHits[i].collider is not BoxCollider box)continue;
+                var frame=box.transform;
+                var parent=frame.parent;
+                if(!parent||!parent.TryGetComponent<HospitalDoor>(out _)){
+                    var size=box.size;
+                    if(size.y<1.15f||Mathf.Min(size.x,size.z)>.28f||frame.name!="Collision")continue;
+                }
+                swingPartitions.Add(box);
+            }
+        }
+
+        bool BehindPartition(Collider contact,Vector3 origin,Vector3 destination){
+            if(swingPartitions.Count==0)return false;
             var path=destination-origin;
             var ray=new Ray(origin,path);
-            for(int i=0;i<count;i++){
-                var collider=swingHits[i].collider;
-                if(collider==contact||collider is not BoxCollider box)continue;
-                var frame=box.transform;
-                bool door=frame.parent&&frame.parent.TryGetComponent<HospitalDoor>(out _);
-                if(!door&&(box.size.y<1.15f||Mathf.Min(box.size.x,box.size.z)>.28f||frame.name!="Collision"))continue;
-                if(box.Raycast(ray,out _,path.magnitude))return true;
+            float length=path.magnitude;
+            foreach(var box in swingPartitions){
+                if(box&&box!=contact&&box.Raycast(ray,out _,length))return true;
             }
             return false;
         }
@@ -408,6 +420,7 @@ namespace Ponyeo {
             var forward=transform.forward;
             tour.StrikeBoothGlass(origin,forward,reach+radius,radial);
             int count=CastSwing(origin,radius,forward,reach);
+            FindSwingPartitions(count);
             struckTargets.Clear();
             pushedBodies.Clear();
             float nearestBody=float.PositiveInfinity,nearestProp=float.PositiveInfinity;
@@ -431,7 +444,7 @@ namespace Ponyeo {
                 if(target is WardMonster immune&&immune.IgnoresStrike)continue;
                 var body=hit.rigidbody;
                 var destination=target!=null||body?collider.bounds.center:contact;
-                if(BehindPartition(count,collider,origin,destination))continue;
+                if(BehindPartition(collider,origin,destination))continue;
                 if(target!=null){
                     if(struckTargets.Add(target)){
                         if(target is not WardMonster ward||ward.CanReceiveStrike)
@@ -480,13 +493,15 @@ namespace Ponyeo {
             DrawStrikeBursts();
         }
         [System.NonSerialized] GUIStyle slotKey,slotCount;
+        readonly GUIContent[] beltKeys={new(),new(),new(),new()};
+        readonly GUIContent beltCount=new();
+        int displayedCheese=int.MinValue;
         static readonly Color beltMint=new Color32(96,242,190,255);
         static void BeltPanel(Rect rect,Color ink,float radius,float border=0){
             GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,ink,border,radius);
         }
-        void DrawBeltKey(Rect slot,string label,bool available,bool active){
+        void DrawBeltKey(Rect slot,GUIContent content,bool available,bool active){
             slotKey.fontSize=14;
-            var content=new GUIContent(label);
             float width=slotKey.CalcSize(content).x;
             // Let rebound keys use the full top edge without spilling into the next slot.
             float room=slot.width-14;
@@ -531,14 +546,20 @@ namespace Ponyeo {
                     var count=new Rect(slot.xMax-35,slot.yMax-22,31,19);
                     BeltPanel(count,new Color(.02f,.045f,.065f,.93f),4);
                     GUI.color=available?Color.white:new Color(.62f,.71f,.75f,.75f);
-                    GUI.Label(count,remaining.ToString(),slotCount);
+                    if(displayedCheese!=remaining){
+                        displayedCheese=remaining;
+                        beltCount.text=remaining.ToString();
+                    }
+                    GUI.Label(count,beltCount,slotCount);
                     GUI.color=Color.white;
                 }else if(available){
                     GUI.color=i==0&&!lightOn?new Color(.69f,.75f,.79f):Color.white;
                     GUI.DrawTextureWithTexCoords(new Rect(slot.x+8,slot.y+7,50,50),toolbelt,new Rect((float)i/tools,0,1f/tools,1));
                     GUI.color=Color.white;
                 }
-                DrawBeltKey(slot,tour.Binding(cheese?Key.C:Key.Digit1+i),available,active);
+                var label=tour.Binding(cheese?Key.C:Key.Digit1+i);
+                if(beltKeys[i].text!=label)beltKeys[i].text=label;
+                DrawBeltKey(slot,beltKeys[i],available,active);
             }
             GUI.color=previousColor;
             GUI.contentColor=previousContentColor;
