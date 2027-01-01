@@ -147,6 +147,7 @@ namespace Ponyeo {
         bool Timed=>TimedByLounge||Current is Scene.SpiderPush or Scene.SpiderChallenge or Scene.PryBoards
             or Scene.LungDrips or Scene.LungThreat;
         const string Hero="호로라";
+        internal const string SpiderWoman="거미 형체의 여성";
         // All eight expressions share Horora's fixed portrait.
         // Keep the same face across a thought. Change it when Horora's reaction shifts.
         internal const int Curious=0,Serious=2,Smile=3,Worried=6;
@@ -415,7 +416,7 @@ namespace Ponyeo {
             basePanel.anchorMin=basePanel.anchorMax=new Vector2(.5f,0);basePanel.pivot=new Vector2(.5f,0);
             basePanel.sizeDelta=new Vector2(1600,540);basePanel.anchoredPosition=Vector2.zero;
             portrait=Widget<RawImage>("Horora",basePanel,58,0,478,478);portrait.texture=sheet;
-            speaker=Label(Hero,554,224,175,65,36,Rose,true);
+            speaker=Label(Hero,554,224,935,65,36,Rose,true);
             Bar(556,217,85,2,Rose);
             Bar(641,217,16,2,Rose,32);Bar(655,225,16,2,Rose,-68);
             Bar(661,210,28,2,Rose,67);Bar(672,236,22,2,Rose,-63);
@@ -442,7 +443,8 @@ namespace Ponyeo {
             Scene.LungVictory=>1,
             Scene.BloodSample or Scene.TrialPlot or Scene.TrialVow or Scene.PlanRoute=>2,
             Scene.TrialBang=>1,
-            Scene.TreatmentSealed or Scene.FigureTorchHint=>3,
+            Scene.TreatmentSealed=>4,
+            Scene.FigureTorchHint=>3,
             Scene.FigureTorchReminder=>1,
             Scene.ClearDressing or Scene.LeaveDressing or Scene.DressingStartle=>1,
             Scene.OrthoArrival or Scene.SilkProtest=>1,
@@ -522,10 +524,10 @@ namespace Ponyeo {
                 Scene.SilkProtest=>(Hero,"당신, 정말!! 끝까지 이럴 거야?",Angry),
                 Scene.SuhyeonFlyer when Line==0=>(Hero,"벌괴녀, 당신! 실종자 전단에서 봤어.",Serious),
                 Scene.SuhyeonFlyer=>(Hero,"김수현이지? 가족이 애타게 찾고 있는 것 같던데!",Worried),
-                Scene.SuhyeonCry when Line==0=>("벌괴녀","오, 오빠....",SpiderPain),
-                Scene.SuhyeonCry=>("벌괴녀","아파! 괴로워, 고통스러워... 으아아아악!",SpiderPain),
-                Scene.SuhyeonRage when Line==0=>("벌괴녀","크르르르... 당신들도 이 고통을 느껴 봐야 해.",SpiderPain),
-                Scene.SuhyeonRage=>("벌괴녀","감히 내 몸으로 실험을 하다니, 절대 용서할 수 없어!",SpiderPain),
+                Scene.SuhyeonCry when Line==0=>(SpiderWoman,"오, 오빠....",SpiderPain),
+                Scene.SuhyeonCry=>(SpiderWoman,"아파! 괴로워, 고통스러워... 으아아아악!",SpiderPain),
+                Scene.SuhyeonRage when Line==0=>(SpiderWoman,"크르르르... 당신들도 이 고통을 느껴 봐야 해.",SpiderPain),
+                Scene.SuhyeonRage=>(SpiderWoman,"감히 내 몸으로 실험을 하다니, 절대 용서할 수 없어!",SpiderPain),
                 Scene.SuhyeonResolve when Line==0=>(Hero,"안 되겠어, 완전히 이성을 잃은 것 같아.",Serious),
                 Scene.SuhyeonResolve=>(Hero,"이빨 꽉 물어, 정신이 번쩍 들게 해 줄 테니!",Angry),
                 Scene.SilkDuel when Line==0=>(Hero,"그으래, 오늘 아주 그냥 끝장을 보자 이거지?",Contempt),
@@ -573,7 +575,8 @@ namespace Ponyeo {
                 Scene.TrialBang=>(Hero,"잠깐, 아직 안부섰는데...?",Curious),
                 Scene.TreatmentSealed when Line==0=>(Hero,"방금 뭐였지...? 뭔가 손이 엄청 컸어!",Worried),
                 Scene.TreatmentSealed when Line==1=>(Hero,"진짜 조질 뻔 했네...",Worried),
-                Scene.TreatmentSealed=>(Hero,"일단 정형외과 열쇠 얻었어.",Serious),
+                Scene.TreatmentSealed when Line==2=>(Hero,"어쨌든 살았죠?",Smile),
+                Scene.TreatmentSealed=>(Hero,"그리고... 음, 우리 목표 기억하지?\n엘리베이터를 타려면 정형외과에 가야 해.\n마침 열쇠를 얻었으니 서두르자!",Smile),
                 Scene.LungVictory=>(Hero,"벌괴녀 너는 지인짜....!!\n만나기만 해봐. 아주 그냥 주겨!",Angry),
                 Scene.LeaveCT=>(Hero,"일단 열쇠를 얻었으니 사진사 아저씨는 촬영하게 두고,\n빠져나가자!",Smile),
                 Scene.PlanRoute when Line==0=>(Hero,"잠깐, 여기쯤에서 계획을 한 번 세워 보고 싶어.",Curious),

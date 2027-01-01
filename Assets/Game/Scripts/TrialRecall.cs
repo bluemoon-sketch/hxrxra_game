@@ -8,7 +8,8 @@ namespace Ponyeo {
         RecallStage recallStage;
         float recallAt;
         int recallIndex,discardedChoices;
-        const float reportCaptionAt=.8f+.5f+.7f; // focus delay, zoom, reading pause
+        const float reportFocusAt=2.5f,reportZoomDuration=.5f;
+        const float reportCaptionAt=reportFocusAt+reportZoomDuration+.7f;
         Rect recallPanel;
         string[] recallChoices;
         TrialSeatPose trialSeat;
@@ -306,13 +307,14 @@ namespace Ponyeo {
         void DrawTrialReport(){
             bool angry=recallStage==RecallStage.Anger;
             float t=angry?reportCaptionAt:RecallElapsed;
-            float zoom=Mathf.SmoothStep(0,1,(t-.8f)/.5f);
+            float focusTime=t-reportFocusAt;
+            float zoom=Mathf.SmoothStep(0,1,focusTime/reportZoomDuration);
             float scale=Mathf.Lerp(.64f,1.14f,zoom);
             SafeRect(uiBounds,new Color(.006f,.009f,.008f,.92f));
             var prior=GUI.matrix;
             var pos=new Vector3(640-400*scale,Mathf.Lerp(18,-244,zoom),0);
             GUI.matrix=prior*Matrix4x4.TRS(pos,Quaternion.identity,new Vector3(scale,scale,1));
-            DrawClinicNote(RecordId.BloodReport,0,Mathf.SmoothStep(0,1,(t-.8f)/.32f));
+            DrawClinicNote(RecordId.BloodReport,0,Mathf.SmoothStep(0,1,focusTime/.32f));
             GUI.matrix=prior;
             GUI.color=Color.white;
             if(t<reportCaptionAt)return;

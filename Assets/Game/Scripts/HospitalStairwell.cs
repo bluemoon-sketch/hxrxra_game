@@ -40,7 +40,7 @@ namespace Ponyeo {
         }
 
         // One patrol per kind. None is the first-floor patient, still gated by the escape event.
-        static readonly UpperKind[] patientKinds={UpperKind.None,UpperKind.Oxygen,UpperKind.Cast};
+        static readonly UpperKind[] patientKinds={UpperKind.None,UpperKind.Oxygen};
         readonly float[] patientWakeAt=new float[(int)UpperKind.IV+1];
         readonly Vector4?[] patientSpots=new Vector4?[(int)UpperKind.IV+1];
         internal void StartPatientRecovery(UpperKind kind,Transform actor){

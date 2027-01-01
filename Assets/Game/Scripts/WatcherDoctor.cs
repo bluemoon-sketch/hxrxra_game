@@ -728,6 +728,14 @@ namespace Ponyeo {
             SampleWalk(moving);
         }
 
+        float corner;
+        void FollowCorner(Vector3 dest,Vector3 heading,float dt){
+            float yaw=Vector3.SignedAngle(transform.forward,heading,Vector3.up);
+            float rate=Mathf.Clamp(yaw/38f,-1,1);
+            corner=Mathf.Lerp(walking?corner:0,rate,1-Mathf.Exp(-dt*17));
+            transform.SetPositionAndRotation(dest,Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(heading),565*dt));
+        }
+
         void SampleWalk(float moving){
             Pose("Walk",Mathf.Repeat(stride+.08f,1));
             float beat=stride*Mathf.PI*2;
@@ -737,7 +745,8 @@ namespace Ponyeo {
                 float t=phase*2;
                 float lift=t<1?0:Mathf.Sin((t-1)*Mathf.PI);
                 float progress=t<1?1-t:Mathf.SmoothStep(0,1,t-1);
-                Plant(thigh,new Vector3(x,height+.105f*lift*lift,(progress-.5f)*CycleLength*.5f));
+                float stride=(1-.27f*Mathf.Sign(x)*corner)*CycleLength;
+                Plant(thigh,new Vector3(x+.055f*corner*lift,height+.105f*lift*lift,(progress-.5f)*stride*.5f));
             }
             Step(rightThigh,stride,.116f,.114f);
             Step(leftThigh,Mathf.Repeat(stride+.5f,1),-.102f,.12f);
@@ -746,7 +755,8 @@ namespace Ponyeo {
             float sway=Mathf.Sin(beat-.52f)*follow;
             float dip=(Mathf.Cos(2*beat-.76f)-.35f)*follow;
             float catchUp=Mathf.Sin(beat-1.25f)*follow;
-            neck.localRotation*=Quaternion.Euler(-5*sway,7.5f*sway,-4.8f*dip+3.4f*sway);
+            chest.localRotation*=Quaternion.Euler(0,8*corner,-4*corner);
+            neck.localRotation*=Quaternion.Euler(-5*sway,7.5f*sway+12*corner,-4.8f*dip+3.4f*sway);
             head.localRotation*=Quaternion.Euler(3.5f*dip,-5*catchUp,-4*catchUp+3*dip);
             leftHand.localRotation*=Quaternion.Euler(0,0,3*lag);
             rightHand.parent.localRotation*=Quaternion.Euler(-4*lag,0,0);
@@ -980,7 +990,7 @@ namespace Ponyeo {
             var offset=ChaseStep(here,dir,requested);
             var dest=here+offset;
             if(dest==here)return;
-            transform.SetPositionAndRotation(dest,Quaternion.LookRotation(delta));
+            FollowCorner(dest,delta,Time.deltaTime);
             if(dest==next)path.Reset();
             float before=stride;
             stride=Mathf.Repeat(stride+offset.magnitude/CycleLength,1);
@@ -993,11 +1003,13 @@ namespace Ponyeo {
         }
         internal void ApproachBrace(Vector3 point,float phase){
             transform.position=point;
+            corner=0;
             stride=phase*.52f;
             SampleWalk(.65f);
         }
         internal void StageAtDoor(Vector3 point){
             Hold();
+            corner=0;
             transform.SetPositionAndRotation(point,Quaternion.LookRotation(Vector3.left));
             Stance();
         }

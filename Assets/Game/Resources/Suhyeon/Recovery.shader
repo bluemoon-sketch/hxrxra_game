@@ -1,8 +1,6 @@
 Shader "Hidden/Horora/Suhyeon" {
     Properties {
         [MainTexture] _BaseMap("Base",2D)="white"{}
-        _Ink("Portrait",2D)="white"{}
-        _ClosedPortrait("Closed eyes",2D)="white"{}
         _EyesOpen("Eyelids",Range(0,1))=0
         [NoScaleOffset] _ActorLUT("Actor lighting",2D)="white"{}
         _RampRow("Actor light row",Float)=-1
@@ -23,8 +21,6 @@ Shader "Hidden/Horora/Suhyeon" {
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "../../Art/ActorToon.hlsl"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
-            TEXTURE2D(_Ink); SAMPLER(sampler_Ink);
-            TEXTURE2D(_ClosedPortrait); SAMPLER(sampler_ClosedPortrait);
             CBUFFER_START(UnityPerMaterial)
                 half _RampRow;
                 half _EyesOpen;
@@ -59,20 +55,19 @@ Shader "Hidden/Horora/Suhyeon" {
             half4 Frag(Output i):SV_Target{
                 half3 base=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv.xy).rgb;
                 half3 albedo=base;
-                if(_RampRow==ROW_FACE){
-                    half3 ink=SAMPLE_TEXTURE2D(_Ink,sampler_Ink,i.uv.zw).rgb;
-                    // Slide the lid over the iris. Keep the pupil and sclera fixed during a blink.
-                    float2 q=abs(i.uv.zw-float2(.50,.56));
-                    float mask=(1-smoothstep(.042,.062,q.y))*(1-smoothstep(.207,.231,q.x));
-                    float edge=saturate(abs(q.x-.116)/.078);
-                    float lift=.034*_EyesOpen*(1-.86*edge*edge);
-                    float2 lidUV=i.uv.zw-float2(0,lift);
-                    half3 lid=SAMPLE_TEXTURE2D(_ClosedPortrait,sampler_ClosedPortrait,lidUV).rgb;
-                    float cover=smoothstep(.528,.537,lidUV.y-.009*edge*edge);
-                    cover=lerp(1,cover,smoothstep(.01,.22,_EyesOpen));
-                    ink=lerp(ink,lid,mask*cover*(1-smoothstep(.74,1,_EyesOpen)));
-                    albedo=lerp(base,ink,i.paint.r);
+                // UV2 stores bind-space face coordinates, so the lids follow head motion.
+                if(_RampRow==ROW_FACE && _EyesOpen<1){
+                    float2 p=float2(abs(i.uv.z-.5)-.043,i.uv.w-.464);
+                    float x=p.x/.026;
+                    float mask=1-smoothstep(.94,1.35,length(float2(x,p.y/.014)));
+                    float lid=p.y+.006-.004*x*x-.019*_EyesOpen*(1-.75*x*x);
+                    float cover=lerp(1,smoothstep(-.002,.001,lid),smoothstep(0,.33,_EyesOpen));
+                    float lash=(1-smoothstep(.0006,.0019,abs(lid)))*(1-smoothstep(.82,1,abs(x)));
+                    half3 skin=lerp(half3(1,.70,.62),half3(.92,.54,.46),saturate(abs(x)*.65+.23));
+                    albedo=lerp(base,lerp(skin,half3(.047,.013,.009),lash),
+                        mask*max(lash,cover)*(1-smoothstep(.77,1,_EyesOpen)));
                 }
+                if(_RampRow==ROW_HAIR && i.paint.r<.95)albedo=i.paint;
                 half3 normal=normalize(i.n);
                 half facing=dot(normal,GetWorldSpaceNormalizeViewDir(i.world));
                 half key=dot(normal,PortraitKey());
@@ -92,25 +87,10 @@ Shader "Hidden/Horora/Suhyeon" {
                     half direct=.60+.34*key;
                     half3 shade=LightRamp(_RampRow,direct,cool).rgb;
                     if(_RampRow==ROW_CLOTH){
-                        // Bind height keeps the same shading as the wearer sits up.
-                        // R = baked fold occlusion, G = ribbing, B = cord tips.
-                        float height=i.uv.w;
-                        half sleeve=smoothstep(.15,.195,i.uv.z);
-                        half fold=saturate(i.paint.r);
-                        half ribs=saturate(i.paint.g);
-                        half tip=saturate(i.paint.b);
-                        half3 fabric=lerp(albedo,half3(.29,.26,.24),tip);
-                        fabric*=1-.42*fold-.145*ribs;
-                        // Keep dark denim readable outside the flashlight cone.
-                        half denim=smoothstep(.14,.22,height)*(1-smoothstep(.04,.12,base.b));
-                        fabric+=half3(.014,.017,.026)*denim;
-                        // Soften only the narrow light bands that break up on a bent arm.
+                        // UV2.y is the normalized height of the gown in bind pose.
                         half3 softShade=(LightRamp(ROW_CLOTH,direct-.048,cool).rgb+
                                          LightRamp(ROW_CLOTH,direct+.048,cool).rgb)*.5;
-                        shade=lerp(shade,softShade,.40+.20*sleeve);
-                        shade=lerp(shade,LightRamp(ROW_CLOTH,.68,cool).rgb,.25+.22*fold);
-                        albedo=InkContour(fabric*shade,facing,.46-.24*fold)*CostumeGradient(height);
-                        albedo+=tip*.21*pow(saturate(key),12);
+                        albedo=InkContour(albedo*lerp(shade,softShade,.5),facing,.28)*CostumeGradient(i.uv.w);
                     }else{
                         // Retain the portrait's painted shadows and the highlights in the hair.
                         half amount=_RampRow==ROW_FACE ? .22 : .48;

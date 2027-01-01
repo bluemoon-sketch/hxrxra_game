@@ -19,7 +19,7 @@ namespace Ponyeo {
 
         AudioClip SurgeonVoice(){
             if(throwingBottle)return null;
-            string cue=Pivoting||spotlight?"HeavySaw":Offbeat?"HeavyCross":RushingSurgeon?"Rush":Hunting?"Hunt":surgeonChain==counterCuts?"Counter":
+            string cue=Shoving?"Grab":Pivoting||spotlight?"HeavySaw":Offbeat?"HeavyCross":RushingSurgeon?"Rush":Hunting?"Hunt":surgeonChain==counterCuts?"Counter":
                 strike.clip?.Replace("Attack","");
             return Resources.Load<AudioClip>("WardAudio/Surgeon"+cue);
         }

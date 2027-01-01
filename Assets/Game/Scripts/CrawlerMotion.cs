@@ -73,7 +73,7 @@ namespace Ponyeo {
             if(clips){clips.Stop();clips.enabled=false;}
         }
 
-        internal void Sample(string action,float seconds){
+        internal void Sample(string action,float seconds,float turn=0,float pivot=0){
             float t=Max(0,seconds);
             if(last!=action||t<previous){
                 oldHip=hip.localPosition;
@@ -202,6 +202,9 @@ namespace Ponyeo {
                     nod=-3+2*Sin(6*t);
                     break;
             }
+            twist+=11*turn;
+            look+=16*turn;
+            bank-=5*turn;
             hip.localPosition=bindHip+new Vector3(x,y-.112f*load,z-.089f*back);
             hip.localRotation=Quaternion.Euler(.35f*tilt,.36f*twist,.42f*bank);
             chest.localRotation=Quaternion.Euler(.65f*tilt,.64f*twist,.58f*bank);
@@ -224,6 +227,13 @@ namespace Ponyeo {
                     float stance=rush?.305f:.38f;
                     float swing=InverseLerp(stance,1,beat);
                     float lift=Sin(PI*swing);
+                    // Shorten the inside stride and reach across with the outside claw.
+                    // In place, drive the front and rear contacts around opposite
+                    // arcs rather than running a full forward stride into a wall.
+                    stride*=Lerp(1-.31f*s*turn,-s*turn*.52f,pivot);
+                    float lateral=pivot*turn*(.5f*stance-beat+SmoothStep(0,1,swing));
+                    hand.x+=.62f*lateral;
+                    hand.x+=.11f*turn*lift;
                     hand.z+=stride*(.5f*stance-beat+SmoothStep(0,1,swing));
                     hand.x+=s*.079f*lift;
                     hand.y+=.193f*lift;
@@ -231,7 +241,7 @@ namespace Ponyeo {
                     float hind=Repeat(beat+.46f,1);
                     float kick=InverseLerp(stance,1,hind);
                     toe.z+=.88f*stride*(.5f*stance-hind+SmoothStep(0,1,kick));
-                    toe.x+=s*.043f*Sin(PI*kick);
+                    toe.x+=s*.043f*Sin(PI*kick)-.63f*pivot*turn*(.5f*stance-hind+SmoothStep(0,1,kick));
                     toe.y+=.145f*Sin(PI*kick);
                 }else if(action=="Slash"&&s==lead){
                     float across=SmoothStep(0,1,(Repeat(t,.5f)-.13f)/.17f);

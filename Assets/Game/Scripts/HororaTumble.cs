@@ -44,6 +44,40 @@ namespace Ponyeo {
                 if(plantFoot)end.rotation=rest;
             }
         }
+        // Start on the surgeon's wrist, spring away, then catch the landing on a
+        // staggered stance. Targets are in the player's facing frame throughout.
+        internal void BreakSurgeonGrip(float t){
+            float E(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+            float coil=E(0,.19f)*(1-E(.19f,.36f));
+            float kick=E(.17f,.34f)*(1-E(.38f,.62f));
+            float fly=E(.28f,.45f)*(1-E(.45f,.79f));
+            float brace=E(.55f,.84f)*(1-E(.95f,1.39f));
+            float turn=E(.24f,.7f)*(1-E(.89f,1.35f));
+            float weight=E(.02f,.23f)*(1-E(1.06f,1.43f));
+            float height=.51f*(1-E(.37f,.79f))+.095f*fly-.055f*coil;
+            hips.position+=root.TransformDirection(-.078f*brace,-.554f*brace+.095f*fly-.055f*coil,-.073f*brace);
+            hips.rotation=Quaternion.AngleAxis(22*turn-14*coil,root.up)*hips.rotation;
+            spine.rotation=Quaternion.AngleAxis(26*coil-21*kick+78*brace,root.right)
+                *Quaternion.AngleAxis(-16*turn+32*brace,root.forward)*spine.rotation;
+            head.rotation=Quaternion.AngleAxis(-34*brace-11*coil+12*fly,root.right)*head.rotation;
+
+            var knee=new Vector3(-.16f,.09f+height+.37f*coil+.44f*kick+.16f*fly,.14f+.21f*coil+.51f*kick);
+            var trailing=new Vector3(.19f,.09f+height+.13f*coil+.26f*fly,-.19f-.14f*fly);
+            leftLeg.Reach(root,knee,new Vector3(-.44f,.4f,1),weight,true);
+            rightLeg.Reach(root,trailing,new Vector3(.58f,.3f,1),weight,true);
+            var reach=new Vector3(-.28f,1.37f+height,.47f);
+            var hand=Vector3.Lerp(reach,new Vector3(-.51f,1.1f,.12f),E(.33f,.59f));
+            var plant=root.InverseTransformPoint(hero.leftShoulder.position);
+            plant.y=.04f;
+            plant.z+=.06f;
+            hand=Vector3.Lerp(hand,plant,E(.55f,.83f));
+            hand=Vector3.Lerp(hand,new Vector3(-.26f,1.03f,.24f),E(.94f,1.34f));
+            float free=E(.18f,.34f)*(1-E(1.09f,1.43f));
+            leftArm.Reach(root,hand,new Vector3(-1,-.22f,-.31f),free);
+            PlantHand(E(.68f,.83f)*(1-E(.94f,1.12f)),true);
+            rightArm.Reach(root,new Vector3(.24f+.36f*turn,1.36f+height-.29f*turn,.46f-.66f*turn),
+                new Vector3(1,-.5f,-.41f),free);
+        }
 
         public HororaTumble(HororaPlayer player,bool thrown=false,bool holdingTool=false,bool sujin=false){
             this.sujin=sujin;
@@ -419,21 +453,23 @@ namespace Ponyeo {
             else rightLeg.Reach(root,new Vector3(.14f,.086f+.39f*kick,.32f-.25f*kick),new Vector3(.19f,1,.86f),hold,true);
         }
         // Extend the fingers for support, then let the palm roll off as the torso rises.
-        void PlantHand(float weight){
+        void PlantHand(float weight,bool left=false){
             if(weight<=0)return;
-            var wrist=hero.rightPalm;
-            var across=hero.knuckle.position-hero.pinky.position;
-            var along=(hero.knuckle.position+hero.pinky.position)*.5f-wrist.position;
+            var wrist=left?hero.leftPalm:hero.rightPalm;
+            var index=left?hero.leftIndex:hero.knuckle;
+            var little=left?hero.leftLittle:hero.pinky;
+            var across=index.position-little.position;
+            var along=(index.position+little.position)*.5f-wrist.position;
             var basis=Quaternion.LookRotation(along,across);
             // The arm can reach full extension before the wrist reaches the tile.
             // Tilt the 13 cm hand down to compensate, keeping the thumb slightly raised.
             float drop=Mathf.Clamp((wrist.position.y-root.position.y-.015f)/.13f,0,.56f);
-            var forward=root.TransformDirection(.82f,0,-.57f);
-            var target=Quaternion.LookRotation(forward*Mathf.Sqrt(1-drop*drop)-root.up*drop,Vector3.Cross(forward,root.up)+root.up*.23f);
+            var forward=left?root.TransformDirection(-.44f,0,.9f):root.TransformDirection(.82f,0,-.57f);
+            var target=Quaternion.LookRotation(forward*Mathf.Sqrt(1-drop*drop)-root.up*drop,Vector3.Cross(forward,root.up)*(left?-1:1)+root.up*.23f);
             wrist.rotation=Quaternion.Slerp(Quaternion.identity,target*Quaternion.Inverse(basis),weight)*wrist.rotation;
-            foreach(var joint in hero.gripJoints)
+            foreach(var joint in left?hero.leftFingers:hero.gripJoints)
                 joint.localRotation=Quaternion.Slerp(joint.localRotation,Quaternion.identity,weight);
-            hero.tour.EaseRightWrist();
+            if(!left)hero.tour.EaseRightWrist();
         }
 
         // Change the lap angle before the two leg solves. The feet keep

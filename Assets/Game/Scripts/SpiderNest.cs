@@ -29,18 +29,28 @@ namespace Ponyeo {
             internal float stride;
             Vector3 restPosition;
             bool biting;
+            float heading,turn;
+            int turnFrame;
             internal void Crawl(float dt,float hop){
+                if(dt>0){
+                    float yaw=root.eulerAngles.y;
+                    float rate=Clamp(DeltaAngle(heading,yaw)/(dt*420),-1,1);
+                    turn=turnFrame==Time.frameCount-1?Lerp(turn,rate,1-Exp(-dt*17)):0;
+                    turnFrame=Time.frameCount;
+                    heading=yaw;
+                }
+                float steer=dt>0?turn*(1-Clamp01(hop)):0;
                 stride+=dt*(rest>.52f?8:26);
                 if(biting){
                     bones[0].localPosition=restPosition;
                     biting=false;
                 }
-                bones[0].localRotation=Quaternion.Euler(-26*hop,0,Sin(stride)*4);
+                bones[0].localRotation=Quaternion.Euler(-26*hop,9*steer,Sin(stride)*4-7*steer);
                 for(int i=0;i<8;i++){
                     float sign=i<4?1:-1;
                     float phase=stride+PI*((i%2)^(i/4))+.23f*(i%4);
                     float step=Max(0,Sin(phase));
-                    bones[i+1].localRotation=Quaternion.Euler(0,sign*Cos(phase)*13,sign*(step*15+hop*12));
+                    bones[i+1].localRotation=Quaternion.Euler(0,sign*Cos(phase)*(13-7*sign*steer),sign*(step*(15-4*sign*steer)+hop*12));
                     bones[i+9].localRotation=Quaternion.Euler(0,0,sign*(step*9-hop*16));
                 }
             }

@@ -18,6 +18,7 @@ namespace Ponyeo {
         int hits;
         float wait,windup,clock,step,flinch;
         bool struck;
+        Quaternion biteFacing;
         internal int MaxHits=>lung?9:5;
         internal int Remaining=>MaxHits-hits;
         internal bool Dead=>Remaining<=0;
@@ -97,6 +98,8 @@ namespace Ponyeo {
             step-=dt;
             flinch-=dt;
             if(windup>0){
+                // Finish facing the original target before the hit, even on a reversal.
+                transform.rotation=Quaternion.RotateTowards(transform.rotation,biteFacing,1080*dt);
                 windup-=dt;
                 float phase=Clamp01(1-windup/.75f);
                 if(!struck&&(lung?phase>=.56f:windup<=.2f)){
@@ -116,7 +119,8 @@ namespace Ponyeo {
                 return;
             }
             if(close&&wait<=0){
-                transform.rotation=Quaternion.LookRotation(delta.sqrMagnitude>.001f?delta:transform.forward);
+                biteFacing=delta.sqrMagnitude>.001f?Quaternion.LookRotation(delta):transform.rotation;
+                transform.rotation=Quaternion.RotateTowards(transform.rotation,biteFacing,1080*dt);
                 windup=lung?.75f:.43f;
                 struck=false;
                 voice.PlayOneShot(call,.28f);

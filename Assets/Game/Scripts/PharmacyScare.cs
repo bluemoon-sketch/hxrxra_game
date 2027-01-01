@@ -357,6 +357,7 @@ namespace Ponyeo {
             if(upperKind==UpperKind.Surgeon){PlantSurgeonFeet();PoseSawSweep();PoseBottle();DrawSurgeonFX();}
             if(Upper&&RegularPatient)PlantPatientFeet();
             if(upperKind is UpperKind.Oxygen or UpperKind.Cast)DrawPatientFX();
+            PoseFacingChange();
             MonsterSteps();
             if(pattern!=Pattern.None){PosePattern();return;}
             if(doorTime>=0){PosePounding();return;}

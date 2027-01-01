@@ -93,13 +93,13 @@ namespace Ponyeo {
         bool SecondPhase=>halfGrabUsed&&HP<=maxHP/2;
         bool CrossFinish=>surgeonChain==crossCuts;
         bool Offbeat=>surgeonChain==staggerCuts||CrossFinish;
-        bool PerCutWarning=>Hunting||Offbeat||Pivoting||surgeonChain==counterCuts&&cutTimes==lateCounterTimes;
+        bool PerCutWarning=>Shoving||Hunting||Offbeat||Pivoting||surgeonChain==counterCuts&&cutTimes==lateCounterTimes;
         bool Pivoting=>surgeonChain==pivotCuts;
         float nextOffbeat;
         Quaternion pivotStart;
         bool Hunting=>surgeonChain==huntCuts;
         bool WideCut=>Hunting&&cutIndex>=3;
-        float ArcReach=>Pivoting?2.6f:Offbeat?(cutIndex<3?1.72f:CrossFinish?1.91f:2.24f):
+        float ArcReach=>Shoving?ShoveReach:Pivoting?2.6f:Offbeat?(cutIndex<3?1.72f:CrossFinish?1.91f:2.24f):
             Hunting?(WideCut?2.23f:1.67f):CounterReach;
         float ArcCos=>Pivoting?Mathf.Cos(135*Mathf.Deg2Rad):
             Offbeat?Mathf.Cos((cutIndex<3?38:CrossFinish?76:51)*Mathf.Deg2Rad):
@@ -182,6 +182,7 @@ namespace Ponyeo {
                 nextCounter=Time.time+4.2f;
             }
             if(SecondPhase&&BottleReady&&(RushingSurgeon||Hunting))BeginVolley(3);
+            if(!rush)shovePrimed=true;
             strideTravel=0;
             cutIndex=0;
             attacking=true;
@@ -344,6 +345,7 @@ namespace Ponyeo {
 
         void PoseSawSweep(){
             if(spotlight){PoseLeap();return;}
+            if(Shoving){PoseShoveLeap();return;}
             if(attacking&&Pivoting){
                 float sweep=Mathf.SmoothStep(0,1,(attackTime-.42f)/.36f);
                 float amount=Mathf.SmoothStep(0,1,attackTime/.23f)*(1-Mathf.SmoothStep(0,1,(attackTime-.75f)/.25f));
@@ -379,6 +381,7 @@ namespace Ponyeo {
         }
 
         void AdvanceSurgeonCombo(float dt){
+            if(Shoving){AdvanceShoveLeap(dt);return;}
             float previous=attackTime;
             float from=previous;
             attackTime+=dt;

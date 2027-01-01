@@ -5,17 +5,51 @@ using static UnityEngine.Mathf;
 namespace Ponyeo {
     public sealed partial class WardMonster {
         internal bool SettledSpider=>collapse>=.95f;
-        internal float serumPain;
+        internal float serumPain,serumTime;
 
         void FoldSpider(){
             float down=SmoothStep(0,1,collapse/.89f);
             float breath=tour.fallenSuhyeon==this?.014f*Sin(Time.time*3.6f):0;
-            float spasm=serumPain*Sin(Time.time*39);
-            hip.localPosition=hipRest+Vector3.up*(breath+spasm*.047f-Min(.55f,hipRest.y*.71f)*down);
-            hip.localRotation=Quaternion.Euler(16*down,spasm*9,6*down+spasm*5);
+            float pulse=serumPain;
+            float side=1-2*BiteRamp(serumTime,.48f,.96f);
+            float spasm=pulse*Sin(serumTime*28);
+            float arch=pulse*BiteRamp(serumTime,.26f,.7f);
+            hip.localPosition=hipRest+new Vector3(side*.083f*pulse,breath+.129f*arch+spasm*.009f-.415f*down,-.076f*arch);
+            hip.localRotation=Quaternion.Euler(9*down-8*arch,side*11*pulse,3*down+side*8*pulse);
             var trunk=patientHead.parent.parent;
-            trunk.localRotation=Quaternion.Slerp(trunk.localRotation,Quaternion.Euler(38-32*serumPain,0,-9+12*spasm),down);
-            patientHead.localRotation=Quaternion.Slerp(patientHead.localRotation,Quaternion.Euler(21,14,18+8*spasm),down);
+            trunk.localRotation=Quaternion.Slerp(trunk.localRotation,Quaternion.Euler(38-46*arch,side*19*pulse,-9+side*13*pulse),down);
+            patientHead.localRotation=Quaternion.Slerp(patientHead.localRotation,Quaternion.Euler(21-22*arch+4*spasm,14-side*25*pulse,18-17*arch+6*spasm),down);
+            // Each tip is a wrist pivot. Keep its original clearance for the fingers
+            // and let the knees fold outward as the abdomen drops between them.
+            void Plant(Transform tip,int pair,int side){
+                var knee=tip.parent;
+                var leg=knee.parent;
+                var rest=hipRest+leg.localPosition+knee.localPosition+tip.localPosition;
+                var spread=new Vector3(side*(pair==2?.30f:.19f),0,(1.5f-pair)*.13f);
+                var goal=rest+spread*down+Vector3.up*.012f;
+                var pole=new Vector3(side*.46f,1,(1.5f-pair)*.42f);
+                var rot=tip.rotation;
+                // After the hit clip ends, solve from bind pose to avoid accumulating twist.
+                leg.localRotation=knee.localRotation=Quaternion.identity;
+                new HororaTumble.Limb(leg,knee,tip).Reach(transform,goal,pole,1);
+                tip.rotation=Quaternion.Slerp(rot,transform.rotation,down);
+            }
+            Plant(leftToe,0,-1);
+            Plant(rightToe,0,1);
+            for(int i=0;i<supportLegs.Length;i++)
+                Plant(supportLegs[i].GetChild(0).GetChild(0),1+i%3,i<3?-1:1);
+            void Brace(Transform hand,int side){
+                var elbow=hand.parent;
+                float reach=side<0?pulse*(1-BiteRamp(serumTime,.51f,.92f)):arch;
+                var goal=new Vector3(side*(.31f+.14f*reach),.17f+.32f*reach,1.02f+.11f*reach);
+                var rot=hand.rotation;
+                float brace=SmoothStep(0,1,collapse/.4f);
+                if(brace>=1)elbow.parent.localRotation=elbow.localRotation=Quaternion.identity;
+                new HororaTumble.Limb(elbow.parent,elbow,hand).Reach(transform,goal,new Vector3(side,.15f,-.5f),brace);
+                hand.rotation=Quaternion.Slerp(rot,transform.rotation*Quaternion.Euler(-65,0,0),brace);
+            }
+            Brace(leftClaw,-1);
+            Brace(rightClaw,1);
             if(tour.fallenSuhyeon!=this)BurnAfterFall(.91f);
         }
 
@@ -27,9 +61,10 @@ namespace Ponyeo {
 
     public sealed partial class HospitalTour {
         internal WardMonster fallenSuhyeon;
-        Material syringeMaterial,faceMaterial,hairMaterial,shirtMaterial,jeansMaterial,handMaterial;
+        Material syringeMaterial,faceMaterial;
+        readonly System.Collections.Generic.Dictionary<string,Material> patientSurfaces=new();
         Transform recoveredSuhyeon;
-        Transform suhyeonHead;
+        RecoveryStance recoveryStance;
         AnimationClip suhyeonRecovery;
         float recoveredAt;
         // The last four seconds of WakeAndStand are a seamless breathing loop.
@@ -39,19 +74,17 @@ namespace Ponyeo {
         static readonly Vector3 wakeEye=new(-.32f,1.26f,.31f),wakeAim=new(0,.16f,-.4f);
 
         // ActorToon.hlsl ramp rows. Keep the prop outside character lighting.
-        enum RecoverySurface { Prop=-1, Face=0, Hair=1, Cloth=2, Hand=7 }
+        enum RecoverySurface { Prop=-1, Face=0, Hair=1, Cloth=2, Skin=3, Hand=7 }
         static Material SuhyeonMaterial(string print,RecoverySurface surface){
             var mat=new Material(Resources.Load<Material>("Suhyeon/Recovered"));
             mat.mainTexture=Resources.Load<Texture2D>("Suhyeon/"+print);
             mat.SetFloat("_RampRow",(int)surface);
-            if(surface==RecoverySurface.Face){
-                mat.SetTexture("_Ink",Resources.Load<Texture2D>("Suhyeon/Complexion"));
-                mat.SetTexture("_ClosedPortrait",Resources.Load<Texture2D>("Suhyeon/Eyes"));
-            }
             return mat;
         }
         void ReleaseSuhyeonMaterials(){
-            Destroy(syringeMaterial);Destroy(faceMaterial);Destroy(hairMaterial);Destroy(shirtMaterial);Destroy(jeansMaterial);Destroy(handMaterial);
+            Destroy(syringeMaterial);
+            foreach(var mat in patientSurfaces.Values)Destroy(mat);
+            patientSurfaces.Clear();
         }
         Transform syringeDrop;
         void PlaceRecoverySyringe(){
@@ -84,36 +117,98 @@ namespace Ponyeo {
         }
 
         Transform RestoreSuhyeon(Vector3 point,Quaternion turn){
-            var human=Instantiate(Resources.Load<GameObject>("Suhyeon/SuhyeonRest"),floors[1].transform,false);
+            var human=Instantiate(Resources.Load<GameObject>("Suhyeon/Patient"),floors[1].transform,false);
             human.transform.SetPositionAndRotation(point,turn);
             human.transform.localScale*=suhyeonScale;
-            suhyeonHead=System.Array.Find(human.GetComponentsInChildren<Transform>(),b=>b.name=="Head");
+            recoveryStance=new RecoveryStance(human.transform);
             var animation=human.GetComponent<Animation>();
             animation.Stop();
             animation.enabled=false;
             suhyeonRecovery=animation.clip;
             suhyeonRecovery.SampleAnimation(human,0);
-            faceMaterial=SuhyeonMaterial("KimHead",RecoverySurface.Face);
-            hairMaterial=SuhyeonMaterial("KimHair",RecoverySurface.Hair);
-            shirtMaterial=SuhyeonMaterial("KimHoodie",RecoverySurface.Cloth);
-            jeansMaterial=SuhyeonMaterial("KimSuhyeon",RecoverySurface.Cloth);
-            handMaterial=SuhyeonMaterial("KimSuhyeon",RecoverySurface.Hand);
-            foreach(var r in human.GetComponentsInChildren<Renderer>()){
-                if(r is SkinnedMeshRenderer skin)skin.updateWhenOffscreen=true;
-                r.sharedMaterial=r.name switch{
-                    "Jeans"=>jeansMaterial,
-                    "HandL" or "HandR"=>handMaterial,
-                    "Hoodie"=>shirtMaterial,
-                    "HairCrown" or "HairTail"=>hairMaterial,
-                    _=>faceMaterial
-                };
+            foreach(var skin in human.GetComponentsInChildren<SkinnedMeshRenderer>()){
+                skin.updateWhenOffscreen=true;
+                // Paired parts (e.g. Skin06.L and Skin06.R) share a texture and material.
+                var print=skin.name.Split('.')[0];
+                if(!patientSurfaces.TryGetValue(print,out var mat)){
+                    var surface=print switch{
+                        "Skin01"=>RecoverySurface.Face,
+                        "Skin02" or "Skin03"=>RecoverySurface.Hair,
+                        "Skin07" or "Skin09"=>RecoverySurface.Skin,
+                        "Skin08"=>RecoverySurface.Hand,
+                        _=>RecoverySurface.Cloth
+                    };
+                    mat=SuhyeonMaterial(print,surface);
+                    patientSurfaces.Add(print,mat);
+                }
+                skin.sharedMaterial=mat;
             }
+            faceMaterial=patientSurfaces["Skin01"];
             return human.transform;
         }
 
-        void MeetHorora(Transform human,float weight){
-            if(suhyeonHead)
-                suhyeonHead.rotation=Quaternion.AngleAxis(9*weight,human.right)*suhyeonHead.rotation;
+        // The recovery clip ends in a wide, balanced stance. Let her collect her
+        // feet one at a time and keep supporting the sore arm through the idle loop.
+        sealed class RecoveryStance {
+            readonly Transform root,pelvis,spine,chest,head,forearm,wrist,freeHand;
+            readonly HororaTumble.Limb leftLeg,rightLeg,leftArm,rightArm;
+            readonly SkinnedMeshRenderer gripHand;
+            readonly int gripShape;
+
+            internal RecoveryStance(Transform human){
+                root=human;
+                gripHand=System.Array.Find(human.GetComponentsInChildren<SkinnedMeshRenderer>(),s=>s.name=="Skin08.R");
+                gripShape=gripHand?gripHand.sharedMesh.GetBlendShapeIndex("ForearmGrip"):-1;
+                var bones=human.GetComponentsInChildren<Transform>();
+                Transform Bone(string name)=>System.Array.Find(bones,b=>b.name==name);
+                pelvis=Bone("Pelvis");spine=Bone("Spine");chest=Bone("Chest");head=Bone("Head");
+                HororaTumble.Limb Leg(string side)=>new(Bone("Thigh."+side),Bone("Shin."+side),Bone("Foot."+side));
+                leftLeg=Leg("L");rightLeg=Leg("R");
+                forearm=Bone("Forearm.L");wrist=Bone("Wrist.L");freeHand=Bone("Wrist.R");
+                leftArm=new HororaTumble.Limb(Bone("UpperArm.L"),forearm,wrist);
+                rightArm=new HororaTumble.Limb(Bone("UpperArm.R"),Bone("Forearm.R"),freeHand);
+            }
+
+            internal void Pose(float time,float look){
+                float Ease(float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,time));
+                float lean=Ease(5.12f,5.56f),settle=Ease(5.81f,6.26f),hold=Ease(6.05f,6.95f);
+                float breath=Sin(2.18f*time)+.32f*Sin(3.7f*time);
+                head.rotation=Quaternion.AngleAxis(9*look,root.right)*head.rotation;
+                if(gripShape>=0)gripHand.SetBlendShapeWeight(gripShape,100*Ease(6.63f,7.04f));
+                if(lean<=0)return;
+                var l=leftLeg.FootPosition(root);
+                var r=rightLeg.FootPosition(root);
+                float weight=.059f*lean-.083f*settle+(.055f+.004f*breath)*hold;
+                pelvis.position+=root.TransformVector(weight,-.006f*lean,0);
+                pelvis.rotation=Quaternion.AngleAxis(2*hold,root.forward)*pelvis.rotation;
+                spine.rotation=Quaternion.AngleAxis(3*hold,root.right)*Quaternion.AngleAxis(-4*hold,root.forward)*spine.rotation;
+                chest.rotation=Quaternion.AngleAxis(-7*hold,root.up)*chest.rotation;
+                head.rotation=Quaternion.AngleAxis(-5*hold,root.right)*Quaternion.AngleAxis(7*hold,root.up)
+                    *Quaternion.AngleAxis((4+.6f*breath)*hold,root.forward)*head.rotation;
+
+                void Collect(HororaTumble.Limb leg,Vector3 foot,float phase,int side){
+                    foot+=new Vector3(-side*(side<0?.094f:.056f),.116f*(1-phase),side<0?.016f:.007f)*phase;
+                    leg.Reach(root,foot,new Vector3(.12f*side,0,1),lean,true);
+                }
+                Collect(leftLeg,l,Ease(5.48f,5.91f),-1);
+                Collect(rightLeg,r,Ease(6.18f,6.57f),1);
+                float release=Ease(5.83f,6.66f);
+                if(release<=0)return;
+                var low=chest.position+root.TransformVector(-.117f,-.328f,.167f);
+                leftArm.Reach(root,root.InverseTransformPoint(low),new Vector3(-.53f,-.4f,-1),release);
+                var up=(forearm.position-wrist.position).normalized;
+                var front=Vector3.ProjectOnPlane(root.forward,up).normalized;
+                var across=Vector3.Cross(up,front);
+                var catchPoint=Vector3.Lerp(forearm.position,wrist.position,.59f)
+                    +root.lossyScale.x*(.078f*across+.044f*front);
+                var reach=Vector3.Lerp(freeHand.position,catchPoint,hold)+root.TransformVector(0,.13f,.47f)*(hold*(1-hold));
+                rightArm.Reach(root,root.InverseTransformPoint(reach),new Vector3(.67f,-1,-.42f),Ease(5.83f,6.32f));
+                // Turn the palm toward the opposite sleeve, sharing the roll with the forearm.
+                var axis=freeHand.position-freeHand.parent.position;
+                freeHand.parent.rotation=Quaternion.AngleAxis(53*hold,axis)*freeHand.parent.rotation;
+                var palm=Quaternion.LookRotation(new Vector3(-.35f,-.04f,-.94f),new Vector3(.91f,.23f,-.35f));
+                freeHand.rotation=Quaternion.Slerp(freeHand.rotation,Quaternion.LookRotation(-front,up)*Quaternion.Inverse(palm),hold);
+            }
         }
 
         void SuhyeonIdle(){
@@ -121,7 +216,7 @@ namespace Ponyeo {
                (player.transform.position-recoveredSuhyeon.position).sqrMagnitude>144)return;
             float t=Time.time-recoveredAt;
             suhyeonRecovery.SampleAnimation(recoveredSuhyeon.gameObject,riseTime+Repeat(t,suhyeonRecovery.length-riseTime));
-            MeetHorora(recoveredSuhyeon,1);
+            recoveryStance.Pose(riseTime+t,1);
             faceMaterial.SetFloat("_EyesOpen",Soft(Abs(Repeat(t,4.7f)-2.6f)/.089f));
         }
 
@@ -149,7 +244,7 @@ namespace Ponyeo {
                 float rise=Soft((time-3.79f)/1.64f);
                 float look=Soft((time-5.14f)/1.55f);
                 glance=Soft((time-3.93f)/1.59f);
-                MeetHorora(human,look);
+                recoveryStance.Pose(time,look);
                 var eye=Vector3.Lerp(wakeEye,new Vector3(1.34f*side,1.05f,.65f),sit);
                 eye+=new Vector3(side*.32f,-.09f,.14f)*bend+Vector3.up*.57f*rise;
                 eye=Vector3.Lerp(eye,new Vector3(.42f*side,1.34f,1.12f),look)*suhyeonScale;
@@ -341,11 +436,7 @@ namespace Ponyeo {
             Transform human=null;
             void Glow(float strength){
                 if(!human)return;
-                faceMaterial.SetFloat("_Afterglow",strength);
-                shirtMaterial.SetFloat("_Afterglow",strength);
-                jeansMaterial.SetFloat("_Afterglow",strength);
-                handMaterial.SetFloat("_Afterglow",strength);
-                hairMaterial.SetFloat("_Afterglow",strength);
+                foreach(var mat in patientSurfaces.Values)mat.SetFloat("_Afterglow",strength);
             }
             try{
                 // Sample the pose once. Fragments use the same world-space erosion field
@@ -383,6 +474,7 @@ namespace Ponyeo {
                     if(!crack&&t>=.86f){crack=true;FilmSound("WardAudio/SpiderCrack",.54f);}
                     if(!unravel&&t>=1.78f){unravel=true;FilmSound("WardAudio/SpiderAsh",.56f);}
                     if(!gasp&&t>=4.36f){gasp=true;FilmSound("PatientEscape/Gasp",.23f);}
+                    actor.serumTime=t;
                     actor.serumPain=(.46f*first+.53f*second+.65f*Soft(t/1.23f))*(1-Soft((t-1.15f)/.72f));
                     var field=new Vector4(core.x,core.y,core.z,t);
                     shell.SetVector("_Serum",field);
@@ -413,7 +505,7 @@ namespace Ponyeo {
                 });
             }finally{
                 if(shell)shell.SetVector("_Serum",Vector4.zero);
-                if(actor)actor.serumPain=0;
+                if(actor)actor.serumTime=actor.serumPain=0;
                 Glow(0);
                 points?.Dispose();
                 Destroy(dust);

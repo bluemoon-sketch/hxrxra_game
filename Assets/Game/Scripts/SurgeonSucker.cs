@@ -107,10 +107,13 @@ namespace Ponyeo {
             tris[i+3]=b;tris[i+4]=b+step;tris[i+5]=a+step;
         }
 
-        public void Pose(Vector3 target,Vector3 camera,float t,float extension,float gape,float bite,float drop){
+        public void Pose(Vector3 target,Vector3 camera,float t,float extension,float gape,float bite,float drop,float drainTime){
             float open=extension*(1-drop);
             root.SetActive(open>.01f);
             if(!root.activeSelf)return;
+            // A bolus travels from the attached lip (u=1) back to the mask.
+            float feed=Mathf.Clamp01(drainTime*9)*bite;
+            flesh.SetColor("_BaseColor",Color.Lerp(Color.white,new Color(1.35f,.45f,.49f),feed));
             slime.SetVector(Flow,new Vector4(t,open,0,0));
             Vector3 reach=root.transform.InverseTransformPoint(target);
             var eye=root.transform.InverseTransformPoint(camera);
@@ -143,6 +146,10 @@ namespace Ponyeo {
                 var b=Vector3.Cross(tangent,a);
                 float flare=Mathf.SmoothStep(0,1,u*5);
                 float r=.028f+.0015f*Mathf.Sin(u*91-t*8)+.004f*Mathf.Cos(17*u-t*6);
+                if(feed>0){
+                    float wave=Mathf.Repeat(u+drainTime/.39f+.5f,1)-.5f;
+                    r+=feed*(.019f*Mathf.Exp(-wave*wave*46)-.003f);
+                }
                 int ring=i-Segments;
                 for(int j=0;j<Sides;j++){
                     var c=circle[j];

@@ -219,7 +219,8 @@ namespace Ponyeo {
         }
 
         void PoseCrawler(){
-            crawlMotion.Sample(crawlAction,crawlTime);
+            turnGait.Sample(transform,crawl==Crawl.Chase,false,42);
+            crawlMotion.Sample(crawlAction,crawlTime,turnGait.lead,turnGait.plant);
             if(crawl==Crawl.Hold)PoseClinch();
             TraceClaws();
             if(Time.deltaTime>0&&Time.time>=nextScrape&&crawlAction is ("Run" or "Rush" or "Ceiling" or "Backpedal")){

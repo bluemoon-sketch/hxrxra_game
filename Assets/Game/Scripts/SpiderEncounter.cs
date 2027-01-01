@@ -115,8 +115,8 @@ namespace Ponyeo {
             silkCaught=false;
             pivotFrom=transform.rotation;
             pivotTo=Quaternion.LookRotation(-delta);
-            ChangeStage(SpiderStage.Pivot,"Walk");
-            clips[Motion].speed=1.7f;
+            // In-place volley turn uses alternating diagonal supports.
+            ChangeStage(SpiderStage.Pivot,"Idle");
             return true;
         }
         void BeginBroodRecoil(){

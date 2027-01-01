@@ -117,7 +117,7 @@ namespace Ponyeo {
             nextCharge=nextCounter=nextHunt=nextBottle=nextOffbeat=nextSpotlight=0;
             chargeRhythm=counterRhythm=huntRhythm=closeRhythm=default;
             rushNextAtRange=false;
-            halfGrabUsed=forceGrab=holdingHorora=false;
+            shovePrimed=halfGrabUsed=forceGrab=holdingHorora=false;
             nextRetch=0;
             retchBed=null;
             if(!hip){
@@ -152,7 +152,7 @@ namespace Ponyeo {
                 if(upperKind==UpperKind.Surgeon){
                     if(!attacking){
                         var delta=Flat(tour.player.transform.position-transform.position);
-                        if(delta.magnitude<=CounterReach)TrySurgeonCombo(delta);
+                        if(delta.magnitude<=CounterReach&&!TryShoveLeap(delta))TrySurgeonCombo(delta);
                     }
                     return;
                 }
@@ -344,7 +344,7 @@ namespace Ponyeo {
                 // Keep closing the gap when both ranged options are unavailable.
                 bool far=distance>SurgeonFarRange&&Clear(tour.player.transform.position,.73f);
                 if(far||SecondPhase&&rushNextAtRange&&distance>=2.28f)Turn(delta,dt);
-                if(TryBottle(delta)||TrySurgeonCombo(delta))return;
+                if(TryShoveLeap(delta)||TryBottle(delta)||TrySurgeonCombo(delta))return;
                 if(far){
                     if(!BottleReady&&!rushNextAtRange)FollowRoute(dt);
                     else Play("Idle");
@@ -409,26 +409,27 @@ namespace Ponyeo {
             return true;
         }
         const float ShoveDuration=.48f;
-        float shoveTime;
+        float shoveTime,shoveDistance;
         internal bool IVShove(Vector3 source,AudioClip sound,float damage){
             if(Dodging||Time.time<staggerUntil||tour.BlockMonsters||tour.Hidden||hp<=0)return false;
             WardDamage(sound,damage);
             ShoveBack(source);
             return true;
         }
-        internal void ShoveBack(Vector3 source){
+        internal void ShoveBack(Vector3 source,float distance=2){
             if(!ultimate&&!tour.InSequence){
                 WardRecoil(source,ShoveDuration);
                 shoveTime=ShoveDuration;
+                shoveDistance=distance;
                 movement=Vector3.zero;
             }
         }
-        // Integrate a 2 m ease-out and a low airborne arc through the normal collision controller.
+        // Integrate the ease-out and a low airborne arc through the normal collision controller.
         Vector3 ShoveStep(float dt){
             float a=shoveTime/ShoveDuration;
             shoveTime=Mathf.Max(0,shoveTime-dt);
             float b=shoveTime/ShoveDuration;
-            return recoil*(2*(a*a-b*b))+Vector3.up*(.86f*(b*(1-b)-a*(1-a)));
+            return recoil*(shoveDistance*(a*a-b*b))+Vector3.up*(.86f*(b*(1-b)-a*(1-a)));
         }
     }
 }

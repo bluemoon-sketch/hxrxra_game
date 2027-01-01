@@ -54,13 +54,80 @@ namespace Ponyeo {
             Play(motion,.09f,true);
             clips[motion].speed=rate;
         }
-        internal void DenPose(float hold,float roar,float time){
-            // Fold the long neck over the forelegs.
-            var right=transform.right;
-            var trunk=patientHead.parent.parent;
-            trunk.rotation=Quaternion.AngleAxis(53*hold-21*roar,right)*trunk.rotation;
-            patientHead.rotation=Quaternion.AngleAxis(-17*hold+roar*(-11+5*Sin(time*27)),right)*patientHead.rotation;
-            hip.localPosition=hipRest+Vector3.up*(-.21f*hold+.075f*roar);
+        // Times are seconds since recognition, rage and the final call. Negative
+        // clocks have not started. Each line can be held as long as the player likes.
+        internal void DenPose(float cry,float rage,float call){
+            if(cry<0&&call<0)return;
+            float C(float a,float b)=>BiteRamp(cry,a,b);
+            float R(float a,float b)=>BiteRamp(rage,a,b);
+            float shout=BiteRamp(call,0,.28f)*(1-BiteRamp(call,.8f,1.28f));
+            float release=1-BiteRamp(call,.02f,.38f);
+            float ache=C(0,.36f)*(1-R(.21f,.64f));
+            float catchBreath=C(.03f,.22f)*(1-C(.22f,.52f));
+            float cramp=C(.27f,.61f)*(1-C(.73f,1.58f));
+            float gasp=C(.96f,1.13f)*(1-C(1.13f,1.5f));
+            float recoil=R(0,.26f)*(1-R(.26f,.55f));
+            float arch=R(.28f,.64f)*(1-R(.85f,1.19f));
+            float crash=R(.93f,1.21f)*(1-R(1.34f,2.05f));
+            float glare=R(1.24f,2.18f)*release;
+            float breath=(Sin(cry*4.7f)+.37f*Sin(cry*8.5f))*(ache+glare);
+            float strain=Sin(cry*32)*cramp+Sin(rage*38)*arch+Sin(call*35)*shout;
+
+            // The abdomen takes the weight first. Let the front legs catch it at
+            // different times, and keep the six other contacts in their idle planes.
+            Vector3 a=transform.InverseTransformPoint(leftToe.position),b=transform.InverseTransformPoint(rightToe.position);
+            float sink=.104f*ache+.124f*cramp+.094f*recoil+.245f*crash+.086f*glare;
+            float sway=-.049f*ache-.077f*cramp+.115f*arch-.081f*crash+.034f*glare;
+            float tilt=6*ache+5*cramp-6*arch+11*crash+3*glare-5*shout;
+            float weight=Max(C(0,.29f)*(1-BiteRamp(call,.8f,1.28f)),shout);
+            PoseSpiderBase(new Vector3(sway,.033f*catchBreath+.06f*arch+.052f*shout-sink+.013f*breath,
+                .055f*ache-.094f*arch+.166f*crash+.083f*glare),new Vector3(tilt,-6*ache+7*arch-7*crash,-sway*52),weight);
+            void Brace(Transform foot,Vector3 home,int side){
+                float lift=side<0?R(.43f,1.15f):R(.65f,1.26f);
+                float step=side<0?C(.24f,.64f):C(.62f,.99f);
+                float land=side<0?R(1.85f,2.26f):R(1.54f,1.95f);
+                float raise=Sin(PI*step)*.092f+Sin(PI*lift)*(side<0?.38f:.25f)+Sin(PI*land)*.067f;
+                var goal=home+new Vector3(side*(.085f*step+.112f*lift-.11f*land),raise,.12f*step+.19f*lift-.198f*land);
+                var knee=foot.parent;
+                new HororaTumble.Limb(knee.parent,knee,foot).Reach(transform,goal,new Vector3(side*.78f,1,-.48f),weight,true);
+            }
+            Brace(leftToe,a,-1);
+            Brace(rightToe,b,1);
+
+            var neck=patientHead.parent;
+            var chest=neck.parent;
+            chest.localRotation*=Quaternion.Euler(16*ache-12*catchBreath+21*cramp-9*gasp+17*recoil-31*arch+31*crash+19*glare-16*shout+2*breath,
+                -12*ache+13*gasp+22*arch-14*crash+9*glare,9*ache+11*cramp-16*arch+9*crash-6*glare);
+            neck.localRotation*=Quaternion.Euler(8*ache+9*cramp-11*arch+6*crash-3*glare,7*ache-8*arch,4*ache-6*arch);
+            float nod=C(.38f,.74f)*(1-C(.88f,1.52f));
+            float snap=R(.45f,.77f)*(1-R(1,1.31f));
+            patientHead.localRotation*=Quaternion.Euler(14*nod-10*gasp-9*snap+7*glare-5*shout+2*strain,
+                11*ache-18*nod-18*snap-8*glare,10*nod-9*snap+5*glare+2*strain);
+
+            void Gesture(Transform hand,int side){
+                var elbow=hand.parent;
+                bool left=side<0;
+                float clasp=left?C(.12f,.69f)*(1-R(.27f,.66f)):C(.47f,1.06f)*(1-R(.08f,.52f));
+                var target=transform.InverseTransformPoint(hand.position);
+                // Lift the hand outside the face, with the wrist below the temple.
+                var temple=patientHead.TransformPoint(-.173f,.038f,.139f);
+                var heart=chest.TransformPoint(.041f,.233f,.185f);
+                target=Vector3.Lerp(target,transform.InverseTransformPoint(left?temple:heart),clasp);
+                target+=new Vector3(side*.49f,.05f,.92f)*(clasp*(1-clasp));
+                float open=left?R(.32f,.79f)*(1-R(.87f,1.24f)):R(.19f,.6f)*(1-R(.81f,1.14f));
+                var fling=new Vector3(side*(left?.63f:.55f),left?1.12f:1.54f,left?.87f:.72f);
+                target=Vector3.Lerp(target,fling,open);
+                target=Vector3.Lerp(target,new Vector3(side*.32f,.186f,1.14f),crash);
+                target=Vector3.Lerp(target,new Vector3(side*.29f,left?.61f:.34f,left?1.05f:.89f),glare);
+                target=Vector3.Lerp(target,new Vector3(side*.59f,.84f+.12f*side,.9f),shout);
+                var pole=new Vector3(side*.74f,-.85f,-.56f);
+                new HororaTumble.Limb(elbow.parent,elbow,hand).Reach(transform,target,pole,weight);
+                var palm=transform.rotation*Quaternion.Euler(left?-139:-92,left?26:-69,side*13);
+                hand.rotation=Quaternion.Slerp(hand.rotation,palm,clasp);
+                hand.rotation=Quaternion.Slerp(hand.rotation,transform.rotation*Quaternion.Euler(-52,side*14,0),crash);
+            }
+            Gesture(leftClaw,-1);
+            Gesture(rightClaw,1);
         }
         internal Vector3 Mouth=>patientHead.TransformPoint(0,-.038f,.157f)+Vector3.up*.116f+transform.forward*.045f;
         internal Vector3 SilkOrigin=>Spinneret;
@@ -165,6 +232,22 @@ namespace Ponyeo {
             yield return null;
         }
 
+        internal void PainShot(WardMonster monster,SpiderThroat throat,float cry,float rage,float call){
+            monster.DenPose(cry,rage,call);
+            float open=Soft(call/.25f)*(1-Soft((call-.85f)/.43f));
+            float arch=Soft((rage-.34f)/.32f)*(1-Soft((rage-.83f)/.31f));
+            throat.Pose(.88f*open+.16f*arch,open+.23f*arch);
+            // Push in for recognition, then open out for the two front-leg catches.
+            float close=Soft(cry/1.68f)*(1-Soft(rage/.73f));
+            float drop=Soft((rage-.86f)/.41f)*(1-Soft((rage-1.39f)/.84f));
+            float stare=Soft((rage-1.51f)/.91f)*(1-Soft(call/.49f));
+            var root=monster.transform;
+            var eye=new Vector3(.79f-.86f*close-.51f*stare,1.36f-.2f*close-.41f*stare,3.32f-1.02f*close-.85f*stare);
+            var aim=new Vector3(.22f-.38f*close,.84f+.18f*close-.18f*drop+.14f*stare+.13f*open,.27f+.39f*close+.34f*stare);
+            float impact=Exp(-19*Abs(rage-1.22f));
+            FilmShot(root.TransformPoint(eye),root.TransformPoint(aim),46,.26f*open+.57f*impact);
+        }
+
         internal IEnumerator SpiderEntrance(WardMonster monster){
             var nest=monster.nest;
             var hero=player.transform;
@@ -191,13 +274,11 @@ namespace Ponyeo {
                 player.Animate("Interact",.08f);
                 beam.enabled=true;
                 beam.intensity=3.5f;
-                float shake=0,ache=0,scream=0,faceDistance=0;
+                float recognitionAt=float.PositiveInfinity,rageAt=float.PositiveInfinity,call=-1;
+                bool onSpider=false;
                 var close=target+new Vector3(2.05f,.18f,-.82f);
                 silkScene=()=>{
-                    monster.DenPose(ache,scream,Time.time);
-                    throat.Pose(.88f*scream,scream);
-                    // Track the head through the flinch-to-idle blend while the dialogue waits for input.
-                    if(faceDistance>0)CloseUp(faceDistance);
+                    if(onSpider)PainShot(monster,throat,Max(-1,Time.time-recognitionAt),Max(-1,Time.time-rageAt),call);
                 };
                 yield return Shot(.36f,u=>{
                     hero.SetPositionAndRotation(Vector3.Lerp(prior,stand,Soft(u)),Quaternion.Slerp(turn,Quaternion.LookRotation(Vector3.left),Soft(u)));
@@ -237,38 +318,26 @@ namespace Ponyeo {
                 yield return SilkLine(ArrivalDialogue.Scene.SilkProtest);
                 yield return SilkChoice("실종자 전단 이야기를 꺼냄","문답무용");
                 mentionedFlyer=silkIndex==0;
-                void CloseUp(float dist){
-                    var mouth=monster.Mouth;
-                    var eye=mouth+root.forward*dist+root.right*.19f+Vector3.up*.08f;
-                    FilmShot(eye,mouth-Vector3.up*.035f,45,shake);
-                }
-                IEnumerator Writhe(float amount){
-                    monster.DenMotion("HitHeavy",.84f);
-                    FilmSound("WardAudio/SpiderImpact",.42f);
-                    yield return Shot(1.16f,u=>{
-                        ache=amount*Sin(PI*u)*(.77f+.21f*Sin(22*u));
-                        shake=ache*.81f;
-                        faceDistance=1.25f-.21f*u;
-                    });
-                    ache=shake=0;
-                    monster.DenMotion("Idle");
-                    faceDistance=1.04f;
-                }
                 if(mentionedFlyer){
                     yield return SilkLine(ArrivalDialogue.Scene.SuhyeonFlyer);
                     yield return new WaitForSeconds(1);
-                    yield return Writhe(.7f);
+                    recognitionAt=Time.time;
+                    onSpider=true;
+                    FilmSound("WardAudio/SpiderImpact",.39f);
+                    yield return new WaitForSeconds(1.61f);
                     yield return SilkLine(ArrivalDialogue.Scene.SuhyeonCry);
-                    yield return Writhe(1);
+                    rageAt=Time.time;
+                    FilmSound("WardAudio/SpiderLift",.45f);
+                    yield return new WaitForSeconds(1.19f);
+                    FilmSound("WardAudio/SpiderLand",.59f);
+                    yield return new WaitForSeconds(.96f);
                     yield return SilkLine(ArrivalDialogue.Scene.SuhyeonRage);
                 }
                 FilmSound("WardAudio/SpiderRoar",.87f);
-                yield return Shot(1.28f,u=>{
-                    scream=Soft(u/.2f)*(1-Soft((u-.66f)/.34f));
-                    shake=scream*1.45f;
-                    faceDistance=1.23f-.45f*scream;
-                });
-                faceDistance=scream=shake=0;
+                onSpider=true;
+                yield return Shot(1.28f,u=>call=1.28f*u);
+                onSpider=false;
+                throat.Pose(0,0);
                 Wide();
                 if(mentionedFlyer)yield return SilkLine(ArrivalDialogue.Scene.SuhyeonResolve);
                 else{

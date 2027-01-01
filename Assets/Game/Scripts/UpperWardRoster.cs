@@ -59,8 +59,6 @@ namespace Ponyeo {
                 Spawn(spider,UpperKind.Spider,WardMonster.SpiderHealth,.46f,1.63f,nest.StartPoint,nest.Route),
                 Spawn(oxygen,UpperKind.Oxygen,15,.32f,1.72f,
                     new(-6.3f,27.8f),new(-6.3f,23.32f),new(-6.3f,30.8f)),
-                Spawn(cast,UpperKind.Cast,24,.34f,1.82f,
-                    new(6.3f,21.2f),new(6.3f,23.3f),new(6.3f,18.6f)),
                 // Face the abandoned transport. An empty route guards home between encounters.
                 Spawn(iv,UpperKind.IV,12,.31f,1.86f,new(-5.79f,13.04f)),
                 Spawn(Resources.Load<GameObject>("LandingPatients/ScopeHunter"),UpperKind.Scope,12,.29f,1.67f,new(2.96f,28.18f))

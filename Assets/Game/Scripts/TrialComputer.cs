@@ -14,7 +14,7 @@ namespace Ponyeo {
         int selectedSubject=-1;
         enum ReviewStage {
             Chart, Familiar, Recalling, Flyer, Recognition, Interference, SignalReaction, NameFound,
-            OpenRecord, Antibody, OnlySubject, Transfer
+            OpenRecord, Antibody, OnlySubject, Transfer, HoldRecord
         }
         ReviewStage reviewStage;
         float reviewAt,interferenceAt;
@@ -152,7 +152,7 @@ namespace Ponyeo {
                     if(advance)SetReview(ReviewStage.Chart);
                     return true;
                 case ReviewStage.OpenRecord:
-                    if(ReviewElapsed>=.5f)SetReview(ReviewStage.Antibody);
+                    if(ReviewElapsed>=3f)SetReview(ReviewStage.Antibody);
                     return true;
                 case ReviewStage.Antibody:
                     if(advance)SetReview(ReviewStage.OnlySubject);
@@ -161,7 +161,10 @@ namespace Ponyeo {
                     if(advance)SetReview(ReviewStage.Transfer);
                     return true;
                 case ReviewStage.Transfer:
-                    if(advance)CloseTrialComputer();
+                    if(advance)SetReview(ReviewStage.HoldRecord);
+                    return true;
+                case ReviewStage.HoldRecord:
+                    if(ReviewElapsed>=2f)CloseTrialComputer();
                     return true;
             }
             if(ponyeoListed)return false;

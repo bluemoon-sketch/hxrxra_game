@@ -16,9 +16,13 @@ namespace Ponyeo {
             if(!blocked&&(rushNextAtRange||d.magnitude>BottleMinRange&&BottleReady))return false;
             var target=transform.position+d;
             if(!FindLanding(target,out leapTile))return false;
+            StartSpotlight(target,0);
+            return true;
+        }
+        void StartSpotlight(Vector3 target,float lead){
             spotlight=attacking=true;
             wavePassed=airborne=contact=false;
-            attackTime=0;
+            attackTime=lead;
             strikeOrigin=transform.position;
             lightTarget=target;
             nextSpotlight=Time.time+18;
@@ -34,7 +38,6 @@ namespace Ponyeo {
             Play("Idle",.1f,true);
             TheatreSound("NeuroClick",.81f);
             AdvanceSpotlight(0);
-            return true;
         }
         void TheatreSound(string name,float gain){
             SurgeonFoley(tour.cues,name,gain);

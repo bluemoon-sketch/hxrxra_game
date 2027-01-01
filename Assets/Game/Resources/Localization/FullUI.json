@@ -3373,18 +3373,6 @@
    "zhHant": "內科醫師"
   },
   {
-   "id": "view.wardenCombat.spider_patient",
-   "ko": "거미 환자",
-   "en": "Spider patient",
-   "fr": "Patient arachnide",
-   "it": "Paziente spider",
-   "de": "Spinnenpatient",
-   "esES": "Paciente araña",
-   "ja": "蜘蛛の患者",
-   "zhHans": "蜘蛛病人",
-   "zhHant": "蜘蛛病人"
-  },
-  {
    "id": "view.wardenCombat.surgeon",
    "ko": "수술전문의",
    "en": "Surgeon",

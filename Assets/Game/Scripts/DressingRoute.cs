@@ -32,7 +32,7 @@ namespace Ponyeo {
 
         // Pausing the floor map stops the simulation. Keep the ink and the dialogue on the same UI clock.
         static readonly (string text,int face,float delay)[] dressingLines={
-            ("엘리베이터 쪽으로 가려면,\n제2내시경실에서 정형외과를 거쳐서 가야 해.",ArrivalDialogue.Serious,.5f),
+            ("엘리베이터 쪽으로 가려면,\n제2내시경실에서 정형외과를 거쳐서 가야 해.",ArrivalDialogue.Serious,1.8f),
             ("그런데, 정형외과 입구는 막혀 있었어. 열쇠가 필요해.",ArrivalDialogue.Worried,1f),
             ("그리고 방금 얻은 건 탈의실 열쇠야.",ArrivalDialogue.Curious,0),
             ("탈의실을 통해 이쪽을 조사할 수 있어.",ArrivalDialogue.Smile,.5f),
