@@ -49,6 +49,8 @@ namespace Ponyeo {
             clips.cullingType=AnimationCullingType.AlwaysAnimate;
         }
         void OnEnable(){
+            returnMove=ReturnMove.None;
+            recoveryTake=0;
             if(Upper)ResetUpper();
             PrepareVoice();
             HP=maxHP;
@@ -100,6 +102,10 @@ namespace Ponyeo {
             bool gait=motion is "Walk" or "Run" or "DuckWalk";
             float phase=gait&&Motion is ("Walk" or "Run" or "DuckWalk")?Mathf.Repeat(clips[Motion].normalizedTime,1):0;
             Motion=motion;
+            // Waiting for web projectiles or a crossfade can outlast a one-shot
+            // by several frames. Keep sampling its final keys under the IK layers.
+            if((nest||upperKind==UpperKind.Surgeon)&&clips[motion].clip.wrapMode==WrapMode.Once)
+                clips[motion].wrapMode=WrapMode.ClampForever;
             clips[motion].normalizedTime=phase;
             clips.CrossFade(motion,fade);
         }
@@ -419,8 +425,10 @@ namespace Ponyeo {
             }
         }
         void Turn(Vector3 dir,float dt){
-            if(dir.sqrMagnitude>.0001f)
-                transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(dir),(Pursuing||sweep==Sweep.Approach||ReturningToPatrol?395:148)*dt);
+            if(dir.sqrMagnitude<=.0001f)return;
+            float rate=Pursuing||sweep==Sweep.Approach||ReturningToPatrol?395:148;
+            if(Pursuing&&upperKind==UpperKind.Spider)rate=475;
+            transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(dir),rate*dt);
         }
     }
 }

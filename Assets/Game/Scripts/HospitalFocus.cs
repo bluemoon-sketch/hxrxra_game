@@ -233,6 +233,9 @@ namespace Ponyeo {
                 case FocusKind.BloodSamples: InspectBloodSamples();break;
                 case FocusKind.TrialComputer: OpenTrialComputer();break;
                 case FocusKind.Push: StartCoroutine(PushWatcher());break;
+                case FocusKind.Suhyeon when focus.root==recoveredSuhyeon:
+                    opening.Begin(player,ArrivalDialogue.Scene.SuhyeonTalk);
+                    break;
                 case FocusKind.Suhyeon: StartCoroutine(DecideSuhyeon());break;
                 case FocusKind.RoomMark: StartCoroutine(SketchRoomMark(focus.index));break;
                 case FocusKind.Board: OpenBoard();break;
@@ -306,11 +309,11 @@ namespace Ponyeo {
             FocusKind.MedicineFigure=>PromptAction.Choose,
             FocusKind.RoomMark=>PromptAction.Record,
             FocusKind.Neuro=>PromptAction.Move,
-            FocusKind.Reader when focus.root==theatrePad||focus.root==scopePadOne&&AcceptsPin(scopeOne)=>PromptAction.Inspect,
+            FocusKind.Reader when focus.root==theatrePad||focus.root==scopePadOne&&!ReaderNeedsCard(scopeOne)=>PromptAction.Inspect,
             FocusKind.Reader=>PromptAction.UseItem,
             FocusKind.Door when lastDoor.StallNumber>0=>lastDoor.StallNumber%2==0?PromptAction.LookUnder:PromptAction.Inspect,
             FocusKind.Door when Chained(lastDoor)=>player.Tool==2?PromptAction.Use:PromptAction.Inspect,
-            FocusKind.Door when NeedsClinicReader(lastDoor)=>AcceptsPin(lastDoor)?PromptAction.Inspect:PromptAction.UseItem,
+            FocusKind.Door when NeedsClinicReader(lastDoor)=>ReaderNeedsCard(lastDoor)?PromptAction.UseItem:PromptAction.Inspect,
             FocusKind.GeneratorFuse when CanCutFuseLock=>PromptAction.Use,
             FocusKind.Switch when aimingFuses=>PromptAction.UseFuse,
             FocusKind.Pawn or FocusKind.Cheese=>PromptAction.Pickup,

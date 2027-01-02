@@ -26,6 +26,7 @@ namespace Ponyeo {
             recover=escaped?1.15f:.41f;
             cooldown=recover+.62f;
             nextCounter=Time.time+cooldown;
+            StartReturn(ReturnMove.Grip,!escaped);
             Play(escaped?"HitHeavy":"Idle",.09f,true);
         }
         internal void SurgeonCue(string name,AudioClip fallback=null){

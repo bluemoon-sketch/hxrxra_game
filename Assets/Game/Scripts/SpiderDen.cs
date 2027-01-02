@@ -44,6 +44,7 @@ namespace Ponyeo {
         internal Vector3 Target(int i)=>exits[i].transform.position+Vector3.up*1.39f+Vector3.right*.19f;
         internal void Cast(int i,Vector3 from,float age){
             var door=exits[i];
+            if(door.Braced)return;
             if(!door.SilkSealed){
                 closing[i]=door.Open||door.OpeningByMonster;
                 door.SilkSealed=barriers[i].enabled=true;
@@ -143,7 +144,7 @@ namespace Ponyeo {
                             new Color(.21f,.18f,.13f,.7f*f));
                     }
                     ash.Submit();
-                    if(t>=1.35f&&exits[0].SilkSealed)ReleaseDoors();
+                    if(t>=1.35f&&(exits[0].SilkSealed||exits[1].SilkSealed))ReleaseDoors();
                     yield return null;
                 }
             }finally{

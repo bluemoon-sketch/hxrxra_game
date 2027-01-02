@@ -580,6 +580,8 @@ namespace Ponyeo {
                 else {PoseUltimate();return;}
             }
 #endif
+            PoseClawRecoil();
+            PoseBossPush();
             if(!tour.InFlashback&&!tour.InWardenThrow&&!tour.HoldingMobile)SupportTorch();
             if(tour.LungTorchAim.HasValue)AimLungTorch(tour.LungTorchAim.Value);
             if(tour.LookingForFigure){

@@ -95,7 +95,49 @@ namespace Ponyeo {
             internal readonly WardPath path=new WardPath(.095f,.32f);
             internal float rest;
         }
-        readonly Hatchling[] brood=new Hatchling[6];
+        const int BroodSize=6;
+        readonly Hatchling[] brood=new Hatchling[BroodSize];
+        // One guard per egg on each of the two waves. Survivors stay in the fight.
+        internal readonly FluoroSpider[] guards=new FluoroSpider[BroodSize*2];
+        internal void ClearGuards(){
+            for(int i=0;i<guards.Length;i++){
+                if(guards[i]){
+                    guards[i].gameObject.SetActive(false);
+                    Destroy(guards[i].gameObject);
+                }
+                guards[i]=null;
+            }
+        }
+        void HatchGuards(int wave){
+            int first=wave*BroodSize;
+            for(int i=0;i<BroodSize;i++){
+                int slot=first+i;
+                var start=eggs[i].position;
+                var at=GuardPosition(start);
+                var go=Instantiate(model,at,Quaternion.LookRotation((Center-start).normalized),transform);
+                var guard=guards[slot]=go.AddComponent<FluoroSpider>();
+                guard.Bind(tour,i,(i+wave)%2==1);
+                guard.Land(guards);
+                Burst(at+Vector3.up*.32f,1.28f);
+            }
+        }
+        Vector3 GuardPosition(Vector3 egg){
+            var inward=Vector3.MoveTowards(egg,Center,.89f)-egg;
+            for(int i=0;i<16;i++){
+                int turn=(i%2==0?1:-1)*((i+1)/2);
+                var point=egg+Quaternion.Euler(0,turn*22.5f,0)*inward;
+                if(point.x<area.xMin+.4f||point.x>area.xMax-.4f||point.z<area.yMin+.4f||point.z>area.yMax-.4f||
+                    (point-tour.player.transform.position).sqrMagnitude<1.35f||!Free(point,.35f))continue;
+                bool crowded=false;
+                foreach(var other in guards){
+                    if(!other||other.Dead||(other.transform.position-point).sqrMagnitude>.81f)continue;
+                    crowded=true;
+                    break;
+                }
+                if(!crowded)return point;
+            }
+            return SafeLanding(egg,tour.player.transform.position);
+        }
         internal static SpiderNest Create(HospitalTour tour,Transform parent){
             var go=new GameObject("Orthopedics - brood");
             go.transform.SetParent(parent,false);
@@ -168,7 +210,8 @@ namespace Ponyeo {
             go.name="Spiderling "+index;
             return new Hatchling{root=go.transform,bones=go.GetComponent<SkinnedMeshRenderer>().bones,stride=index*1.93f};
         }
-        internal void Hatch(){
+        internal void Hatch(int wave){
+            HatchGuards(wave);
             for(int i=0;i<brood.Length;i++){
                 var young=brood[i]??=CreateYoung(i);
                 young.root.gameObject.SetActive(true);

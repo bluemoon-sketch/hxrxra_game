@@ -241,7 +241,18 @@ namespace Ponyeo {
                 text.fontStyle=FontStyle.Bold;
                 return key;
             }
-            public DrainPrompt(Camera camera,Material blood,Texture2D art,string left,string right){
+            public DrainPrompt(Camera camera,Material blood,Texture2D art,string left,string right):this(camera,blood){
+                font=GameFonts.Current;
+                row=new GameObject("Escape",typeof(RectTransform)).GetComponent<RectTransform>();
+                row.SetParent(root.transform,false);
+                row.localScale=Vector3.one*KeyScale;
+                float width=Mathf.Max(50,20+Mathf.Max(left.Length,right.Length)*15);
+                halfWidth=(width+4)*KeyScale;
+                keys[0]=Keycap(art,left,-(width*.5f+4),width);
+                keys[1]=Keycap(art,right,width*.5f+4,width);
+                root.SetActive(false);
+            }
+            public DrainPrompt(Camera camera,Material blood){
                 this.camera=camera;
                 root=new GameObject("Latch escape",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));
                 var canvas=root.GetComponent<Canvas>();
@@ -257,15 +268,6 @@ namespace Ponyeo {
                 splashes.rectTransform.anchorMin=Vector2.zero;
                 splashes.rectTransform.anchorMax=Vector2.one;
                 splashes.material=blood;
-                font=GameFonts.Current;
-                row=new GameObject("Escape",typeof(RectTransform)).GetComponent<RectTransform>();
-                row.SetParent(root.transform,false);
-                row.localScale=Vector3.one*KeyScale;
-                float width=Mathf.Max(50,20+Mathf.Max(left.Length,right.Length)*15);
-                halfWidth=(width+4)*KeyScale;
-                keys[0]=Keycap(art,left,-(width*.5f+4),width);
-                keys[1]=Keycap(art,right,width*.5f+4,width);
-                root.SetActive(false);
             }
             public void Update(Vector3 head,Vector3 monsterHead,float elapsed,int last,float age){
                 if(!root.activeSelf)root.SetActive(true);

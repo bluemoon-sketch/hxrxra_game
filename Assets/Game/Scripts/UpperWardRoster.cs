@@ -46,6 +46,7 @@ namespace Ponyeo {
                 return monster;
             }
             yield return null;
+            tour.PrepareOrthopedics(group.transform);
             var nest=SpiderNest.Create(tour,group.transform);
             var build=nest.Build();
             while(build.MoveNext())yield return null;

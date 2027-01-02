@@ -120,6 +120,8 @@ namespace Ponyeo {
             if(entry.Load){
                 knownLocks.UnionWith(progress.knownLocks);
                 releasedDoors.UnionWith(progress.releasedDoors);
+                // Older saves could unlock the damaged theatre reader with the endoscopy PIN.
+                releasedDoors.Remove(DoorId.Theatre);
             }else if(entry.Emergency)knownLocks.Add(DoorId.Reception);
         }
 
@@ -398,7 +400,7 @@ namespace Ponyeo {
                 return;
             }
             canClose=choice.Open;
-            if(use&&choice==orthoSouth&&!canClose&&pos.x>=choice.transform.position.x&&TrySilkAmbush())return;
+            if(use&&choice==OrthoExit&&!canClose&&pos.x>=choice.transform.position.x&&TrySilkAmbush())return;
             if(use)StartCoroutine(OpenDoor(choice));
         }
         IEnumerator TryHandle(ArrivalDialogue.Scene reaction){

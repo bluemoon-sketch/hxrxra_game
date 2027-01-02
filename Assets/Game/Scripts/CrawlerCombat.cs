@@ -223,11 +223,12 @@ namespace Ponyeo {
             crawlMotion.Sample(crawlAction,crawlTime,turnGait.lead,turnGait.plant);
             if(crawl==Crawl.Hold)PoseClinch();
             TraceClaws();
-            if(Time.deltaTime>0&&Time.time>=nextScrape&&crawlAction is ("Run" or "Rush" or "Ceiling" or "Backpedal")){
+            bool guarding=crawlAction=="GuardRetreat"&&crawlTime is >=.22f and <1.13f;
+            if(Time.deltaTime>0&&Time.time>=nextScrape&&(guarding||crawlAction is "Run" or "Rush" or "Ceiling" or "Backpedal")){
                 bool overhead=crawlAction=="Ceiling";
                 string key=stepSide++%2==0?"StepA":"StepB";
                 CrawlCue(key,overhead?.25f:.31f);
-                nextScrape=Time.time+(overhead?.20f:crawlAction=="Rush"?.135f:crawlAction=="Backpedal"?CrawlerMotion.RetreatCycle*.5f:.17f);
+                nextScrape=Time.time+(overhead?.20f:crawlAction=="Rush"?.135f:(guarding||crawlAction=="Backpedal")?CrawlerMotion.RetreatCycle*.5f:.17f);
             }
         }
         void DrawCrawlerFloor(ScriptableRenderContext context,Camera camera){

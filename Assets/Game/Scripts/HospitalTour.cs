@@ -70,6 +70,7 @@ namespace Ponyeo {
             doorAudio??=new DoorAudio();
         }
         void Start(){
+            UpdateWallClocks();
             settings=new HospitalSettings(values,Brightness);
             settings.Load();
             RefreshGameTitle();
@@ -222,6 +223,7 @@ namespace Ponyeo {
         void LateUpdate(){
             FlushProgress(force:false);
             UpdateChaseMusic();
+            player.TickPoison(BlockMonsters?0:Time.deltaTime);
             health.Track(player.hp);
             SuhyeonIdle();
             if(level==1&&corridorPatients!=null){
@@ -437,7 +439,19 @@ namespace Ponyeo {
             returningFromEnding=true;
             Restart(!clearedDemo&&saveStore.HasSave?EntryMode.Load:EntryMode.NewGame);
         }
+        int wallClockSecond=-1;
+        void UpdateWallClocks(){
+            // Share the same local second across floors, even during pauses and long loads.
+            var now=System.DateTime.Now;
+            int seconds=(now.Hour%12)*3600+now.Minute*60+now.Second;
+            if(seconds==wallClockSecond)return;
+            wallClockSecond=seconds;
+            Shader.SetGlobalVector("_HospitalClockTurns",
+                new Vector4(seconds/43200f,seconds%3600/3600f,now.Second/60f,0));
+        }
+
         void Update(){
+            UpdateWallClocks();
             if(suppressMouseSprint&&(Mouse.current?.rightButton.isPressed!=true||Mouse.current.rightButton.wasPressedThisFrame))
                 suppressMouseSprint=false;
             if(sketch!=null||matching!=null)return;
@@ -642,7 +656,7 @@ namespace Ponyeo {
         }
 
         void DrawGameplayHud(){
-            health.DrawPulse(player.hp,hud,sceneAssets);
+            health.DrawPulse(player,hud,sceneAssets);
             health.DrawPatientHealth(player,uiBounds,CurrentWardActors,filmLeft,filmRight,lungSpiders);
             DrawBossHealth();
             if(wardenKnockback)return;

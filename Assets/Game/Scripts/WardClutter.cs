@@ -4,7 +4,7 @@ namespace Ponyeo {
     internal static class WardProp {
         // Rodin models are bottom-centred in metres. Keep the FBX import transform intact.
         public static Transform Place(Transform parent, string name, Vector3 at, float yaw,
-                                 float scale, bool solid, Vector3 collisionScale) {
+                                 float scale, bool solid, Vector3 collisionScale, string finish=null) {
             var pivot = new GameObject(name).transform;
             pivot.SetParent(parent, false);
             pivot.localPosition = at;
@@ -13,7 +13,7 @@ namespace Ponyeo {
             var art = Object.Instantiate(Resources.Load<GameObject>("WardClutter/Models/" + name), pivot, false);
             var mesh = art.GetComponentInChildren<MeshRenderer>();
             mesh.gameObject.layer = 11;
-            mesh.sharedMaterial = Resources.Load<Material>("WardClutter/" + name);
+            mesh.sharedMaterial = Resources.Load<Material>("WardClutter/" + (finish??name));
             if (!solid) return pivot;
             var size = art.transform.localRotation * Vector3.Scale(mesh.localBounds.size, art.transform.localScale);
             var box = pivot.gameObject.AddComponent<BoxCollider>();

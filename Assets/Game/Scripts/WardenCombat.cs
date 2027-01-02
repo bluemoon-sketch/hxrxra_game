@@ -12,6 +12,7 @@ namespace Ponyeo {
         const float FeintLoad=.42f,FeintTurn=.87f,FeintEnd=1.44f,Retreat=1.9f;
         static readonly float SwipeCos=Mathf.Cos(75*Mathf.Deg2Rad);
         bool lastChargeWasFeint;
+        bool wardenConnected;
         Vector3 strikeOrigin,strikeForward;
         Material warning;
         Texture2D clearance;
@@ -39,6 +40,7 @@ namespace Ponyeo {
             if(feint&&Physics.SphereCast(strikeOrigin+Vector3.up*.8f,body.radius,-strikeForward,out _, .6f,1,QueryTriggerInteraction.Ignore))
                 feint=false;
             pattern=circle?Pattern.Circle:feint?Pattern.Feint:Pattern.Lane;
+            wardenConnected=false;
             path.Reset();
             BindUpperBody();
             Play("Idle",.08f);
@@ -53,6 +55,7 @@ namespace Ponyeo {
             if(!Pursuing||tour.BlockMonsters||tour.Hidden||delta.sqrMagnitude>SwipeReach*SwipeReach||!Clear(target,.73f))return false;
             lastHeavy=lastPattern;
             pattern=Random.value<.5f?Pattern.Swipe:Pattern.Grab;
+            wardenConnected=false;
             attackTime=0;
             strikeOrigin=transform.position;
             strikeForward=delta.sqrMagnitude>.001f?delta.normalized:transform.forward;
@@ -115,6 +118,7 @@ namespace Ponyeo {
                     if(before<FirstSwipe-.14f&&attackTime>=FirstSwipe-.14f)
                         tour.cues.PlayOneShot(Resources.Load<AudioClip>("Foley/HeavyAirB"),.8f);
                     if(before<FirstSwipe&&attackTime>=FirstSwipe&&!tour.player.Dodging&&InsideWarning(tour.player.transform.position)){
+                        wardenConnected=true;
                         if(tour.InSequence)tour.player.WardDamage(contactSound,25f);
                         else tour.StartCoroutine(tour.WardenThrow(this,WardenThrowKind.Grab));
                     }else if(attackTime>=.9f)CatchBreath();
@@ -158,6 +162,7 @@ namespace Ponyeo {
             }
             if(attackTime+.00001f<end)return;
             bool hit=!tour.player.Dodging&&InsideWarning(tour.player.transform.position);
+            wardenConnected=hit;
             var direction=WindingSweep?Flat(tour.player.transform.position-strikeOrigin).normalized:strikeForward;
             if(WindingSweep)StartFracture();
             else lastChargeWasFeint=feint;
@@ -172,11 +177,14 @@ namespace Ponyeo {
         void SwipeAt(float at,float before,string sound){
             if(before<at-.14f&&attackTime>=at-.14f)tour.cues.PlayOneShot(Resources.Load<AudioClip>(sound),.76f);
             if(before>=at||attackTime<at||!InsideWarning(tour.player.transform.position))return;
+            if(!tour.player.Dodging)wardenConnected=true;
             tour.player.WardDamage(contactSound,100f/6);
-            tour.player.WardRecoil(strikeOrigin,.17f);
+            if(at==SecondSwipe)tour.player.BossPush(this,1.85f,.46f);
+            else tour.player.WardRecoil(strikeOrigin,.17f);
         }
 
         void CatchBreath(){
+            recoveryTake=(recoveryTake+1)%3;
             lastPattern=pattern;
             pattern=Pattern.Exhausted;
             attackTime=0;
@@ -217,8 +225,36 @@ namespace Ponyeo {
 
         // Continue from contact on the first frame after the warning disappears.
         void PoseExhausted(float elapsed){
-            if(lastPattern is Pattern.Swipe or Pattern.Grab)elapsed=Mathf.Lerp(.61f,Exhaustion,elapsed/Exhaustion);
-            PoseWardenStrike(lastPattern==Pattern.Circle,Windup+elapsed);
+            bool close=lastPattern is Pattern.Swipe or Pattern.Grab;
+            PoseWardenStrike(lastPattern==Pattern.Circle,Windup+(close?Mathf.Lerp(.61f,Exhaustion,elapsed/Exhaustion):elapsed));
+        }
+        void WardenBalance(float elapsed,bool slam){
+            bool close=lastPattern is Pattern.Swipe or Pattern.Grab;
+            float E(float a,float b)=>BiteRamp(elapsed,a,b);
+            float lead=recoveryTake==1?-1:1;
+            float release=1-E(2.31f,Exhaustion);
+            // Catch the unspent momentum on one foot. Never move the controller
+            // or the attack origin after a miss.
+            if(!slam&&wardenThighs!=null){
+                var thigh=wardenThighs[lead>0?0:1];
+                var knee=thigh.GetChild(0);
+                var foot=knee.GetChild(0);
+                float step=E(.08f,.48f),reset=E(1.76f,2.33f);
+                float force=wardenConnected?.42f:close?.79f:1;
+                var goal=transform.InverseTransformPoint(foot.position)+force*new Vector3(
+                    lead*.18f*(step-reset),.17f*Mathf.Sin(Mathf.PI*(step-reset)),.36f*(step-reset));
+                new HororaTumble.Limb(thigh,knee,foot).Reach(transform,goal,
+                    new Vector3(lead*.18f,0,1),E(.02f,.18f)*(1-E(2.23f,2.45f)),true);
+            }
+            float delay=recoveryTake==2?.16f:0;
+            float lift=E((slam?.71f:.39f)+delay,1.31f+delay)*release;
+            float brace=E(.06f,.42f)*(1-E(.43f,1.33f))*(wardenConnected?.58f:1);
+            float stare=LookBackYaw();
+            float tilt=lead*(slam?5:11)*brace;
+            float stand=E(1.29f+delay,2.45f)*release;
+            chestJoint.localRotation*=Quaternion.Euler(8*brace-18*stand,
+                stare*.29f*stand+(close?tilt:0),tilt);
+            headJoint.localRotation*=Quaternion.Euler(-29*lift+14*stand,stare*(lift-.29f*stand),-tilt*.66f);
         }
 
         void PoseWardenStrike(bool circle,float t,bool gather=false){
@@ -295,15 +331,21 @@ namespace Ponyeo {
                 Quaternion.Euler(Mathf.Lerp(pitch,56-5*breath,rest),0,Mathf.Lerp(roll,3+2*lag,rest)),weight);
             headJoint.localRotation=Quaternion.Slerp(headJoint.localRotation,
                 Quaternion.Euler(Mathf.Lerp(nod,-13-8*lag,rest),0,-6*rest),weight);
+            if(pattern==Pattern.Exhausted)WardenBalance(attackTime,circle);
             for(int i=0;i<2;i++){
                 float sign=i==0?1:-1;
-                var wrist=Vector3.Lerp(hand,new Vector3(.72f,.75f+.045f*(lag+sign),.65f+.08f*sign),rest);
-                if(circle)wrist.y+=.075f*Mathf.Sin(rest*Mathf.PI); // Lift before uncurling off the tiles.
+                float peel=rest;
+                if(circle&&pattern==Pattern.Exhausted){
+                    float delay=(i==(recoveryTake==1?0:1)?.14f:.43f)+(wardenConnected?0:.09f)+(recoveryTake==2?.12f:0);
+                    peel=Ease(Windup+delay,Windup+delay+.63f);
+                }
+                var wrist=Vector3.Lerp(hand,new Vector3(.72f,.75f+.045f*(lag+sign),.65f+.08f*sign),peel);
+                if(circle)wrist.y+=.145f*Mathf.Sin(peel*Mathf.PI);
                 var target=transform.TransformPoint(sign*wrist.x,wrist.y,wrist.z);
                 // Grip targets the palm 11 cm beyond the wrist.
                 Grip(i,target+(target-shoulders[i].position).normalized*.11f,weight);
                 wrists[i].rotation=Quaternion.Slerp(wrists[i].rotation,
-                    transform.rotation*Quaternion.Euler(Mathf.Lerp(handPitch,-18+6*lag,rest),sign*handYaw,0),weight);
+                    transform.rotation*Quaternion.Euler(Mathf.Lerp(handPitch,-18+6*lag,peel),sign*handYaw,0),weight);
             }
         }
 

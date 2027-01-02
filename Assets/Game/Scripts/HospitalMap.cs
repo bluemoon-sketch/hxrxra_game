@@ -614,7 +614,9 @@ namespace Ponyeo {
                     return;
                 }
                 foreach(var entry in clinicLocks){
-                    if((entry.Key==scopeOne||entry.Key==dressingNorth||entry.Key==treatmentDoor)&&entry.Key.Braced){
+                    if(entry.Value==DoorId.Theatre){
+                        DoorMark(entry.Key,MapInk.Cross);
+                    }else if((entry.Key==scopeOne||entry.Key==dressingNorth||entry.Key==treatmentDoor)&&entry.Key.Braced){
                         if(entry.Key!=scopeOne||!BlinkScopeCross)DoorMark(entry.Key,MapInk.Cross);
                     }else if(knownLocks.Contains(entry.Value)||chains.TryGetValue(entry.Key,out var chain)&&knownLocks.Contains(chain.id))DoorMark(entry.Key,MapInk.Padlock);
                 }
@@ -819,7 +821,7 @@ namespace Ponyeo {
                 Place(level==0?"↑ 2층":level==2?"↓ 2층  ↑ 4층":"↓ 3층",PlanPoint(1,40),teal,116);
                 if(level==0)Print("정문",new Vector2(564,1301),29,rust);
             }
-            if(orthoMap||dressingLine>=0)DrawDressingRoute(start,scale);
+            if(orthoCaption||dressingLine>=0)DrawDressingRoute(start,scale);
             DrawMapNotes(start,scale,here);
             if(!outside){
                 var look=floors[level].transform.InverseTransformDirection(player.view.transform.forward);
@@ -833,7 +835,7 @@ namespace Ponyeo {
             if(matching!=null)DrawNumberMatch();
             else if(sketch==null){
                 if(!MapEventActive)DrawLocationLegend(mapCloseButton,outside);
-                if(orthoMap){
+                if(orthoCaption){
                     opening.DrawMapCaption(this,"으음... 여기서 나가면 곧바로 엘리베이터야.",ArrivalDialogue.Serious,false);
                 }else if(dressingLine>=0&&DressingLineTime>=0){
                     var line=dressingLines[dressingLine];

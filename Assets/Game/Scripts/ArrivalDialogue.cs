@@ -24,7 +24,8 @@ namespace Ponyeo {
             LungKnocks, LungVictory, ClearIVHall, LungFlirt, LungDrips, LungThreat, BloodSample, TrialPlot,
             TrialVow, TrialBang, TreatmentSealed, FigureTorchHint, FigureTorchReminder, PlanRoute,
             ClearDressing, LeaveDressing, DressingStartle,
-            OrthoArrival, OrthoHurry, SilkProtest, SuhyeonFlyer, SuhyeonCry, SuhyeonRage, SuhyeonResolve, SilkDuel, LandingReply }
+            OrthoArrival, OrthoHurry, SilkProtest, SuhyeonFlyer, SuhyeonCry, SuhyeonRage, SuhyeonResolve, SilkDuel, LandingReply, SuhyeonTalk,
+            BrokenTheatrePad }
         // 한 감정으로 이어지는 독백은 표정을 한 번만 정한다.
         static (string speaker,string text,int face)[] HororaLines(int face,params string[] texts)
             =>System.Array.ConvertAll(texts,text=>(Hero,text,face));
@@ -323,6 +324,12 @@ namespace Ponyeo {
             (Hero,"절단기로 절단을 내볼까?",Smile),
             (Hero,"절단기가 나설 차례야!",Smile)
         };
+        static readonly string[] suhyeonReplies={
+            "고마워요, 응원할게요!",
+            "여기서 기다릴게요.\n꼭 무사히 돌아오셔야 해요.",
+            "가족들은 잘 지낼까..."
+        };
+        int lastSuhyeonReply=-1;
         int lastLockedLine=-1,lastMochiLine=-1,lastPryLine=-1,lastChainLine=-1;
         static int PickLine(int count,int previous){
             int pick=Random.Range(0,count-(previous>=0?1:0));
@@ -371,6 +378,7 @@ namespace Ponyeo {
             if(scene==Scene.PryBoards)lastPryLine=PickLine(pryLines.Length,lastPryLine);
             if(scene==Scene.InspectChain)lastChainLine=PickLine(chainLines.Length,lastChainLine);
             if(scene==Scene.LockedDoor)lastLockedLine=PickLine(lockedDoor.Length,lastLockedLine);
+            if(scene==Scene.SuhyeonTalk)lastSuhyeonReply=(lastSuhyeonReply+1)%suhyeonReplies.Length;
             if(scene==Scene.PetMochi)lastMochiLine=PickLine(mochiLines.Length,lastMochiLine);
             hero=player;began=Time.unscaledTime;
             // Dialogue freezes the gameplay camera, including any previous wall fade.
@@ -447,7 +455,7 @@ namespace Ponyeo {
             Scene.FigureTorchHint=>3,
             Scene.FigureTorchReminder=>1,
             Scene.ClearDressing or Scene.LeaveDressing or Scene.DressingStartle=>1,
-            Scene.OrthoArrival or Scene.SilkProtest=>1,
+            Scene.OrthoArrival or Scene.SilkProtest or Scene.SuhyeonTalk=>1,
             Scene.OrthoHurry or Scene.SuhyeonFlyer or Scene.SuhyeonCry or Scene.SuhyeonRage or Scene.SuhyeonResolve=>2,
             Scene.SilkDuel=>3,
             Scene.MedicineFigures or Scene.TraitorHint or Scene.TraitorRooms or Scene.ScapegoatHint or Scene.ScapegoatRooms=>1,
@@ -499,7 +507,7 @@ namespace Ponyeo {
             Scene.LabRetry=>labRetry.Length,
             Scene.InspectBoards or Scene.PryBoards or Scene.InspectChain=>1,
             Scene.ClinicBlocked or Scene.ClinicRetry or Scene.PatientReaction=>1,
-            Scene.TurnBack or Scene.BrokenHandle or Scene.LockedDoor=>1,Scene.Ring=>ring.Length,Scene.Call=>call.Length,
+            Scene.TurnBack or Scene.BrokenHandle or Scene.BrokenTheatrePad or Scene.LockedDoor=>1,Scene.Ring=>ring.Length,Scene.Call=>call.Length,
             Scene.CallContinued=>callContinued.Length,
             Scene.Barricade=>barricade.Length,Scene.MapPickup=>mapPickup.Length,Scene.MensRoomFirst=>mensRoomFirst.Length,
             Scene.MensRoomAfterWomens=>1,_=>lines.Length
@@ -518,10 +526,11 @@ namespace Ponyeo {
         }
         void Display(){
             var (name,text,cell)=Current switch{
-                Scene.OrthoArrival=>(Hero,"대체 어디까지 쫓아오려는 거야, 저 의사 양반은!",Angry),
+                Scene.OrthoArrival=>(Hero,"어디 까지 쫓아오는 거야, 이 의사 양반은!",Angry),
                 Scene.OrthoHurry when Line==0=>(Hero,"미친 사이코들이 언제 포녀를 상대로 무슨 짓을 할지 몰라.",Worried),
                 Scene.OrthoHurry=>(Hero,"일분일초가 급하니... 더 이상 시간 낭비하면 안 되겠네.\n빨리 가자!",Serious),
                 Scene.SilkProtest=>(Hero,"당신, 정말!! 끝까지 이럴 거야?",Angry),
+                Scene.SuhyeonTalk=>("김수현",suhyeonReplies[lastSuhyeonReply],Curious),
                 Scene.SuhyeonFlyer when Line==0=>(Hero,"벌괴녀, 당신! 실종자 전단에서 봤어.",Serious),
                 Scene.SuhyeonFlyer=>(Hero,"김수현이지? 가족이 애타게 찾고 있는 것 같던데!",Worried),
                 Scene.SuhyeonCry when Line==0=>(SpiderWoman,"오, 오빠....",SpiderPain),
@@ -649,6 +658,7 @@ namespace Ponyeo {
                 Scene.MensRoomFirst=>mensRoomFirst[Line],
                 Scene.MensRoomAfterWomens=>(Hero,"으, 냄새... 남자들이란.",Contempt),
                 Scene.BrokenHandle=>(Hero,"손잡이가 완전히 망가졌나 봐. 열리지 않아.",Serious),
+                Scene.BrokenTheatrePad=>(Hero,"완전히 고장나서 작동하지 않아.",Serious),
                 Scene.ClinicBlocked=>(Hero,"끙... 뭔가 막고 있는 것 같아.",Serious),
                 Scene.ClinicRetry=>(Hero,"막혀 있어서 열리지 않아.",Serious),
                 Scene.PatientReaction=>(Hero,"뭐야, 저 사람... 미쳤나 봐...!!",Serious),

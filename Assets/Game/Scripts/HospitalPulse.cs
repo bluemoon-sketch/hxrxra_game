@@ -32,14 +32,17 @@ namespace Ponyeo {
         static readonly int inkId=Shader.PropertyToID("_Ink");
         static readonly int bloomId=Shader.PropertyToID("_Bloom");
 
-        void DrawLowHealth(float hp,Rect uiBounds,HospitalSceneAssets sceneAssets){
-            if(lowHealthStrength<=0||hp<=0)return;
+        static readonly int toxinId=Shader.PropertyToID("_Toxin");
+        void DrawVitals(HororaPlayer player,Rect uiBounds,HospitalSceneAssets sceneAssets){
+            float poison=player.PoisonStrength;
+            if((lowHealthStrength<=0&&poison<=0)||player.hp<=0)return;
             if(!lowHealthInk)lowHealthInk=sceneAssets.Own(new Material(Resources.Load<Shader>("HospitalLowHealth")));
             // The ECG spike crosses the tip at phase zero. Follow it with a softer second beat.
             float first=Mathf.Min(pulsePhase,1-pulsePhase);
             float second=pulsePhase-.195f;
             float beat=Mathf.Exp(-65*first*first)+.36f*Mathf.Exp(-100*second*second);
             lowHealthInk.SetVector(bloomId,new Vector4(lowHealthStrength,beat,Time.time,uiBounds.width/uiBounds.height));
+            lowHealthInk.SetVector(toxinId,new Vector4(poison,player.PoisonPulse,0,0));
             Graphics.DrawTexture(uiBounds,Texture2D.whiteTexture,lowHealthInk);
         }
 
@@ -55,6 +58,7 @@ namespace Ponyeo {
             if(swarm!=null)foreach(var spider in swarm)SpiderBar(spider);
             if(actors==null)return;
             foreach(var patient in actors){
+                if(patient&&patient.nest)foreach(var guard in patient.nest.guards)SpiderBar(guard);
                 if(!patient||!patient.HasPatientHealthBar)continue;
                 DrawHealthBar(player,uiBounds,patient.transform.position,patient.PatientHealthAnchor,patient.HP,patient.maxHP,patient.HealthDivisions);
             }
@@ -91,8 +95,10 @@ namespace Ponyeo {
             for(int j=1;j<divisions;j++)HospitalHud.Fill(new Rect(x+96f*j/divisions,y,1,6),new Color(0,0,0,.65f));
         }
 
-        internal void DrawPulse(float hp,HospitalHud hud,HospitalSceneAssets sceneAssets){
+        internal void DrawPulse(HororaPlayer player,HospitalHud hud,HospitalSceneAssets sceneAssets){
             if(Event.current.type!=EventType.Repaint)return;
+            float hp=player.hp;
+            DrawVitals(player,hud.Bounds,sceneAssets);
             float opacity=PulseOpacity(hp);
             if(opacity<=0)return;
             if(!pulseInk)pulseInk=sceneAssets.Own(new Material(Resources.Load<Shader>("HospitalPulse")));
@@ -101,7 +107,6 @@ namespace Ponyeo {
             float bpm=hp>60?72:hp>criticalHp?96:126;
             // Integrate the change of tempo so a hit doesn't reset the trace.
             pulsePhase=Mathf.Repeat(pulsePhase+Time.deltaTime*bpm/60f,1f);
-            DrawLowHealth(hp,uiBounds,sceneAssets);
             Color tint=hp>60?new Color32(96,242,190,255):
                 hp>criticalHp?new Color32(255,180,64,255):new Color32(255,64,76,255);
             float healing=Mathf.Clamp01((Time.time-healedAt)/.95f);

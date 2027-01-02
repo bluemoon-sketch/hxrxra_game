@@ -193,16 +193,33 @@ namespace Ponyeo {
                     yield return null;
                 }
                 if(!contact||!hunter||!hunter.isActiveAndEnabled)yield break;
-                var path=player.ThrowPath(hunter.transform.forward);
+                yield return ThrowAfterBite(hunter,fill,side,face,hunter.PoseThrow,false);
+            }finally{
+                Destroy(fill.gameObject);
+                if(hunter)hunter.ReleasePlayer(contact);
+                player.ShowEquipment(true);
+                player.flashlight.enabled=player.lightOn;
+                InSequence=false;
+                player.Animate("Idle",.1f);
+                player.PlaceCamera(1);
+            }
+        }
+
+        IEnumerator ThrowAfterBite(WardMonster hunter,Light fill,Vector3 side,Quaternion face,
+            System.Action<float> onFrame,bool holdingTool){
+            try{
+                var victim=player.transform;
+                var view=player.view.transform;
+                var path=player.ThrowPath(hunter.nest?face*Vector3.back:hunter.transform.forward);
                 var thrownFacing=path.sqrMagnitude>.001f?Quaternion.LookRotation(-path):face;
                 var throwSide=ThrowCamera(victim.position,path,thrownFacing,side);
                 player.Animate("Idle",.06f);
-                tumble=new HororaTumble(player,true);
+                tumble=new HororaTumble(player,true,holdingTool);
                 float previous=0;
                 bool landed=false;
                 for(float t=0;t<2.18f;t+=Time.deltaTime){
                     if(!hunter||!hunter.isActiveAndEnabled)break;
-                    hunter.PoseThrow(t);
+                    onFrame(t);
                     float travel=Mathf.Clamp01(t/.59f);
                     float fraction=travel*(1.32f-.32f*travel);
                     if(previous<1)player.SlideAfterThrow(path*(fraction-previous));
@@ -215,7 +232,7 @@ namespace Ponyeo {
                     }
                     float jolt=landed?Mathf.Sin((t-.44f)*74)*Mathf.Exp(-10*(t-.44f)):0;
                     float low=Mathf.SmoothStep(0,1,t/.47f)*(1-Mathf.SmoothStep(0,1,(t-1.23f)/.8f));
-                    focus=victim.position+Vector3.up*(1.05f-.59f*low);
+                    var focus=victim.position+Vector3.up*(1.05f-.59f*low);
                     var armVector=(throwSide+Vector3.up*.41f).normalized*(2.34f-.24f*low);
                     float distance=armVector.magnitude;
                     if(Physics.SphereCast(focus,.15f,armVector.normalized,out var wall,distance,1,QueryTriggerInteraction.Ignore))
@@ -228,13 +245,6 @@ namespace Ponyeo {
                 }
             }finally{
                 tumble=null;
-                Destroy(fill.gameObject);
-                if(hunter)hunter.ReleasePlayer(contact);
-                player.ShowEquipment(true);
-                player.flashlight.enabled=player.lightOn;
-                InSequence=false;
-                player.Animate("Idle",.1f);
-                player.PlaceCamera(1);
             }
         }
     }

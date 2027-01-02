@@ -110,6 +110,7 @@ namespace Ponyeo {
             if(tileDust)Destroy(tileDust);
             tileDust=null;tileTime=stepTime=-10;stepCount=0;
         }
+        static readonly Vector3 SawBladeTip=new(.162f,-.68f,.078f);
         void DrawSurgeonFX(){
             previousHit?.DrawBurst();
             cutHit?.DrawBurst();
@@ -158,8 +159,13 @@ namespace Ponyeo {
             // Quick chains blend from the previous tool with the saw still hanging low.
             // Skip that lift so the afterimage starts at the crest of the downswing.
             float sawStart=surgeonChain!=null&&!Hunting?.388f:.305f;
-            var blade=new Vector3(.162f,-.68f,.078f);
-            if(ChoreographedSaw){
+            var blade=SawBladeTip;
+            if(spotlight){
+                float t=attackTime-Touchdown;
+                var axis=sawHand.TransformVector(blade);
+                sawFX.Trail(sawHand.position+axis,-axis.normalized*.64f,t>-.21f&&t<.055f,1.1f,
+                    Mathf.Clamp01(1-Mathf.Abs(t+.17f)/.06f));
+            }else if(ChoreographedSaw){
                 float t=attackTime-CutAt(Hunting&&attackTime<CutAt(3)+.24f?3:surgeonChain.Length-1);
                 var axis=sawHand.TransformVector(blade);
                 sawFX.Trail(sawHand.position+axis,-axis.normalized*.61f,t>-.15f&&t<.17f,1.03f,

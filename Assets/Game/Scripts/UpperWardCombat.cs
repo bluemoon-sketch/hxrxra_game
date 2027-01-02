@@ -157,7 +157,7 @@ namespace Ponyeo {
                     return;
                 }
                 if(upperKind==UpperKind.Spider){
-                    if(BroodDue)BeginBroodRecoil();
+                    if(BroodDue)BeginBroodRegroup();
                     else if(nest&&spiderStage==SpiderStage.Ground)SpiderPressure();
                     return;
                 }
@@ -230,7 +230,8 @@ namespace Ponyeo {
             breakoutDistance=0;
             surgeonChain=null;
             strike=move;
-            attacking=true;contact=false;attackTime=0;
+            if(nest)spiderHitAt=-10;
+            attacking=true;contact=landedStrike=false;attackTime=0;
             leapDistance=Mathf.Clamp(distance-.94f,0,2.65f);
             backing=false;
             if(move.clip=="AttackHammer"){
@@ -291,6 +292,10 @@ namespace Ponyeo {
                 float length=clips[strike.clip].length;
                 float previous=attackTime;
                 float before=previous/length;
+                if(nest&&previous<length*strike.start){
+                    dt=SpiderWindup(previous,length*strike.start,dt);
+                    clips[Motion].time=previous+dt;
+                }
                 attackTime+=dt;
                 if(strike.clip=="AttackRetch"&&previous<length*strike.start+WardBile.Duration&&delta.sqrMagnitude>.001f){
                     // Follow sideways movement with a short lag. A sudden dodge can outrun the turn.
@@ -322,6 +327,8 @@ namespace Ponyeo {
                     attacking=false;
                     cooldown=strike.damage>=20?.92f:.57f;
                     if(upperKind==UpperKind.Surgeon)cooldown*=.8f;
+                    if(upperKind==UpperKind.Spider)cooldown*=.84f;
+                    if(nest||upperKind==UpperKind.Surgeon)StartReturn(StrikeReturn,landedStrike);
                     Play("Idle");
                 }
                 return;
@@ -393,9 +400,13 @@ namespace Ponyeo {
                 contact=p.IVShove(transform.position,contactSound,strike.damage);
                 if(contact)backDirection=-d.normalized;
             }else if(p.UpperImpact(this,contactSound,strike.damage)){
+                landedStrike=true;
                 if(upperKind is UpperKind.Oxygen or UpperKind.Cast)PatientImpactFX(target);
                 else if(upperKind==UpperKind.Surgeon)SurgeonHitFX(target);
-                else if(nest)SpiderImpact(1,strike.clip=="AttackPounce",false);
+                else if(nest){
+                    spiderHitAt=attackTime;
+                    SpiderImpact(1,strike.clip is "AttackPounce" or "AttackPin",false);
+                }
             }
         }
     }
@@ -405,31 +416,47 @@ namespace Ponyeo {
         internal bool UpperImpact(WardMonster attacker,AudioClip sound,float damage){
             if(Dodging||Time.time<staggerUntil||tour.BlockMonsters||tour.Hidden||hp<=0)return false;
             WardDamage(sound,damage);
-            WardRecoil(attacker.transform.position,damage>=20?.55f:.38f);
+            float stun=damage>=20?.55f:.38f;
+            if(attacker.UpperBoss&&hp>0)BossPush(attacker,damage>=20?1.75f:1.05f,stun);
+            else WardRecoil(attacker.transform.position,stun);
             return true;
         }
         const float ShoveDuration=.48f;
-        float shoveTime,shoveDistance;
+        float shoveTime,shoveDistance,shoveDuration;
+        HororaTumble pushRig;
+        bool bossShove;
+        void PoseBossPush(){
+            if(!bossShove||shoveTime<=0||!visual||hp<=0||tour.InSequence||Time.deltaTime<=0)return;
+            pushRig??=new HororaTumble(this);
+            pushRig.CatchPush(1-shoveTime/shoveDuration,recoil);
+        }
+        internal void BossPush(WardMonster attacker,float distance,float duration){
+            if(Dodging||hp<=0||ultimate||tour.InSequence)return;
+            ShoveBack(attacker.transform.position,distance,duration);
+            bossShove=true;
+            if(recoil.sqrMagnitude<.001f)recoil=attacker.transform.forward;
+        }
         internal bool IVShove(Vector3 source,AudioClip sound,float damage){
             if(Dodging||Time.time<staggerUntil||tour.BlockMonsters||tour.Hidden||hp<=0)return false;
             WardDamage(sound,damage);
             ShoveBack(source);
             return true;
         }
-        internal void ShoveBack(Vector3 source,float distance=2){
+        internal void ShoveBack(Vector3 source,float distance=2,float duration=ShoveDuration){
             if(!ultimate&&!tour.InSequence){
-                WardRecoil(source,ShoveDuration);
-                shoveTime=ShoveDuration;
+                WardRecoil(source,duration);
+                shoveDuration=shoveTime=duration;
                 shoveDistance=distance;
-                movement=Vector3.zero;
+                movement=movementSmooth=Vector3.zero;
             }
         }
         // Integrate the ease-out and a low airborne arc through the normal collision controller.
         Vector3 ShoveStep(float dt){
-            float a=shoveTime/ShoveDuration;
+            float a=shoveTime/shoveDuration;
             shoveTime=Mathf.Max(0,shoveTime-dt);
-            float b=shoveTime/ShoveDuration;
-            return recoil*(shoveDistance*(a*a-b*b))+Vector3.up*(.86f*(b*(1-b)-a*(1-a)));
+            float b=shoveTime/shoveDuration;
+            float arc=.86f*Mathf.Min(1,shoveDuration/ShoveDuration);
+            return recoil*(shoveDistance*(a*a-b*b))+Vector3.up*(arc*(b*(1-b)-a*(1-a)));
         }
     }
 }

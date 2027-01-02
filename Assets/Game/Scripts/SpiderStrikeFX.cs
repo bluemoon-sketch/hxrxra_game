@@ -17,17 +17,43 @@ namespace Ponyeo {
             var eye=player.view?(player.view.transform.position-point).normalized:-transform.forward;
             point+=eye*.245f+transform.right*(side*.105f);
             nest.ClawImpact(point,eye,side,heavy);
-            if(rapid||heavy){
-                var click=spiderClicks[rapid?spiderBeat%3:2];
-                if(click)tour.cues.PlayOneShot(click,heavy?.39f:.24f);
-                if(!tour.InSequence)player.SpiderKick(side,heavy,rapid);
-            }
+            var click=spiderClicks[rapid?spiderBeat%3:2];
+            if(click)tour.cues.PlayOneShot(click,heavy?.56f:rapid?.35f:.28f);
+            if(heavy&&spiderClamp)tour.cues.PlayOneShot(spiderClamp,.35f);
+            if(!tour.InSequence)player.SpiderKick(side,heavy,rapid);
         }
     }
 
     public partial class HororaPlayer {
+        Transform clawChest,clawHead;
+        float clawTime=-10,clawDirection,clawDuration,clawWeight;
         internal void SpiderKick(float side,bool heavy,bool rapid){
-            KickHitCamera(heavy?(rapid?25:34):13,side);
+            KickHitCamera(heavy?34:rapid?19:22,side);
+            if(!visual||ultimate||hp<=0)return;
+            if(!clawChest){
+                var bones=visual.GetComponentsInChildren<Transform>();
+                clawChest=System.Array.Find(bones,b=>b.name=="Chest");
+                clawHead=System.Array.Find(bones,b=>b.name=="Head");
+            }
+            clawTime=Time.time;
+            clawDirection=side;
+            clawDuration=heavy?.34f:rapid?.19f:.24f;
+            clawWeight=heavy?1:rapid?.57f:.72f;
+        }
+        // Let the ribs take the impact before the head follows. Never move the player capsule.
+        internal void PoseClawRecoil(){
+            float age=Time.time-clawTime;
+            if(age>=clawDuration||!clawChest||!clawHead||tour.InSequence||ultimate||hp<=0||hitDuration<=0)return;
+            float u=age/clawDuration;
+            float Ease(float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,u));
+            float snap=clawWeight*Ease(-.07f,.17f)*(1-Ease(.17f,.66f));
+            float settle=clawWeight*Ease(.29f,.63f)*(1-Ease(.63f,1));
+            float follow=clawWeight*Ease(.045f,.29f)*(1-Ease(.29f,.89f));
+            clawChest.rotation=Quaternion.AngleAxis(10*settle-15*snap,transform.right)
+                *Quaternion.AngleAxis(clawDirection*(17*snap-8*settle),transform.up)
+                *Quaternion.AngleAxis(clawDirection*9*snap,transform.forward)*clawChest.rotation;
+            clawHead.rotation=Quaternion.AngleAxis(9*snap-14*follow+6*settle,transform.right)
+                *Quaternion.AngleAxis(clawDirection*(16*follow-9*snap),transform.up)*clawHead.rotation;
         }
     }
 
@@ -87,7 +113,7 @@ namespace Ponyeo {
             var right=Vector3.Cross(Vector3.up,eye).normalized;
             cutAxis=(right*side+Vector3.up*.78f).normalized;
             cutAcross=Vector3.Cross(eye,cutAxis).normalized;
-            Burst(point,heavy?1.17f:.72f,true);
+            Burst(point,heavy?1.48f:.92f,true);
         }
         void ClearSpiderStrikes(){
             cutStart=-10;
@@ -100,13 +126,19 @@ namespace Ponyeo {
         void DrawSpiderStrikes(){
             float cut=(Time.time-cutStart)/(finisher?.21f:.145f);
             if(cut<1){
-                float size=finisher?1.35f:1;
+                float size=finisher?1.55f:1.08f;
                 float fade=(1-cut)*(1-cut);
                 var streak=cutAxis*(size*(.35f+cut*.24f));
                 var hot=new Color(2.4f,1.5f,1.16f,1-cut);
                 var glow=new Color(1.48f,.055f,.035f,.88f*fade);
                 var cross=cutAcross*(size*.15f*fade);
                 spray.Line(wound-cross,wound+cross,.15f*size*fade,glow);
+                if(finisher){
+                    float flash=Clamp01(1-cut*2.5f);
+                    var snap=cutAcross*(.34f+.41f*cut);
+                    spray.Taper(wound,wound+snap,.073f*flash,0,hot);
+                    spray.Taper(wound,wound-snap*.72f,.055f*flash,0,hot);
+                }
                 for(int sign=-1;sign<=1;sign+=2){
                     var tip=wound+sign*streak+cutAcross*(.065f*size);
                     var mid=Vector3.Lerp(wound,tip,.48f)-cutAcross*(.042f*size);

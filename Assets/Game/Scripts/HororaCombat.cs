@@ -23,6 +23,8 @@ namespace Ponyeo {
         bool buffered,impactDue;
         float started;
         float staggerUntil;
+        WardMonster chainAttacker;
+        int nextLinkedHit;
         Vector3 recoil;
 
         public void WardImpact(Vector3 source,AudioClip impact){
@@ -62,7 +64,7 @@ namespace Ponyeo {
         static readonly string[] arcs={"ArcIn","ArcOut","ArcDown"};
         public void Equip(int slot){
             if(TurningBack||!tour||tour.BlockInput||slot<0||slot>2)return;
-            if(slot!=0&&(Busy||tour.EatingCheese))return;
+            if(slot!=0&&(Busy||tour.EatingCheese||tour.FightingSpider))return;
             ToggleEquipment(slot);
         }
         // Only the bedroom lets the player pick up and put away the flashlight.
@@ -100,6 +102,9 @@ namespace Ponyeo {
             EndUltimate();
 #endif
             staggerUntil=shoveTime=0;
+            bossShove=false;
+            chainAttacker=null;
+            nextLinkedHit=0;
             buffered=impactDue=false;Combo=0;
             if(streak){streak.emitting=false;streak.Clear();}
             if(flash)flash.enabled=false;

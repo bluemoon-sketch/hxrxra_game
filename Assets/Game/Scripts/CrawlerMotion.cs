@@ -73,6 +73,24 @@ namespace Ponyeo {
             if(clips){clips.Stop();clips.enabled=false;}
         }
 
+        // Anchor a contact in the room until the limb is ready to step back.
+        // Opposite hand and foot travel together on the diagonal.
+        Vector3 GuardContact(Vector3 home,float time,float offset,float height){
+            const float stance=.39f;
+            float beat=Repeat((time-.22f)/RetreatCycle+offset,1);
+            float anchor=time+(.5f*stance-beat)*RetreatCycle;
+            HospitalTour.AmbushRetreat(HospitalTour.GuardStart+time,out _,out var here);
+            Vector3 At(float seconds){
+                HospitalTour.AmbushRetreat(Min(HospitalTour.GuardHit,HospitalTour.GuardStart+seconds),out var hero,out var hunter);
+                var facing=Quaternion.LookRotation(hero-hunter);
+                return root.InverseTransformVector(hunter-here+facing*home);
+            }
+            float swing=InverseLerp(stance,1,beat);
+            var goal=Vector3.Lerp(At(anchor),At(anchor+RetreatCycle),SmoothStep(0,1,swing));
+            var gap=Vector3.ClampMagnitude(goal-home,.31f);
+            return home+gap+Vector3.up*(height*Sin(PI*swing));
+        }
+
         internal void Sample(string action,float seconds,float turn=0,float pivot=0){
             float t=Max(0,seconds);
             if(last!=action||t<previous){
@@ -87,6 +105,8 @@ namespace Ponyeo {
             bool reverse=action=="Backpedal";
             bool moving=rush||ceiling||reverse||action=="Run";
             float cycle=reverse?-t/RetreatCycle:t/(rush?.27f:ceiling?.40f:.34f);
+            bool guard=action=="GuardRetreat";
+            if(guard)cycle=(t-.22f)/RetreatCycle;
             float phase=2*PI*cycle, wave=Sin(phase),doubleBeat=Cos(phase*2-1.86f);
             float breath=Sin(4.5f*t);
             float load=0,extension=0,tuck=0,hang=0,brace=0,clamp=0,punch=0,swipe=0,back=0;
@@ -101,6 +121,20 @@ namespace Ponyeo {
                     if(reverse){tilt-=7;nod-=11;roll+=11*wave;}
                     if(ceiling){y+=.035f;tilt-=6;nod-=16;}
                     if(rush){z+=.036f;nod-=5;}
+                    break;
+                case "GuardRetreat":
+                    // Show the near claw, check the pursuer once, then recoil from the bar.
+                    brace=E(.04f,.24f)*(1-E(.87f,1.16f));
+                    punch=Pulse(.46f,.60f,.78f);
+                    tuck=E(.94f,1.16f);
+                    float scuttle=E(.16f,.33f)*(1-E(.97f,1.17f));
+                    x=.052f*brace+.036f*wave*scuttle;
+                    y=-.037f*brace-.023f*doubleBeat*scuttle+.031f*punch;
+                    z=-.061f*brace+.118f*punch-.04f*tuck;
+                    tilt=-4-10*brace+7*punch+9*tuck;
+                    twist=13*brace-24*punch+6*wave*scuttle;
+                    bank=-8*brace+6*wave*scuttle+6*punch;
+                    look=-twist;nod=-5-9*brace+7*punch;roll=-bank*.74f;
                     break;
                 case "Windup":
                     load=E(0,.32f);back=load;
@@ -221,7 +255,21 @@ namespace Ponyeo {
                 var hand=new Vector3(s*(.422f+.068f*brace),.202f,.365f+.08f*brace);
                 var toe=new Vector3(s*.437f,.009f,-.401f);
                 var claw=Quaternion.identity;
-                if(moving){
+                if(guard){
+                    float travel=E(.18f,.30f)*(1-E(1.02f,1.18f));
+                    // Draw the outside heel under the hip to clear the desk on the sidestep.
+                    if(s<0){
+                        float narrow=E(.49f,.75f)*(1-E(1.02f,1.18f));
+                        toe+=new Vector3(.19f,0,.082f)*narrow;
+                    }
+                    toe=Vector3.Lerp(toe,GuardContact(toe,t,i*.5f+.5f,.135f),travel);
+                    hand=Vector3.Lerp(hand,GuardContact(hand,t,i*.5f,.13f),travel);
+                    if(s<0){
+                        var raised=new Vector3(-.31f+.18f*punch,.68f+.052f*wave+.19f*punch,.41f+.30f*punch);
+                        hand=Vector3.Lerp(hand,raised,brace);
+                        claw=Quaternion.Euler(-54*brace-19*punch,26*brace-36*punch,-19*brace);
+                    }
+                }else if(moving){
                     float beat=Repeat(cycle+i*.5f,1);
                     float stride=reverse?.61f:rush?1.49f:ceiling?1.06f:1.24f;
                     float stance=rush?.305f:.38f;

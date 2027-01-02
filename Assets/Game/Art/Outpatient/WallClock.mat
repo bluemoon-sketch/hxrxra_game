@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_Name: WallClock
+  m_Shader: {fileID: 4800000, guid: cee790fa97674c12ae9fc1ce686cf6be, type: 3}
+  m_CustomRenderQueue: -1
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: ad94a10fc53c409aa7912c619133ca80, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Dial:
+        m_Texture: {fileID: 2800000, guid: 98ec1465375840edae69ab01506863f8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Metallic: 0.08
+    - _Smoothness: 0.29
+    m_Colors:
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}

@@ -355,6 +355,7 @@ namespace Ponyeo {
             if(HP<=0&&FatalUpper){CollapseUpper();return;}
             if(nest)TraceSpider();
             if(upperKind==UpperKind.Surgeon){PlantSurgeonFeet();PoseSawSweep();PoseBottle();DrawSurgeonFX();}
+            if(nest||upperKind==UpperKind.Surgeon)PoseBossReturn();
             if(Upper&&RegularPatient)PlantPatientFeet();
             if(upperKind is UpperKind.Oxygen or UpperKind.Cast)DrawPatientFX();
             PoseFacingChange();

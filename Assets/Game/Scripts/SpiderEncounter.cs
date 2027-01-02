@@ -1,19 +1,22 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.InputSystem;
 
 namespace Ponyeo {
     public sealed partial class WardMonster {
         internal SpiderNest nest;
-        enum SpiderStage { Ground, Melee, Pivot, Volley, Rush, Bite, Recoil, Climbing, Hidden, Brood, Returning }
+        enum SpiderStage { Ground, Melee, Pivot, Volley, Rush, Bite, Regroup, Climbing, Hidden, Brood, Returning }
         SpiderStage spiderStage;
         int broods,shots;
         float stageTime,webReady;
-        bool silkCaught,webBound;
+        bool webBound;
+        // Compress only the lead-in. Preserve contact windows and the spacing of later strikes.
+        static float SpiderWindup(float t,float hit,float dt)=>dt+.2f*Mathf.Clamp(hit-t,0,dt*1.25f);
+        Vector3 webLeapFrom,webLeapTo;
         Quaternion pivotFrom,pivotTo;
-        const float SpiderPace=1.2f;
-        Vector3 takeoff,recoilDirection;
+        const float SpiderPace=1.38f;
+        const float WebFirst=.28f,WebInterval=.22f;
+        Vector3 takeoff;
         bool BroodDue=>broods<2&&HP*100<=maxHP*(broods==0?66:33);
         SkinnedMeshRenderer spiderSkin;
         internal bool SpiderAbove=>spiderStage>=SpiderStage.Climbing;
@@ -22,7 +25,7 @@ namespace Ponyeo {
         internal Vector3 SpiderHead=>patientHead.position;
         Vector3 Spinneret=>hip.TransformPoint(0,.055f,-.51f);
         Transform leftToe,rightToe,leftClaw,rightClaw;
-        internal const float FirstClamp=.73f, SecondClamp=1.44f;
+        internal const float FirstClamp=.73f, SecondClamp=1.44f, ThrowAt=2.04f;
         internal float BiteTime=>stageTime;
         HororaTumble webReaction;
         Transform bittenShoulder;
@@ -59,6 +62,7 @@ namespace Ponyeo {
             if(spiderStage==SpiderStage.Melee){PoseSpiderMove();return;}
             PoseSpiderAttack();
             if(Feeding&&webBound)PoseThroatBite();
+            if(webBound)tour.player.FitToolToHand(1);
             bool rake=Motion=="AttackPin";
             bool active=attacking&&spiderStage==SpiderStage.Ground&&attackTime>=clips[Motion].length*(strike.start-.13f)
                 &&attackTime<=clips[Motion].length*(strike.end+.09f);
@@ -70,6 +74,7 @@ namespace Ponyeo {
                 Spinneret,transform.forward);
         }
         void ResetSpider(){
+            nest.ClearGuards();
             spiderFeet??=new Vector3[6];
             supportLegs??=new[]{hip.Find("LegL1"),hip.Find("LegL2"),hip.Find("LegL3"),
                                hip.Find("LegR1"),hip.Find("LegR2"),hip.Find("LegR3")};
@@ -85,9 +90,10 @@ namespace Ponyeo {
             pressureUntil=evadeReady=0;
             classicNext=false;
             webReady=0;
-            webBound=silkCaught=false;
+            webBound=false;
         }
         void StopSpider(){
+            nest.ClearGuards();
             RenderPipelineManager.beginCameraRendering-=DrawSpiderAim;
             if(SpiderAbove)transform.position=takeoff;
             if(spiderSkin)spiderSkin.enabled=true;
@@ -101,9 +107,13 @@ namespace Ponyeo {
             Play(motion,.09f,true);
         }
         void GroundSpider(){
+            var previous=spiderStage;
             webBound=attacking=false;
             ChangeStage(SpiderStage.Ground,"Idle");
-            cooldown=.69f;
+            cooldown=.54f;
+            if(previous==SpiderStage.Returning)StartReturn(ReturnMove.Brood,false);
+            else if(previous==SpiderStage.Bite)StartReturn(ReturnMove.Bite,true);
+            else if(previous==SpiderStage.Volley)StartReturn(ReturnMove.Web,false);
             webReady=Time.time+7;
             path.Reset();
         }
@@ -112,15 +122,20 @@ namespace Ponyeo {
                !Clear(tour.player.transform.position,.87f))return false;
             attacking=true;
             shots=0;
-            silkCaught=false;
             pivotFrom=transform.rotation;
             pivotTo=Quaternion.LookRotation(-delta);
             // In-place volley turn uses alternating diagonal supports.
             ChangeStage(SpiderStage.Pivot,"Idle");
             return true;
         }
-        void BeginBroodRecoil(){
-            if(spiderStage==SpiderStage.Recoil||SpiderAbove)return;
+        void FireWeb(){
+            // Snapshot each aim. Strafing after release always works.
+            var p=tour.player;
+            var aim=p.transform.position+Vector3.up*(p.Crouched?.67f:1.02f)-Spinneret;
+            nest.Shoot(shots++,Spinneret,Vector3.RotateTowards(-transform.forward,aim.normalized,.69f,0));
+        }
+        void BeginBroodRegroup(){
+            if(spiderStage==SpiderStage.Regroup||SpiderAbove)return;
             RenderPipelineManager.beginCameraRendering-=DrawSpiderAim;
             // Only these two hits can interrupt an attack or a volley.
             attacking=contact=webBound=false;
@@ -129,9 +144,7 @@ namespace Ponyeo {
             StopPounding();
             path.Reset();
             nest.ClearFight();
-            recoilDirection=Flat(transform.position-tour.player.transform.position).normalized;
-            if(recoilDirection==Vector3.zero)recoilDirection=-transform.forward;
-            ChangeStage(SpiderStage.Recoil,"HitHeavy");
+            ChangeStage(SpiderStage.Regroup,"Idle");
         }
         void Ascend(){
             broods++;
@@ -158,7 +171,7 @@ namespace Ponyeo {
             }else if(spiderStage==SpiderStage.Hidden){
                 nest.PulseEggs(stageTime/3);
                 if(stageTime<3)return;
-                nest.Hatch();
+                nest.Hatch(broods-1);
                 ChangeStage(SpiderStage.Brood,"Idle");
             }else if(spiderStage==SpiderStage.Brood){
                 if(stageTime<5){nest.Swarm(dt,stageTime);return;}
@@ -183,17 +196,20 @@ namespace Ponyeo {
         }
         bool UpdateSpider(float dt){
             if(nest.Introducing)return true;
-            stageTime+=dt;
+            if(spiderStage==SpiderStage.Melee&&!Evading){
+                dt=SpiderWindup(stageTime,Beats[0],dt);
+                if(Flurry&&stageTime<Beats[0])clips[Motion].time=(stageTime+dt)*clips[Motion].speed;
+            }
+            if(spiderStage==SpiderStage.Volley&&shots==0){
+                stageTime+=SpiderWindup(stageTime,clips[Motion].length*WebFirst,dt);
+                clips[Motion].time=stageTime;
+            }else stageTime+=dt;
             if(SpiderAbove){UpdateBrood(dt);return true;}
             var p=tour.player;
             // Catch a second threshold crossed during the previous retreat.
-            if(BroodDue&&spiderStage==SpiderStage.Ground&&!tour.BlockMonsters&&!tour.Hidden)BeginBroodRecoil();
-            if(spiderStage==SpiderStage.Recoil){
-                // One metre of impulse, eased out against the room's colliders.
-                float Remaining(float t)=>Mathf.Clamp01(1-t/.36f);
-                float a=Remaining(stageTime-dt),b=Remaining(stageTime);
-                if(a>b)body.Move(recoilDirection*(a*a-b*b)+Vector3.down*(2*dt));
-                if(stageTime<clips["HitHeavy"].length||tour.BlockMonsters||tour.Hidden)return true;
+            if(BroodDue&&spiderStage==SpiderStage.Ground&&!tour.BlockMonsters&&!tour.Hidden)BeginBroodRegroup();
+            if(spiderStage==SpiderStage.Regroup){
+                if(tour.BlockMonsters||tour.Hidden)return true;
                 // Move under the breach before reeling in so no legs cross the slab.
                 if(Flat(transform.position-nest.Center).sqrMagnitude>1.6f*1.6f){
                     var goal=nest.Center;
@@ -216,6 +232,11 @@ namespace Ponyeo {
                 else AdvanceSpiderMove(dt);
                 return true;
             }
+            // The victim is already airborne. Finish the spider's follow-through independently.
+            if(Feeding&&!webBound){
+                if(stageTime>=clips["AttackBite"].length)GroundSpider();
+                return true;
+            }
             if(!webBound&&(tour.BlockMonsters||tour.Hidden||p.hp<=0)){
                 nest.ClearFight();
                 GroundSpider();
@@ -223,32 +244,43 @@ namespace Ponyeo {
             }
             var delta=Flat(p.transform.position-transform.position);
             if(spiderStage==SpiderStage.Pivot){
-                transform.rotation=Quaternion.Slerp(pivotFrom,pivotTo,Mathf.SmoothStep(0,1,stageTime/.47f));
-                if(stageTime>=.47f)ChangeStage(SpiderStage.Volley,"AttackWeb");
+                const float pivotDuration=.31f;
+                transform.rotation=Quaternion.Slerp(pivotFrom,pivotTo,Mathf.SmoothStep(0,1,stageTime/pivotDuration));
+                if(stageTime>=pivotDuration)ChangeStage(SpiderStage.Volley,"AttackWeb");
             }else if(spiderStage==SpiderStage.Volley){
                 float phase=stageTime/clips["AttackWeb"].length;
-                while(shots<3&&phase>=.28f+.22f*shots){
-                    // Snapshot each aim. Strafing after release always works.
-                    var aim=p.transform.position+Vector3.up*(p.Crouched?.67f:1.02f)-Spinneret;
-                    var forward=-transform.forward;
-                    aim=Vector3.RotateTowards(forward,aim.normalized,.69f,0);
-                    nest.Shoot(shots++,Spinneret,aim);
-                }
-                if(nest.AdvanceShots(dt,webBound)&&!silkCaught&&p.CanBeDrained){
-                    webBound=silkCaught=true;
+                while(shots<3&&phase>=WebFirst+WebInterval*shots)FireWeb();
+                if(nest.AdvanceShots(dt)&&p.CanBeDrained){
+                    nest.StopShots();
+                    path.Reset();
+                    webBound=true;
+                    ChangeStage(SpiderStage.Rush,"Walk");
+                    clips[Motion].speed=2.7f*SpiderPace;
                     tour.StartCoroutine(tour.SpiderBinding(this,spiderBite,spiderBitePull));
-                }
-                if(phase>=1&&(!nest.InFlight||webBound)){
-                    if(webBound){
-                        nest.StopShots();
-                        path.Reset();
-                        ChangeStage(SpiderStage.Rush,"Walk");
-                        clips[Motion].speed=2.7f*SpiderPace;
-                    }else GroundSpider();
-                }
+                }else if(phase>=1&&!nest.InFlight)GroundSpider();
             }else if(spiderStage==SpiderStage.Rush){
-                if(!webBound||stageTime>3.1f){GroundSpider();return true;}
+                if(!webBound||p.hp<=0){GroundSpider();return true;}
                 var target=p.transform.position;
+                // If furniture stops the rush, vault to the nearest open bite position.
+                const float vaultAt=1.75f;
+                if(stageTime>=vaultAt){
+                    if(stageTime-dt<vaultAt){
+                        webLeapFrom=transform.position;
+                        webLeapTo=target-delta.normalized*1.07f;
+                        for(int i=0;i<16;i++){
+                            int stepAngle=(i%2==0?1:-1)*((i+1)/2);
+                            var tile=target-Quaternion.Euler(0,stepAngle*22.5f,0)*delta.normalized*1.07f;
+                            if(!ClearLanding(tile)||Physics.Linecast(tile+Vector3.up*.84f,target+Vector3.up*.84f,1,QueryTriggerInteraction.Ignore))continue;
+                            webLeapTo=tile;
+                            break;
+                        }
+                    }
+                    float u=Mathf.Clamp01((stageTime-vaultAt)/.45f);
+                    transform.position=Vector3.Lerp(webLeapFrom,webLeapTo,u)+Vector3.up*(4*u*(1-u));
+                    Turn(Flat(target-webLeapTo),dt*2);
+                    if(u>=1)ChangeStage(SpiderStage.Bite,"AttackBite");
+                    return true;
+                }
                 var step=Flat(path.Next(transform.position,target)-transform.position);
                 Turn(step,dt*1.8f);
                 if(delta.magnitude<=1.29f&&Clear(target,.84f)){
@@ -256,28 +288,28 @@ namespace Ponyeo {
                         ChangeStage(SpiderStage.Bite,"AttackBite");
                 }else if(Vector3.Dot(step.normalized,transform.forward)>.68f)
                     body.Move(Vector3.ClampMagnitude(step,Mathf.Min(dt*7.4f*SpiderPace,Mathf.Max(0,delta.magnitude-1.07f)))+Vector3.down*(2*dt));
-            }else if(Feeding&&stageTime>=clips["AttackBite"].length)GroundSpider();
+            }
             return true;
         }
-        internal void CutSilk(){
+        internal void CutSilk(bool throwing=false){
             webReaction=null;
             bittenShoulder=null;
             webBound=false;
             if(nest)nest.ReleaseWrap();
-            if(spiderStage is SpiderStage.Rush or SpiderStage.Bite)GroundSpider();
+            if(!throwing&&(spiderStage is SpiderStage.Rush or SpiderStage.Bite))GroundSpider();
         }
     }
     public sealed partial class HospitalTour {
         internal IEnumerator SpiderBinding(WardMonster hunter,AudioClip biteSound,AudioClip pullSound){
             if(InSequence||oxygenSequence){hunter.CutSilk();yield break;}
             InSequence=oxygenSequence=true;
-            struggleTaps=lastTap=0;pressedAt=-10;
             player.PrepareForBite();
+            player.ShowEquipment(true);
             var victim=player.transform;
             var view=player.view.transform;
             var start=view.position;
             EnsureBiteInk();
-            var prompt=new DrainPrompt(player.view,biteInk,hidePrompt,Binding(Key.A),Binding(Key.D));
+            var splashes=new DrainPrompt(player.view,biteInk);
             var fill=new GameObject("Silk bounce").AddComponent<Light>();
             fill.color=new Color(.70f,.84f,.96f);fill.range=3.8f;fill.intensity=2.9f;
             float time=0,bite=0;
@@ -291,12 +323,8 @@ namespace Ponyeo {
                     var axis=Vector3.ProjectOnPlane(hunter.transform.position-victim.position,Vector3.up).normalized;
                     victim.rotation=Quaternion.RotateTowards(victim.rotation,Quaternion.LookRotation(axis),dt*490);
                     if(!hunter.Feeding){
-                        ReadEscape();
-                        if(struggleTaps>=EscapeTaps)break;
                         if(time>0&&Mathf.FloorToInt(time*2.2f)!=Mathf.FloorToInt((time-dt)*2.2f))player.Struggle();
-                        prompt.Update(head.position,hunter.SpiderHead,time,lastTap,Time.time-pressedAt);
                     }else{
-                        prompt.HideKeys();
                         bite=hunter.BiteTime;
                         if(throat==null){
                             throat=new SpiderThroat(hunter);
@@ -305,23 +333,35 @@ namespace Ponyeo {
                         float Rise(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,bite));
                         float Jaw(float at)=>Rise(at-.48f,at-.22f)*(1-.86f*Rise(at-.105f,at+.025f));
                         const float first=WardMonster.FirstClamp,second=WardMonster.SecondClamp;
-                        float stretch=Rise(.04f,.42f)*(1-Rise(1.85f,2.28f));
-                        float open=Mathf.Max(Jaw(first),Jaw(second))*(1-Rise(1.81f,2.13f));
+                        float stretch=Rise(.04f,.42f)*(1-Rise(1.76f,WardMonster.ThrowAt));
+                        float open=Mathf.Max(Jaw(first),Jaw(second))*(1-Rise(1.63f,1.89f));
                         throat.Pose(stretch,open);
                         var near=Vector3.Cross(Vector3.up,axis);
                         if(Vector3.Dot(near,offset)<0)near=-near;
                         var shoulder=Vector3.Dot(near,victim.right)>0?arm:player.leftShoulder;
                         var contact=shoulder.position+axis*.085f+near*.032f;
-                        player.webGrip=Rise(0,.38f)*(1-Rise(1.92f,2.36f));
+                        player.webGrip=Rise(0,.38f)*(1-Rise(1.89f,WardMonster.ThrowAt));
                         hunter.AimThroat(shoulder,near);
-                        if(bites<2&&bite>=(bites==0?first:second)){
+                        while(bites<2&&player.hp>0&&bite>=(bites==0?first:second)){
                             player.WardDamage(bites==0?biteSound:pullSound,12);
                             bloodAt=Time.time;
                             hunter.nest.Burst(contact,.53f,true);
                             bites++;
                         }
+                        if(bites==2&&player.hp>0&&bite>=WardMonster.ThrowAt){
+                            hunter.CutSilk(throwing:true);
+                            FilmSound("WardAudio/SpiderLift",.62f);
+                            yield return ThrowAfterBite(hunter,fill,offset,victim.rotation,
+                                t=>{
+                                    biteInk.SetFloat("_Age",Time.time-bloodAt);
+                                    float pant=Mathf.SmoothStep(0,1,t/.23f)*(1-Mathf.SmoothStep(0,1,(t-.27f)/.49f));
+                                    throat.Pose(.21f*pant,.38f*pant);
+                                },true);
+                            player.yaw=victim.eulerAngles.y;
+                            break;
+                        }
                     }
-                    hunter.nest.Wrap(victim,time,struggleTaps/(float)EscapeTaps);
+                    hunter.nest.Wrap(victim,time,Mathf.InverseLerp(1.85f,WardMonster.ThrowAt,bite));
                     biteInk.SetFloat("_Age",BloodOnScreen?Time.time-bloodAt:10);
                     biteInk.SetFloat("_Aspect",player.view.aspect);
                     biteInk.SetFloat("_Seed",BloodOnScreen?Mathf.Repeat(bloodAt,1):0);
@@ -337,15 +377,15 @@ namespace Ponyeo {
                     var dest=focus+offset*(Room(offset)*(1-.39f*close));
                     view.position=Vector3.Lerp(start,dest,Mathf.SmoothStep(0,1,time/.23f));
                     view.LookAt(focus+Vector3.up*(.052f*kick*Mathf.Sin(time*89)));
-                    view.Rotate(0,0,4*kick+lastTap*2*Mathf.Exp(-12*(Time.time-pressedAt)));
+                    view.Rotate(0,0,4*kick);
                     fill.transform.position=Vector3.Lerp(view.position,focus,.36f)+Vector3.up*.53f;
                     yield return null;
                 }
             }finally{
                 player.webGrip=0;
                 throat?.Dispose();
-                if(hunter)hunter.CutSilk();
-                prompt.Dispose();
+                if(hunter&&hunter.Bound)hunter.CutSilk();
+                splashes.Dispose();
                 Destroy(fill.gameObject);
                 oxygenSequence=false;
                 if(!ending&&player.hp>0){

@@ -8,7 +8,7 @@ ModelImporter:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: ClinicDetails
-    second: {fileID: 2100000, guid: 88033b99cf5b4c718efd1a051d64657c, type: 2}
+    second: {fileID: 2100000, guid: e46c061f9ab1444c83b8dfb95882e45d, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

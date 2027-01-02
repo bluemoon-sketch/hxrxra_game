@@ -142,13 +142,69 @@ namespace Ponyeo {
     }
 
     public sealed partial class HospitalTour {
-        bool orthoMap,orthoPlanPlayed;
+        bool orthoMap,orthoCaption,orthoPlanPlayed;
         float orthoInk;
         System.Action silkScene;
         [System.NonSerialized] string[] silkChoices;
         Rect silkPanel;
         int silkIndex;
         internal bool mentionedFlyer;
+
+        Transform orthoCabinet;
+        HospitalDoor OrthoEntry=>progress.orthopedicsEntry==DoorId.OrthoSouth?orthoSouth:orthoNorth;
+        HospitalDoor OrthoExit=>OrthoEntry==orthoNorth?orthoSouth:orthoNorth;
+        internal bool FightingSpider=>orthoPlanPlayed&&OrthoExit&&OrthoExit.SilkSealed&&
+            (defeatedUpper&(1<<(int)UpperKind.Spider))==0;
+
+        internal void PrepareOrthopedics(Transform parent){
+            var room=Instantiate(Resources.Load<GameObject>("Orthopedics"),parent,false);
+            orthoCabinet=room.transform.Find("Instrument cabinet");
+        }
+
+        IEnumerator PushOrthoCabinet(HospitalDoor door){
+            var body=player.transform;
+            var home=orthoCabinet.position;
+            var end=home;
+            end.z=door.transform.position.z;
+            var push=(end-home).normalized;
+            var face=Quaternion.LookRotation(push);
+            var side=orthoCabinet.GetComponentInChildren<MeshRenderer>().bounds.extents.z;
+            var atHands=-push*(side+.43f)+Vector3.up*(body.position.y-home.y);
+            // Cut from the latch to the far end of the cabinet, hands on the side panel.
+            body.SetPositionAndRotation(home+atHands,face);
+            var pose=barricade;
+            pose.unit=orthoCabinet;
+            pose.tall=true;
+            pose.gripDepth=side;
+            pose.drive=1;
+            var grip=home-push*side+Vector3.up*1.24f;
+            yield return Shot(.38f,u=>{
+                pose.weight=Soft(u);
+                FilmShot(grip+Vector3.right*1.42f-push*.68f+Vector3.up*.19f,grip-push*.2f,38);
+            });
+            FilmSound("Foley/ScopeCabinetBrace",.56f);
+            var eye=(home+end)*.5f+new Vector3(3.48f,1.56f,0)-push*1.12f;
+            yield return Shot(1.86f,u=>{
+                float travel=u-.8f*Sin(2*PI*u)/(2*PI);
+                orthoCabinet.position=Vector3.Lerp(home,end,travel);
+                body.position=orthoCabinet.position+atHands;
+                player.UpdateGait(1.48f*(1-.8f*Cos(2*PI*u)),false);
+                FilmShot(eye,orthoCabinet.position+Vector3.up*1.06f-push*.27f,44);
+            });
+            door.Braced=true;
+            Physics.SyncTransforms();
+            FilmSound("Foley/WallHitB",.47f);
+            var stop=body.position;
+            player.UpdateGait(1.42f,false,true);
+            yield return Shot(1f,u=>{
+                pose.weight=1-Soft(u/.26f);
+                body.SetPositionAndRotation(stop+Vector3.right*1.08f*Soft((u-.11f)/.76f)-push*(.26f*Soft(u/.46f)),
+                    Quaternion.Slerp(face,Quaternion.LookRotation(Vector3.left),Soft((u-.15f)/.62f)));
+                FilmShot(end+Vector3.right*3.32f-push*2.35f+Vector3.up*1.59f,end+Vector3.up*1.06f-push*.32f,42,.82f*Exp(-13*u));
+            });
+            player.yaw=Quaternion.LookRotation(-push).eulerAngles.y;
+            player.pitch=6;
+        }
 
         bool CheckOrthoPlan(){
             if(orthoPlanPlayed||level!=1||progress.checkpoint!=Checkpoint.Orthopedics||
@@ -164,20 +220,25 @@ namespace Ponyeo {
         }
 
         IEnumerator OrthoPlan(){
+            const float beat=1.5f;
             InSequence=true;
             try{
+                yield return MoveBarricade(BarricadeAction.BlockOrtho);
+                yield return new WaitForSeconds(beat);
                 yield return SilkLine(ArrivalDialogue.Scene.OrthoArrival);
+                yield return new WaitForSeconds(beat);
                 orthoMap=true;
                 orthoInk=0;
                 float distance=0;
                 for(int i=4;i<liftRoute.Length;i++)distance+=Vector2.Distance(liftRoute[i-1],liftRoute[i]);
-                yield return new WaitForSeconds(.45f);
+                yield return new WaitForSeconds(beat);
+                orthoCaption=true;
                 yield return Shot(distance/420,u=>orthoInk=distance*u);
                 yield return new WaitForSeconds(1.5f);
-                orthoMap=false;
+                orthoMap=orthoCaption=false;
                 yield return SilkLine(ArrivalDialogue.Scene.OrthoHurry);
             }finally{
-                orthoMap=false;
+                orthoMap=orthoCaption=false;
                 InSequence=false;
                 resumeFrame=Time.frameCount;
             }
@@ -259,17 +320,16 @@ namespace Ponyeo {
             player.PrepareForBite();
             var throat=new SpiderThroat(monster);
             try{
-                int first=nest.SouthIndex;
+                int first=OrthoExit==orthoSouth?nest.SouthIndex:1-nest.SouthIndex;
                 var target=nest.Target(first);
-                var other=nest.Target(1-first);
-                var stand=orthoSouth.transform.position+Vector3.right*1.17f;
+                var stand=OrthoExit.transform.position+Vector3.right*1.17f;
                 var spot=nest.Center;
                 var look=Quaternion.LookRotation(FlatDirection(spot-stand));
                 var face=Quaternion.LookRotation(FlatDirection(stand-spot));
-                Quaternion FireAt(Vector3 door)=>Quaternion.LookRotation(FlatDirection(spot-door));
+                var firing=Quaternion.LookRotation(FlatDirection(spot-target));
                 var prior=hero.position;
                 var turn=hero.rotation;
-                root.SetPositionAndRotation(spot,FireAt(target));
+                root.SetPositionAndRotation(spot,firing);
                 monster.DenMotion("AttackWeb",1.1f);
                 player.Animate("Interact",.08f);
                 beam.enabled=true;
@@ -289,32 +349,23 @@ namespace Ponyeo {
                     FilmShot(close,target,50-6*u,1.55f*Exp(-12*Abs(u-.32f)));
                 });
                 nest.StopShots();
+                monster.DenMotion("Idle");
                 player.Flinch();
                 var shoulder=stand+new Vector3(.26f,1.64f,-1.37f);
                 var across=spot+Vector3.up*1.12f-Vector3.right*.43f;
                 yield return Shot(.64f,u=>{
                     hero.rotation=Quaternion.Slerp(Quaternion.LookRotation(Vector3.left),look,Soft(u));
-                    root.rotation=Quaternion.Slerp(FireAt(target),FireAt(other),Soft(u));
+                    root.rotation=Quaternion.Slerp(firing,face,Soft(u));
                     FilmShot(Vector3.Lerp(close,shoulder,Soft(u)),Vector3.Lerp(target,across,Soft(u)),46+13*u);
                 });
                 player.yaw=look.eulerAngles.y;
                 player.Animate("Idle",.12f);
-                monster.DenMotion("AttackWeb",1.18f);
-                yield return Shot(1.55f,u=>{
-                    float age=1.55f*u-.44f;
-                    if(age>=0)nest.Cast(1-first,monster.SilkOrigin,age);
-                    float pan=Soft((age+.12f)/.6f);
-                    var eye=Vector3.Lerp(spot+new Vector3(1.32f,1.43f,-1.8f),other+new Vector3(2.55f,.19f,-.92f),pan);
-                    FilmShot(eye,Vector3.Lerp(monster.SilkOrigin,other,pan),58,Exp(-15*Abs(age-.29f)));
-                });
-                nest.StopShots();
-                monster.DenMotion("Idle");
                 void Wide(){
                     FilmShot(shoulder,across,53);
                     var source=stand+Vector3.up*1.37f+look*new Vector3(-.22f,0,.42f);
                     beam.transform.SetPositionAndRotation(source,Quaternion.LookRotation(spot+Vector3.up*1.15f-source));
                 }
-                yield return Shot(.57f,u=>{root.rotation=Quaternion.Slerp(FireAt(other),face,Soft(u));Wide();});
+                yield return Shot(.57f,u=>Wide());
                 yield return SilkLine(ArrivalDialogue.Scene.SilkProtest);
                 yield return SilkChoice("실종자 전단 이야기를 꺼냄","문답무용");
                 mentionedFlyer=silkIndex==0;
@@ -338,12 +389,16 @@ namespace Ponyeo {
                 yield return Shot(1.28f,u=>call=1.28f*u);
                 onSpider=false;
                 throat.Pose(0,0);
+                // PrepareForBite hides the held item without clearing its slot.
+                if(player.Tool!=1)player.ToggleEquipment(1);
+                else player.ShowEquipment(true);
+                player.FitToolToHand(1);
                 Wide();
+                silkScene=()=>player.FitToolToHand(1);
                 if(mentionedFlyer)yield return SilkLine(ArrivalDialogue.Scene.SuhyeonResolve);
                 else{
                     opening.Begin(player,ArrivalDialogue.Scene.SilkDuel);
                     while(opening.Active&&opening.Line<2)yield return null;
-                    if(player.Tool!=1)player.ToggleEquipment(1);
                     windowStance=new WindowStance(player);
                     silkScene=PoseWindowTaunt;
                     float start=Time.time;

@@ -15,6 +15,8 @@ namespace Ponyeo {
 
     public sealed partial class WardMonster {
         enum SpiderMove { Pierce, Scissors, Flurry, Flank, Retreat, Sidestep }
+        const float EvadeRate=1.25f,HopStart=.11f,HopEnd=.51f;
+        const float EvadeLanding=HopEnd/EvadeRate;
         static readonly float[][] spiderBeats={
             new[]{.46f,.81f,1.53f},new[]{.89f},
             new[]{.48f,.71f,.94f,1.17f,1.4f,1.63f},new[]{.87f},
@@ -50,15 +52,23 @@ namespace Ponyeo {
             bool Open(Vector3 offset)=>nest.CanSkitter(transform.position,offset,body.radius+.045f);
             // Evade after pressure, never cancel a committed attack or grant invulnerability.
             if(distance<1.8f&&pressure>=2&&Time.time<pressureUntil&&Time.time>=evadeReady){
-                var retreat=-forward*1.48f;
-                var side=right*((evadeCount&2)==0?1.42f:-1.42f)-forward*.32f;
-                if(!Open(side))side=Vector3.Reflect(side,right);
-                bool back=(evadeCount%2==0||!Open(side))&&Open(retreat);
-                if(back||Open(side)){
+                // Prefer a clear firing lane. Keep a shorter hop for cramped corners.
+                bool Lane(Vector3 offset)=>Open(offset)&&!Physics.Linecast(
+                    transform.position+offset+Vector3.up*.87f,tour.player.transform.position+Vector3.up*.87f,1,QueryTriggerInteraction.Ignore);
+                for(int i=0;i<2;i++){
+                    var retreat=-forward*(i==0?2.65f:1.48f);
+                    var side=right*((evadeCount&2)==0?1:-1)*(i==0?2.45f:1.42f)-forward*(i==0?.92f:.32f);
+                    bool canSide=Lane(side);
+                    if(!canSide){
+                        side=Vector3.Reflect(side,right);
+                        canSide=Lane(side);
+                    }
+                    bool back=(evadeCount%2==0||!canSide)&&Lane(retreat);
+                    if(!back&&!canSide)continue;
                     BeginSpiderMove(back?SpiderMove.Retreat:SpiderMove.Sidestep,back?retreat:side);
                     evadeCount++;
                     pressure=0;
-                    evadeReady=Time.time+6.5f;
+                    evadeReady=Time.time+5.5f;
                     return true;
                 }
             }
@@ -90,8 +100,13 @@ namespace Ponyeo {
             contact=false;
             spiderStep=step;
             path.Reset();
-            ChangeStage(SpiderStage.Melee,Flurry?"Walk":"Idle");
-            if(!Evading)RenderPipelineManager.beginCameraRendering+=DrawSpiderAim;
+            ChangeStage(SpiderStage.Melee,Evading?"AttackWeb":Flurry?"Walk":"Idle");
+            if(Evading){
+                // Wind up in the air so the spinneret faces the target on touchdown.
+                pivotFrom=transform.rotation;
+                pivotTo=Quaternion.LookRotation(Flat(transform.position+step-tour.player.transform.position));
+                clips[Motion].time=clips[Motion].length*WebFirst-EvadeLanding;
+            }else RenderPipelineManager.beginCameraRendering+=DrawSpiderAim;
             if(Flurry){
                 // The walk cycle contains two alternating tripod steps.
                 clips[Motion].time=0;
@@ -106,28 +121,35 @@ namespace Ponyeo {
             RenderPipelineManager.beginCameraRendering-=DrawSpiderAim;
             attacking=false;
             path.Reset();
-            cooldown=Evading?.42f:contact?.49f:.82f;
+            cooldown=Evading?.2f:contact?.4f:.68f;
+            if(!Evading&&spiderBeat==Beats.Length)StartReturn(ReturnMove.Rake,landedStrike);
             ChangeStage(SpiderStage.Ground,"Idle");
         }
         void AdvanceSpiderMove(float dt){
             var player=tour.player;
             float before=stageTime-dt;
             if(Evading||Flanking){
-                float Hop(float t)=>BiteRamp(t,.11f,.51f);
+                float Hop(float t)=>BiteRamp(t*(Evading?EvadeRate:1),HopStart,HopEnd);
                 var step=spiderStep*(Hop(stageTime)-Hop(before));
                 if(step.sqrMagnitude>0)body.Move(step);
-                if(before<.51f&&stageTime>=.51f){
-                    if(Flanking)SpiderLanding();
-                    else{
-                        nest.Burst(transform.position+Vector3.up*.11f,.53f);
-                        if(spiderLand)throat.PlayOneShot(spiderLand,.48f);
+                if(Evading){
+                    transform.rotation=Quaternion.Slerp(pivotFrom,pivotTo,Hop(stageTime));
+                    if(stageTime<EvadeLanding)return;
+                    nest.Burst(transform.position+Vector3.up*.11f,.53f);
+                    if(spiderLand)throat.PlayOneShot(spiderLand,.48f);
+                    var delta=Flat(player.transform.position-transform.position);
+                    if(delta.sqrMagnitude<1f||delta.sqrMagnitude>100||!Clear(player.transform.position,.87f)){
+                        EndSpiderMove();
+                        return;
                     }
+                    // Continue the same clip, bypassing the normal web cooldown and pivot.
+                    spiderStage=SpiderStage.Volley;
+                    stageTime=clips[Motion].time=clips[Motion].length*WebFirst;
+                    shots=0;
+                    FireWeb();
+                    return;
                 }
-            }
-            if(Evading){
-                Turn(Flat(player.transform.position-transform.position),dt);
-                if(stageTime>=.65f)EndSpiderMove();
-                return;
+                if(before<HopEnd&&stageTime>=HopEnd)SpiderLanding();
             }
             // Lock the aim ahead of each contact. Split long frames at every beat.
             while(spiderBeat<Beats.Length){
@@ -143,6 +165,7 @@ namespace Ponyeo {
                     if(travel>0)body.Move(transform.forward*travel);
                 }
                 if(stageTime<hit)break;
+                landedStrike=false;
                 SpiderContact();
                 before=hit;
                 spiderBeat++;
@@ -158,8 +181,13 @@ namespace Ponyeo {
                !Clear(target,p.Crouched?.75f:1.06f)||!tour.SoundPathOpen(transform.position))return;
             bool last=spiderBeat==Beats.Length-1;
             float damage=Pincers?22:Flanking?18:Flurry?5:last?14:6;
-            if(!p.ComboImpact(this,contactSound,damage,last?(Flurry?.26f:.43f):.075f,last,spiderBeat%2==0?1:-1,last&&!Flurry))return;
+            float link=Flurry&&spiderBeat<2?Mathf.Max(.001f,Beats[spiderBeat+1]-stageTime):0;
+            float push=last?(Flurry?1.35f:1.65f):0;
+            float flinch=last?(Flurry?.35f:.43f):Mathf.Clamp(Beats[spiderBeat+1]-stageTime-.1f,0,.075f);
+            if(!p.ComboImpact(this,contactSound,damage,flinch,last,
+                spiderBeat%2==0?1:-1,last&&!Flurry,push,Flurry?spiderBeat:-1,link))return;
             contact=true;
+            landedStrike=true;
             spiderHitAt=stageTime;
             SpiderImpact(spiderBeat%2==0?1:-1,last,Flurry);
         }
@@ -230,17 +258,18 @@ namespace Ponyeo {
             }
         }
 
-        void PoseSpiderAttack(){
-            bool volley=spiderStage==SpiderStage.Volley;
+        void PoseSpiderAttack(bool windingUp=false){
+            bool volley=windingUp||spiderStage==SpiderStage.Volley;
             if(!volley&&!Feeding&&!(spiderStage==SpiderStage.Ground&&attacking))return;
-            float time=volley||Feeding?stageTime:attackTime;
             float duration=clips[Motion].length;
+            float time=windingUp?duration*WebFirst-EvadeLanding+stageTime:volley||Feeding?stageTime:attackTime;
             float blend=BiteRamp(time,0,.12f)*(1-BiteRamp(time,duration-.2f,duration));
+            if(windingUp)blend*=BiteRamp(stageTime,EvadeLanding-.14f,EvadeLanding);
             if(blend<=0)return;
             int hits=volley?3:Feeding?2:1;
             float press=0,sway=0;
             for(int i=0;i<hits;i++){
-                float hit=volley?duration*(.28f+.22f*i):Feeding?(i==0?FirstClamp:SecondClamp):strike.start*duration;
+                float hit=volley?duration*(WebFirst+WebInterval*i):Feeding?(i==0?FirstClamp:SecondClamp):strike.start*duration;
                 float dt=time-hit;
                 float side=i%2==0?1:-1;
                 float drive=BiteRamp(dt,-.16f,.04f)*(1-BiteRamp(dt,.04f,.31f));
@@ -251,9 +280,24 @@ namespace Ponyeo {
             }
             // Pounce already has airborne foot targets. The web and bite clips also
             // aim at specific points, so keep the extra body travel small there.
-            float gain=(volley||Feeding?.38f:1);
-            PoseSpiderBase(new Vector3(.09f*sway,-.064f*press,.08f*press)*gain,
-                new Vector3(6*press,8*sway,6*sway)*gain,blend);
+            float gain=volley||Feeding?.38f:1;
+            float age=time-spiderHitAt;
+            float slam=volley||Feeding?0:BiteRamp(age,0,.048f)*(1-BiteRamp(age,.065f,.25f));
+            if(Motion=="AttackPounce")slam*=1.45f;
+            var shift=new Vector3(.09f*sway,-.064f*press-.085f*slam,.08f*press+.11f*slam)*gain;
+            var tilt=new Vector3(6*press+9*slam,8*sway,6*sway)*gain;
+            if(Feeding){
+                // Plant the legs, draw back after the second bite and thrust through release.
+                float drive=BiteRamp(time,1.87f,ThrowAt)*(1-BiteRamp(time,ThrowAt+.06f,duration));
+                float load=BiteRamp(time,SecondClamp+.18f,1.87f)*(1-BiteRamp(time,1.87f,ThrowAt));
+                shift+=new Vector3(0,.11f*drive-.075f*load,.19f*drive-.095f*load);
+                tilt.x+=8*load-9*drive;
+            }
+            PoseSpiderBase(shift,tilt,blend);
+            if(Motion=="AttackPounce"&&time>=duration*.51f){
+                SetFrontToe(leftToe,Vector3.zero,1);
+                SetFrontToe(rightToe,Vector3.zero,1);
+            }
         }
 
         float spiderHitAt;
@@ -261,30 +305,34 @@ namespace Ponyeo {
             // Briefly resist contact, catching up before the next wind-up.
             // Keep hit tests, aim, movement and player input on the original clock.
             float age=stageTime-spiderHitAt;
-            float hold=spiderBeat==Beats.Length?.057f:.032f;
+            float hold=spiderBeat==Beats.Length?.078f:.044f;
             float t=stageTime-.84f*Mathf.Min(age,hold)*(1-BiteRamp(age,hold,hold+.088f));
+            if(Evading)t*=EvadeRate;
             float E(float a,float b)=>BiteRamp(t,a,b);
-            float hop=(Evading||Flanking)?Mathf.Sin(Mathf.PI*Mathf.InverseLerp(.11f,.51f,t)):0;
+            float hop=(Evading||Flanking)?Mathf.Sin(Mathf.PI*Mathf.InverseLerp(HopStart,HopEnd,t)):0;
             float height=hop*(Flanking?.44f:.26f);
             float lean=0,turn=0,bank=0,push=0,sway=0,rebound=0;
-            float end=Evading?.65f:Beats[^1]+(Flurry?.35f:.44f);
+            // Transfer weight to the shooting legs during the last part of the hop.
+            if(Evading)PoseSpiderAttack(true);
+            float end=Evading?HopEnd:Beats[^1]+(Flurry?.35f:.44f);
             float blend=E(0,.14f)*(1-E(end-.18f,end));
             int trail=Flanking&&hop>.1f?3:0;
             float weightFX=hop>0?.64f:1;
-            int side=Vector3.Dot(spiderStep,transform.right)>0?1:-1;
+            int side=Vector3.Dot(spiderStep,Evading?pivotFrom*Vector3.right:transform.right)>0?1:-1;
             if(Evading||Flanking){
                 float compress=E(0,.11f)*(1-E(.11f,.23f))+E(.39f,.51f)*(1-E(.51f,.65f));
                 height-=.1f*compress;
                 bank=-side*13*hop;
                 lean=14*compress-12*hop;
+                if(Evading)lean*=blend;
             }
             for(int i=0;i<Beats.Length;i++){
                 float at=Beats[i];
                 float load=E(at-(Flurry?.24f:.41f),at-.12f)*(1-E(at-.12f,at+.02f));
-                float drive=E(at-.13f,at+.03f)*(1-E(at+.03f,at+(Flurry?.18f:.33f)));
+                float drive=E(at-.104f,at+.008f)*(1-E(at+.036f,at+(Flurry?.18f:.33f)));
                 float sign=Flanking?side:(i%2==0?1:-1);
-                bool heavy=!Flurry&&i==Beats.Length-1;
-                float weight=heavy?1.19f:Flurry?.78f:1;
+                bool heavy=i==Beats.Length-1;
+                float weight=heavy?1.32f:Flurry?.92f:1.08f;
                 if(!Flurry)SpiderStride(t-at,sign,weight,i>0&&at-Beats[i-1]<.45f);
                 float recoil=E(at+.04f,at+(Flurry?.13f:.16f))*(1-E(at+.16f,at+(Flurry?.23f:.36f)));
                 rebound+=recoil*weight;
@@ -296,7 +344,7 @@ namespace Ponyeo {
                 height+=weight*(.092f*load-.139f*drive+.064f*recoil);
                 if(t>at-.135f&&t<at+.098f){
                     trail|=heavy?3:i%2==0?2:1;
-                    weightFX=heavy?1.63f:Flurry?(i==5?1.8f:1.23f):1;
+                    weightFX=heavy?(Flurry?1.8f:1.63f):Flurry?1.23f:1;
                 }
             }
             PoseSpiderBase(new Vector3(sway,height,push),
@@ -311,11 +359,11 @@ namespace Ponyeo {
                 var foot=transform.InverseTransformPoint(tip.position);
                 foot+=new Vector3(-s*.16f,.28f,.27f)*hop;
                 for(int i=0;i<Beats.Length;i++){
-                    bool doubleStab=spiderMove==SpiderMove.Pierce&&i==2;
+                    bool doubleStab=i==Beats.Length-1&&(Flurry||spiderMove==SpiderMove.Pierce);
                     if(!Pincers&&!Flanking&&!doubleStab&&s!=(i%2==0?1:-1))continue;
                     float at=Beats[i];
                     float lift=E(at-(Flurry?.26f:.43f),at-.12f);
-                    float slash=E(at-.15f,at+.085f);
+                    float slash=E(at-.115f,at+.026f);
                     float recover=E(at+.08f,at+(Flurry?.23f:.35f));
                     var high=new Vector3(s*(Pincers?1.34f:.66f),doubleStab?1.73f:1.28f,.84f);
                     var low=new Vector3(s*.15f,.53f,1.59f);

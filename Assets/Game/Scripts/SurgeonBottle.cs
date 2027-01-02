@@ -82,6 +82,7 @@ namespace Ponyeo {
             CancelBottle();
             attacking=false;
             cooldown=follow?.38f:.57f;
+            StartReturn(ReturnMove.Vial,false);
         }
         void CancelBottle(){
             volleySize=thrown=0;
@@ -123,21 +124,43 @@ namespace Ponyeo {
         }
     }
 
+    public partial class HororaPlayer {
+        // All bottle Updates report contact before the single LateUpdate on the tour.
+        bool gasContact;
+        double poisonRemaining,poisonProgress;
+        internal float PoisonStrength=>Mathf.SmoothStep(0,1,(float)poisonRemaining/1.5f);
+        internal float PoisonPulse {get;private set;}
+        internal void ExposeToGas()=>gasContact=true;
+        internal void TickPoison(float dt){
+            bool exposed=gasContact;
+            gasContact=false;
+            if(hp>0){
+                if(dt<=0)return;
+                if(exposed)poisonRemaining=10;
+                if(poisonRemaining<=0)return;
+                // Refresh the duration only. Keep progress through changes of speed.
+                double elapsed=System.Math.Min(dt,poisonRemaining);
+                if(!exposed)poisonRemaining-=elapsed;
+                poisonProgress+=elapsed*(exposed?2:1);
+                int ticks=(int)(poisonProgress+1e-6);
+                PoisonPulse=Mathf.Max(0,PoisonPulse-4*dt);
+                if(ticks>0){
+                    poisonProgress-=ticks;
+                    PoisonPulse=1;
+                    // HP is on a 100-point scale. A dodge prevents new exposure only.
+                    hp=Mathf.Max(0,hp-ticks);
+                    if(hp<.001f)hp=0;
+                }
+                if(hp>0&&poisonRemaining>1e-6)return;
+            }
+            poisonRemaining=poisonProgress=0;
+            PoisonPulse=0;
+        }
+    }
+
     public sealed class SurgeonBottle : MonoBehaviour {
         const float Radius=1.72f,Duration=5.5f;
-        const int MaxTicks=10;
-        // All clouds from one flick of the hand share a single exposure budget.
-        internal sealed class Dose {
-            int ticks;
-            float nextTick;
-            internal bool cancelled;
-            internal bool TryTick(float now){
-                if(cancelled||ticks>=MaxTicks||now<nextTick)return false;
-                nextTick=now+.5f;
-                ticks++;
-                return true;
-            }
-        }
+        internal sealed class Dose { internal bool cancelled; }
         Dose dose;
         SurgeonMark marker;
         HospitalTour tour;
@@ -213,8 +236,7 @@ namespace Ponyeo {
             var d=p.transform.position-transform.position;
             if(Mathf.Abs(d.y)>1.4f||d.x*d.x+d.z*d.z>size*size||tour.Hidden||p.hp<=0||p.Dodging||
                Physics.Linecast(transform.position+Vector3.up*.58f,p.transform.position+Vector3.up*.74f,1,QueryTriggerInteraction.Ignore))return;
-            if(!dose.TryTick(Time.time))return;
-            p.WardDamage(null,2,cameraKick:false);
+            p.ExposeToGas();
         }
 
         void Break(){

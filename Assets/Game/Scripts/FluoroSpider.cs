@@ -128,7 +128,7 @@ namespace Ponyeo {
             }
             young.Crawl(dt,Max(0,flinch)*4);
             if(flinch>0)return;
-            if(lung){
+            if(brood!=null){
                 CirclePlayer(here,end,close,dt);
                 return;
             }
@@ -167,7 +167,8 @@ namespace Ponyeo {
                 var away=here-other.transform.position;
                 away.y=0;
                 float gap=away.magnitude;
-                if(gap<.78f)steer+=away.normalized*(1-gap/.78f)*1.9f;
+                float spacing=lung&&other.lung?.78f:1.05f;
+                if(gap<spacing)steer+=away.normalized*(1-gap/spacing)*1.9f;
             }
             // Fan out on the ground. Once in reach, sidestep only between bites.
             var approach=close?inward*Clamp((delta.magnitude-.68f)*5,-.8f,.8f):
@@ -184,8 +185,8 @@ namespace Ponyeo {
             var facing=close?inward:velocity;
             if(facing.sqrMagnitude>.001f)
                 transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(facing),620*dt);
-            bool Clear(Vector3 p)=>!Physics.CheckCapsule(p+Vector3.up*.28f,p+Vector3.up*.50f,
-                LungRadius,1,QueryTriggerInteraction.Ignore);
+            bool Clear(Vector3 p)=>!Physics.CheckCapsule(p+Vector3.up*(lung?.28f:.35f),p+Vector3.up*(lung?.50f:.65f),
+                lung?LungRadius:.32f,1,QueryTriggerInteraction.Ignore);
             float speed=close?1.12f:1.82f;
             var next=here+velocity*(dt*speed);
             if(!Clear(next)){

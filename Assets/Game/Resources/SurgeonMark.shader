@@ -9,6 +9,7 @@ Shader "Hidden/Horora/SurgeonMark" {
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "ThreatField.hlsl"
             float3 _Tile;
             float4 _Pulse; // world radius, progress, stage, opacity
             struct V { float4 clipPos:SV_POSITION; float3 p:TEXCOORD0; };
@@ -37,11 +38,9 @@ Shader "Hidden/Horora/SurgeonMark" {
                 float glow=exp2(-abs(edge)*12);
                 float inside=smoothstep(-aa,aa,edge);
                 if(mode<.5){
-                    // A broken lime circle and contracting impact ring.
-                    float dash=smoothstep(-.3,.16,cos(15*a-4*t));
-                    float pulse=exp2(-abs(edge-_Pulse.x*t)*30);
-                    float hot=rim*(.43+.5*dash)+pulse*.63;
-                    return half4(lerp(float3(.18,.59,.03),float3(.86,1.28,.15),hot),saturate(.1*inside+.18*glow+.7*hot));
+                    float accent=smoothstep(.36,.62,cos(3*a+2*t));
+                    return ThreatField(edge,r-_Pulse.x*t,accent,t,aa,float3(.066,.24,.008),
+                        float3(.32,.94,.026),float3(1.14,1.55,.36));
                 }
                 if(mode<1.5){
                     float ripple=sin(a*7+2*t)*.043+cos(a*13-t)*.03;
@@ -51,18 +50,29 @@ Shader "Hidden/Horora/SurgeonMark" {
                     return half4(tint+splash*float3(.54,1,.12),saturate(inside*(.23+.19*slick)+.34*rim+splash)*_Pulse.w);
                 }
                 if(mode<2.5){
-                    float iris=exp2(-abs(edge-_Pulse.x*(1-saturate(t)))*32);
-                    float lens=smoothstep(.45,.88,cos(6*a-t*4))*exp2(-abs(edge-.15)*18);
-                    float3 cold=float3(.63,.89,1.13),hot=float3(1.55,.044,.018);
-                    float3 tint=t<1?cold:hot;
-                    float focus=iris*.67+rim+.78*lens;
-                    return half4(tint*(.62+.66*focus),saturate(.18*inside+.26*glow+focus*.68));
+                    // Four shutter blades close in as the lamp locks. Red sweeps
+                    // out to the damage radius during the actual descent.
+                    float lock=smoothstep(.94,1.02,t);
+                    float fall=saturate(t-1);
+                    float facet=cos(a*4+3.14*(1-saturate(t)));
+                    float lens=smoothstep(.10,.23,facet);
+                    float front=r-_Pulse.x*(t<1?1-t:fall);
+                    half4 mark=ThreatField(edge,front,lens,t*.5,aa,
+                        lerp(float3(.032,.12,.19),float3(.59,.009,.012),lock),
+                        lerp(float3(.24,.81,1.19),float3(1.48,.058,.01),lock),
+                        lerp(float3(.86,1.28,1.7),float3(2,.72,.29),lock));
+                    float blade=threatLine(edge-.18-.08*(1-facet),.012,aa)*lens;
+                    float pointer=smoothstep(.986,1,facet)*smoothstep(.52,.84,r);
+                    float focus=max(blade,pointer)*inside;
+                    mark.rgb+=focus*lerp(float3(.55,.88,1),float3(1.34,.36,.14),lock);
+                    mark.a=saturate(mark.a+.57*focus);
+                    return mark;
                 }
-                float seam=edge+.029*sin(a*23)+.022*cos(a*41);
-                float crest=exp2(-abs(seam)*23);
-                float wake=inside*exp2(-abs(seam)*5);
-                return half4(float3(1.23,.25,.052)+crest*float3(.54,.72,.39),
-                    saturate(crest+.4*wake)*saturate((1.04-t)*9));
+                float crest=exp2(-abs(edge)*30);
+                float wake=inside*exp2(-abs(edge)*4);
+                float echo=threatLine(edge-.14-.16*t,.012,aa)*smoothstep(.04,.57,cos(5*a+2*t));
+                return half4(float3(1.24,.08,.017)+crest*float3(.82,.93,.55),
+                    saturate(crest+.46*wake+.52*echo)*saturate((1.04-t)*9));
             }
             ENDHLSL
         }

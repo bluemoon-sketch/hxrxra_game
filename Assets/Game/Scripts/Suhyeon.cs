@@ -275,12 +275,16 @@ namespace Ponyeo {
 
         void FindSuhyeon(){
             var actor=fallenSuhyeon;
-            if(level!=1||!actor||!actor.SettledSpider||!actor.isActiveAndEnabled)return;
+            if(level!=1)return;
+            bool recovered=recoveredSuhyeon&&recoveredSuhyeon.gameObject.activeInHierarchy;
+            if(!recovered&&(!actor||!actor.SettledSpider||!actor.isActiveAndEnabled))return;
             var p=player.transform.position;
-            var point=Vector3.Lerp(actor.transform.position,actor.Mouth,.52f);
+            var point=recovered?recoveredSuhyeon.position+Vector3.up*1.3f:
+                Vector3.Lerp(actor.transform.position,actor.Mouth,.52f);
             if((point-p).sqrMagnitude>2.35f*2.35f||Vector3.Dot(FlatDirection(point-p),player.view.transform.forward)<.22f||
                Physics.Linecast(p+Vector3.up*1.3f,point,1,QueryTriggerInteraction.Ignore))return;
-            focus=new Focus{kind=FocusKind.Suhyeon,root=actor.transform,mesh=actor.GetComponent<SkinnedMeshRenderer>()};
+            focus=recovered?new Focus{kind=FocusKind.Suhyeon,root=recoveredSuhyeon}:
+                new Focus{kind=FocusKind.Suhyeon,root=actor.transform,mesh=actor.GetComponent<SkinnedMeshRenderer>()};
             showAim=true;
             canOpen=canClose=false;
         }

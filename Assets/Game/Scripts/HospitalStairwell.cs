@@ -96,8 +96,8 @@ namespace Ponyeo {
             PrepareScopeAccess(ClinicDoor(-2.5f,24.5f),ClinicDoor(2.5f,24.5f));
             theatreDoor=ClinicDoor(10.5f,15);
             clinicLocks.Add(theatreDoor,DoorId.Theatre);
-            theatrePad=WardProp.Place(theatreDoor.transform,"PowerPad",
-                new Vector3(-theatreDoor.span*.5f-.36f,1.22f,.13f),0,1,false,Vector3.one);
+            theatrePad=WardProp.Place(theatreDoor.transform,"BrokenPowerPad",
+                new Vector3(-theatreDoor.span*.5f-.36f,1.22f,.13f),0,1,false,Vector3.one,finish:"PowerPad");
             PrepareBoards(ClinicDoor(7,35.5f),DoorId.NeurologyBoards,true);
             thoracicDoor=ClinicDoor(12.7f,35.5f);
             PrepareBoards(thoracicDoor,DoorId.ThoracicBoards,true);
@@ -189,7 +189,7 @@ namespace Ponyeo {
                 progress.ponyeoRecordRead=progress.trialNumberMatched=true;
                 releasedDoors.UnionWith(new[]{DoorId.OrthoNorth,DoorId.OrthoSouth});
             }
-            if(entry.Mode==EntryMode.EnterOrthopedics)progress.orthopedicsEntry=DoorId.None;
+            if(entry.Mode==EntryMode.EnterOrthopedics)progress.orthopedicsEntry=DoorId.OrthoNorth;
             if(entry.FiguresCleared){
                 releasedDoors.UnionWith(new[]{DoorId.MedicineChain,DoorId.PediatricChain});
                 defeatedUpper|=ScopePatientBit;
@@ -217,8 +217,8 @@ namespace Ponyeo {
                 }
                 else SealDressingRoom();
                 if(checkpoint==Checkpoint.Orthopedics){
-                    var door=progress.orthopedicsEntry==DoorId.OrthoSouth?orthoSouth:orthoNorth;
-                    if(progress.orthopedicsEntry!=DoorId.None)door.Swing(1,-Mathf.Sign(door.transform.forward.x));
+                    var door=OrthoEntry;
+                    door.Swing(1,-Mathf.Sign(door.transform.forward.x));
                     entry=door.transform.position+Vector3.right*1.05f;
                 }else if(checkpoint==Checkpoint.Treatment){
                     bool escaped=progress.trialNumberMatched&&HasOrthoKey;

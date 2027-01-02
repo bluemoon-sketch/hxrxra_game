@@ -17,7 +17,7 @@ namespace Ponyeo {
         internal bool WatcherHeld=>waitingAtScope||scopeOne&&scopeOne.Braced||dressingNorth&&dressingNorth.Braced;
         BarricadePose barricade;
         HospitalDoor dressingNorth;
-        enum BarricadeAction { BlockScope, ClearScope, BlockDressing, ClearDressing }
+        enum BarricadeAction { BlockScope, ClearScope, BlockDressing, ClearDressing, BlockOrtho }
         bool crossingIntoScope,crossingIntoDressing;
 
         void PrepareBarricade(){
@@ -139,6 +139,7 @@ namespace Ponyeo {
             public HospitalDoor door;
             public bool tall;
             public float weight,drive,look,nod;
+            public float gripDepth=.218f;
             public int leaf,armSide;
 
             public BarricadePose(HororaPlayer actor){
@@ -196,7 +197,7 @@ namespace Ponyeo {
                     facing=door.Side*hinge.forward;
                 }else{
                     float grip=tall?1.307f:.89f;
-                    contact=unit.position+root.right*(side*(tall?.208f:.223f))+Vector3.up*grip-root.forward*(tall?.218f:.25f);
+                    contact=unit.position+root.right*(side*(tall?.208f:.223f))+Vector3.up*grip-root.forward*(tall?gripDepth:.25f);
                     fingers=Vector3.Slerp(root.forward,Vector3.up,drive);
                     facing=Vector3.Slerp(Vector3.down,root.forward,drive);
                     if(!tall)contact+=root.forward*(.058f*(1-drive));
@@ -221,8 +222,54 @@ namespace Ponyeo {
             }
         }
 
+        IEnumerator ShoveOrthoWatcher(HospitalDoor door){
+            var body=player.transform;
+            var start=body.position;
+            var turn=body.rotation;
+            var sill=door.transform.position;
+            sill.y=start.y;
+            var stand=sill+Vector3.right*.63f;
+            var meeting=sill-Vector3.right*.45f;
+            var approach=meeting-Vector3.right*.86f;
+            var outside=sill-Vector3.right*1.65f;
+            var facing=Quaternion.LookRotation(Vector3.right);
+            var doctor=internist.transform;
+            // Keep the watcher staged until both leaves have shut, including checkpoint entry.
+            internist.enabled=false;
+            internist.gameObject.SetActive(true);
+            internist.StageAtDoor(approach);
+            doctor.rotation=facing;
+            player.Animate("Walk",.07f);
+            FilmSound("Foley/WatcherStepA",.46f);
+            var eye=sill+new Vector3(2.02f,1.52f,1.15f);
+            var aim=sill+Vector3.up*1.28f;
+            yield return Shot(.48f,u=>{
+                body.SetPositionAndRotation(Vector3.Lerp(start,stand,Soft(u)),Quaternion.Slerp(turn,Quaternion.LookRotation(Vector3.left),Soft(u)));
+                internist.ApproachBrace(Vector3.Lerp(approach,meeting,u),u);
+                FilmShot(eye,aim,58-6*u);
+            });
+            player.Animate("Idle",.04f);
+            internist.StageAtDoor(meeting);
+            pushReach=Vector3.Distance(stand,meeting);
+            pushPose=new HororaTumble(player);
+            bool hit=false;
+            yield return Shot(.63f,u=>{
+                pushTime=u*.63f;
+                float shove=Clamp01((pushTime-.21f)/.32f);
+                if(!hit&&pushTime>=.21f){hit=true;FilmSound("Foley/PunchHitA",.43f);}
+                float recoil=Sin(PI*shove);
+                doctor.SetPositionAndRotation(Vector3.Lerp(meeting,outside,1-Pow(1-shove,2)),
+                    facing*Quaternion.Euler(-13*recoil,0,3*recoil));
+                FilmShot(eye,aim,52,1.55f*recoil);
+            });
+            pushPose=null;
+        }
+
         IEnumerator MoveBarricade(BarricadeAction action){
             bool dressing=action==BarricadeAction.BlockDressing;
+            bool ortho=action==BarricadeAction.BlockOrtho;
+            bool watcherEnabled=ortho&&internist&&internist.enabled;
+            bool wasInSequence=InSequence;
             if(action is BarricadeAction.BlockScope or BarricadeAction.ClearScope)PrepareBarricade();
             InSequence=true;
             if(selectionOutline)ReleaseSelectionOutline();
@@ -240,6 +287,7 @@ namespace Ponyeo {
                 beam.enabled=true;
                 beam.intensity=5.2f;
                 beam.spotAngle=96;
+                if(ortho&&internist)yield return ShoveOrthoWatcher(OrthoEntry);
                 barricade=new BarricadePose(player);
                 if(action==BarricadeAction.ClearDressing){
                     yield return ReturnDressingProp(dressingLockers,lockersHome,true);
@@ -273,9 +321,9 @@ namespace Ponyeo {
                 }
                 var start=body.position;
                 var turn=body.rotation;
-                var door=dressing?dressingNorth:scopeOne;
-                var inward=dressing?Vector3.back:Vector3.forward;
-                var right=dressing?Vector3.left:Vector3.right;
+                var door=ortho?OrthoEntry:dressing?dressingNorth:scopeOne;
+                var inward=ortho?Vector3.right:dressing?Vector3.back:Vector3.forward;
+                var right=Vector3.Cross(Vector3.up,inward);
                 var facing=Quaternion.LookRotation(-inward);
                 var sill=door.transform.position+inward*1.05f;
                 sill.y=start.y;
@@ -321,6 +369,11 @@ namespace Ponyeo {
                 }
                 door.Swing(0,swingSide);
                 barricade.door=null;
+                if(ortho){
+                    if(internist)internist.gameObject.SetActive(false);
+                    yield return PushOrthoCabinet(door);
+                    yield break;
+                }
                 if(dressing){
                     door.Braced=true;
                     yield return BarricadeCuts(dressingHamper,hamperAtDoor,false,action);
@@ -356,6 +409,13 @@ namespace Ponyeo {
                 yield return KnockOnBarricade(scopeOne);
                 yield return AfterBarricade();
             }finally{
+                if(ortho){
+                    pushPose=null;
+                    if(internist){
+                        internist.gameObject.SetActive(false);
+                        internist.enabled=watcherEnabled;
+                    }
+                }
                 barricade=null;
                 if(player){
                     player.view.fieldOfView=lens;
@@ -367,7 +427,7 @@ namespace Ponyeo {
                     player.Animate("Idle",.10f);
                     player.PlaceCamera(1);
                 }
-                InSequence=false;
+                InSequence=wasInSequence;
                 resumeFrame=Time.frameCount;
             }
         }

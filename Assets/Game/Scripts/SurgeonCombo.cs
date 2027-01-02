@@ -42,6 +42,7 @@ namespace Ponyeo {
         }
 
         void CancelSurgery(){
+            returnMove=ReturnMove.None;
             CancelBottle();
             if(dose!=null)dose.cancelled=true;
             CancelSpotlight();
@@ -334,7 +335,11 @@ namespace Ponyeo {
                 float cap=Hunting?.28f:RushingSurgeon?.12f:.09f;
                 if(available>=.06f)stagger=Mathf.Min(cap,available);
             }
-            if(player.ComboImpact(this,null,damage,stagger,last,side,HeavyBeat)){
+            // Only the opening pair chains. The saw releases before either third-hit rhythm.
+            bool counter=surgeonChain==counterCuts;
+            float link=counter&&cutIndex==0?Mathf.Max(.001f,CutAt(1)-attackTime):0;
+            float push=last?(RushingSurgeon?1.85f:HeavyBeat?1.65f:1.1f):0;
+            if(player.ComboImpact(this,null,damage,stagger,last,side,HeavyBeat,push,counter?cutIndex:-1,link)){
                 contact=true;
                 heldCut=cutIndex;
                 if(FistBeat||!SurgeonFoley(tour.cues,SawCut?"SurgeonSawHit":"SurgeonCut",SawCut?.42f:HeavyBeat?.48f:.38f))
@@ -412,6 +417,7 @@ namespace Ponyeo {
                 attacking=false;
                 CancelBottle();
                 cooldown=RushingSurgeon||Pivoting?.83f:.64f;
+                StartReturn(ChainReturn,heldCut==surgeonChain.Length-1);
                 surgeonChain=null;
                 Play("Idle",.09f);
                 return;
@@ -453,13 +459,26 @@ namespace Ponyeo {
 
     public partial class HororaPlayer {
         internal bool ComboImpact(WardMonster source,AudioClip sound,float damage,float stagger,
-                                  bool last=false,float? cutSide=null,bool heavyCut=false){
-            if(Dodging||Time.time<staggerUntil||tour.BlockMonsters||tour.Hidden||hp<=0)return false;
+                                  bool last=false,float? cutSide=null,bool heavyCut=false,
+                                  float push=0,int beat=-1,float link=0){
+            if(Dodging||tour.BlockMonsters||tour.Hidden||hp<=0)return false;
+            // A link only bypasses its own hitstun, never a dodge or a missed hit test.
+            bool linked=beat>0&&beat==nextLinkedHit&&source==chainAttacker&&Time.time<staggerUntil;
+            if(Time.time<staggerUntil&&!linked)return false;
+            // Consume the link even if a long frame also crossed the next dodge window.
+            if(linked){staggerUntil=0;chainAttacker=null;}
             if(cutSide.HasValue){
                 if(!tour.InSequence)KickHitCamera(damage+(last?12:4)+(heavyCut?3:0),cutSide.Value);
                 WardDamage(sound,damage,last?.46f:.28f,cameraKick:false);
             }else WardDamage(sound,damage);
-            if(stagger>0&&hp>0)WardRecoil(source.transform.position,stagger);
+            if(hp<=0||ultimate)return true;
+            if(push>0)BossPush(source,push,stagger);
+            else if(link>0&&(beat==0||linked)){
+                WardRecoil(source.transform.position,link+.045f);
+                recoil=Vector3.zero;
+                chainAttacker=source;
+                nextLinkedHit=beat+1;
+            }else if(stagger>0)WardRecoil(source.transform.position,stagger);
             return true;
         }
     }

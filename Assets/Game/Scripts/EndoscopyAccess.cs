@@ -109,8 +109,8 @@ namespace Ponyeo {
             float side=door.transform.InverseTransformPoint(player.transform.position).z;
             return door==theatreDoor?side>0:side<0;
         }
-        bool AcceptsPin(HospitalDoor door)=>door==theatreDoor||
-            (door==scopeOne&&inspectedTerminals.Contains(DoorId.ScopeOne));
+        bool ReaderNeedsCard(HospitalDoor door)=>door==scopeTwo||
+            (door==scopeOne&&!inspectedTerminals.Contains(DoorId.ScopeOne));
 
         void FindClinicReaders(){
             if(level!=1)return;
@@ -126,9 +126,12 @@ namespace Ponyeo {
         }
         void AccessClinicReader(HospitalDoor door){
             canOpen=false;
-            if(door==theatreDoor)RememberLock(DoorId.Theatre);
-            if(AcceptsPin(door))OpenScopePin(door);
-            else OpenReaderInventory(door);
+            if(door==theatreDoor){
+                opening.Begin(player,ArrivalDialogue.Scene.BrokenTheatrePad);
+                return;
+            }
+            if(ReaderNeedsCard(door))OpenReaderInventory(door);
+            else OpenScopePin(door);
         }
         IEnumerator ScanScope(HospitalDoor door){
             var pad=door==scopeOne?scopePadOne:scopePadTwo;

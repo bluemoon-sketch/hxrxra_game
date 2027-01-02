@@ -9,6 +9,7 @@ Shader "Hidden/Horora/WardenWarning" {
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "ThreatField.hlsl"
             float3 _Origin, _Forward;
             float4 _Zone; // radius, half width, length, lane
             float _Progress, _ImpactTime, _Contact, _SwipeCos, _Travel;
@@ -96,7 +97,6 @@ Shader "Hidden/Horora/WardenWarning" {
                 // Depth hides the floor under props. Only the impact respects the clearance map.
                 float edge=lerp(_Zone.x-r,min(_Zone.y-abs(p.x),min(p.y,_Zone.z-p.y)),_Zone.w);
                 if(_SwipeCos>-.999)edge=min(edge,p.y-_SwipeCos*r);
-                clip(edge);
                 if(_ImpactTime>=0){
                     float limit=SAMPLE_TEXTURE2D_LOD(_Clearance,sampler_Clearance,float2(angle,.5),0).r;
                     edge=min(edge,limit-r);
@@ -104,26 +104,30 @@ Shader "Hidden/Horora/WardenWarning" {
                     if(_Zone.w>0)return Rush(p,edge);
                     return Fracture(p,edge);
                 }
-                float d=lerp(r/_Zone.x,p.y/_Zone.z,_Zone.w);
-                // Leave the tile visible. Concentrate the warning on the boundary
-                // and the moving front, using metre widths for every attack shape.
-                float front=(d-_Progress)*lerp(_Zone.x,_Zone.z,_Zone.w);
-                float aa=clamp(.65*fwidth(r),.006,.035);
-                float rim=1-smoothstep(.018,.034+aa,edge);
-                float wave=1-smoothstep(.006,.027+aa,abs(front));
-                float falloff=exp2(-edge*10);
-                float wake=exp2(-abs(front+.024)*10);
-                float pulse=.5+.5*cos(27*_Progress*_Progress);
-                float mark=1-smoothstep(.012,.028+aa,abs(frac(p.y+abs(p.x)*.63)-.49));
-                mark*=1-smoothstep(.38,.64,abs(p.x));
-                float ticks=(1-smoothstep(.045,.079,abs(frac(angle*48)-.5)))*(1-smoothstep(.10,.14,edge));
-                float lines=lerp(ticks,mark,_Zone.w);
-                float hot=smoothstep(.76,1,_Progress);
-                float glow=max(rim,max(.82*wave,.62*lines));
-                float3 tint=lerp(float3(.42,.021,.018),float3(.64,.047,.018),hot);
-                tint=lerp(tint,float3(1,.24+.25*hot,.072),glow);
-                float fill=.077+.024*pulse+.041*(1-smoothstep(-.13,.02,front))+.034*hot;
-                float alpha=fill+.14*falloff+.095*wake+.57*glow;
+                float t=saturate(_Progress);
+                float aa=clamp(.62*max(fwidth(p.x),fwidth(p.y)),.004,.045);
+                float accent=smoothstep(.32,.87,cos(atan2(p.x,p.y)*4-2*t));
+                float front=r-t*_Zone.x;
+                if(_Zone.w>0){
+                    // The swept point leads the rush along the centre of the lane.
+                    front=p.y+abs(p.x)*.52-t*(_Zone.z+.52*_Zone.y);
+                    accent=smoothstep(.10,.62,cos(p.y*3.7-7*t));
+                }else if(_SwipeCos>-.999){
+                    float side=p.y*sqrt(saturate(1-_SwipeCos*_SwipeCos))-abs(p.x)*_SwipeCos;
+                    edge=min(_Zone.x-r,side);
+                    accent=max(1-smoothstep(.08,.13,abs(r/_Zone.x-.77)),1-smoothstep(.15,.52,abs(p.x)));
+                }
+                clip(edge);
+                half4 field=ThreatField(edge,front,accent,t,aa,float3(.49,.008,.012),
+                    float3(1.25,.067,.014),float3(1.94,.76,.31));
+                float3 tint=field.rgb;
+                float alpha=field.a;
+                // Thin slashes catch light along the moving front, leaving the tiles legible.
+                float along=_Zone.w>0?p.y:angle*6.2831853;
+                float grain=saturate(.5+.32*sin(37*along+7*t)+.26*cos(81*along-11*t));
+                float streak=grain*grain*exp2(-abs(front+.09)*8)*saturate(-front*32);
+                tint+=float3(.91,.15,.035)*streak;
+                alpha+=.17*streak;
                 if(_Zone.w>0&&_Travel>0){
                     half4 skid=Rush(p,edge);
                     tint=lerp(tint,skid.rgb,skid.a);

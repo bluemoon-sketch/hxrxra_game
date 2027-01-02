@@ -75,6 +75,7 @@ namespace Ponyeo {
             }else{
                 attacking=false;
                 cooldown=.57f;
+                StartReturn(ReturnMove.Brake,contact);
                 Play("Idle",.13f);
             }
         }

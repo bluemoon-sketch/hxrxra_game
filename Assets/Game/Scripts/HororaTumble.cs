@@ -93,6 +93,26 @@ namespace Ponyeo {
             leftLeg=Leg("L");rightLeg=Leg("R");leftArm=Arm("L");rightArm=Arm("R");
         }
 
+        // The capsule owns the travel. Counter-swing the feet in the air, then
+        // take the weight on the trailing leg as the knockback decelerates.
+        internal void CatchPush(float t,Vector3 away){
+            float E(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+            float kick=E(0,.19f)*(1-E(.24f,.68f));
+            float land=E(.4f,.75f)*(1-E(.75f,1));
+            var axis=Vector3.Cross(root.up,away);
+            var travel=root.InverseTransformDirection(away);
+            var l=leftLeg.FootPosition(root);
+            var r=rightLeg.FootPosition(root);
+            hips.position+=away*(.062f*kick-.039f*land)-root.up*(.05f*kick+.112f*land);
+            spine.rotation=Quaternion.AngleAxis(21*kick-19*land,axis)*spine.rotation;
+            chest.rotation=Quaternion.AngleAxis(-10*kick+8*land,root.up)*chest.rotation;
+            head.rotation=Quaternion.AngleAxis(12*E(.12f,.33f)*(1-E(.34f,.73f))-10*land,axis)*head.rotation;
+            leftLeg.Reach(root,l+travel*(.19f*land-.16f*kick)+Vector3.up*.12f*kick,
+                new Vector3(-.31f,0,1),1,true);
+            rightLeg.Reach(root,r+travel*(.12f*kick-.1f*land)+Vector3.up*.06f*kick,
+                new Vector3(.37f,0,1),1,true);
+        }
+
         // Layer a wince onto locomotion without interrupting a swing or moving the player.
         internal void FlashFlinch(float time){
             float E(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,time));
